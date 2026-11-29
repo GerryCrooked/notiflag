@@ -29,10 +29,10 @@ Daten.
 
 ### Variante A: Fertiges Image (empfohlen)
 
-Das veröffentlichte Image enthält den Server und den Windows-Installer `Statusbar.msi`.
+Das veröffentlichte Image enthält den Server und den Windows-Installer `Notiflag.msi`.
 
 ```bash
-git clone https://github.com/GerryCrooked/statusbar.git notiflag && cd notiflag
+git clone https://github.com/GerryCrooked/notiflag.git notiflag && cd notiflag
 scripts/setup.sh                       # legt .env mit zufälligen Tokens an
 ```
 
@@ -40,8 +40,8 @@ scripts/setup.sh                       # legt .env mit zufälligen Tokens an
 
 ```yaml
 services:
-  statusbar:
-    image: ghcr.io/gerrycrooked/statusbar:latest   # oder eine feste Version: :<version>
+  notiflag:
+    image: ghcr.io/gerrycrooked/notiflag:latest   # oder eine feste Version: :<version>
     build: !reset null
 ```
 
@@ -55,12 +55,12 @@ Tags: `latest` = letzte Version, `<version>` = eine bestimmte Version, `edge` = 
 ### Variante B: Aus dem Quellcode bauen
 
 ```bash
-git clone https://github.com/GerryCrooked/statusbar.git notiflag && cd notiflag
+git clone https://github.com/GerryCrooked/notiflag.git notiflag && cd notiflag
 scripts/setup.sh
 docker compose up -d --build
 ```
 
-Ein selbst gebauter Server enthält keinen Windows-Installer. Lege `Statusbar.msi` unter `/data/Statusbar.msi` im
+Ein selbst gebauter Server enthält keinen Windows-Installer. Lege `Notiflag.msi` unter `/data/Notiflag.msi` im
 Volume ab (oder setze `CLIENT_MSI`), damit die Seite **Computer** das Paket anbietet – siehe
 [Windows-Client](windows-client.md#client-bauen).
 
@@ -149,7 +149,7 @@ voneinander aktualisierbar; aktualisiere zuerst den Server, dann die Clients (ne
 
 ## Sichern und Wiederherstellen
 
-Alle Daten – Meldungen, Einstellungen, Logo, eigene Töne – liegen in der Datenbank `/data/statusbar.sqlite` im
+Alle Daten – Meldungen, Einstellungen, Logo, eigene Töne – liegen in der Datenbank `/data/notiflag.sqlite` im
 Volume `status-data`, dazu eventuell eigene Sprachdateien unter `/data/locales`. Sichere das ganze Volume:
 
 ```bash
@@ -164,7 +164,7 @@ Container stoppen, Archiv ins (leere) Volume entpacken, starten. Sichere zusätz
 müssen alle Clients neu verteilt werden.
 
 Im laufenden Betrieb geht es auch ohne Stopp, wenn `sqlite3` auf dem Host installiert ist:
-`sqlite3 <Volume-Pfad>/statusbar.sqlite ".backup '/backup/statusbar.sqlite'"`.
+`sqlite3 <Volume-Pfad>/notiflag.sqlite ".backup '/backup/notiflag.sqlite'"`.
 
 ## Server umziehen
 
@@ -178,19 +178,33 @@ Wert innerhalb einer halben Minute.
 ## Logs und Zustand
 
 ```bash
-docker compose logs -f statusbar                         # alles
-docker compose logs statusbar | grep "monitoring event"  # eingehende Monitoring-Ereignisse
+docker compose logs -f notiflag                         # alles
+docker compose logs notiflag | grep "monitoring event"  # eingehende Monitoring-Ereignisse
 ```
 
 `GET /health` antwortet `ok`, `GET /api/meta` liefert Version und Namen. Den Zustand von Lizenz, Hub-Verbindung
 und Microsoft 365 zeigt die Weboberfläche unter **Einstellungen** bzw. **Monitoring**.
+
+## Umstieg von Statusbar (0.5)
+
+Version 0.6 ändert nur Namen; bestehende Installationen laufen weiter:
+
+- **Server:** Eine vorhandene `/data/statusbar.sqlite` wird genutzt, solange es keine `notiflag.sqlite` gibt (oder
+  setze `DATABASE_PATH`). Eine `Statusbar.msi` im Daten-Volume wird weiter angeboten. Der Compose-Dienst heißt
+  jetzt `notiflag`: einmal `docker compose up -d --remove-orphans` ausführen, damit der alte Container `statusbar`
+  verschwindet. `AD_ADMIN_GROUP` hat jetzt den Standard `Notiflag-Admins` (nur wichtig, wenn er nicht gesetzt ist).
+- **Clients:** `Notiflag.msi` über das alte Paket installieren, ohne Parameter: Es ersetzt Statusbar und übernimmt
+  Server und Token aus `HKLM\Software\Statusbar`. `install-client.ps1` entfernt eine alte Skript-Installation.
+  Bis zum Update läuft auf einem Computer der alte Client weiter und spricht wie bisher mit dem neuen Server.
+- **Integrationen:** Die Webhook-API bleibt gleich, bereits eingerichtete Skripte laufen weiter. Die Dateien in
+  `integrations/` heißen neu (`notiflag-notify.sh`, Checkmk `notiflag`, …).
 
 ## Umstieg von Version 0.4
 
 Der Server ab 0.5 übernimmt eine bestehende Datenbank beim ersten Start (Meldungen, Branding und Logo; die alten
 Tabellen bleiben mit der Endung `_v04` erhalten) und bedient 0.4-Clients weiter. Zu beachten:
 
-- Der Standardpfad der Datenbank ist jetzt `/data/statusbar.sqlite`; setze `DATABASE_PATH`, um eine bestehende
+- Der Standardpfad der Datenbank ist jetzt `/data/notiflag.sqlite`; setze `DATABASE_PATH`, um eine bestehende
   Datei zu behalten.
 - `AD_ADMIN_GROUP` hat keinen organisationsspezifischen Standard mehr – setze ihn ausdrücklich.
 - Die Einstellungen der Leiste sind von `BAR_*`-Variablen in die Weboberfläche gewandert (vorhandene Werte werden
@@ -198,4 +212,4 @@ Tabellen bleiben mit der Endung `_v04` erhalten) und bedient 0.4-Clients weiter.
 - „Eigene Gruppen“ aus 0.4 werden beim ersten Start zu Benachrichtigungsgruppen.
 - `WEBHOOK_TOKEN` und `/api/webhooks/incidents` funktionieren weiter, wenn die Variable gesetzt ist; neue
   Einrichtungen nutzen Integrationen.
-- Der Client heißt jetzt `statusbar-client.exe`, seine Konfiguration liegt in `%ProgramData%\Statusbar\client.json`.
+- Der Client heißt jetzt `notiflag-client.exe`, seine Konfiguration liegt in `%ProgramData%\Notiflag\client.json`.

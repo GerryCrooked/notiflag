@@ -70,5 +70,5 @@ lange keine Rolle.
 ## Quelloffen
 
 Der Code von Server und Client steht unter der GNU Affero General Public License v3 oder später (AGPL-3.0-or-later)
-im Repository [GerryCrooked/statusbar](https://github.com/GerryCrooked/statusbar). Funktionen für Dienstleister
+im Repository [GerryCrooked/notiflag](https://github.com/GerryCrooked/notiflag). Funktionen für Dienstleister
 (zentraler Hub, Meldungen an mehrere Kunden, White-Label-Builds) gibt es unter einer separaten kommerziellen Lizenz.

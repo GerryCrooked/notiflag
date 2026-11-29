@@ -55,7 +55,7 @@ How it sounds on the desks:
   the all-clear sound.
 - Messages that are already there when the client starts make no sound.
 - Windows sounds follow the computer's sound scheme and volume – muted stays muted.
-- Own sounds are downloaded once and kept in `%LOCALAPPDATA%\Statusbar\sounds`.
+- Own sounds are downloaded once and kept in `%LOCALAPPDATA%\Notiflag\sounds`.
 - The computer that raised a silent alarm plays nothing.
 
 ## Language

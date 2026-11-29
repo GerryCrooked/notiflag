@@ -57,7 +57,7 @@ image:
 
 ```yaml
 services:
-  statusbar:
+  notiflag:
     environment:
       SSL_CERT_DIR: /etc/ssl/certs:/ca
     volumes:
@@ -75,7 +75,7 @@ Without it the sync logs `certificate verify failed`.
 After the first sync the recipient picker shows groups, OUs and users. Errors are in the log:
 
 ```bash
-docker compose logs statusbar | grep -i -E "ldap|directory"
+docker compose logs notiflag | grep -i -E "ldap|directory"
 ```
 
 ## Limits

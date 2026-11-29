@@ -67,6 +67,6 @@ last valid answer stays good for 14 days – an unreachable portal does not matt
 ## Open source
 
 The code of server and client is licensed under the GNU Affero General Public License v3 or later
-(AGPL-3.0-or-later) in the repository [GerryCrooked/statusbar](https://github.com/GerryCrooked/statusbar). Features for
+(AGPL-3.0-or-later) in the repository [GerryCrooked/notiflag](https://github.com/GerryCrooked/notiflag). Features for
 service providers (central hub, messages to several customers, white-label builds) are available under a separate
 commercial licence.

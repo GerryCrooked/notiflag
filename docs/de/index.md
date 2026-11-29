@@ -79,6 +79,6 @@ Systeme) oder per Klick von einem Admin.
 | dein Monitoring anbinden | [Monitoring anbinden](monitoring.md) |
 | Datenschutz und Sicherheit prüfen | [Sicherheit und Datenschutz](sicherheit-und-datenschutz.md) |
 
-> **Zum Namen:** Notiflag hieß früher *Statusbar*. Technische Namen tragen noch den alten Namen, zum Beispiel
-> `statusbar-client.exe`, `Statusbar.msi`, `%ProgramData%\Statusbar` und das Repository
-> [GerryCrooked/statusbar](https://github.com/GerryCrooked/statusbar). Die Doku nennt sie so, wie sie heißen.
+> **Zum Namen:** Notiflag hieß früher *Notiflag*. Technische Namen tragen noch den alten Namen, zum Beispiel
+> `notiflag-client.exe`, `Notiflag.msi`, `%ProgramData%\Notiflag` und das Repository
+> [GerryCrooked/notiflag](https://github.com/GerryCrooked/notiflag). Die Doku nennt sie so, wie sie heißen.

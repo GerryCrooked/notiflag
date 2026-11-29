@@ -106,4 +106,4 @@ Hub braucht eine Hub-Lizenz (`LICENSE_KEY` im Hub). Partnerkonditionen gibt es a
 ## Protokoll
 
 Für Entwickler eines eigenen Hubs ist das Protokoll offen dokumentiert:
-[docs/HUB.md im Repository](https://github.com/GerryCrooked/statusbar/blob/main/docs/HUB.md#protocol) (Englisch).
+[docs/HUB.md im Repository](https://github.com/GerryCrooked/notiflag/blob/main/docs/HUB.md#protocol) (Englisch).

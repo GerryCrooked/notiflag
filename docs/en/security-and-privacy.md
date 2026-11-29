@@ -64,7 +64,7 @@ Nothing else: no telemetry, no usage statistics, no external fonts or scripts in
 
 - **Server log** (`docker compose logs`): starts, monitoring events (integration, key, outcome), directory sync,
   silent alarms with user, computer and sender address. Rotation through Docker's log settings.
-- **Client log** `%LOCALAPPDATA%\Statusbar\client.log`: start, connection, display decisions. Never the token.
+- **Client log** `%LOCALAPPDATA%\Notiflag\client.log`: start, connection, display decisions. Never the token.
 
 There is no separate audit log of settings changes yet.
 

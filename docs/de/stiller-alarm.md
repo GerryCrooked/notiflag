@@ -56,7 +56,7 @@ kein anderes Programm belegt. Zeichen wie `Ü` gibt es nur auf passenden Tastatu
 3. Dein PC zeigt die violette Meldung; unter **Meldungen → Aktiv** steht sie mit Herkunft *stiller Alarm*.
 4. **Entwarnen**.
 
-Funktioniert die Kombination an einem PC nicht, steht der Grund in `%LOCALAPPDATA%\Statusbar\client.log` (zum
+Funktioniert die Kombination an einem PC nicht, steht der Grund in `%LOCALAPPDATA%\Notiflag\client.log` (zum
 Beispiel: schon von einem anderen Programm belegt, oder das Zeichen fehlt im Tastaturlayout).
 
 ## Grenzen gegen Fehlalarme und Fluten

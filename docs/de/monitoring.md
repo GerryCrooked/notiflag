@@ -18,30 +18,30 @@ Die Schritt-für-Schritt-Anleitungen pro System liegen im Repository und sind de
 
 | System | Anleitung | Anbindung | Getestet |
 |---|---|---|---|
-| Zabbix 6.0+ | [zabbix](https://github.com/GerryCrooked/statusbar/blob/main/integrations/zabbix/README.md) | Medientyp (YAML-Import) | Zabbix 7.0 |
-| Checkmk 2.0+ | [checkmk](https://github.com/GerryCrooked/statusbar/blob/main/integrations/checkmk/README.md) | Benachrichtigungsskript | Checkmk 2.4 |
-| PRTG | [prtg](https://github.com/GerryCrooked/statusbar/blob/main/integrations/prtg/README.md) | PowerShell-Skript oder HTTP-Aktion | PowerShell 7, ohne PRTG |
-| Nagios, Naemon, Icinga | [nagios-icinga](https://github.com/GerryCrooked/statusbar/blob/main/integrations/nagios-icinga/README.md) | Shell-Skript + Kommandos | Nagios 4.5, Icinga 2.14 |
-| Prometheus Alertmanager | [alertmanager](https://github.com/GerryCrooked/statusbar/blob/main/integrations/alertmanager/README.md) | `webhook_configs` | Alertmanager 0.28 |
-| Grafana | [grafana](https://github.com/GerryCrooked/statusbar/blob/main/integrations/grafana/README.md) | Kontaktpunkt *Webhook* | Grafana 13 |
-| Uptime Kuma | [uptime-kuma](https://github.com/GerryCrooked/statusbar/blob/main/integrations/uptime-kuma/README.md) | Benachrichtigung *Webhook* | Uptime Kuma 1.23 |
-| LibreNMS | [librenms](https://github.com/GerryCrooked/statusbar/blob/main/integrations/librenms/README.md) | Alert-Transport *API* | LibreNMS 26.11 |
-| Microsoft 365 Service Health *(in Entwicklung)* | [microsoft-365](https://github.com/GerryCrooked/statusbar/blob/main/integrations/microsoft-365/README.md) | App-Registrierung + 3 Zeilen in `.env`; der Server fragt selbst ab | mit nachgebauter Graph-API |
-| Azure Monitor | [azure-monitor](https://github.com/GerryCrooked/statusbar/blob/main/integrations/azure-monitor/README.md) | Aktionsgruppe *Webhook* | nur nach Doku |
-| Power Automate (Alarm-Mails …) | [power-automate](https://github.com/GerryCrooked/statusbar/blob/main/integrations/power-automate/README.md) | Flow mit HTTP-Aktion | nur nach Doku |
-| NinjaOne *(in Entwicklung)* | [ninjaone](https://github.com/GerryCrooked/statusbar/blob/main/integrations/ninjaone/README.md) | Benachrichtigungskanal *Webhook* | nur nach Doku |
-| Atera *(in Entwicklung)* | [atera](https://github.com/GerryCrooked/statusbar/blob/main/integrations/atera/README.md) | Abfrage-Skript beim Dienstleister | mit nachgebauter API |
-| Datto RMM | [datto-rmm](https://github.com/GerryCrooked/statusbar/blob/main/integrations/datto-rmm/README.md) | Monitor-Webhook | nur nach Doku |
-| N-able N-central | [n-able](https://github.com/GerryCrooked/statusbar/blob/main/integrations/n-able/README.md) | HTTP-XML-Benachrichtigung | nur nach Doku |
-| Tactical RMM | [tactical-rmm](https://github.com/GerryCrooked/statusbar/blob/main/integrations/tactical-rmm/README.md) | Webhook im Alert-Template | nur nach Doku |
-| ConnectWise, Kaseya VSA, N-sight … | [other-rmm](https://github.com/GerryCrooked/statusbar/blob/main/integrations/other-rmm/README.md) | Alarm-Mails oder Skript | – |
-| Zammad | [zammad](https://github.com/GerryCrooked/statusbar/blob/main/integrations/zammad/README.md) | Webhooks + Trigger | Zammad 7.2 |
-| GLPI | [glpi](https://github.com/GerryCrooked/statusbar/blob/main/integrations/glpi/README.md) | Webhooks mit Filter | GLPI 12 |
-| Znuny / OTRS | [znuny-otrs](https://github.com/GerryCrooked/statusbar/blob/main/integrations/znuny-otrs/README.md) | Generic-Agent-Modul | Znuny 6.5 |
-| Jira Service Management | [jira-service-management](https://github.com/GerryCrooked/statusbar/blob/main/integrations/jira-service-management/README.md) | Automation-Regeln | nur nach Doku |
-| ServiceNow | [servicenow](https://github.com/GerryCrooked/statusbar/blob/main/integrations/servicenow/README.md) | Business Rule | mit nachgebauten Objekten |
-| TOPdesk | [topdesk](https://github.com/GerryCrooked/statusbar/blob/main/integrations/topdesk/README.md) | Action Management | nur nach Doku |
-| curl, Skripte, Backup-Jobs | [curl](https://github.com/GerryCrooked/statusbar/blob/main/integrations/curl/README.md) | `curl` oder `statusbar-notify.sh` | bash, dash, busybox |
+| Zabbix 6.0+ | [zabbix](https://github.com/GerryCrooked/notiflag/blob/main/integrations/zabbix/README.md) | Medientyp (YAML-Import) | Zabbix 7.0 |
+| Checkmk 2.0+ | [checkmk](https://github.com/GerryCrooked/notiflag/blob/main/integrations/checkmk/README.md) | Benachrichtigungsskript | Checkmk 2.4 |
+| PRTG | [prtg](https://github.com/GerryCrooked/notiflag/blob/main/integrations/prtg/README.md) | PowerShell-Skript oder HTTP-Aktion | PowerShell 7, ohne PRTG |
+| Nagios, Naemon, Icinga | [nagios-icinga](https://github.com/GerryCrooked/notiflag/blob/main/integrations/nagios-icinga/README.md) | Shell-Skript + Kommandos | Nagios 4.5, Icinga 2.14 |
+| Prometheus Alertmanager | [alertmanager](https://github.com/GerryCrooked/notiflag/blob/main/integrations/alertmanager/README.md) | `webhook_configs` | Alertmanager 0.28 |
+| Grafana | [grafana](https://github.com/GerryCrooked/notiflag/blob/main/integrations/grafana/README.md) | Kontaktpunkt *Webhook* | Grafana 13 |
+| Uptime Kuma | [uptime-kuma](https://github.com/GerryCrooked/notiflag/blob/main/integrations/uptime-kuma/README.md) | Benachrichtigung *Webhook* | Uptime Kuma 1.23 |
+| LibreNMS | [librenms](https://github.com/GerryCrooked/notiflag/blob/main/integrations/librenms/README.md) | Alert-Transport *API* | LibreNMS 26.11 |
+| Microsoft 365 Service Health *(in Entwicklung)* | [microsoft-365](https://github.com/GerryCrooked/notiflag/blob/main/integrations/microsoft-365/README.md) | App-Registrierung + 3 Zeilen in `.env`; der Server fragt selbst ab | mit nachgebauter Graph-API |
+| Azure Monitor | [azure-monitor](https://github.com/GerryCrooked/notiflag/blob/main/integrations/azure-monitor/README.md) | Aktionsgruppe *Webhook* | nur nach Doku |
+| Power Automate (Alarm-Mails …) | [power-automate](https://github.com/GerryCrooked/notiflag/blob/main/integrations/power-automate/README.md) | Flow mit HTTP-Aktion | nur nach Doku |
+| NinjaOne *(in Entwicklung)* | [ninjaone](https://github.com/GerryCrooked/notiflag/blob/main/integrations/ninjaone/README.md) | Benachrichtigungskanal *Webhook* | nur nach Doku |
+| Atera *(in Entwicklung)* | [atera](https://github.com/GerryCrooked/notiflag/blob/main/integrations/atera/README.md) | Abfrage-Skript beim Dienstleister | mit nachgebauter API |
+| Datto RMM | [datto-rmm](https://github.com/GerryCrooked/notiflag/blob/main/integrations/datto-rmm/README.md) | Monitor-Webhook | nur nach Doku |
+| N-able N-central | [n-able](https://github.com/GerryCrooked/notiflag/blob/main/integrations/n-able/README.md) | HTTP-XML-Benachrichtigung | nur nach Doku |
+| Tactical RMM | [tactical-rmm](https://github.com/GerryCrooked/notiflag/blob/main/integrations/tactical-rmm/README.md) | Webhook im Alert-Template | nur nach Doku |
+| ConnectWise, Kaseya VSA, N-sight … | [other-rmm](https://github.com/GerryCrooked/notiflag/blob/main/integrations/other-rmm/README.md) | Alarm-Mails oder Skript | – |
+| Zammad | [zammad](https://github.com/GerryCrooked/notiflag/blob/main/integrations/zammad/README.md) | Webhooks + Trigger | Zammad 7.2 |
+| GLPI | [glpi](https://github.com/GerryCrooked/notiflag/blob/main/integrations/glpi/README.md) | Webhooks mit Filter | GLPI 12 |
+| Znuny / OTRS | [znuny-otrs](https://github.com/GerryCrooked/notiflag/blob/main/integrations/znuny-otrs/README.md) | Generic-Agent-Modul | Znuny 6.5 |
+| Jira Service Management | [jira-service-management](https://github.com/GerryCrooked/notiflag/blob/main/integrations/jira-service-management/README.md) | Automation-Regeln | nur nach Doku |
+| ServiceNow | [servicenow](https://github.com/GerryCrooked/notiflag/blob/main/integrations/servicenow/README.md) | Business Rule | mit nachgebauten Objekten |
+| TOPdesk | [topdesk](https://github.com/GerryCrooked/notiflag/blob/main/integrations/topdesk/README.md) | Action Management | nur nach Doku |
+| curl, Skripte, Backup-Jobs | [curl](https://github.com/GerryCrooked/notiflag/blob/main/integrations/curl/README.md) | `curl` oder `notiflag-notify.sh` | bash, dash, busybox |
 
 „Getestet“ heißt: Problem und Erholung kamen aus dem echten System an einem Testserver an, die Meldung erschien und
 wurde entwarnt. „Nur nach Doku“ heißt: Die Daten folgen der Dokumentation des Herstellers und sind gegen Notiflag
@@ -225,7 +225,7 @@ curl -sS -X POST 'https://status.example.com/api/hooks/<token>' -H 'Content-Type
 Das Server-Log hat pro Ereignis eine Zeile mit Integration, Schlüssel, Problem/Erholung und Ergebnis:
 
 ```bash
-docker compose logs --since 1h statusbar | grep "monitoring event"
+docker compose logs --since 1h notiflag | grep "monitoring event"
 ```
 
-Ausführliche Referenz auf Englisch: [docs/INTEGRATIONS.md](https://github.com/GerryCrooked/statusbar/blob/main/docs/INTEGRATIONS.md).
+Ausführliche Referenz auf Englisch: [docs/INTEGRATIONS.md](https://github.com/GerryCrooked/notiflag/blob/main/docs/INTEGRATIONS.md).

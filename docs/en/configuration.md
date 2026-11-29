@@ -27,9 +27,9 @@ Notiflag has two places for settings:
 | `BIND_ADDRESS` | `127.0.0.1` | Address on the host. `127.0.0.1` = only for a reverse proxy on the same host |
 | `RETENTION_DAYS` | `90` | How long resolved messages stay in the history |
 | `RUST_LOG` | `info` | Log detail (`warn`, `info`, `debug`) |
-| `DATABASE_PATH` | `/data/statusbar.sqlite` | Database file in the container |
+| `DATABASE_PATH` | `/data/notiflag.sqlite` | Database file in the container |
 | `LOCALES_DIR` | `/data/locales` | Folder for extra UI languages (see [Appearance and sounds](appearance.md#language)) |
-| `CLIENT_MSI` | `/data/Statusbar.msi`, else the one in the image | Installer offered on the **Computers** page |
+| `CLIENT_MSI` | `/data/Notiflag.msi`, else the one in the image | Installer offered on the **Computers** page |
 | `ADMIN_SESSION_HOURS` | `8` | How long a web UI sign-in lasts |
 
 Changing `CLIENT_TOKEN` disconnects every client until it has the new token (redeploy the MSI with
@@ -44,7 +44,7 @@ Changing `CLIENT_TOKEN` disconnects every client until it has the new token (red
 | `AD_BIND_DN` | – | Read-only account, e.g. `CN=svc_notiflag,OU=Service Accounts,DC=example,DC=local` |
 | `AD_BIND_PASSWORD` | – | Its password |
 | `AD_BASE_DN` | – | Search base, e.g. `DC=example,DC=local` |
-| `AD_ADMIN_GROUP` | `Statusbar-Admins` | Members of this group may sign in to the web UI. Set it explicitly |
+| `AD_ADMIN_GROUP` | `Notiflag-Admins` | Members of this group may sign in to the web UI. Set it explicitly |
 | `AD_USER_FILTER` | enabled user accounts | LDAP filter for the users Notiflag knows |
 | `AD_SYNC_SECONDS` | `300` | Interval of the directory sync |
 
@@ -57,7 +57,7 @@ Details and certificates: [Active Directory](active-directory.md).
 | `LICENSE_KEY` | License key (`SBL-…`), needed from 11 PCs without a hub. See [License](license.md) |
 | `LICENSE_URL` | Another license portal (testing only) |
 | `HUB_URL`, `HUB_TOKEN` | Connection to your IT service provider's hub. See [For IT service providers](service-provider-hub.md) |
-| `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` or `M365_CLIENT_SECRET_FILE` | Microsoft 365 service health (in development). More `M365_*`: [guide](https://github.com/GerryCrooked/statusbar/blob/main/integrations/microsoft-365/README.md) |
+| `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` or `M365_CLIENT_SECRET_FILE` | Microsoft 365 service health (in development). More `M365_*`: [guide](https://github.com/GerryCrooked/notiflag/blob/main/integrations/microsoft-365/README.md) |
 | `WEBHOOK_TOKEN` | Only for set-ups from before 0.5 (`/api/webhooks/incidents`); new set-ups use integrations |
 
 ## Settings in the web UI

@@ -21,7 +21,7 @@ You need:
 ## 1. Start the server
 
 ```bash
-git clone https://github.com/GerryCrooked/statusbar.git notiflag
+git clone https://github.com/GerryCrooked/notiflag.git notiflag
 cd notiflag
 scripts/setup.sh                 # creates .env with two random tokens
 docker compose up -d --build
@@ -43,10 +43,10 @@ for Caddy and nginx are in [Install and run the server](server-installation.md#h
 
 In the web UI under **Computers**:
 
-1. **Download the package for this server** – a ZIP with `Statusbar.msi`, `install.cmd` and `uninstall.cmd`, already
+1. **Download the package for this server** – a ZIP with `Notiflag.msi`, `install.cmd` and `uninstall.cmd`, already
    filled in with the server address and client token.
 2. Unpack it on the test PC and run `install.cmd` as administrator.
-3. Sign out and in again (or start `C:\Program Files\Statusbar\statusbar-client.exe` once).
+3. Sign out and in again (or start `C:\Program Files\Notiflag\notiflag-client.exe` once).
 
 After a few seconds the PC is listed under **Computers** with user and client version.
 
