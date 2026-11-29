@@ -9,7 +9,7 @@ order: 5
 
 # Windows-Client
 
-Der Client ist ein einzelnes kleines Programm (`statusbar-client.exe`), das in jeder Benutzersitzung läuft. Kein
+Der Client ist ein einzelnes kleines Programm (`notiflag-client.exe`), das in jeder Benutzersitzung läuft. Kein
 Dienst, keine Adminrechte, keine Laufzeitumgebung. Er läuft auf Windows 10 und 11 und auf Terminalservern
 (Remote Desktop Session Host).
 
@@ -19,15 +19,15 @@ Die MSI ist ein einziges, allgemeines Paket für alle Computer. Serveradresse un
 Parameter übergeben und für spätere Updates gespeichert:
 
 ```bat
-msiexec /i Statusbar.msi SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN> /qn
-msiexec /x Statusbar.msi /qn
+msiexec /i Notiflag.msi SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN> /qn
+msiexec /x Notiflag.msi /qn
 ```
 
 Die MSI
 
-- installiert pro Computer nach `C:\Program Files\Statusbar`,
+- installiert pro Computer nach `C:\Program Files\Notiflag`,
 - trägt den Autostart für alle Benutzer ein (`HKLM\…\Run`),
-- speichert Adresse und Token unter `HKLM\Software\Statusbar`,
+- speichert Adresse und Token unter `HKLM\Software\Notiflag`,
 - beendet einen laufenden Client, bevor sie ihn ersetzt, und aktualisiert ältere Versionen an Ort und Stelle.
 
 Der Client startet bei der nächsten Anmeldung jedes Benutzers. Ein erneuter Aufruf mit anderer `SERVERURL` oder
@@ -38,9 +38,9 @@ Minute. Ohne Parameter bleiben die gespeicherten Werte.
 
 In der Weboberfläche unter **Computer**:
 
-- **Paket für diesen Server herunterladen**: ZIP mit der unveränderten `Statusbar.msi` sowie `install.cmd` und
+- **Paket für diesen Server herunterladen**: ZIP mit der unveränderten `Notiflag.msi` sowie `install.cmd` und
   `uninstall.cmd`, ausgefüllt mit Adresse und Client-Token dieses Servers.
-- **Nur den Installer (Statusbar.msi)**: die MSI allein.
+- **Nur den Installer (Notiflag.msi)**: die MSI allein.
 - Darunter stehen die fertigen Befehle für Softwareverteilungen zum Kopieren.
 
 Das veröffentlichte Server-Image enthält die MSI. Bei einem selbst gebauten Server siehe [Client
@@ -51,14 +51,14 @@ bauen](#client-bauen).
 Eine MSI mit Parametern lässt sich per GPO-Softwareinstallation nicht direkt übergeben. Zwei bewährte Wege:
 
 - **Startskript** (Computerkonfiguration → Richtlinien → Windows-Einstellungen → Skripts → Starten): `install.cmd`
-  aus dem Paket und `Statusbar.msi` auf eine Freigabe legen, die Computerkonten lesen dürfen, und `install.cmd` als
+  aus dem Paket und `Notiflag.msi` auf eine Freigabe legen, die Computerkonten lesen dürfen, und `install.cmd` als
   Startskript eintragen. Der Computer installiert oder aktualisiert beim Start; ein erneuter Lauf schadet nicht.
 - **Transform (MST)**: Mit Orca eine MST erzeugen, die `SERVERURL` und `CLIENTTOKEN` setzt, und sie in der
   GPO-Softwareinstallation unter *Änderungen* angeben.
 
 ### Microsoft Intune
 
-*Apps → Windows → Hinzufügen → Branchenspezifische App (LOB)*, `Statusbar.msi` hochladen und als
+*Apps → Windows → Hinzufügen → Branchenspezifische App (LOB)*, `Notiflag.msi` hochladen und als
 **Befehlszeilenargumente** eintragen:
 
 ```text
@@ -77,10 +77,10 @@ Jede Verteilung, die MSIs still installieren kann (SCCM/MECM, PDQ, baramundi, RM
 Für einen schnellen Test mit der reinen EXE:
 
 ```powershell
-.\scripts\install-client.ps1 -ExePath .\statusbar-client.exe -ServerUrl https://status.example.com -Token '<CLIENT_TOKEN>'
+.\scripts\install-client.ps1 -ExePath .\notiflag-client.exe -ServerUrl https://status.example.com -Token '<CLIENT_TOKEN>'
 ```
 
-Das Skript kopiert die EXE nach `%ProgramFiles%\Statusbar`, schreibt `%ProgramData%\Statusbar\client.json` und
+Das Skript kopiert die EXE nach `%ProgramFiles%\Notiflag`, schreibt `%ProgramData%\Notiflag\client.json` und
 trägt den Autostart ein. Es kann als SYSTEM aus einer Softwareverteilung laufen. `scripts\uninstall-client.ps1`
 entfernt alles wieder.
 
@@ -90,7 +90,7 @@ entfernt alles wieder.
 { "server_url": "https://status.example.com", "client_token": "<CLIENT_TOKEN>" }
 ```
 
-Reihenfolge der Konfiguration: Werte der MSI (Registry) → `%ProgramData%\Statusbar\client.json` → `client.json`
+Reihenfolge der Konfiguration: Werte der MSI (Registry) → `%ProgramData%\Notiflag\client.json` → `client.json`
 neben der EXE (praktisch zum Testen).
 
 ## Was die Anwender sehen
@@ -140,13 +140,13 @@ reserviert dort Platz wie auf einem lokalen Desktop und zeigt die Meldungen des 
 
 ## Log
 
-`%LOCALAPPDATA%\Statusbar\client.log` im Profil des Benutzers: Start, Konfigurationsfehler, Verbindungswechsel,
+`%LOCALAPPDATA%\Notiflag\client.log` im Profil des Benutzers: Start, Konfigurationsfehler, Verbindungswechsel,
 Entscheidungen zu Vollbild und Remotedesktop, Tastenkombination des stillen Alarms. Der Token steht nie im Log.
 
 ## Entfernen
 
 ```bat
-msiexec /x Statusbar.msi /qn
+msiexec /x Notiflag.msi /qn
 ```
 
 Oder `uninstall.cmd` aus dem Paket, oder *Einstellungen → Apps* in Windows. Mit dem Skript installiert:
@@ -156,20 +156,20 @@ Oder `uninstall.cmd` aus dem Paket, oder *Einstellungen → Apps* in Windows. Mi
 
 Nur nötig, wenn du den Server selbst baust oder den Client unter eigenem Namen ausliefern willst.
 
-- **GitHub Actions**: jeder Push baut `statusbar-client.exe` und `Statusbar.msi` (Artefakt
-  `statusbar-client-windows-x64`).
-- **Linux im Container**: `scripts/build-client.sh` → `dist/statusbar-client.exe`.
+- **GitHub Actions**: jeder Push baut `notiflag-client.exe` und `Notiflag.msi` (Artefakt
+  `notiflag-client-windows-x64`).
+- **Linux im Container**: `scripts/build-client.sh` → `dist/notiflag-client.exe`.
 - **Windows**: `cd client && cargo build --release`.
 
 Die Builds sind nicht signiert. Signiere EXE und MSI mit deinem Code-Signing-Zertifikat, bevor du sie verteilst:
 
 ```bat
-signtool sign /fd SHA256 /tr <RFC-3161-Zeitstempel-URL> /td SHA256 /sha1 <Fingerabdruck> statusbar-client.exe
+signtool sign /fd SHA256 /tr <RFC-3161-Zeitstempel-URL> /td SHA256 /sha1 <Fingerabdruck> notiflag-client.exe
 ```
 
 Der Server signiert absichtlich nicht: Ein Signierschlüssel auf einem aus dem Netz erreichbaren Rechner wäre das
 wertvollste Ziel der ganzen Installation.
 
-Eigener Name (Ordner, Fensterklasse): Client mit `STATUSBAR_APP_NAME=Acme` bauen, MSI mit
+Eigener Name (Ordner, Fensterklasse): Client mit `NOTIFLAG_APP_NAME=Acme` bauen, MSI mit
 `-d Name=Acme -d Manufacturer="Acme GmbH"`, Skript mit `-Name Acme`. Alles, was auf der Leiste steht, kommt ohnehin
 vom Server.

@@ -12,7 +12,7 @@ import sys
 
 DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs")
 LANGS = ["de", "en"]
-RAW = "https://raw.githubusercontent.com/GerryCrooked/statusbar/main/docs/<path>"
+RAW = "https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/<path>"
 
 
 def front_matter(path):

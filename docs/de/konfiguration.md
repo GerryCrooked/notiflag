@@ -28,9 +28,9 @@ Notiflag hat zwei Orte für Einstellungen:
 | `BIND_ADDRESS` | `127.0.0.1` | Adresse auf dem Host. `127.0.0.1` = nur für einen Reverse-Proxy auf demselben Host |
 | `RETENTION_DAYS` | `90` | Wie lange entwarnte Meldungen in der Historie bleiben |
 | `RUST_LOG` | `info` | Ausführlichkeit des Logs (`warn`, `info`, `debug`) |
-| `DATABASE_PATH` | `/data/statusbar.sqlite` | Datenbankdatei im Container |
+| `DATABASE_PATH` | `/data/notiflag.sqlite` | Datenbankdatei im Container |
 | `LOCALES_DIR` | `/data/locales` | Ordner für zusätzliche Sprachen der Oberfläche (siehe [Darstellung und Töne](darstellung.md#sprache)) |
-| `CLIENT_MSI` | `/data/Statusbar.msi`, sonst der im Image | Installer, den die Seite **Computer** anbietet |
+| `CLIENT_MSI` | `/data/Notiflag.msi`, sonst der im Image | Installer, den die Seite **Computer** anbietet |
 | `ADMIN_SESSION_HOURS` | `8` | Wie lange eine Anmeldung an der Weboberfläche gilt |
 
 Ein Wechsel von `CLIENT_TOKEN` trennt alle Clients, bis sie den neuen Token haben (MSI mit `CLIENTTOKEN=<neu>`
@@ -45,7 +45,7 @@ neu verteilen).
 | `AD_BIND_DN` | – | Lese-Konto, z. B. `CN=svc_notiflag,OU=Service Accounts,DC=example,DC=local` |
 | `AD_BIND_PASSWORD` | – | Passwort des Lese-Kontos |
 | `AD_BASE_DN` | – | Suchbasis, z. B. `DC=example,DC=local` |
-| `AD_ADMIN_GROUP` | `Statusbar-Admins` | Mitglieder dieser Gruppe dürfen sich an der Weboberfläche anmelden. Setze sie ausdrücklich |
+| `AD_ADMIN_GROUP` | `Notiflag-Admins` | Mitglieder dieser Gruppe dürfen sich an der Weboberfläche anmelden. Setze sie ausdrücklich |
 | `AD_USER_FILTER` | aktive Benutzerkonten | LDAP-Filter für die Benutzer, die Notiflag kennt |
 | `AD_SYNC_SECONDS` | `300` | Abstand des Abgleichs mit dem Verzeichnis |
 
@@ -58,7 +58,7 @@ Details und Zertifikate: [Active Directory](active-directory.md).
 | `LICENSE_KEY` | Lizenzschlüssel (`SBL-…`), nötig ab 11 PCs ohne Hub. Siehe [Lizenz](lizenz.md) |
 | `LICENSE_URL` | Anderes Lizenzportal (nur für Tests) |
 | `HUB_URL`, `HUB_TOKEN` | Verbindung zum Hub deines IT-Dienstleisters. Siehe [Für IT-Dienstleister](dienstleister-hub.md) |
-| `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` oder `M365_CLIENT_SECRET_FILE` | Microsoft 365 Service Health (in Entwicklung). Weitere `M365_*`: [Anleitung](https://github.com/GerryCrooked/statusbar/blob/main/integrations/microsoft-365/README.md) |
+| `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` oder `M365_CLIENT_SECRET_FILE` | Microsoft 365 Service Health (in Entwicklung). Weitere `M365_*`: [Anleitung](https://github.com/GerryCrooked/notiflag/blob/main/integrations/microsoft-365/README.md) |
 | `WEBHOOK_TOKEN` | Nur für Einrichtungen von vor 0.5 (`/api/webhooks/incidents`); neue Einrichtungen nutzen Integrationen |
 
 ## Einstellungen in der Weboberfläche

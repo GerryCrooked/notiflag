@@ -11,8 +11,8 @@ order: 16
 
 Die zwei wichtigsten Quellen:
 
-- **Server-Log**: `docker compose logs --since 1h statusbar`
-- **Client-Log**: `%LOCALAPPDATA%\Statusbar\client.log` im Profil des betroffenen Benutzers
+- **Server-Log**: `docker compose logs --since 1h notiflag`
+- **Client-Log**: `%LOCALAPPDATA%\Notiflag\client.log` im Profil des betroffenen Benutzers
 
 ## Server
 
@@ -22,7 +22,7 @@ Die zwei wichtigsten Quellen:
 | Container startet nicht: `M365_CLIENT_ID is missing` | `M365_TENANT_ID` ist gesetzt, aber nicht alle drei Microsoft-365-Werte |
 | Weboberfläche von anderen Rechnern nicht erreichbar | Standard ist `BIND_ADDRESS=127.0.0.1`. Reverse-Proxy davor setzen (empfohlen) oder `BIND_ADDRESS` ändern |
 | Anmeldung schlägt fehl | Ohne AD: genau den `ADMIN_TOKEN` aus `.env` eingeben. Mit AD: siehe unten |
-| Seite **Computer** bietet keinen Installer an | Selbst gebauter Server ohne MSI: `Statusbar.msi` nach `/data/Statusbar.msi` legen oder das fertige Image nutzen |
+| Seite **Computer** bietet keinen Installer an | Selbst gebauter Server ohne MSI: `Notiflag.msi` nach `/data/Notiflag.msi` legen oder das fertige Image nutzen |
 
 ## Client
 
@@ -64,6 +64,6 @@ Lösung unter [Monitoring anbinden → Fehlersuche](monitoring.md#fehlersuche).
 
 ## Hilfe holen
 
-Fehler und Ideen: [Issues auf GitHub](https://github.com/GerryCrooked/statusbar/issues). Gib dabei Version
+Fehler und Ideen: [Issues auf GitHub](https://github.com/GerryCrooked/notiflag/issues). Gib dabei Version
 (`/api/meta`), die passenden Zeilen aus Server- und Client-Log (ohne Tokens) und deine Schritte an. Kunden mit Lizenz
 erreichen den Support über [notiflag.de](https://notiflag.de).

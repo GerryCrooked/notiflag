@@ -79,6 +79,6 @@ systems) or from an admin with one click.
 | connect your monitoring | [Connect your monitoring](monitoring.md) |
 | review security and privacy | [Security and privacy](security-and-privacy.md) |
 
-> **About the name:** Notiflag used to be called *Statusbar*. Technical names still carry the old name, for example
-> `statusbar-client.exe`, `Statusbar.msi`, `%ProgramData%\Statusbar` and the repository
-> [GerryCrooked/statusbar](https://github.com/GerryCrooked/statusbar). This documentation uses them as they are.
+> **About the name:** Notiflag used to be called *Notiflag*. Technical names still carry the old name, for example
+> `notiflag-client.exe`, `Notiflag.msi`, `%ProgramData%\Notiflag` and the repository
+> [GerryCrooked/notiflag](https://github.com/GerryCrooked/notiflag). This documentation uses them as they are.

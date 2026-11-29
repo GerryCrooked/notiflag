@@ -29,8 +29,8 @@ The pages are plain Markdown (GitHub flavour) so they read on GitHub as they are
 
 - **Structure**: `docs/de/*.md` and `docs/en/*.md`, one file per page, the same pages in both languages.
 - **Navigation**: [`nav.json`](nav.json) lists the pages per language in reading order with `id`, `order`, `slug`,
-  `title`, `description` and `path`. Raw URL: `https://raw.githubusercontent.com/GerryCrooked/statusbar/main/docs/nav.json`;
-  each page: `https://raw.githubusercontent.com/GerryCrooked/statusbar/main/docs/<path>`.
+  `title`, `description` and `path`. Raw URL: `https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/nav.json`;
+  each page: `https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/<path>`.
 - **Front matter**: every page starts with YAML front matter carrying the same fields as `nav.json`. Strip it before
   rendering; use `title` as page title and `description` as meta description.
 - **Translations**: pages with the same `id` are translations of each other (for `hreflang` and the language switch).

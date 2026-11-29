@@ -101,4 +101,4 @@ license (`LICENSE_KEY` in the hub). Partner terms on request through [notiflag.d
 ## Protocol
 
 For developers of their own hub the protocol is documented openly:
-[docs/HUB.md in the repository](https://github.com/GerryCrooked/statusbar/blob/main/docs/HUB.md#protocol).
+[docs/HUB.md in the repository](https://github.com/GerryCrooked/notiflag/blob/main/docs/HUB.md#protocol).

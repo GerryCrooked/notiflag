@@ -58,8 +58,9 @@ written by you.
 No. It is an additional, quiet channel without acknowledgement. See [Silent alarm](silent-alarm.md).
 
 **Is the source code open?**
-Yes, server and client are AGPL-3.0 on [GitHub](https://github.com/GerryCrooked/statusbar). The hub for service
+Yes, server and client are AGPL-3.0 on [GitHub](https://github.com/GerryCrooked/notiflag). The hub for service
 providers is commercial.
 
-**Why are files still called "Statusbar"?**
-Notiflag used to be called Statusbar. Program, installer and folder names still carry the old name.
+**Notiflag used to be called Statusbar. Do I need to change anything?**
+No. Up to 0.5 the product was called Statusbar; from 0.6 on, program, installer and folders carry the new name
+too. Existing installations keep working, see [Upgrading from Statusbar](server-installation.md#upgrading-from-statusbar-05).

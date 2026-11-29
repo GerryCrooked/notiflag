@@ -57,7 +57,7 @@ das fertige Image ein:
 
 ```yaml
 services:
-  statusbar:
+  notiflag:
     environment:
       SSL_CERT_DIR: /etc/ssl/certs:/ca
     volumes:
@@ -75,7 +75,7 @@ Ohne das meldet der Abgleich `certificate verify failed`.
 Die Empfängerauswahl zeigt nach dem ersten Abgleich Gruppen, OUs und Benutzer. Fehler stehen im Log:
 
 ```bash
-docker compose logs statusbar | grep -i -E "ldap|directory"
+docker compose logs notiflag | grep -i -E "ldap|directory"
 ```
 
 ## Grenzen

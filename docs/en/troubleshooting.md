@@ -11,8 +11,8 @@ order: 16
 
 The two most important sources:
 
-- **Server log**: `docker compose logs --since 1h statusbar`
-- **Client log**: `%LOCALAPPDATA%\Statusbar\client.log` in the affected user's profile
+- **Server log**: `docker compose logs --since 1h notiflag`
+- **Client log**: `%LOCALAPPDATA%\Notiflag\client.log` in the affected user's profile
 
 ## Server
 
@@ -22,7 +22,7 @@ The two most important sources:
 | Container does not start: `M365_CLIENT_ID is missing` | `M365_TENANT_ID` is set, but not all three Microsoft 365 values |
 | Web UI not reachable from other machines | Default is `BIND_ADDRESS=127.0.0.1`. Put a reverse proxy in front (recommended) or change `BIND_ADDRESS` |
 | Sign-in fails | Without AD: enter exactly the `ADMIN_TOKEN` from `.env`. With AD: see below |
-| **Computers** page offers no installer | Self-built server without MSI: put `Statusbar.msi` at `/data/Statusbar.msi` or use the released image |
+| **Computers** page offers no installer | Self-built server without MSI: put `Notiflag.msi` at `/data/Notiflag.msi` or use the released image |
 
 ## Client
 
@@ -64,6 +64,6 @@ with their fixes in [Connect your monitoring → Troubleshooting](monitoring.md#
 
 ## Getting help
 
-Bugs and ideas: [issues on GitHub](https://github.com/GerryCrooked/statusbar/issues). Include the version
+Bugs and ideas: [issues on GitHub](https://github.com/GerryCrooked/notiflag/issues). Include the version
 (`/api/meta`), the relevant lines from server and client log (without tokens) and your steps. Licensed customers reach
 support through [notiflag.de](https://notiflag.de/en/).

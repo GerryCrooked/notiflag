@@ -55,7 +55,7 @@ Characters such as `Ü` exist only on matching keyboard layouts.
 3. Your PC shows the violet message; under **Messages → Active** it is listed with origin *silent alarm*.
 4. **Resolve**.
 
-If the combination does not work on a PC, the reason is in `%LOCALAPPDATA%\Statusbar\client.log` (for example: already
+If the combination does not work on a PC, the reason is in `%LOCALAPPDATA%\Notiflag\client.log` (for example: already
 used by another program, or the character is missing from the keyboard layout).
 
 ## Limits against false alarms and floods

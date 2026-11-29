@@ -28,10 +28,10 @@ There are two ways. Both use `compose.yaml` from the repository and a volume `st
 
 ### Option A: Released image (recommended)
 
-The released image contains the server and the Windows installer `Statusbar.msi`.
+The released image contains the server and the Windows installer `Notiflag.msi`.
 
 ```bash
-git clone https://github.com/GerryCrooked/statusbar.git notiflag && cd notiflag
+git clone https://github.com/GerryCrooked/notiflag.git notiflag && cd notiflag
 scripts/setup.sh                       # creates .env with random tokens
 ```
 
@@ -39,8 +39,8 @@ Create `compose.override.yaml` next to it so Compose pulls the image instead of 
 
 ```yaml
 services:
-  statusbar:
-    image: ghcr.io/gerrycrooked/statusbar:latest   # or a fixed version: :<version>
+  notiflag:
+    image: ghcr.io/gerrycrooked/notiflag:latest   # or a fixed version: :<version>
     build: !reset null
 ```
 
@@ -54,12 +54,12 @@ production).
 ### Option B: Build from source
 
 ```bash
-git clone https://github.com/GerryCrooked/statusbar.git notiflag && cd notiflag
+git clone https://github.com/GerryCrooked/notiflag.git notiflag && cd notiflag
 scripts/setup.sh
 docker compose up -d --build
 ```
 
-A self-built server contains no Windows installer. Put `Statusbar.msi` at `/data/Statusbar.msi` in the volume (or
+A self-built server contains no Windows installer. Put `Notiflag.msi` at `/data/Notiflag.msi` in the volume (or
 set `CLIENT_MSI`) so the **Computers** page offers the package – see [Windows client](windows-client.md#build-the-client).
 
 ### First start
@@ -145,7 +145,7 @@ server first, then the clients (new MSI through your deployment tool).
 
 ## Backup and restore
 
-All data – messages, settings, logo, own sounds – is in the database `/data/statusbar.sqlite` in the volume
+All data – messages, settings, logo, own sounds – is in the database `/data/notiflag.sqlite` in the volume
 `status-data`, plus any own language files in `/data/locales`. Back up the whole volume:
 
 ```bash
@@ -160,7 +160,7 @@ container, unpack the archive into the (empty) volume, start. Back up `.env` as 
 client has to be redeployed.
 
 Without stopping, if `sqlite3` is installed on the host:
-`sqlite3 <volume path>/statusbar.sqlite ".backup '/backup/statusbar.sqlite'"`.
+`sqlite3 <volume path>/notiflag.sqlite ".backup '/backup/notiflag.sqlite'"`.
 
 ## Moving the server
 
@@ -174,21 +174,35 @@ a minute.
 ## Logs and status
 
 ```bash
-docker compose logs -f statusbar                         # everything
-docker compose logs statusbar | grep "monitoring event"  # incoming monitoring events
+docker compose logs -f notiflag                         # everything
+docker compose logs notiflag | grep "monitoring event"  # incoming monitoring events
 ```
 
 `GET /health` answers `ok`, `GET /api/meta` returns version and name. The web UI shows the state of the license, the
 hub connection and Microsoft 365 under **Settings** and **Monitoring**.
+
+## Upgrading from Statusbar (0.5)
+
+Version 0.6 only changes names; existing installations keep working:
+
+- **Server:** an existing `/data/statusbar.sqlite` is used as long as there is no `notiflag.sqlite` (or set
+  `DATABASE_PATH`). A `Statusbar.msi` in the data volume is still offered. The compose service is now `notiflag`:
+  run `docker compose up -d --remove-orphans` once, so the old `statusbar` container goes away. The default of
+  `AD_ADMIN_GROUP` is now `Notiflag-Admins` (only relevant if it is not set).
+- **Clients:** install `Notiflag.msi` over the old package, no parameters needed: it replaces Statusbar and takes
+  server and token from `HKLM\Software\Statusbar` over. `install-client.ps1` removes an old script installation.
+  Until it is updated, a computer keeps running the old client, which talks to the new server as before.
+- **Integrations:** the webhook API is unchanged, scripts already installed keep working. The files in
+  `integrations/` have new names (`notiflag-notify.sh`, Checkmk `notiflag`, …).
 
 ## Upgrading from 0.4
 
 From 0.5 on, the server migrates an existing database at first start (messages, branding and logo; the old tables
 are kept with a `_v04` suffix) and still answers 0.4 clients. Plan for:
 
-- The default database path is now `/data/statusbar.sqlite`; set `DATABASE_PATH` to keep an existing file.
+- The default database path is now `/data/notiflag.sqlite`; set `DATABASE_PATH` to keep an existing file.
 - `AD_ADMIN_GROUP` no longer has an organisation-specific default – set it explicitly.
 - Bar settings moved from `BAR_*` variables to the web UI (existing values are read once as initial defaults).
 - "Custom groups" from 0.4 become notification groups at first start.
 - `WEBHOOK_TOKEN` and `/api/webhooks/incidents` keep working if the variable is set; new set-ups use integrations.
-- The client is now `statusbar-client.exe` with its configuration in `%ProgramData%\Statusbar\client.json`.
+- The client is now `notiflag-client.exe` with its configuration in `%ProgramData%\Notiflag\client.json`.

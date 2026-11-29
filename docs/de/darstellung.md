@@ -58,7 +58,7 @@ So klingt es an den Arbeitsplätzen:
   sehen war, spielt den Entwarnungston.
 - Meldungen, die beim Start des Clients schon da sind, bleiben stumm.
 - Windows-Töne folgen dem Soundschema und der Lautstärke des Computers – stummgeschaltet bleibt stumm.
-- Eigene Töne lädt der Client einmal herunter und legt sie in `%LOCALAPPDATA%\Statusbar\sounds` ab.
+- Eigene Töne lädt der Client einmal herunter und legt sie in `%LOCALAPPDATA%\Notiflag\sounds` ab.
 - Der Computer, der einen stillen Alarm ausgelöst hat, spielt nichts.
 
 ## Sprache

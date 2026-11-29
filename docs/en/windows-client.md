@@ -9,7 +9,7 @@ order: 5
 
 # Windows client
 
-The client is a single small program (`statusbar-client.exe`) that runs in each user session. No service, no admin
+The client is a single small program (`notiflag-client.exe`) that runs in each user session. No service, no admin
 rights, no runtime. It runs on Windows 10 and 11 and on terminal servers (Remote Desktop Session Host).
 
 ## Roll out with the MSI (recommended)
@@ -18,15 +18,15 @@ The MSI is one generic package for every computer. Server address and client tok
 remembered for later updates:
 
 ```bat
-msiexec /i Statusbar.msi SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN> /qn
-msiexec /x Statusbar.msi /qn
+msiexec /i Notiflag.msi SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN> /qn
+msiexec /x Notiflag.msi /qn
 ```
 
 The MSI
 
-- installs per machine to `C:\Program Files\Statusbar`,
+- installs per machine to `C:\Program Files\Notiflag`,
 - adds the autostart entry for all users (`HKLM\…\Run`),
-- stores address and token under `HKLM\Software\Statusbar`,
+- stores address and token under `HKLM\Software\Notiflag`,
 - ends a running client before replacing it and upgrades older versions in place.
 
 The client starts at each user's next sign-in. Running it again with a different `SERVERURL` or `CLIENTTOKEN`
@@ -37,9 +37,9 @@ stored values stay.
 
 In the web UI under **Computers**:
 
-- **Download the package for this server**: a ZIP with the unchanged `Statusbar.msi` plus `install.cmd` and
+- **Download the package for this server**: a ZIP with the unchanged `Notiflag.msi` plus `install.cmd` and
   `uninstall.cmd`, filled in with this server's address and client token.
-- **Only the installer (Statusbar.msi)**: the MSI on its own.
+- **Only the installer (Notiflag.msi)**: the MSI on its own.
 - Below them are the ready commands for deployment tools to copy.
 
 The released server image contains the MSI. For a self-built server see [Build the client](#build-the-client).
@@ -49,14 +49,14 @@ The released server image contains the MSI. For a self-built server see [Build t
 Group Policy software installation cannot pass MSI parameters directly. Two proven ways:
 
 - **Startup script** (Computer Configuration → Policies → Windows Settings → Scripts → Startup): put `install.cmd` from
-  the package and `Statusbar.msi` on a share the computer accounts can read and add `install.cmd` as startup script.
+  the package and `Notiflag.msi` on a share the computer accounts can read and add `install.cmd` as startup script.
   The computer installs or updates at start; running it again does no harm.
 - **Transform (MST)**: create an MST with Orca that sets `SERVERURL` and `CLIENTTOKEN`, and add it under
   *Modifications* in the Group Policy software installation.
 
 ### Microsoft Intune
 
-*Apps → Windows → Add → Line-of-business app*, upload `Statusbar.msi` and enter as **Command-line arguments**:
+*Apps → Windows → Add → Line-of-business app*, upload `Notiflag.msi` and enter as **Command-line arguments**:
 
 ```text
 SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN>
@@ -74,10 +74,10 @@ Exit code `0` means success.
 For a quick test with the plain executable:
 
 ```powershell
-.\scripts\install-client.ps1 -ExePath .\statusbar-client.exe -ServerUrl https://status.example.com -Token '<CLIENT_TOKEN>'
+.\scripts\install-client.ps1 -ExePath .\notiflag-client.exe -ServerUrl https://status.example.com -Token '<CLIENT_TOKEN>'
 ```
 
-The script copies the executable to `%ProgramFiles%\Statusbar`, writes `%ProgramData%\Statusbar\client.json` and adds
+The script copies the executable to `%ProgramFiles%\Notiflag`, writes `%ProgramData%\Notiflag\client.json` and adds
 the autostart entry. It can run as SYSTEM from a deployment tool. `scripts\uninstall-client.ps1` removes everything.
 
 `client.json`:
@@ -86,7 +86,7 @@ the autostart entry. It can run as SYSTEM from a deployment tool. `scripts\unins
 { "server_url": "https://status.example.com", "client_token": "<CLIENT_TOKEN>" }
 ```
 
-Order of configuration: values from the MSI (registry) → `%ProgramData%\Statusbar\client.json` → `client.json` next to
+Order of configuration: values from the MSI (registry) → `%ProgramData%\Notiflag\client.json` → `client.json` next to
 the executable (handy for testing).
 
 ## What users see
@@ -132,13 +132,13 @@ there like on a local desktop and shows the messages of the signed-in user.
 
 ## Log
 
-`%LOCALAPPDATA%\Statusbar\client.log` in the user's profile: start, configuration errors, connection changes,
+`%LOCALAPPDATA%\Notiflag\client.log` in the user's profile: start, configuration errors, connection changes,
 decisions about full screen and Remote Desktop, the silent alarm key combination. Never the token.
 
 ## Uninstall
 
 ```bat
-msiexec /x Statusbar.msi /qn
+msiexec /x Notiflag.msi /qn
 ```
 
 Or `uninstall.cmd` from the package, or *Settings → Apps* in Windows. Installed with the script:
@@ -148,20 +148,20 @@ Or `uninstall.cmd` from the package, or *Settings → Apps* in Windows. Installe
 
 Only needed if you build the server yourself or ship the client under your own name.
 
-- **GitHub Actions**: every push builds `statusbar-client.exe` and `Statusbar.msi` (artifact
-  `statusbar-client-windows-x64`).
-- **Linux, in a container**: `scripts/build-client.sh` → `dist/statusbar-client.exe`.
+- **GitHub Actions**: every push builds `notiflag-client.exe` and `Notiflag.msi` (artifact
+  `notiflag-client-windows-x64`).
+- **Linux, in a container**: `scripts/build-client.sh` → `dist/notiflag-client.exe`.
 - **Windows**: `cd client && cargo build --release`.
 
 The builds are unsigned. Sign executable and MSI with your code-signing certificate before distribution:
 
 ```bat
-signtool sign /fd SHA256 /tr <RFC 3161 timestamp URL> /td SHA256 /sha1 <thumbprint> statusbar-client.exe
+signtool sign /fd SHA256 /tr <RFC 3161 timestamp URL> /td SHA256 /sha1 <thumbprint> notiflag-client.exe
 ```
 
 The server deliberately does not sign: a signing key on a web-reachable machine would be the most valuable thing to
 steal in the whole set-up.
 
-Your own name (folders, window class): build the client with `STATUSBAR_APP_NAME=Acme`, the MSI with
+Your own name (folders, window class): build the client with `NOTIFLAG_APP_NAME=Acme`, the MSI with
 `-d Name=Acme -d Manufacturer="Acme Ltd"`, the script with `-Name Acme`. Everything on the bar comes from the server
 anyway.

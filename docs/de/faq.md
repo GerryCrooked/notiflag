@@ -59,8 +59,9 @@ auf der Leiste schreibst du selbst.
 Nein. Er ist ein zusätzlicher, unauffälliger Kanal ohne Empfangsbestätigung. Siehe [Stiller Alarm](stiller-alarm.md).
 
 **Ist der Quellcode offen?**
-Ja, Server und Client stehen unter der AGPL-3.0 auf [GitHub](https://github.com/GerryCrooked/statusbar). Der Hub für
+Ja, Server und Client stehen unter der AGPL-3.0 auf [GitHub](https://github.com/GerryCrooked/notiflag). Der Hub für
 Dienstleister ist kommerziell.
 
-**Warum heißen Dateien noch „Statusbar“?**
-Notiflag hieß früher Statusbar. Programm-, Installer- und Ordnernamen tragen noch den alten Namen.
+**Notiflag hieß früher Statusbar. Muss ich etwas umstellen?**
+Nein. Bis Version 0.5 hieß das Produkt Statusbar; ab 0.6 tragen auch Programm, Installer und Ordner den neuen
+Namen. Bestehende Installationen laufen weiter, siehe [Umstieg von Statusbar](server-installation.md#umstieg-von-statusbar-05).
