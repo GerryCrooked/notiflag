@@ -28,9 +28,11 @@ Die MSI
 - installiert pro Computer nach `C:\Program Files\Notiflag`,
 - trägt den Autostart für alle Benutzer ein (`HKLM\…\Run`),
 - speichert Adresse und Token unter `HKLM\Software\Notiflag`,
-- beendet einen laufenden Client, bevor sie ihn ersetzt, und aktualisiert ältere Versionen an Ort und Stelle.
+- beendet einen laufenden Client, bevor sie ihn ersetzt, und aktualisiert ältere Versionen an Ort und Stelle,
+- startet den Client danach in jeder angemeldeten Sitzung wieder (einmalige geplante Aufgabe für die Gruppe
+  Benutzer, wird sofort wieder gelöscht; abschaltbar mit `NOSTART=1`).
 
-Der Client startet bei der nächsten Anmeldung jedes Benutzers. Ein erneuter Aufruf mit anderer `SERVERURL` oder
+Sonst startet der Client bei der nächsten Anmeldung jedes Benutzers. Ein erneuter Aufruf mit anderer `SERVERURL` oder
 `CLIENTTOKEN` stellt den Computer um; ein laufender Client übernimmt die neuen Werte innerhalb einer halben
 Minute. Ohne Parameter bleiben die gespeicherten Werte.
 

@@ -85,6 +85,13 @@ pub struct Settings {
     pub label_info: String,
     pub label_resolved: String,
     pub label_alarm: String,
+    /// Texts around claiming a silent alarm and its all-clear on the bar. Empty: the standard
+    /// text in the server language (alarm::claim_texts).
+    pub label_claim_hint: String,
+    pub label_claim_question: String,
+    pub label_claimed: String,
+    pub label_clear_hint: String,
+    pub label_clear_question: String,
     /// Sound per kind of message (alarm, error, warning, info, resolved): empty for none,
     /// a Windows sound alias (see sound::ALIASES) or `custom` for an uploaded WAV file.
     pub sound_alarm: String,
@@ -146,6 +153,11 @@ impl Default for Settings {
             label_info: "Notice".into(),
             label_resolved: "Resolved".into(),
             label_alarm: "Silent alarm".into(),
+            label_claim_hint: String::new(),
+            label_claim_question: String::new(),
+            label_claimed: String::new(),
+            label_clear_hint: String::new(),
+            label_clear_question: String::new(),
             sound_alarm: String::new(),
             sound_error: String::new(),
             sound_warning: String::new(),

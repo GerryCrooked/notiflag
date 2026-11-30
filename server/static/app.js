@@ -202,10 +202,12 @@ function alarmMeta(i, done) {
   const a = i.alarm;
   if (!a) return [];
   const out = a.test ? [h('span', { class: 'claimed' }, t('alarm_is_test', 'test alarm'))] : [];
-  out.push(...(a.events || []).filter((e) => e.kind === 'fallback' || e.kind === 'escalated')
-    .map((e) => (e.kind === 'fallback'
-      ? t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients')
-      : fill(t('alarm_went_step', 'escalated: step {n}'), { n: e.step })) + ' ' + when(e.at)));
+  const said = {
+    fallback: () => t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients'),
+    escalated: (e) => fill(t('alarm_went_step', 'escalated: step {n}'), { n: e.step }),
+    claim_expired: () => t('alarm_claim_expired', 'no all-clear after taking care of it – sent to everyone again'),
+  };
+  out.push(...(a.events || []).filter((e) => said[e.kind]).map((e) => said[e.kind](e) + ' ' + when(e.at)));
   if (a.claimed_by) out.push(h('span', { class: 'claimed' }, fill(t('alarm_claimed', '{user} is taking care of it'), { user: a.claimed_by })
     + (a.claimed_at ? ' (' + when(a.claimed_at) + ')' : '')));
   if (a.unseen && !done && !a.claimed_by) out.push(h('span', { class: 'warn' }, t('alarm_unseen', 'Nobody online sees this alarm!')));
@@ -436,6 +438,8 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
   sResolved: 'resolved_seconds', sHeight: 'height_px', sInitialHeight: 'initial_height_px', sInitialSeconds: 'initial_seconds',
   sRdpMode: 'rdp_mode', sHubMessages: 'hub_messages', sLabelError: 'label_error', sLabelWarning: 'label_warning', sLabelInfo: 'label_info', sLabelResolved: 'label_resolved', sLabelAlarm: 'label_alarm',
   sAlarmHotkey: 'alarm_hotkey', sAlarmTitle: 'alarm_title', sAlarmMessage: 'alarm_message',
+  sClaimHint: 'label_claim_hint', sClaimed: 'label_claimed', sClearHint: 'label_clear_hint',
+  sClaimQuestion: 'label_claim_question', sClearQuestion: 'label_clear_question',
   sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes', sAlarmFallback: 'alarm_fallback' };
 
 // ---- escalation steps of the silent alarm -------------------------------------------------
