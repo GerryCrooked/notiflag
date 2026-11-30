@@ -525,6 +525,7 @@ async function loadSettings() {
   $('sAllMonitors').checked = settings.all_monitors;
   $('sFullscreen').checked = settings.over_fullscreen;
   $('sAlarmEnabled').checked = settings.alarm_enabled;
+  $('sAlarmDouble').checked = settings.alarm_double_press;
   pickers.alarm.set(settings.alarm_targets || []);
   pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
   drawAlarmSteps(settings.alarm_escalation || []);
@@ -628,7 +629,7 @@ async function saveSettings(ev) {
   const msg = (ev.submitter && ev.submitter.dataset.msg) || 'settingsMsg';
   for (const other of ['brandingMsg', 'settingsMsg', 'alarmMsg', 'soundsMsg']) if (other !== msg) say(other, '');
   const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked,
-    alarm_enabled: $('sAlarmEnabled').checked, alarm_targets: pickers.alarm.get(),
+    alarm_enabled: $('sAlarmEnabled').checked, alarm_double_press: $('sAlarmDouble').checked, alarm_targets: pickers.alarm.get(),
     alarm_fallback_targets: pickers.alarmFallback.get(), alarm_escalation: readAlarmSteps() };
   for (const [id, key] of Object.entries(FIELDS)) next[key] = $(id).type === 'number' ? Number($(id).value) : $(id).value;
   for (const kind of soundInfo.kinds || []) next['sound_' + kind] = $('sound-' + kind).value;

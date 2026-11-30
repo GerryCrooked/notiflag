@@ -243,5 +243,6 @@
  "alarm_test_mode_hint": "For a drill, switch on test mode: for the next hour every alarm raised with the key combination is a test alarm.",
  "alarm_test_need_computer": "Enter a computer.",
  "alarm_test_raised": "Test alarm raised – see Messages.",
- "alarm_is_test": "test alarm"
+ "alarm_is_test": "test alarm",
+ "alarm_double": "Press twice: the key combination has to be pressed twice within 3 seconds (against false alarms)"
 }
