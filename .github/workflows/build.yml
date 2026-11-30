@@ -56,6 +56,9 @@ jobs:
           if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 60; exit 1 }
           if (-not (Test-Path "$env:ProgramFiles\Notiflag\notiflag-client.exe")) { throw 'client not installed' }
           if ((Get-ItemProperty 'HKLM:\Software\Notiflag').ServerUrl -ne 'https://status.example.com') { throw 'settings not written' }
+          # The client is started again in signed-in sessions through a one-off task, which must be gone afterwards.
+          if (-not (Select-String install.log -SimpleMatch 'StartClients' -Quiet)) { throw 'restart action did not run' }
+          if (Get-ScheduledTask -TaskName 'Notiflag start' -ErrorAction SilentlyContinue) { throw 'start task left behind' }
           # Same package again with another server: the new values must be written.
           $again = Start-Process msiexec -Wait -PassThru -ArgumentList '/i dist\Notiflag.msi SERVERURL=https://other.example.com CLIENTTOKEN=ci-token-2 /qn /l*v again.log'
           if ($again.ExitCode -ne 0) { Get-Content again.log -Tail 60; exit 1 }
