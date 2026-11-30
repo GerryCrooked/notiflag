@@ -202,5 +202,8 @@
  "unmatched_publish": "Publish as received",
  "until": "until",
  "username": "Username",
- "version_unknown": "unknown"
+ "version_unknown": "unknown",
+ "sub_general": "General",
+ "sub_bar": "Bar",
+ "sub_groups": "Groups"
 }

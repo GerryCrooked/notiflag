@@ -8,7 +8,10 @@ let settings = {};
 let directory = { directory: false, groups: [], ous: [], users: [] };
 let timer = null;
 let onScreen = [];
-const TABS = ['incidents', 'monitoring', 'deploy', 'settings'];
+const TABS = ['incidents', 'deploy', 'settings'];
+// Settings is split into sub-pages; Monitoring (integrations and rules) is one of them.
+const SUBS = ['general', 'bar', 'alarm', 'sounds', 'groups', 'monitoring'];
+let sub = 'general';
 // Add-on hooks (see Notiflag.extend at the end of this file).
 const ext = { kinds: [], meta: [], loaders: {} };
 const extKind = (k) => ext.kinds.find((x) => x.kind === k);
@@ -522,14 +525,26 @@ function showLogin() {
   $('login').hidden = false;
 }
 
+function showSub(name) {
+  sub = SUBS.includes(name) ? name : 'general';
+  for (const b of $('settingsNav').children) {
+    b.classList.toggle('on', b.dataset.sub === sub);
+    b.setAttribute('aria-selected', String(b.dataset.sub === sub));
+  }
+  for (const el of document.querySelectorAll('#tab-settings > [data-sub], #settingsForm > [data-sub]')) el.hidden = el.dataset.sub !== sub;
+  history.replaceState(null, '', '#settings/' + sub);
+  if (sub === 'monitoring') loadMonitoring();
+}
+
 function showTab(name) {
+  // Old links: #monitoring now lives under Settings.
+  if (name === 'monitoring') { sub = 'monitoring'; name = 'settings'; }
   for (const b of $('nav').children) b.classList.toggle('on', b.dataset.tab === name);
   for (const id of TABS) $('tab-' + id).hidden = id !== name;
   clearInterval(timer);
   history.replaceState(null, '', '#' + name);
   if (name === 'incidents') { loadIncidents(); timer = setInterval(loadIncidents, 5000); }
-  if (name === 'monitoring') loadMonitoring();
-  if (name === 'settings') loadSettings();
+  if (name === 'settings') { loadSettings(); showSub(sub); }
   if (name === 'deploy') { loadDeploy(); timer = setInterval(loadComputers, 15000); }
   const added = ext.loaders[name];
   if (added) { added.load(); if (added.every) timer = setInterval(added.load, added.every * 1000); }
@@ -541,8 +556,9 @@ async function enter() {
   try { directory = await api('GET', '/api/admin/targets'); } catch (e) { /* host targets still work */ }
   for (const p of Object.values(pickers)) p.refresh();
   await loadSettings();
-  const wanted = location.hash.slice(1);
-  showTab(TABS.includes(wanted) ? wanted : 'incidents');
+  const [wanted, page] = location.hash.slice(1).split('/');
+  if (page) sub = page;
+  showTab(TABS.includes(wanted) || wanted === 'monitoring' ? wanted : 'incidents');
 }
 
 async function boot(keepTab) {
@@ -566,6 +582,7 @@ document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets')), integration: picker($('gTargets')), rule: picker($('rTargets')),
     team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')) };
   $('nav').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+  $('settingsNav').addEventListener('click', (e) => { if (e.target.dataset.sub) showSub(e.target.dataset.sub); });
   $('iTitle').addEventListener('input', drawPreview);
   $('iMessage').addEventListener('input', drawPreview);
 

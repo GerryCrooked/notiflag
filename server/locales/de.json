@@ -202,5 +202,8 @@
  "unmatched_publish": "Unverändert veröffentlichen",
  "until": "bis",
  "username": "Benutzername",
- "version_unknown": "unbekannt"
+ "version_unknown": "unbekannt",
+ "sub_general": "Allgemein",
+ "sub_bar": "Leiste",
+ "sub_groups": "Gruppen"
 }

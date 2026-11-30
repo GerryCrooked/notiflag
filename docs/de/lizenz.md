@@ -37,7 +37,7 @@ LICENSE_KEY=SBL-…
 docker compose up -d
 ```
 
-**Einstellungen → Lizenz** zeigt danach „Lizenziert für …“, die Zahl der lizenzierten und verbundenen Computer und
+**Einstellungen → Allgemein → Lizenz** zeigt danach „Lizenziert für …“, die Zahl der lizenzierten und verbundenen Computer und
 das Ablaufdatum.
 
 ## Zustände und Hinweise
