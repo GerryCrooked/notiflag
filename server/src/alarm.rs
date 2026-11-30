@@ -164,7 +164,62 @@ pub fn check_settings(app: &App, s: &mut store::Settings) -> Result<(), HttpErro
     if s.alarm_fallback == "targets" && s.alarm_fallback_targets.is_empty() {
         return Err(bad("Choose the fallback recipients"));
     }
+    if s.alarm_escalation.len() > MAX_STEPS {
+        return Err(bad("At most 10 escalation steps"));
+    }
+    for step in &mut s.alarm_escalation {
+        if !(1..=1440).contains(&step.minutes) {
+            return Err(bad("Escalation steps need 1 to 1440 minutes"));
+        }
+        step.targets = if step.all { Vec::new() } else { check_targets(app, &step.targets)? };
+        if !step.all && step.targets.is_empty() {
+            return Err(bad("Choose recipients for every escalation step"));
+        }
+    }
+    s.alarm_escalation.sort_by_key(|step| step.minutes);
     Ok(())
+}
+
+/// Escalation steps per alarm.
+pub const MAX_STEPS: usize = 10;
+
+/// Recipients widened by `extra`, or to every desktop. An empty list already means everyone.
+fn widen(targets: &[String], all: bool, extra: &[String]) -> Vec<String> {
+    if targets.is_empty() || all {
+        return Vec::new();
+    }
+    let mut out = targets.to_vec();
+    for t in extra {
+        if !out.iter().any(|o| o.eq_ignore_ascii_case(t)) {
+            out.push(t.clone());
+        }
+    }
+    out
+}
+
+/// Applies the escalation steps that are due for an alarm raised at `created`, unless someone
+/// takes care of it already. Returns the new recipients and state when a step was applied.
+pub fn plan_escalation(
+    s: &store::Settings,
+    targets: &[String],
+    state: &store::AlarmState,
+    created: i64,
+    t: i64,
+) -> Option<(Vec<String>, store::AlarmState)> {
+    if state.claimed_by.is_some() {
+        return None;
+    }
+    let mut next_targets = targets.to_vec();
+    let mut next = state.clone();
+    for (n, step) in s.alarm_escalation.iter().enumerate().skip(state.escalated) {
+        if t < created + step.minutes * 60 {
+            break;
+        }
+        next_targets = widen(&next_targets, step.all, &step.targets);
+        next.escalated = n + 1;
+        next.events.push(store::AlarmEvent { at: t, step: Some(n + 1), kind: "escalated".into() });
+    }
+    (next.escalated != state.escalated).then_some((next_targets, next))
 }
 
 // ---- "I'll take care of it" -------------------------------------------------------------
@@ -217,7 +272,7 @@ pub fn claim(conn: &rusqlite::Connection, id: &str, who: &str) -> store::DbResul
     let t = now();
     state.claimed_by = Some(who.to_string());
     state.claimed_at = Some(t);
-    state.events.push(store::AlarmEvent { at: t, kind: "claimed".into() });
+    state.events.push(store::AlarmEvent { at: t, step: None, kind: "claimed".into() });
     store::set_alarm_reach(conn, id, &i.targets, &state)?;
     Ok(Claim::Done)
 }
@@ -292,15 +347,7 @@ pub fn widened(s: &store::Settings, targets: &[String]) -> Option<Vec<String>> {
     }
     match s.alarm_fallback.as_str() {
         "all" => Some(Vec::new()),
-        "targets" => {
-            let mut out = targets.to_vec();
-            for t in &s.alarm_fallback_targets {
-                if !out.iter().any(|o| o.eq_ignore_ascii_case(t)) {
-                    out.push(t.clone());
-                }
-            }
-            (out.len() > targets.len()).then_some(out)
-        }
+        "targets" => Some(widen(targets, false, &s.alarm_fallback_targets)).filter(|out| out.len() > targets.len()),
         _ => None,
     }
 }
@@ -321,13 +368,13 @@ pub fn plan_reach(
         if let Some(wider) = widened(s, &next_targets) {
             next_targets = wider;
             next.fallback = true;
-            next.events.push(store::AlarmEvent { at: t, kind: "fallback".into() });
+            next.events.push(store::AlarmEvent { at: t, step: None, kind: "fallback".into() });
             seen = reaches(&next_targets);
         }
     }
     if seen == next.unseen {
         next.unseen = !seen;
-        next.events.push(store::AlarmEvent { at: t, kind: if seen { "seen" } else { "unseen" }.into() });
+        next.events.push(store::AlarmEvent { at: t, step: None, kind: if seen { "seen" } else { "unseen" }.into() });
     }
     if next.events.len() > MAX_EVENTS {
         let drop = next.events.len() - MAX_EVENTS;
@@ -367,7 +414,18 @@ pub fn check_reach(app: &App) {
                         && crate::visible_with(&probe, &user, &c.computer, dir.users.get(&user), &teams)
                 })
             };
-            let Some((targets, next)) = plan_reach(&s, &i.targets, &state, now(), reaches) else { continue };
+            let t = now();
+            let (mut targets, mut next) = (i.targets.clone(), state.clone());
+            if let Some((wider, escalated)) = plan_escalation(&s, &targets, &next, i.created_at, t) {
+                warn!(id = %i.id, title = %i.title, step = escalated.escalated, "silent alarm: nobody took care of it, escalated");
+                (targets, next) = (wider, escalated);
+            }
+            if let Some(reached) = plan_reach(&s, &targets, &next, t, reaches) {
+                (targets, next) = reached;
+            }
+            if next == state && targets == i.targets {
+                continue;
+            }
             if next.fallback && !state.fallback {
                 warn!(id = %i.id, title = %i.title, "silent alarm: no recipient online, sent to the fallback recipients");
             }
@@ -583,6 +641,39 @@ mod tests {
             panic!()
         };
         assert_eq!(claim(&conn, &i.id, "huber").unwrap(), Claim::NotFound, "resolved alarms cannot be claimed");
+    }
+
+    #[test]
+    fn escalation_widens_step_by_step_until_claimed() {
+        let step = |minutes, all, targets: &[&str]| store::EscalationStep {
+            minutes,
+            all,
+            targets: targets.iter().map(|t| t.to_string()).collect(),
+        };
+        let s = store::Settings {
+            alarm_escalation: vec![
+                step(2, false, &["team:Haustechnik"]),
+                step(5, false, &["team:Leitung"]),
+                step(10, true, &[]),
+            ],
+            ..settings()
+        };
+        let start = vec!["host:PC-EMPFANG-*".to_string()];
+        let fresh = store::AlarmState::default();
+        assert_eq!(plan_escalation(&s, &start, &fresh, 0, 119), None, "not yet");
+        let (t1, s1) = plan_escalation(&s, &start, &fresh, 0, 120).unwrap();
+        assert_eq!(t1, ["host:PC-EMPFANG-*", "team:Haustechnik"]);
+        assert_eq!(s1.escalated, 1);
+        assert_eq!(plan_escalation(&s, &t1, &s1, 0, 200), None, "step 1 is applied once");
+        // Several steps due at once (server was down): all of them, in order.
+        let (t3, s3) = plan_escalation(&s, &t1, &s1, 0, 700).unwrap();
+        assert!(t3.is_empty(), "the last step goes to everyone");
+        assert_eq!(s3.escalated, 3);
+        assert_eq!(s3.events.iter().filter_map(|e| e.step).collect::<Vec<_>>(), [1, 2, 3]);
+        assert_eq!(plan_escalation(&s, &t3, &s3, 0, 9999), None, "nothing after the last step");
+        // Claimed: escalation stops.
+        let claimed = store::AlarmState { claimed_by: Some("maier".into()), ..s1 };
+        assert_eq!(plan_escalation(&s, &t1, &claimed, 0, 700), None);
     }
 
     #[test]

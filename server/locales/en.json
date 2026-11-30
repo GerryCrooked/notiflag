@@ -214,5 +214,17 @@
  "alarm_went_fallback": "nobody among the recipients was online – sent to the fallback recipients",
  "alarm_unseen": "Nobody online sees this alarm!",
  "alarm_claimed": "{user} is taking care of it",
- "claim": "I'll take care of it"
+ "claim": "I'll take care of it",
+ "alarm_escalation": "Escalation while nobody takes care of it",
+ "alarm_step_add": "+ Add step",
+ "alarm_escalation_hint": "Each step widens the alarm after the given minutes – counted from when it was raised – and the recipients get it in addition. Escalation stops as soon as someone clicks “I'll take care of it”.",
+ "alarm_step_minutes": "Minutes after the alarm",
+ "alarm_step_mode": "To whom",
+ "alarm_step_targets": "also to these recipients",
+ "alarm_step_all": "to every computer",
+ "alarm_step_remove": "Remove step",
+ "alarm_step_after": "after",
+ "alarm_step_unit": "min",
+ "alarm_step": "Step {n}",
+ "alarm_went_step": "escalated: step {n}"
 }

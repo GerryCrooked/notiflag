@@ -48,6 +48,21 @@ seconds):
 If still nobody sees it, **Messages → Active** shows "Nobody online sees this alarm!" in red, the server log has
 `NOBODY online would see it`, and a connected service provider sees it in the hub.
 
+### Escalation
+
+While nobody takes care of it, the alarm can reach more people step by step. Under *Escalation while nobody takes
+care of it*, **+ Add step** adds up to ten steps, each with minutes (from when it was raised) and recipients –
+*also to these recipients* or *to every computer*. Example:
+
+| Step | After | To |
+|---|---|---|
+| 1 | 2 min | group *Facilities* |
+| 2 | 5 min | group *Management* |
+| 3 | 10 min | every computer |
+
+As soon as someone confirms **I'll take care of it**, escalation stops. Steps reached are listed with the alarm
+under **Messages → Active**.
+
 Under *Sounds* you can also choose a sound, and under *Labels in front of the title* a label, for the silent alarm.
 
 **Choosing the key combination:** it must contain Ctrl, Alt or Win, and two modifiers with a character key – so normal

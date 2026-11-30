@@ -49,6 +49,21 @@ Sieht den Alarm danach immer noch niemand, steht unter **Meldungen → Aktiv** i
 diesen Alarm!“, das Server-Log enthält `NOBODY online would see it`, und ein verbundener Dienstleister sieht es im
 Hub.
 
+### Eskalation
+
+Solange sich niemand kümmert, kann der Alarm stufenweise weitere Empfänger erreichen. Unter *Eskalation, solange
+sich niemand kümmert* fügst du mit **+ Stufe hinzufügen** bis zu zehn Stufen hinzu, je mit Minuten (ab dem
+Auslösen) und Empfängern – *zusätzlich an diese Empfänger* oder *an alle Computer*. Beispiel:
+
+| Stufe | Nach | An |
+|---|---|---|
+| 1 | 2 min | Gruppe *Haustechnik* |
+| 2 | 5 min | Gruppe *Leitung* |
+| 3 | 10 min | alle Computer |
+
+Sobald jemand **Ich kümmere mich** bestätigt, endet die Eskalation. Erreichte Stufen stehen unter
+**Meldungen → Aktiv** beim Alarm.
+
 Zusätzlich lassen sich unter *Töne* ein eigener Ton und unter *Bezeichnungen vor dem Titel* ein eigenes Etikett für
 den stillen Alarm festlegen.
 

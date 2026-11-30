@@ -147,6 +147,8 @@ tr:last-child td{border-bottom:0}
 td.old{color:var(--amber);font-weight:600}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--field);margin-right:9px;vertical-align:1px}
 .dot.on{background:var(--green)}
+.step{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
+.step .row{align-items:center}.step .row input[type=number]{width:90px}.step .row select{flex:1;min-width:180px}
 .meta .warn{color:var(--red);font-weight:600}.meta .claimed{color:var(--green);font-weight:600}
 .msg.bad{color:var(--red)}.msg.good{color:var(--green)}
 code,pre{font:.83rem/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace}
@@ -341,6 +343,10 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       </select>
       <div id="sAlarmFallbackBox" hidden><div id="sAlarmFallbackTargets"></div></div>
       <p class="hint" data-i18n="alarm_fallback_hint">Checked when the alarm is raised and every few seconds while it is open: a computer counts as online when its client contacted the server in the last 90 seconds. If nobody at all would see the alarm, it is marked here and reported to your service provider.</p>
+      <label data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
+      <div id="sAlarmSteps"></div>
+      <button type="button" class="btn ghost small" id="sAlarmStepAdd" data-i18n="alarm_step_add">+ Add step</button>
+      <p class="hint" data-i18n="alarm_escalation_hint">Each step widens the alarm after the given minutes – counted from when it was raised – and the recipients get it in addition. Escalation stops as soon as someone clicks “I'll take care of it”.</p>
       <p class="hint" data-i18n="alarm_limits_hint">While an alarm from a computer is open, pressing again there changes nothing. At most 5 alarms per 10 minutes are raised on this server; further ones are only logged.</p>
       <button class="btn" data-i18n="save" data-msg="alarmMsg">Save</button>
       <div class="msg" id="alarmMsg" role="status"></div>
