@@ -73,7 +73,7 @@ format](#generic-format).
 
 ## Create an integration
 
-1. **Monitoring → Add integration**:
+1. **Settings → Monitoring → Add integration**:
    - **Name**, e.g. `Zabbix`. It appears as the origin in the history.
    - **Alerts without a matching rule**: start with **Hold for approval**. Such alerts wait under *Messages → Waiting
      for approval* until someone clicks *Publish* or *Discard*.
@@ -120,7 +120,7 @@ message. After it is resolved or discarded, the key is free again.
 ## Rules
 
 Users should read "E-mail is disrupted. We are working on it." rather than `SMTP CRITICAL - connect to port 25 failed`.
-That is what rules are for. **Monitoring → Add rule**:
+That is what rules are for. **Settings → Monitoring → Add rule**:
 
 | Field | Meaning |
 |---|---|

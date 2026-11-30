@@ -75,4 +75,4 @@ Unter **Einstellungen**:
 | **Meldungen deines Dienstleisters** | Sofort anzeigen, zur Freigabe vorhalten, nicht annehmen (nur mit Hub) | [Für IT-Dienstleister](dienstleister-hub.md) |
 | **Lizenz** | Zustand der Lizenz | [Lizenz](lizenz.md) |
 
-Unter **Monitoring** legst du Integrationen und Regeln an – siehe [Monitoring anbinden](monitoring.md).
+Unter **Einstellungen → Monitoring** legst du Integrationen und Regeln an – siehe [Monitoring anbinden](monitoring.md).

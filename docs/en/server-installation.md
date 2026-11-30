@@ -179,7 +179,7 @@ docker compose logs notiflag | grep "monitoring event"  # incoming monitoring ev
 ```
 
 `GET /health` answers `ok`, `GET /api/meta` returns version and name. The web UI shows the state of the license, the
-hub connection and Microsoft 365 under **Settings** and **Monitoring**.
+hub connection and Microsoft 365 under **Settings** (sub-pages *General* and *Monitoring*).
 
 ## Upgrading from Statusbar (0.5)
 

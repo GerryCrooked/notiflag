@@ -432,7 +432,13 @@ fn matches_target(t: &str, user: &str, computer: &str, person: Option<&ad::Perso
     }
 }
 
-fn visible_with(i: &Incident, user: &str, computer: &str, person: Option<&ad::Person>, teams: &[store::Team]) -> bool {
+pub(crate) fn visible_with(
+    i: &Incident,
+    user: &str,
+    computer: &str,
+    person: Option<&ad::Person>,
+    teams: &[store::Team],
+) -> bool {
     if i.targets.is_empty() {
         return true;
     }
@@ -483,11 +489,17 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
     let incidents: Vec<Value> = live
         .iter()
         .filter(|i| visible_with(i, &user, &computer, person.as_ref(), &teams) && !alarm::hidden_for(i, &computer))
-        .map(
-            |i| json!({"id": i.id, "title": i.title, "message": i.message, "severity": i.severity, "status": i.status}),
-        )
+        .map(|i| {
+            let mut v =
+                json!({"id": i.id, "title": i.title, "message": i.message, "severity": i.severity, "status": i.status});
+            if let Some(by) = i.alarm.as_ref().and_then(|a| a.claimed_by.as_deref()) {
+                v["claimed_by"] = json!(by);
+            }
+            v
+        })
         .collect();
     let s = app.settings.read().unwrap().clone();
+    let claim = alarm::claim_texts(&s.language);
     Ok(Json(json!({
         "rev": rev,
         "incidents": incidents,
@@ -498,11 +510,12 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
             "initial_height_px": s.initial_height_px, "initial_seconds": s.initial_seconds,
             "over_fullscreen": s.over_fullscreen, "rdp_mode": s.rdp_mode,
             "labels": {"error": s.label_error, "warning": s.label_warning, "info": s.label_info, "resolved": s.label_resolved,
-                       "alarm": s.label_alarm},
+                       "alarm": s.label_alarm, "claim_hint": claim.hint, "claim_question": claim.question,
+                       "claim_title": claim.title, "claimed": claim.claimed},
             "sounds": sound::for_clients(&s, &app.sounds.read().unwrap()),
         },
         // Present only while the silent alarm is on; the desktop registers the hotkey then.
-        "alarm": s.alarm_enabled.then(|| json!({"hotkey": s.alarm_hotkey})),
+        "alarm": s.alarm_enabled.then(|| json!({"hotkey": s.alarm_hotkey, "double_press": s.alarm_double_press})),
     })))
 }
 
@@ -580,6 +593,7 @@ fn create(app: &App, form: NewIncident, source: &str, by: &str) -> Api {
         created_by: by.into(),
         approved_by: None,
         resolved_by: None,
+        alarm: None,
     };
     {
         let db = app.db.lock().unwrap();
@@ -1228,6 +1242,7 @@ async fn housekeeping_loop(app: App) {
         }
         // Also picks up time-based changes: delayed starts, scheduled ends, expiring all-clears.
         refresh(&app);
+        alarm::check_reach(&app);
     }
 }
 
@@ -1319,12 +1334,16 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/me", get(me))
         .route("/api/client/state", get(client_state))
         .route("/api/client/alarm", post(alarm::trigger))
+        .route("/api/client/alarm/claim", post(alarm::claim_from_desktop))
         .route("/api/hooks", post(hook_header))
         .route("/api/hooks/{token}", post(hook_path))
         .route("/api/admin/incidents", get(list_incidents).post(create_incident))
         .route("/api/admin/incidents/{id}", delete(delete_incident))
         .route("/api/admin/incidents/{id}/resolve", post(resolve_incident))
         .route("/api/admin/incidents/{id}/publish", post(publish_incident))
+        .route("/api/admin/incidents/{id}/claim", post(alarm::claim_from_admin))
+        .route("/api/admin/alarm/test", get(alarm::get_test_mode).post(alarm::set_test_mode))
+        .route("/api/admin/alarm/test/raise", post(alarm::raise_test))
         .route("/api/admin/settings", get(get_settings).put(put_settings))
         .route("/api/admin/logo", put(put_logo).delete(delete_logo))
         .route("/api/admin/sounds", get(sound::list))
@@ -1393,6 +1412,7 @@ mod tests {
             created_by: String::new(),
             approved_by: None,
             resolved_by: None,
+            alarm: None,
         }
     }
 

@@ -39,19 +39,21 @@ mod win {
         Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
         Graphics::Gdi::{
             BeginPaint, CreateFontIndirectW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, EnumDisplayMonitors,
-            FillRect, GetMonitorInfoW, InvalidateRect, SelectObject, SetBkMode, SetTextColor, DT_CENTER,
-            DT_END_ELLIPSIS, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, HDC, HMONITOR, LOGFONTW, MONITORINFO, PAINTSTRUCT,
-            TRANSPARENT,
+            FillRect, GetMonitorInfoW, InvalidateRect, ScreenToClient, SelectObject, SetBkMode, SetTextColor,
+            DT_CENTER, DT_END_ELLIPSIS, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, HDC, HMONITOR, LOGFONTW, MONITORINFO,
+            PAINTSTRUCT, TRANSPARENT,
         },
         System::LibraryLoader::GetModuleHandleW,
         UI::{
             Shell::{SHAppBarMessage, ABE_BOTTOM, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, APPBARDATA},
             WindowsAndMessaging::{
-                CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
-                KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassW, SetTimer, SetWindowPos,
-                ShowWindow, TranslateMessage, IDC_ARROW, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
-                SW_HIDE, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_ENDSESSION, WM_PAINT, WM_TIMER, WNDCLASSW,
-                WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+                CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetCursorPos,
+                GetMessageW, KillTimer, LoadCursorW, MessageBoxW, PostMessageW, PostQuitMessage, RegisterClassW,
+                SetCursor, SetTimer, SetWindowPos, ShowWindow, TranslateMessage, HTCLIENT, IDC_ARROW, IDC_HAND, IDYES,
+                MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+                SWP_SHOWWINDOW, SW_HIDE, WM_APP, WM_CLOSE, WM_DESTROY, WM_DISPLAYCHANGE, WM_ENDSESSION, WM_LBUTTONUP,
+                WM_PAINT, WM_SETCURSOR, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+                WS_POPUP,
             },
         },
     };
@@ -177,6 +179,8 @@ mod win {
         message: String,
         severity: String,
         status: String,
+        /// Silent alarms: who takes care of it (empty while nobody does).
+        claimed_by: String,
     }
 
     #[derive(Clone, Deserialize)]
@@ -187,6 +191,12 @@ mod win {
         info: String,
         resolved: String,
         alarm: String,
+        /// Claiming a silent alarm. Empty from servers that cannot do it: clicks then do nothing.
+        claim_hint: String,
+        claim_title: String,
+        claim_question: String,
+        /// For example "{user} is on it".
+        claimed: String,
     }
     impl Default for Labels {
         fn default() -> Self {
@@ -196,6 +206,10 @@ mod win {
                 info: "Notice".into(),
                 resolved: "Resolved".into(),
                 alarm: "Silent alarm".into(),
+                claim_hint: String::new(),
+                claim_title: String::new(),
+                claim_question: String::new(),
+                claimed: String::new(),
             }
         }
     }
@@ -244,6 +258,8 @@ mod win {
     #[serde(default)]
     struct Alarm {
         hotkey: String,
+        /// The key combination has to be pressed twice within a few seconds.
+        double_press: bool,
     }
 
     #[derive(Deserialize)]
@@ -290,6 +306,14 @@ mod win {
     static CONNECTION: Mutex<Option<Config>> = Mutex::new(None);
     /// Hotkey registered for the silent alarm (normalised text from the server), if any.
     static HOTKEY: Mutex<Option<String>> = Mutex::new(None);
+    /// Set while the "take care of it" question is open, so a second click does not open another.
+    static CLAIM_OPEN: AtomicBool = AtomicBool::new(false);
+    /// Whether the hotkey has to be pressed twice (from the server).
+    static DOUBLE_PRESS: AtomicBool = AtomicBool::new(false);
+    /// First press of a double press, waiting for the second.
+    static FIRST_PRESS: Mutex<Option<Instant>> = Mutex::new(None);
+    /// The second press has to follow within this time.
+    const DOUBLE_PRESS_WINDOW: Duration = Duration::from_secs(3);
     /// When the last alarm was sent; a second press shortly after is ignored.
     static LAST_ALARM: Mutex<Option<Instant>> = Mutex::new(None);
     static PENDING: OnceLock<Mutex<Option<ServerState>>> = OnceLock::new();
@@ -569,6 +593,22 @@ mod win {
         }
     }
 
+    /// The hotkey was pressed: raise the alarm, or with double press wait for the second press.
+    fn hotkey_pressed() {
+        if !DOUBLE_PRESS.load(Ordering::Relaxed) {
+            return raise_alarm();
+        }
+        let mut first = FIRST_PRESS.lock().unwrap_or_else(|p| p.into_inner());
+        if first.is_some_and(|at| at.elapsed() <= DOUBLE_PRESS_WINDOW) {
+            *first = None;
+            drop(first);
+            raise_alarm();
+        } else {
+            *first = Some(Instant::now());
+            log("silent alarm: first press, waiting for the second");
+        }
+    }
+
     /// Sends the alarm in the background, retrying for about a minute if the server is unreachable.
     fn raise_alarm() {
         {
@@ -610,6 +650,85 @@ mod win {
             }
             log("silent alarm: giving up");
         });
+    }
+
+    /// Tells the server that the user at this desktop takes care of an alarm. The bar shows
+    /// the result with the next update; a refusal (someone else was quicker) is only logged.
+    fn claim_alarm(id: String) {
+        let Some(cfg) = CONNECTION.lock().unwrap_or_else(|p| p.into_inner()).clone() else { return };
+        thread::spawn(move || {
+            let user = env::var("USERNAME").unwrap_or_default();
+            let computer = env::var("COMPUTERNAME").unwrap_or_default();
+            let url = format!("{}/api/client/alarm/claim", cfg.server_url.trim().trim_end_matches('/'));
+            let Ok(agent) = reqwest::blocking::Client::builder()
+                .timeout(Duration::from_secs(15))
+                .user_agent(format!("notiflag-client/{VERSION}"))
+                .build()
+            else {
+                return;
+            };
+            let body = serde_json::json!({"id": id, "user": user, "computer": computer});
+            for attempt in 1..=4u32 {
+                match agent.post(&url).bearer_auth(cfg.client_token.trim()).json(&body).send() {
+                    Ok(r) if r.status().is_success() => {
+                        log("silent alarm: taken care of by this user");
+                        return;
+                    }
+                    Ok(r) if r.status().is_client_error() => {
+                        let why = r.text().unwrap_or_default();
+                        log(&format!("silent alarm: claim refused ({})", why.trim()));
+                        return;
+                    }
+                    Ok(r) => log(&format!("silent alarm: claim, server error {} (try {attempt})", r.status())),
+                    Err(e) => log(&format!("silent alarm: claim, server unreachable (try {attempt}): {e}")),
+                }
+                thread::sleep(Duration::from_secs(2));
+            }
+        });
+    }
+
+    /// The open, unclaimed silent alarm under the horizontal position `x` of a bar `width` wide.
+    fn claimable_at(ui: &Ui, x: i32, width: i32) -> Option<Incident> {
+        if ui.display.labels.claim_question.is_empty() {
+            return None;
+        }
+        let (left, main) = shown(ui);
+        let under = match left {
+            Some(alarm) => (x < width * 2 / 5).then_some(alarm),
+            None => main.filter(|i| i.status == "active" && i.severity == "alarm"),
+        };
+        under.filter(|i| i.claimed_by.is_empty())
+    }
+
+    unsafe fn claimable_under_cursor(hwnd: HWND) -> Option<Incident> {
+        let mut rect: RECT = zeroed();
+        GetClientRect(hwnd, &mut rect);
+        let mut at = zeroed();
+        if GetCursorPos(&mut at) == 0 || ScreenToClient(hwnd, &mut at) == 0 {
+            return None;
+        }
+        claimable_at(&ui(), at.x, rect.right - rect.left)
+    }
+
+    /// A click on an unclaimed alarm: ask, then claim it.
+    unsafe fn ask_to_claim(hwnd: HWND) {
+        let Some(alarm) = claimable_under_cursor(hwnd) else { return };
+        if CLAIM_OPEN.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let labels = ui().display.labels.clone();
+        let question = wide(&format!("{}\n\n{}", alarm.title.trim(), labels.claim_question));
+        let title = wide(if labels.claim_title.is_empty() { &labels.alarm } else { &labels.claim_title });
+        let answer = MessageBoxW(
+            hwnd,
+            question.as_ptr(),
+            title.as_ptr(),
+            MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND,
+        );
+        CLAIM_OPEN.store(false, Ordering::SeqCst);
+        if answer == IDYES {
+            claim_alarm(alarm.id);
+        }
     }
 
     // ---- sounds ------------------------------------------------------------------
@@ -1117,6 +1236,7 @@ mod win {
         let Some(next) = PENDING.get().expect("pending").lock().ok().and_then(|mut p| p.take()) else { return };
         let display = next.display.normalized();
         set_hotkey(next.alarm.as_ref().map(|a| a.hotkey.as_str()).filter(|h| !h.is_empty()));
+        DOUBLE_PRESS.store(next.alarm.as_ref().is_some_and(|a| a.double_press), Ordering::Relaxed);
         let sound = {
             let mut ui = ui();
             let started = ui.started;
@@ -1224,8 +1344,12 @@ mod win {
     /// One message in its colour, with label, title and text, centred in `rect`.
     unsafe fn paint_part(hdc: HDC, mut rect: RECT, i: &Incident, labels: &Labels) {
         // COLORREF is 0x00BBGGRR.
+        let alarm = i.status == "active" && i.severity == "alarm";
         let (color, label) = if i.status == "resolved" {
             (0x004F7D2C, &labels.resolved)
+        } else if alarm && !i.claimed_by.is_empty() {
+            // Someone is on it: calmer violet.
+            (0x006E3D5A, &labels.alarm)
         } else if i.severity == "alarm" {
             (0x008E2C6B, &labels.alarm)
         } else if i.severity == "warning" {
@@ -1248,6 +1372,13 @@ mod win {
         }
         line.push_str(i.title.trim());
         let message: String = i.message.split_whitespace().collect::<Vec<_>>().join(" ");
+        if alarm && !i.claimed_by.is_empty() && !labels.claimed.is_empty() {
+            // Who is on it comes first: the rest may be cut off on a narrow bar.
+            line = format!("{}  \u{00B7}  {}", labels.claimed.replace("{user}", i.claimed_by.trim()), line);
+        } else if alarm && !labels.claim_hint.is_empty() {
+            line.push_str("  \u{00B7}  ");
+            line.push_str(labels.claim_hint.trim());
+        }
         if !message.is_empty() && message != i.title.trim() {
             line.push_str("  \u{2013}  ");
             line.push_str(&message);
@@ -1287,8 +1418,16 @@ mod win {
                 apply_state();
                 0
             }
+            WM_LBUTTONUP => {
+                ask_to_claim(hwnd);
+                0
+            }
+            WM_SETCURSOR if (lp & 0xFFFF) as u32 == HTCLIENT && claimable_under_cursor(hwnd).is_some() => {
+                SetCursor(LoadCursorW(null_mut(), IDC_HAND));
+                1
+            }
             WM_HOTKEY if is_controller && wp == HOTKEY_ID as WPARAM => {
-                raise_alarm();
+                hotkey_pressed();
                 0
             }
             WM_TIMER if is_controller => {

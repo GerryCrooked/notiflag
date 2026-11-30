@@ -27,11 +27,42 @@ Meant for reception desks, counters, practices, law firms and anyone who may nee
 |---|---|---|
 | *Allow the silent alarm on all computers* | off | Enables the key combination on all clients; off = it is removed again within seconds |
 | *Key combination* | `Ctrl+Shift+F12` | Ctrl, Alt, Shift or Win plus a function key, or two of them plus a character (`Ctrl+Shift+Ü`) |
+| *Press twice* | off | The combination has to be pressed twice within 3 seconds, against accidental alarms. Clients before 0.7 still raise on the first press |
 | *Title* | "Silent alarm from {user} at {computer}" | `{user}` and `{computer}` are replaced |
 | *Message* | "Please check on them now." | What recipients should do |
 | *Recipients* | everyone | Best a [notification group](recipients.md#notification-groups) such as *Reception and facilities* |
 | *Ignore repeats for (s)* | 300 | After an alarm ends, further presses from the same session are ignored this long |
 | *End after (min, 0 = when resolved)* | 0 | 0 = the alarm stays until someone resolves it |
+
+### If none of the recipients is online
+
+*If none of the recipients is online* decides what happens when, at the time of the alarm or later while it is
+open, no computer among the recipients is reachable (its client has not contacted the server in the last 90
+seconds):
+
+| Choice | Effect |
+|---|---|
+| *Send it to every computer* (default) | The alarm also goes to every computer |
+| *Also send it to these fallback recipients* | The alarm also goes to the chosen fallback recipients, e.g. a group *Facilities* |
+| *Send it nowhere else* | The alarm is only flagged |
+
+If still nobody sees it, **Messages → Active** shows "Nobody online sees this alarm!" in red, the server log has
+`NOBODY online would see it`, and a connected service provider sees it in the hub.
+
+### Escalation
+
+While nobody takes care of it, the alarm can reach more people step by step. Under *Escalation while nobody takes
+care of it*, **+ Add step** adds up to ten steps, each with minutes (from when it was raised) and recipients –
+*also to these recipients* or *to every computer*. Example:
+
+| Step | After | To |
+|---|---|---|
+| 1 | 2 min | group *Facilities* |
+| 2 | 5 min | group *Management* |
+| 3 | 10 min | every computer |
+
+As soon as someone confirms **I'll take care of it**, escalation stops. Steps reached are listed with the alarm
+under **Messages → Active**.
 
 Under *Sounds* you can also choose a sound, and under *Labels in front of the title* a label, for the silent alarm.
 
@@ -48,7 +79,29 @@ Characters such as `Ü` exist only on matching keyboard layouts.
 - Users cannot dismiss it. It ends when an admin resolves it under **Messages**, the service provider ends it in the
   hub, or the configured time runs out.
 
+## I'll take care of it
+
+A recipient clicks the violet alarm on their bar (the pointer turns into a hand there) and confirms "Will you
+take care of this alarm?". All recipients then see the alarm in a calmer violet with "maier (PC-HAUS-01) is on
+it" in front. The first to confirm takes it; the alarm stays until someone resolves it. The person who raised it
+sees nothing of this.
+
+Administrators take it under **Messages → Active** with **I'll take care of it**; the service provider sees in the
+hub who took it. Clients before 0.7 keep showing the alarm without claiming.
+
 ## Test
+
+**Test alarms** run through everything – recipients, "I'll take care of it", fallback, escalation – but say
+"TEST ALARM –" in the title, do not count as alarms in the hub and never hold up a real alarm (an open test alarm
+from the same computer ends when a real one comes; cooldown and limit leave tests out). Under
+**Settings → Silent alarm → Test alarms**:
+
+- **Raise test alarm**: as if from a chosen computer (its client has to be running).
+- **Drill: test mode for 60 minutes**: every alarm raised with the key combination is a test alarm in that time –
+  for practising with the real key combination. **End test mode** switches back earlier.
+
+Without a test alarm:
+
 
 1. Switch it on, recipients = a test group with your own PC (not the one where you press the keys).
 2. Press the combination on a second PC. Nothing appears there.

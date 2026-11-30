@@ -8,7 +8,10 @@ let settings = {};
 let directory = { directory: false, groups: [], ous: [], users: [] };
 let timer = null;
 let onScreen = [];
-const TABS = ['incidents', 'monitoring', 'deploy', 'settings'];
+const TABS = ['incidents', 'deploy', 'settings'];
+// Settings is split into sub-pages; Monitoring (integrations and rules) is one of them.
+const SUBS = ['general', 'bar', 'alarm', 'sounds', 'groups', 'monitoring'];
+let sub = 'general';
 // Add-on hooks (see Notiflag.extend at the end of this file).
 const ext = { kinds: [], meta: [], loaders: {} };
 const extKind = (k) => ext.kinds.find((x) => x.kind === k);
@@ -194,6 +197,21 @@ function drawPreview() {
   }
 }
 
+// Silent alarms: whether anyone sees it and what was done to reach someone.
+function alarmMeta(i, done) {
+  const a = i.alarm;
+  if (!a) return [];
+  const out = a.test ? [h('span', { class: 'claimed' }, t('alarm_is_test', 'test alarm'))] : [];
+  out.push(...(a.events || []).filter((e) => e.kind === 'fallback' || e.kind === 'escalated')
+    .map((e) => (e.kind === 'fallback'
+      ? t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients')
+      : fill(t('alarm_went_step', 'escalated: step {n}'), { n: e.step })) + ' ' + when(e.at)));
+  if (a.claimed_by) out.push(h('span', { class: 'claimed' }, fill(t('alarm_claimed', '{user} is taking care of it'), { user: a.claimed_by })
+    + (a.claimed_at ? ' (' + when(a.claimed_at) + ')' : '')));
+  if (a.unseen && !done && !a.claimed_by) out.push(h('span', { class: 'warn' }, t('alarm_unseen', 'Nobody online sees this alarm!')));
+  return out;
+}
+
 function incidentRow(i, now) {
   const draft = i.status === 'draft', discarded = i.status === 'discarded';
   const done = i.status === 'resolved' || discarded;
@@ -208,13 +226,17 @@ function incidentRow(i, now) {
       + by(i.resolved_by) : null,
     // For a discarded hub message, ends_at is when the provider resolved it too.
     discarded && i.ends_at ? t('provider_resolved', 'resolved by the service provider') + ' ' + when(i.ends_at) : null,
+    ...alarmMeta(i, done),
     ...ext.meta.flatMap((fn) => fn(i) || []),
-  ].filter(Boolean).map((p) => h('span', {}, p));
+  ].filter(Boolean).map((p) => (p instanceof Node ? p : h('span', {}, p)));
   const act = (label, cls, fn) => h('button', { type: 'button', class: 'btn small ' + cls, onclick: fn }, label);
   const acts = [];
   if (draft) acts.push(act(t('publish', 'Publish'), '', () => change('POST', i.id + '/publish')),
                        act(t('discard', 'Discard'), 'ghost', () => change('DELETE', i.id)));
-  else if (!done) acts.push(act(t('resolve', 'Resolve'), '', () => change('POST', i.id + '/resolve')));
+  else if (!done) {
+    if (i.source === 'alarm' && i.alarm && !i.alarm.claimed_by && !waiting) acts.push(act(t('claim', "I'll take care of it"), 'ghost', () => change('POST', i.id + '/claim')));
+    acts.push(act(t('resolve', 'Resolve'), '', () => change('POST', i.id + '/resolve')));
+  }
   return h('div', { class: 'item ' + (draft ? 'draft' : discarded ? 'done discarded ' + i.severity + (i.ends_at ? ' over' : '') : done ? 'done ' + i.severity : i.severity) },
     h('div', { class: 'body' }, h('strong', {}, i.title), i.message && i.message !== i.title ? h('p', {}, i.message) : null,
       h('div', { class: 'meta' }, metaLine)),
@@ -231,9 +253,86 @@ function alertError(e) {
   console.error(e);
 }
 
+// ---- silent alarms in this browser: badge on Messages and desktop notifications ---------
+
+const alarmsKnown = new Set();
+let alarmsPrimed = false;
+
+// Remembers open alarms; notifies about new ones and about alarms nobody sees, but not about
+// what was already open when the page was loaded.
+function noteAlarms(incidents) {
+  const open = incidents.filter((i) => i.source === 'alarm' && i.status === 'active');
+  for (const i of open) {
+    const unseen = i.alarm && i.alarm.unseen && !i.alarm.claimed_by;
+    if (alarmsPrimed && !alarmsKnown.has(i.id)) notify(i.title, i.message, i.id);
+    if (alarmsPrimed && unseen && !alarmsKnown.has(i.id + ':unseen')) notify(t('alarm_unseen', 'Nobody online sees this alarm!'), i.title, i.id + ':unseen');
+    alarmsKnown.add(i.id);
+    if (unseen) alarmsKnown.add(i.id + ':unseen');
+  }
+  alarmsPrimed = true;
+  const waiting = open.filter((i) => !(i.alarm && i.alarm.claimed_by)).length;
+  const button = $('nav').querySelector('[data-tab="incidents"]');
+  button.classList.toggle('alarm', waiting > 0);
+  if (waiting > 0) button.dataset.alarms = waiting; else delete button.dataset.alarms;
+}
+
+function notify(title, body, tag) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const n = new Notification(title, { body: body || '', tag, requireInteraction: true });
+    n.onclick = () => { window.focus(); showTab('incidents'); n.close(); };
+  } catch { /* some browsers only allow notifications from a service worker */ }
+}
+
+async function watchAlarms() {
+  if ($('side').hidden || !$('tab-incidents').hidden) return; // signed out, or Messages polls anyway
+  try { noteAlarms((await api('GET', '/api/admin/incidents')).incidents); } catch { /* next round */ }
+}
+
+// ---- test alarms ---------------------------------------------------------------------
+
+async function loadTestMode() {
+  let m;
+  try { m = await api('GET', '/api/admin/alarm/test'); } catch { return; }
+  const on = m.until > m.now;
+  $('sTestModeState').textContent = on
+    ? fill(t('alarm_test_mode_until', 'Test mode is on until {time}: every alarm raised with the key combination is a test alarm.'), { time: when(m.until) })
+    : t('alarm_test_mode_hint', 'For a drill, switch on test mode: for the next hour every alarm raised with the key combination is a test alarm.');
+  $('sTestModeOn').hidden = on;
+  $('sTestModeOff').hidden = !on;
+  $('sTestComputerList').replaceChildren(...(directory.computers || []).slice(0, 2000).map((c) => h('option', { value: c })));
+}
+
+async function setTestMode(minutes) {
+  try { await api('POST', '/api/admin/alarm/test', { minutes }); say('testMsg', ''); } catch (e) { say('testMsg', e.message); }
+  loadTestMode();
+}
+
+async function raiseTest() {
+  const computer = $('sTestComputer').value.trim();
+  if (!computer) return say('testMsg', t('alarm_test_need_computer', 'Enter a computer.'));
+  try {
+    await api('POST', '/api/admin/alarm/test/raise', { computer });
+    say('testMsg', t('alarm_test_raised', 'Test alarm raised – see Messages.'), true);
+  } catch (e) { say('testMsg', e.message); }
+}
+
+function drawNotifyState() {
+  const supported = 'Notification' in window && window.isSecureContext;
+  const state = supported ? Notification.permission : 'unsupported';
+  $('sNotifyState').textContent = {
+    granted: t('notify_on', 'On: this browser shows a notification for every new silent alarm, also in the background.'),
+    denied: t('notify_denied', 'Blocked in this browser. Allow notifications for this site in the browser settings.'),
+    default: t('notify_off', 'Off in this browser.'),
+    unsupported: t('notify_unsupported', 'This browser cannot show notifications here (they need HTTPS).'),
+  }[state];
+  $('sNotify').hidden = state !== 'default';
+}
+
 async function loadIncidents() {
   let data;
   try { data = await api('GET', '/api/admin/incidents'); } catch (e) { return alertError(e); }
+  noteAlarms(data.incidents);
   const part = (status) => data.incidents.filter((i) => i.status === status);
   const fill = (id, list) => $(id).replaceChildren(...(list.length
     ? list.map((i) => incidentRow(i, data.now)) : [h('div', { class: 'empty' }, t('nothing', 'Nothing here.'))]));
@@ -337,7 +436,52 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
   sResolved: 'resolved_seconds', sHeight: 'height_px', sInitialHeight: 'initial_height_px', sInitialSeconds: 'initial_seconds',
   sRdpMode: 'rdp_mode', sHubMessages: 'hub_messages', sLabelError: 'label_error', sLabelWarning: 'label_warning', sLabelInfo: 'label_info', sLabelResolved: 'label_resolved', sLabelAlarm: 'label_alarm',
   sAlarmHotkey: 'alarm_hotkey', sAlarmTitle: 'alarm_title', sAlarmMessage: 'alarm_message',
-  sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes' };
+  sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes', sAlarmFallback: 'alarm_fallback' };
+
+// ---- escalation steps of the silent alarm -------------------------------------------------
+
+let alarmSteps = [];
+let stepSeq = 0;
+
+function drawAlarmSteps(steps) {
+  alarmSteps = [];
+  $('sAlarmSteps').replaceChildren();
+  for (const step of steps) addAlarmStep(step);
+}
+
+function addAlarmStep(step) {
+  const last = alarmSteps.length ? Number(alarmSteps[alarmSteps.length - 1].minutes.value) || 0 : 0;
+  const minutes = h('input', { type: 'number', min: 1, max: 1440, value: step.minutes || last + 5,
+    'aria-label': t('alarm_step_minutes', 'Minutes after the alarm') });
+  const mode = h('select', { 'aria-label': t('alarm_step_mode', 'To whom') },
+    h('option', { value: 'targets' }, t('alarm_step_targets', 'also to these recipients')),
+    h('option', { value: 'all' }, t('alarm_step_all', 'to every computer')));
+  mode.value = step.all ? 'all' : 'targets';
+  const host = h('div', { id: 'sAlarmStep' + (++stepSeq) });
+  const number = h('strong', {});
+  const entry = { minutes, mode };
+  const remove = h('button', { type: 'button', class: 'btn ghost small', 'aria-label': t('alarm_step_remove', 'Remove step'),
+    onclick: () => { entry.row.remove(); alarmSteps = alarmSteps.filter((e) => e !== entry); numberSteps(); } }, '×');
+  entry.row = h('div', { class: 'step' }, h('div', { class: 'row' }, number,
+    h('span', {}, t('alarm_step_after', 'after')), minutes, h('span', {}, t('alarm_step_unit', 'min')), mode, remove), host);
+  entry.number = number;
+  $('sAlarmSteps').append(entry.row);
+  entry.picker = picker(host);
+  entry.picker.set(step.targets || []);
+  const sync = () => { host.hidden = mode.value === 'all'; };
+  mode.addEventListener('change', sync);
+  sync();
+  alarmSteps.push(entry);
+  numberSteps();
+}
+
+function numberSteps() {
+  alarmSteps.forEach((e, n) => { e.number.textContent = fill(t('alarm_step', 'Step {n}'), { n: n + 1 }); });
+  $('sAlarmStepAdd').hidden = alarmSteps.length >= 10;
+}
+
+const readAlarmSteps = () => alarmSteps.map((e) => ({ minutes: Number(e.minutes.value), all: e.mode.value === 'all',
+  targets: e.mode.value === 'all' ? [] : e.picker.get() }));
 
 // ---- notification groups ---------------------------------------------------------------
 
@@ -346,6 +490,7 @@ let editingTeam = null;
 async function refreshDirectory() {
   try { directory = await api('GET', '/api/admin/targets'); } catch { return; }
   for (const p of Object.values(pickers)) p.refresh();
+  for (const e of alarmSteps) e.picker.refresh();
 }
 
 async function loadTeams() {
@@ -380,7 +525,13 @@ async function loadSettings() {
   $('sAllMonitors').checked = settings.all_monitors;
   $('sFullscreen').checked = settings.over_fullscreen;
   $('sAlarmEnabled').checked = settings.alarm_enabled;
+  $('sAlarmDouble').checked = settings.alarm_double_press;
   pickers.alarm.set(settings.alarm_targets || []);
+  pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
+  drawAlarmSteps(settings.alarm_escalation || []);
+  drawNotifyState();
+  loadTestMode();
+  $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets';
   loadSounds();
   $('logoRemove').hidden = !meta.has_logo;
   loadTeams();
@@ -478,7 +629,8 @@ async function saveSettings(ev) {
   const msg = (ev.submitter && ev.submitter.dataset.msg) || 'settingsMsg';
   for (const other of ['brandingMsg', 'settingsMsg', 'alarmMsg', 'soundsMsg']) if (other !== msg) say(other, '');
   const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked,
-    alarm_enabled: $('sAlarmEnabled').checked, alarm_targets: pickers.alarm.get() };
+    alarm_enabled: $('sAlarmEnabled').checked, alarm_double_press: $('sAlarmDouble').checked, alarm_targets: pickers.alarm.get(),
+    alarm_fallback_targets: pickers.alarmFallback.get(), alarm_escalation: readAlarmSteps() };
   for (const [id, key] of Object.entries(FIELDS)) next[key] = $(id).type === 'number' ? Number($(id).value) : $(id).value;
   for (const kind of soundInfo.kinds || []) next['sound_' + kind] = $('sound-' + kind).value;
   try {
@@ -522,14 +674,26 @@ function showLogin() {
   $('login').hidden = false;
 }
 
+function showSub(name) {
+  sub = SUBS.includes(name) ? name : 'general';
+  for (const b of $('settingsNav').children) {
+    b.classList.toggle('on', b.dataset.sub === sub);
+    b.setAttribute('aria-selected', String(b.dataset.sub === sub));
+  }
+  for (const el of document.querySelectorAll('#tab-settings > [data-sub], #settingsForm > [data-sub]')) el.hidden = el.dataset.sub !== sub;
+  history.replaceState(null, '', '#settings/' + sub);
+  if (sub === 'monitoring') loadMonitoring();
+}
+
 function showTab(name) {
+  // Old links: #monitoring now lives under Settings.
+  if (name === 'monitoring') { sub = 'monitoring'; name = 'settings'; }
   for (const b of $('nav').children) b.classList.toggle('on', b.dataset.tab === name);
   for (const id of TABS) $('tab-' + id).hidden = id !== name;
   clearInterval(timer);
   history.replaceState(null, '', '#' + name);
   if (name === 'incidents') { loadIncidents(); timer = setInterval(loadIncidents, 5000); }
-  if (name === 'monitoring') loadMonitoring();
-  if (name === 'settings') loadSettings();
+  if (name === 'settings') { loadSettings(); showSub(sub); }
   if (name === 'deploy') { loadDeploy(); timer = setInterval(loadComputers, 15000); }
   const added = ext.loaders[name];
   if (added) { added.load(); if (added.every) timer = setInterval(added.load, added.every * 1000); }
@@ -541,8 +705,10 @@ async function enter() {
   try { directory = await api('GET', '/api/admin/targets'); } catch (e) { /* host targets still work */ }
   for (const p of Object.values(pickers)) p.refresh();
   await loadSettings();
-  const wanted = location.hash.slice(1);
-  showTab(TABS.includes(wanted) ? wanted : 'incidents');
+  const [wanted, page] = location.hash.slice(1).split('/');
+  if (page) sub = page;
+  showTab(TABS.includes(wanted) || wanted === 'monitoring' ? wanted : 'incidents');
+  watchAlarms();
 }
 
 async function boot(keepTab) {
@@ -564,8 +730,16 @@ async function boot(keepTab) {
 
 document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets')), integration: picker($('gTargets')), rule: picker($('rTargets')),
-    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')) };
+    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')) };
+  $('sAlarmStepAdd').addEventListener('click', () => addAlarmStep({}));
+  $('sNotify').addEventListener('click', async () => { try { await Notification.requestPermission(); } catch { /* old API */ } drawNotifyState(); });
+  setInterval(watchAlarms, 10000);
+  $('sTestModeOn').addEventListener('click', () => setTestMode(60));
+  $('sTestModeOff').addEventListener('click', () => setTestMode(0));
+  $('sTestRaise').addEventListener('click', raiseTest);
+  $('sAlarmFallback').addEventListener('change', () => { $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets'; });
   $('nav').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+  $('settingsNav').addEventListener('click', (e) => { if (e.target.dataset.sub) showSub(e.target.dataset.sub); });
   $('iTitle').addEventListener('input', drawPreview);
   $('iMessage').addEventListener('input', drawPreview);
 

@@ -57,7 +57,7 @@ Under **Messages → New message**: title "Test", severity *Notice*, **Publish**
 
 ## 4. A message from monitoring
 
-Under **Monitoring → Add integration**: name `Test`, *Alerts without a matching rule* = **Publish as received**,
+Under **Settings → Monitoring → Add integration**: name `Test`, *Alerts without a matching rule* = **Publish as received**,
 delay `0`, **Create**. Notiflag shows the webhook URL once – copy it.
 
 ```bash
