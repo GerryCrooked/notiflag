@@ -92,6 +92,18 @@ Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der 
 
 ## Testen
 
+**Probealarme** laufen durch alles – Empfänger, „Ich kümmere mich“, Ersatzempfänger, Eskalation –, tragen aber
+„PROBEALARM –“ im Titel, zählen im Hub nicht als Alarm und halten nie einen echten Alarm auf (ein offener
+Probealarm vom selben Computer wird bei einem echten Alarm beendet; Sperrzeit und Grenze zählen Probealarme nicht).
+Unter **Einstellungen → Stiller Alarm → Probealarme**:
+
+- **Probealarm auslösen**: als käme er von einem gewählten Computer (der Client muss dort laufen).
+- **Übung: Probemodus für 60 Minuten**: Jeder Alarm über die Tastenkombination ist in dieser Zeit ein Probealarm –
+  zum Üben mit der echten Tastenkombination. **Probemodus beenden** schaltet vorher zurück.
+
+Ohne Probealarm:
+
+
 1. Einschalten, Empfänger = eine Testgruppe mit deinem eigenen PC (nicht dem, an dem du drückst).
 2. An einem zweiten PC die Kombination drücken. Dort erscheint nichts.
 3. Dein PC zeigt die violette Meldung; unter **Meldungen → Aktiv** steht sie mit Herkunft *stiller Alarm*.

@@ -46,6 +46,8 @@ pub struct AlarmState {
     pub events: Vec<AlarmEvent>,
     /// Escalation steps applied so far.
     pub escalated: usize,
+    /// A test alarm (drill): labelled as such everywhere, never blocks a real one.
+    pub test: bool,
     /// Who said "I'll take care of it": a user name, with the computer for desktops.
     pub claimed_by: Option<String>,
     pub claimed_at: Option<i64>,
@@ -545,7 +547,9 @@ pub fn open_keys(conn: &Connection, source: &str, prefix: &str) -> DbResult<Vec<
 /// Most recent incident with this source and external key, whatever its state.
 pub fn latest_by_key(conn: &Connection, source: &str, key: &str) -> DbResult<Option<Incident>> {
     conn.query_row(
-        &format!("SELECT {COLS} FROM incidents WHERE source=?1 AND ext_key=?2 ORDER BY created_at DESC LIMIT 1"),
+        &format!(
+            "SELECT {COLS} FROM incidents WHERE source=?1 AND ext_key=?2 ORDER BY created_at DESC, rowid DESC LIMIT 1"
+        ),
         params![source, key],
         row_incident,
     )
@@ -557,6 +561,16 @@ pub fn count_created_since(conn: &Connection, source: &str, since: i64) -> DbRes
     conn.query_row("SELECT COUNT(*) FROM incidents WHERE source=?1 AND created_at>=?2", params![source, since], |r| {
         r.get(0)
     })
+}
+
+/// Silent alarms raised since `since`, test alarms left out.
+pub fn count_real_alarms_since(conn: &Connection, since: i64) -> DbResult<i64> {
+    conn.query_row(
+        "SELECT COUNT(*) FROM incidents WHERE source='alarm' AND created_at>=?1
+           AND COALESCE(json_extract(alarm,'$.test'),0)=0",
+        [since],
+        |r| r.get(0),
+    )
 }
 
 /// Incidents from one source that are not resolved yet (active or draft).

@@ -90,6 +90,18 @@ hub who took it. Clients before 0.7 keep showing the alarm without claiming.
 
 ## Test
 
+**Test alarms** run through everything – recipients, "I'll take care of it", fallback, escalation – but say
+"TEST ALARM –" in the title, do not count as alarms in the hub and never hold up a real alarm (an open test alarm
+from the same computer ends when a real one comes; cooldown and limit leave tests out). Under
+**Settings → Silent alarm → Test alarms**:
+
+- **Raise test alarm**: as if from a chosen computer (its client has to be running).
+- **Drill: test mode for 60 minutes**: every alarm raised with the key combination is a test alarm in that time –
+  for practising with the real key combination. **End test mode** switches back earlier.
+
+Without a test alarm:
+
+
 1. Switch it on, recipients = a test group with your own PC (not the one where you press the keys).
 2. Press the combination on a second PC. Nothing appears there.
 3. Your PC shows the violet message; under **Messages → Active** it is listed with origin *silent alarm*.

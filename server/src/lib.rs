@@ -1342,6 +1342,8 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/incidents/{id}/resolve", post(resolve_incident))
         .route("/api/admin/incidents/{id}/publish", post(publish_incident))
         .route("/api/admin/incidents/{id}/claim", post(alarm::claim_from_admin))
+        .route("/api/admin/alarm/test", get(alarm::get_test_mode).post(alarm::set_test_mode))
+        .route("/api/admin/alarm/test/raise", post(alarm::raise_test))
         .route("/api/admin/settings", get(get_settings).put(put_settings))
         .route("/api/admin/logo", put(put_logo).delete(delete_logo))
         .route("/api/admin/sounds", get(sound::list))
