@@ -205,5 +205,12 @@
  "version_unknown": "unbekannt",
  "sub_general": "Allgemein",
  "sub_bar": "Leiste",
- "sub_groups": "Gruppen"
+ "sub_groups": "Gruppen",
+ "alarm_fallback": "Wenn keiner der Empfänger online ist",
+ "alarm_fallback_all": "An alle Computer senden",
+ "alarm_fallback_targets": "Zusätzlich an diese Ersatzempfänger senden",
+ "alarm_fallback_off": "Nirgends sonst hin senden (nur markieren)",
+ "alarm_fallback_hint": "Geprüft beim Auslösen und alle paar Sekunden, solange der Alarm offen ist: Ein Computer gilt als online, wenn sein Client sich in den letzten 90 Sekunden beim Server gemeldet hat. Sieht den Alarm überhaupt niemand, wird er hier markiert und an deinen Dienstleister gemeldet.",
+ "alarm_went_fallback": "kein Empfänger war online – an die Ersatzempfänger gesendet",
+ "alarm_unseen": "Niemand, der online ist, sieht diesen Alarm!"
 }

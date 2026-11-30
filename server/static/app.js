@@ -197,6 +197,16 @@ function drawPreview() {
   }
 }
 
+// Silent alarms: whether anyone sees it and what was done to reach someone.
+function alarmMeta(i, done) {
+  const a = i.alarm;
+  if (!a) return [];
+  const out = (a.events || []).filter((e) => e.kind === 'fallback')
+    .map((e) => t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients') + ' ' + when(e.at));
+  if (a.unseen && !done) out.push(h('span', { class: 'warn' }, t('alarm_unseen', 'Nobody online sees this alarm!')));
+  return out;
+}
+
 function incidentRow(i, now) {
   const draft = i.status === 'draft', discarded = i.status === 'discarded';
   const done = i.status === 'resolved' || discarded;
@@ -211,8 +221,9 @@ function incidentRow(i, now) {
       + by(i.resolved_by) : null,
     // For a discarded hub message, ends_at is when the provider resolved it too.
     discarded && i.ends_at ? t('provider_resolved', 'resolved by the service provider') + ' ' + when(i.ends_at) : null,
+    ...alarmMeta(i, done),
     ...ext.meta.flatMap((fn) => fn(i) || []),
-  ].filter(Boolean).map((p) => h('span', {}, p));
+  ].filter(Boolean).map((p) => (p instanceof Node ? p : h('span', {}, p)));
   const act = (label, cls, fn) => h('button', { type: 'button', class: 'btn small ' + cls, onclick: fn }, label);
   const acts = [];
   if (draft) acts.push(act(t('publish', 'Publish'), '', () => change('POST', i.id + '/publish')),
@@ -340,7 +351,7 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
   sResolved: 'resolved_seconds', sHeight: 'height_px', sInitialHeight: 'initial_height_px', sInitialSeconds: 'initial_seconds',
   sRdpMode: 'rdp_mode', sHubMessages: 'hub_messages', sLabelError: 'label_error', sLabelWarning: 'label_warning', sLabelInfo: 'label_info', sLabelResolved: 'label_resolved', sLabelAlarm: 'label_alarm',
   sAlarmHotkey: 'alarm_hotkey', sAlarmTitle: 'alarm_title', sAlarmMessage: 'alarm_message',
-  sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes' };
+  sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes', sAlarmFallback: 'alarm_fallback' };
 
 // ---- notification groups ---------------------------------------------------------------
 
@@ -384,6 +395,8 @@ async function loadSettings() {
   $('sFullscreen').checked = settings.over_fullscreen;
   $('sAlarmEnabled').checked = settings.alarm_enabled;
   pickers.alarm.set(settings.alarm_targets || []);
+  pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
+  $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets';
   loadSounds();
   $('logoRemove').hidden = !meta.has_logo;
   loadTeams();
@@ -481,7 +494,8 @@ async function saveSettings(ev) {
   const msg = (ev.submitter && ev.submitter.dataset.msg) || 'settingsMsg';
   for (const other of ['brandingMsg', 'settingsMsg', 'alarmMsg', 'soundsMsg']) if (other !== msg) say(other, '');
   const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked,
-    alarm_enabled: $('sAlarmEnabled').checked, alarm_targets: pickers.alarm.get() };
+    alarm_enabled: $('sAlarmEnabled').checked, alarm_targets: pickers.alarm.get(),
+    alarm_fallback_targets: pickers.alarmFallback.get() };
   for (const [id, key] of Object.entries(FIELDS)) next[key] = $(id).type === 'number' ? Number($(id).value) : $(id).value;
   for (const kind of soundInfo.kinds || []) next['sound_' + kind] = $('sound-' + kind).value;
   try {
@@ -580,7 +594,8 @@ async function boot(keepTab) {
 
 document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets')), integration: picker($('gTargets')), rule: picker($('rTargets')),
-    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')) };
+    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')) };
+  $('sAlarmFallback').addEventListener('change', () => { $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets'; });
   $('nav').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
   $('settingsNav').addEventListener('click', (e) => { if (e.target.dataset.sub) showSub(e.target.dataset.sub); });
   $('iTitle').addEventListener('input', drawPreview);

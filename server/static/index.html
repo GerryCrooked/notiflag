@@ -147,6 +147,7 @@ tr:last-child td{border-bottom:0}
 td.old{color:var(--amber);font-weight:600}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--field);margin-right:9px;vertical-align:1px}
 .dot.on{background:var(--green)}
+.meta .warn{color:var(--red);font-weight:600}
 .msg.bad{color:var(--red)}.msg.good{color:var(--green)}
 code,pre{font:.83rem/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace}
 pre{background:var(--sunk);border:1px solid var(--line);padding:12px 14px;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0}
@@ -332,6 +333,14 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       </div>
       <label data-i18n="recipients">Recipients</label>
       <div id="sAlarmTargets"></div>
+      <label for="sAlarmFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
+      <select id="sAlarmFallback">
+        <option value="all" data-i18n="alarm_fallback_all">Send it to every computer</option>
+        <option value="targets" data-i18n="alarm_fallback_targets">Also send it to these fallback recipients</option>
+        <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
+      </select>
+      <div id="sAlarmFallbackBox" hidden><div id="sAlarmFallbackTargets"></div></div>
+      <p class="hint" data-i18n="alarm_fallback_hint">Checked when the alarm is raised and every few seconds while it is open: a computer counts as online when its client contacted the server in the last 90 seconds. If nobody at all would see the alarm, it is marked here and reported to your service provider.</p>
       <p class="hint" data-i18n="alarm_limits_hint">While an alarm from a computer is open, pressing again there changes nothing. At most 5 alarms per 10 minutes are raised on this server; further ones are only logged.</p>
       <button class="btn" data-i18n="save" data-msg="alarmMsg">Save</button>
       <div class="msg" id="alarmMsg" role="status"></div>

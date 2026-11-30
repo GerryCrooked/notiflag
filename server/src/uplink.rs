@@ -40,10 +40,20 @@ pub struct ReportIncident {
     /// Only for silent alarms: when it was raised.
     #[serde(skip_serializing_if = "is_zero")]
     pub created_at: i64,
+    /// Only for silent alarms: nobody online would see it (the hub should step in).
+    #[serde(skip_serializing_if = "is_false")]
+    pub unseen: bool,
+    /// Only for silent alarms: it went to the fallback recipients because none of the
+    /// recipients was online.
+    #[serde(skip_serializing_if = "is_false")]
+    pub fallback: bool,
 }
 
 fn is_zero(v: &i64) -> bool {
     *v == 0
+}
+fn is_false(v: &bool) -> bool {
+    !*v
 }
 
 /// What a customer instance tells the hub on every call.
@@ -135,6 +145,8 @@ fn report(app: &App) -> Report {
         .map(|i| ReportIncident {
             id: if i.source == crate::alarm::SOURCE { i.id.clone() } else { String::new() },
             created_at: if i.source == crate::alarm::SOURCE { i.created_at } else { 0 },
+            unseen: i.alarm.as_ref().is_some_and(|a| a.unseen),
+            fallback: i.alarm.as_ref().is_some_and(|a| a.fallback),
             title: i.title.clone(),
             severity: i.severity.clone(),
             source: match i.source.as_str() {
@@ -222,6 +234,7 @@ fn apply(app: &App, hub: &str, messages: &[HubMessage], resolve: &[String]) -> R
                         created_by: actor.clone(),
                         approved_by: None,
                         resolved_by: None,
+                        alarm: None,
                     },
                 )?;
                 changed = true;

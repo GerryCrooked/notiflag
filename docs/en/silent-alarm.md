@@ -33,6 +33,21 @@ Meant for reception desks, counters, practices, law firms and anyone who may nee
 | *Ignore repeats for (s)* | 300 | After an alarm ends, further presses from the same session are ignored this long |
 | *End after (min, 0 = when resolved)* | 0 | 0 = the alarm stays until someone resolves it |
 
+### If none of the recipients is online
+
+*If none of the recipients is online* decides what happens when, at the time of the alarm or later while it is
+open, no computer among the recipients is reachable (its client has not contacted the server in the last 90
+seconds):
+
+| Choice | Effect |
+|---|---|
+| *Send it to every computer* (default) | The alarm also goes to every computer |
+| *Also send it to these fallback recipients* | The alarm also goes to the chosen fallback recipients, e.g. a group *Facilities* |
+| *Send it nowhere else* | The alarm is only flagged |
+
+If still nobody sees it, **Messages → Active** shows "Nobody online sees this alarm!" in red, the server log has
+`NOBODY online would see it`, and a connected service provider sees it in the hub.
+
 Under *Sounds* you can also choose a sound, and under *Labels in front of the title* a label, for the silent alarm.
 
 **Choosing the key combination:** it must contain Ctrl, Alt or Win, and two modifiers with a character key – so normal
