@@ -30,6 +30,27 @@ pub struct Incident {
     pub approved_by: Option<String>,
     /// Who resolved it: as created_by, or "schedule".
     pub resolved_by: Option<String>,
+    /// Silent alarms only: who could see it and what was done to reach someone.
+    pub alarm: Option<AlarmState>,
+}
+
+/// How a silent alarm reached people. Kept with the incident and reported to the hub.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct AlarmState {
+    /// The fallback recipients were added because nobody among the recipients was online.
+    pub fallback: bool,
+    /// Nobody who would see the alarm was online at the last check.
+    pub unseen: bool,
+    /// What happened, oldest first.
+    pub events: Vec<AlarmEvent>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct AlarmEvent {
+    pub at: i64,
+    /// `fallback`, `unseen` or `seen`.
+    pub kind: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -75,6 +96,10 @@ pub struct Settings {
     pub alarm_cooldown_seconds: i64,
     /// Ends the alarm message automatically after this many minutes; 0 keeps it until resolved.
     pub alarm_minutes: i64,
+    /// When none of the recipients is online: `off`, `targets` (add `alarm_fallback_targets`)
+    /// or `all` (every desktop).
+    pub alarm_fallback: String,
+    pub alarm_fallback_targets: Vec<String>,
 }
 
 impl Default for Settings {
@@ -110,6 +135,8 @@ impl Default for Settings {
             alarm_targets: Vec::new(),
             alarm_cooldown_seconds: 300,
             alarm_minutes: 0,
+            alarm_fallback: "all".into(),
+            alarm_fallback_targets: Vec::new(),
         }
     }
 }
@@ -137,7 +164,7 @@ pub struct Rule {
 }
 
 const COLS: &str = "id,title,message,severity,targets,status,source,ext_key,created_at,starts_at,ends_at,resolved_at,\
-                    created_by,approved_by,resolved_by";
+                    created_by,approved_by,resolved_by,alarm";
 
 fn list_json(raw: String) -> Vec<String> {
     serde_json::from_str(&raw).unwrap_or_default()
@@ -163,6 +190,7 @@ fn row_incident(r: &Row) -> rusqlite::Result<Incident> {
         created_by: r.get(12)?,
         approved_by: r.get(13)?,
         resolved_by: r.get(14)?,
+        alarm: r.get::<_, Option<String>>(15)?.and_then(|raw| serde_json::from_str(&raw).ok()),
     })
 }
 
@@ -252,6 +280,7 @@ pub fn open(path: &str) -> DbResult<Connection> {
         ("incidents", "approved_by", "TEXT"),
         ("incidents", "resolved_by", "TEXT"),
         ("clients", "version", "TEXT NOT NULL DEFAULT ''"),
+        ("incidents", "alarm", "TEXT"),
     ] {
         let present: i64 =
             tx.query_row("SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2", params![table, column], |r| {
@@ -348,7 +377,7 @@ pub fn set_logo(conn: &Connection, logo: Option<(&[u8], &str)>) -> DbResult<()> 
 
 pub fn insert_incident(conn: &Connection, i: &Incident) -> DbResult<()> {
     conn.execute(
-        &format!("INSERT INTO incidents({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)"),
+        &format!("INSERT INTO incidents({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)"),
         params![
             i.id,
             i.title,
@@ -364,10 +393,19 @@ pub fn insert_incident(conn: &Connection, i: &Incident) -> DbResult<()> {
             i.resolved_at,
             i.created_by,
             i.approved_by,
-            i.resolved_by
+            i.resolved_by,
+            i.alarm.as_ref().and_then(|a| serde_json::to_string(a).ok())
         ],
     )?;
     Ok(())
+}
+
+/// Stores who a silent alarm goes to now and how it got there.
+pub fn set_alarm_reach(conn: &Connection, id: &str, targets: &[String], state: &AlarmState) -> DbResult<usize> {
+    conn.execute(
+        "UPDATE incidents SET targets=?1, alarm=?2 WHERE id=?3",
+        params![to_json(targets), serde_json::to_string(state).unwrap_or_default(), id],
+    )
 }
 
 /// Newest incidents for the admin view.

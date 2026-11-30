@@ -33,6 +33,22 @@ Gedacht für Empfang, Schalter, Praxen, Kanzleien und alle, die unauffällig Hil
 | *Wiederholungen ignorieren für (s)* | 300 | Nach dem Ende eines Alarms ignoriert Notiflag weitere Auslösungen derselben Sitzung so lange |
 | *Beenden nach (min, 0 = bei Erledigt)* | 0 | 0 = der Alarm bleibt, bis jemand ihn entwarnt |
 
+### Wenn keiner der Empfänger online ist
+
+*Wenn keiner der Empfänger online ist* legt fest, was passiert, wenn beim Auslösen – oder später, solange der Alarm
+offen ist – kein Computer der Empfänger erreichbar ist (der Client hat sich in den letzten 90 Sekunden nicht
+gemeldet):
+
+| Auswahl | Wirkung |
+|---|---|
+| *An alle Computer senden* (Standard) | Der Alarm geht zusätzlich an alle Computer |
+| *Zusätzlich an diese Ersatzempfänger senden* | Der Alarm geht zusätzlich an die gewählten Ersatzempfänger, z. B. eine Gruppe *Haustechnik* |
+| *Nirgends sonst hin senden* | Der Alarm wird nur markiert |
+
+Sieht den Alarm danach immer noch niemand, steht unter **Meldungen → Aktiv** in Rot „Niemand, der online ist, sieht
+diesen Alarm!“, das Server-Log enthält `NOBODY online would see it`, und ein verbundener Dienstleister sieht es im
+Hub.
+
 Zusätzlich lassen sich unter *Töne* ein eigener Ton und unter *Bezeichnungen vor dem Titel* ein eigenes Etikett für
 den stillen Alarm festlegen.
 

@@ -143,6 +143,7 @@ pub fn raise(conn: &rusqlite::Connection, s: &store::Settings, user: &str, compu
         created_by: format!("{SOURCE}:{user}@{shown_computer}"),
         approved_by: None,
         resolved_by: None,
+        alarm: Some(store::AlarmState::default()),
     };
     store::insert_incident(conn, &incident)?;
     Ok(Outcome::Created(Box::new(incident)))
@@ -151,7 +152,127 @@ pub fn raise(conn: &rusqlite::Connection, s: &store::Settings, user: &str, compu
 /// Settings checks that need the running server (recipients must exist).
 pub fn check_settings(app: &App, s: &mut store::Settings) -> Result<(), HttpError> {
     s.alarm_targets = check_targets(app, &s.alarm_targets)?;
+    if !["off", "targets", "all"].contains(&s.alarm_fallback.as_str()) {
+        return Err(bad("alarm_fallback must be off, targets or all"));
+    }
+    s.alarm_fallback_targets = check_targets(app, &s.alarm_fallback_targets)?;
+    if s.alarm_fallback == "targets" && s.alarm_fallback_targets.is_empty() {
+        return Err(bad("Choose the fallback recipients"));
+    }
     Ok(())
+}
+
+// ---- reaching someone ---------------------------------------------------------------
+
+/// A desktop counts as online when it asked for updates this recently. Clients long-poll
+/// with a 25 s wait, so a running one shows up at least every half minute.
+pub const ONLINE_SECONDS: i64 = 90;
+/// Events kept per alarm; older ones are dropped (a flapping connection must not grow it).
+const MAX_EVENTS: usize = 50;
+
+/// Recipients after the fallback: everyone, or the recipients plus the fallback ones.
+/// `None` when the fallback cannot widen anything (off, or the alarm goes to everyone already).
+pub fn widened(s: &store::Settings, targets: &[String]) -> Option<Vec<String>> {
+    if targets.is_empty() {
+        return None;
+    }
+    match s.alarm_fallback.as_str() {
+        "all" => Some(Vec::new()),
+        "targets" => {
+            let mut out = targets.to_vec();
+            for t in &s.alarm_fallback_targets {
+                if !out.iter().any(|o| o.eq_ignore_ascii_case(t)) {
+                    out.push(t.clone());
+                }
+            }
+            (out.len() > targets.len()).then_some(out)
+        }
+        _ => None,
+    }
+}
+
+/// Decides what an open alarm needs, given `reaches(targets)`: whether anyone online would
+/// see it with those recipients. Returns the new recipients and state when something changed.
+pub fn plan_reach(
+    s: &store::Settings,
+    targets: &[String],
+    state: &store::AlarmState,
+    t: i64,
+    reaches: impl Fn(&[String]) -> bool,
+) -> Option<(Vec<String>, store::AlarmState)> {
+    let mut next_targets = targets.to_vec();
+    let mut next = state.clone();
+    let mut seen = reaches(&next_targets);
+    if !seen && !next.fallback {
+        if let Some(wider) = widened(s, &next_targets) {
+            next_targets = wider;
+            next.fallback = true;
+            next.events.push(store::AlarmEvent { at: t, kind: "fallback".into() });
+            seen = reaches(&next_targets);
+        }
+    }
+    if seen == next.unseen {
+        next.unseen = !seen;
+        next.events.push(store::AlarmEvent { at: t, kind: if seen { "seen" } else { "unseen" }.into() });
+    }
+    if next.events.len() > MAX_EVENTS {
+        let drop = next.events.len() - MAX_EVENTS;
+        next.events.drain(..drop);
+    }
+    (next != *state || next_targets != targets).then_some((next_targets, next))
+}
+
+/// Checks every open alarm: widens it to the fallback recipients when none of its recipients
+/// is online, and flags it when nobody at all would see it. Runs after each trigger and in
+/// the housekeeping loop.
+pub fn check_reach(app: &App) {
+    let s = app.settings.read().unwrap().clone();
+    let teams = app.teams.read().unwrap().clone();
+    let mut changed = false;
+    {
+        let db = app.db.lock().unwrap();
+        let open: Vec<Incident> = match store::open_by_source(&db, SOURCE) {
+            Ok(list) => list.into_iter().filter(|i| i.status == "active").collect(),
+            Err(e) => {
+                warn!("checking silent alarms failed: {e}");
+                return;
+            }
+        };
+        if open.is_empty() {
+            return;
+        }
+        let online = store::computers(&db, now() - ONLINE_SECONDS).unwrap_or_default();
+        let dir = app.directory.read().unwrap();
+        for i in open {
+            let state = i.alarm.clone().unwrap_or_default();
+            let reaches = |targets: &[String]| {
+                let probe = Incident { targets: targets.to_vec(), ..i.clone() };
+                online.iter().any(|c| {
+                    let user = c.user.rsplit('\\').next().unwrap_or("").to_lowercase();
+                    !hidden_for(&probe, &c.computer)
+                        && crate::visible_with(&probe, &user, &c.computer, dir.users.get(&user), &teams)
+                })
+            };
+            let Some((targets, next)) = plan_reach(&s, &i.targets, &state, now(), reaches) else { continue };
+            if next.fallback && !state.fallback {
+                warn!(id = %i.id, title = %i.title, "silent alarm: no recipient online, sent to the fallback recipients");
+            }
+            if next.unseen && !state.unseen {
+                warn!(id = %i.id, title = %i.title, "silent alarm: NOBODY online would see it");
+            } else if !next.unseen && state.unseen {
+                info!(id = %i.id, "silent alarm: someone online sees it again");
+            }
+            if let Err(e) = store::set_alarm_reach(&db, &i.id, &targets, &next) {
+                warn!("saving silent alarm state failed: {e}");
+                continue;
+            }
+            changed = true;
+        }
+    }
+    if changed {
+        refresh(app);
+        app.uplink_wake.notify_one();
+    }
 }
 
 pub async fn trigger(State(app): State<App>, headers: HeaderMap, Json(form): Json<Trigger>) -> Api {
@@ -189,6 +310,7 @@ pub async fn trigger(State(app): State<App>, headers: HeaderMap, Json(form): Jso
         Outcome::Created(i) => {
             warn!(user = %user, computer = %computer, via = %via, id = %i.id, "SILENT ALARM raised");
             refresh(&app);
+            check_reach(&app);
             app.uplink_wake.notify_one();
             "created"
         }
@@ -284,6 +406,49 @@ mod tests {
         assert_eq!((ended.status.as_str(), ended.resolved_by.as_deref()), ("resolved", Some("hub:Provider")));
         assert_eq!(store::incident(&conn, "manual-1").unwrap().unwrap().status, "active");
         assert_eq!(crate::uplink::resolve_alarms(&conn, "hub:Provider", &ids).unwrap(), 0, "repeats are harmless");
+    }
+
+    #[test]
+    fn fallback_widens_once_and_unseen_is_flagged() {
+        let s = store::Settings {
+            alarm_fallback: "targets".into(),
+            alarm_fallback_targets: vec!["team:Haustechnik".into()],
+            ..settings()
+        };
+        let start = vec!["host:PC-RECEPTION-*".to_string()];
+        let fresh = store::AlarmState::default();
+        // Someone among the recipients is online: nothing to do.
+        assert_eq!(plan_reach(&s, &start, &fresh, 10, |_| true), None);
+        // Nobody among them, but the fallback group is online.
+        let (targets, state) = plan_reach(&s, &start, &fresh, 10, |t| t.len() > 1).unwrap();
+        assert_eq!(targets, vec!["host:PC-RECEPTION-*".to_string(), "team:Haustechnik".to_string()]);
+        assert!(state.fallback && !state.unseen);
+        assert_eq!(state.events.len(), 1);
+        // Stable afterwards, and the fallback is not added twice.
+        assert_eq!(plan_reach(&s, &targets, &state, 20, |t| t.len() > 1), None);
+        // The fallback group goes offline too: flagged once, cleared when someone is back.
+        let (same_targets, unseen) = plan_reach(&s, &targets, &state, 30, |_| false).unwrap();
+        assert_eq!(same_targets, targets);
+        assert!(unseen.unseen);
+        assert_eq!(plan_reach(&s, &targets, &unseen, 40, |_| false), None);
+        let (_, back) = plan_reach(&s, &targets, &unseen, 50, |_| true).unwrap();
+        assert!(!back.unseen);
+        assert_eq!(back.events.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["fallback", "unseen", "seen"]);
+    }
+
+    #[test]
+    fn fallback_to_everyone_or_off() {
+        let start = vec!["host:PC-RECEPTION-*".to_string()];
+        let all = store::Settings { alarm_fallback: "all".into(), ..settings() };
+        let (targets, _) = plan_reach(&all, &start, &Default::default(), 1, |t| t.is_empty()).unwrap();
+        assert!(targets.is_empty(), "everyone");
+        let off = store::Settings { alarm_fallback: "off".into(), ..settings() };
+        let (targets, state) = plan_reach(&off, &start, &Default::default(), 1, |_| false).unwrap();
+        assert_eq!(targets, start);
+        assert!(state.unseen && !state.fallback);
+        // An alarm for everyone cannot be widened; it is only flagged.
+        let (targets, state) = plan_reach(&all, &[], &Default::default(), 1, |_| false).unwrap();
+        assert!(targets.is_empty() && state.unseen && !state.fallback);
     }
 
     #[test]

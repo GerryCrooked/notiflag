@@ -432,7 +432,13 @@ fn matches_target(t: &str, user: &str, computer: &str, person: Option<&ad::Perso
     }
 }
 
-fn visible_with(i: &Incident, user: &str, computer: &str, person: Option<&ad::Person>, teams: &[store::Team]) -> bool {
+pub(crate) fn visible_with(
+    i: &Incident,
+    user: &str,
+    computer: &str,
+    person: Option<&ad::Person>,
+    teams: &[store::Team],
+) -> bool {
     if i.targets.is_empty() {
         return true;
     }
@@ -580,6 +586,7 @@ fn create(app: &App, form: NewIncident, source: &str, by: &str) -> Api {
         created_by: by.into(),
         approved_by: None,
         resolved_by: None,
+        alarm: None,
     };
     {
         let db = app.db.lock().unwrap();
@@ -1228,6 +1235,7 @@ async fn housekeeping_loop(app: App) {
         }
         // Also picks up time-based changes: delayed starts, scheduled ends, expiring all-clears.
         refresh(&app);
+        alarm::check_reach(&app);
     }
 }
 
@@ -1393,6 +1401,7 @@ mod tests {
             created_by: String::new(),
             approved_by: None,
             resolved_by: None,
+            alarm: None,
         }
     }
 
