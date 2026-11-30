@@ -115,26 +115,65 @@ pub enum Outcome {
     Limited,
 }
 
-/// Decides and, when allowed, stores the alarm. Settings and checks are taken as arguments
-/// so that the rules can be tested without a running server.
+/// Until when test mode is on (unix time; 0 or past = off). Stored outside the settings so
+/// that saving the settings page never switches it on or off by accident.
+pub fn test_until(conn: &rusqlite::Connection) -> i64 {
+    store::kv_get(conn, "alarm_test_until").ok().flatten().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+/// Title prefix of test alarms.
+fn test_prefix(language: &str) -> &'static str {
+    if language == "de" {
+        "PROBEALARM – "
+    } else {
+        "TEST ALARM – "
+    }
+}
+
+/// Decides and, when allowed, stores the alarm; a test alarm while test mode is on.
 pub fn raise(conn: &rusqlite::Connection, s: &store::Settings, user: &str, computer: &str) -> store::DbResult<Outcome> {
+    raise_as(conn, s, user, computer, false)
+}
+
+/// As [`raise`]; `force_test` makes it a test alarm whatever the mode. Settings and checks
+/// are taken as arguments so that the rules can be tested without a running server.
+///
+/// A real alarm is never held up by a test: an open test alarm from the same desktop is
+/// resolved, and neither the cooldown nor the burst limit count tests.
+pub fn raise_as(
+    conn: &rusqlite::Connection,
+    s: &store::Settings,
+    user: &str,
+    computer: &str,
+    force_test: bool,
+) -> store::DbResult<Outcome> {
     let key = origin(user, computer);
     let t = now();
+    let test = force_test || test_until(conn) > t;
     if let Some(last) = store::latest_by_key(conn, SOURCE, &key)? {
-        if last.status == "active" || last.status == "draft" {
+        let last_test = last.alarm.as_ref().is_some_and(|a| a.test);
+        let open = last.status == "active" || last.status == "draft";
+        if open && last_test && !test {
+            store::resolve_incident(conn, &last.id, "alarm:real-alarm")?;
+        } else if open {
             return Ok(Outcome::Open);
-        }
-        if last.created_at > t - s.alarm_cooldown_seconds {
+        } else if last.created_at > t - s.alarm_cooldown_seconds && (test || !last_test) {
             return Ok(Outcome::Cooldown);
         }
     }
-    if store::count_created_since(conn, SOURCE, t - BURST_WINDOW)? >= BURST_LIMIT {
+    let recent = if test {
+        store::count_created_since(conn, SOURCE, t - BURST_WINDOW)?
+    } else {
+        store::count_real_alarms_since(conn, t - BURST_WINDOW)?
+    };
+    if recent >= BURST_LIMIT {
         return Ok(Outcome::Limited);
     }
     let shown_computer = computer.to_uppercase();
+    let prefix = if test { test_prefix(&s.language) } else { "" };
     let incident = Incident {
         id: uuid::Uuid::new_v4().to_string(),
-        title: clean(&fill(&s.alarm_title, user, &shown_computer), 120).replace('\n', " "),
+        title: clean(&format!("{prefix}{}", fill(&s.alarm_title, user, &shown_computer)), 120).replace('\n', " "),
         message: clean(&fill(&s.alarm_message, user, &shown_computer), 1500),
         severity: SOURCE.into(),
         targets: s.alarm_targets.clone(),
@@ -148,7 +187,7 @@ pub fn raise(conn: &rusqlite::Connection, s: &store::Settings, user: &str, compu
         created_by: format!("{SOURCE}:{user}@{shown_computer}"),
         approved_by: None,
         resolved_by: None,
-        alarm: Some(store::AlarmState::default()),
+        alarm: Some(store::AlarmState { test, ..Default::default() }),
     };
     store::insert_incident(conn, &incident)?;
     Ok(Outcome::Created(Box::new(incident)))
@@ -329,6 +368,63 @@ pub async fn claim_from_admin(State(app): State<App>, headers: HeaderMap, Path(i
     let who = actor(&app, &headers)?;
     let outcome = { claim(&app.db.lock().unwrap(), &id, &who) }.map_err(internal)?;
     claim_answer(&app, &id, outcome)
+}
+
+// ---- test alarms ----------------------------------------------------------------------
+
+#[derive(Deserialize)]
+pub struct TestMode {
+    /// How long test mode stays on; 0 switches it off.
+    minutes: i64,
+}
+
+pub async fn get_test_mode(State(app): State<App>, headers: HeaderMap) -> Api {
+    actor(&app, &headers)?;
+    let until = test_until(&app.db.lock().unwrap());
+    Ok(Json(json!({"until": until, "now": now()})))
+}
+
+/// Test mode: every alarm raised with the hotkey is a test alarm, for a drill.
+pub async fn set_test_mode(State(app): State<App>, headers: HeaderMap, Json(form): Json<TestMode>) -> Api {
+    let by = actor(&app, &headers)?;
+    let minutes = form.minutes.clamp(0, 8 * 60);
+    let until = if minutes == 0 { 0 } else { now() + minutes * 60 };
+    store::kv_set(&app.db.lock().unwrap(), "alarm_test_until", &until.to_string()).map_err(internal)?;
+    info!(by = %by, minutes, "silent alarm test mode {}", if minutes == 0 { "off" } else { "on" });
+    Ok(Json(json!({"until": until, "now": now()})))
+}
+
+#[derive(Deserialize)]
+pub struct TestRaise {
+    computer: String,
+}
+
+/// Raises a test alarm as if it came from `computer`, for trying the setup from the browser.
+pub async fn raise_test(State(app): State<App>, headers: HeaderMap, Json(form): Json<TestRaise>) -> Api {
+    let by = actor(&app, &headers)?;
+    let computer = clean(&form.computer, 64).replace('\n', "");
+    if computer.is_empty() {
+        return Err(bad("computer required"));
+    }
+    let known = { store::client_seen_since(&app.db.lock().unwrap(), &computer.to_lowercase(), now() - 30 * 86_400) }
+        .map_err(internal)?;
+    if !known {
+        return Err(bad("Unknown computer: it has to have the client running"));
+    }
+    let s = app.settings.read().unwrap().clone();
+    let outcome = { raise_as(&app.db.lock().unwrap(), &s, &by, &computer, true) }.map_err(internal)?;
+    match outcome {
+        Outcome::Created(i) => {
+            info!(by = %by, computer = %computer, id = %i.id, "test alarm raised from the web interface");
+            refresh(&app);
+            check_reach(&app);
+            app.uplink_wake.notify_one();
+            ok()
+        }
+        Outcome::Open => Err((StatusCode::CONFLICT, "An alarm from this computer is still open".into())),
+        Outcome::Cooldown => Err((StatusCode::CONFLICT, "Wait a moment: the last alarm from there just ended".into())),
+        Outcome::Limited => Err((StatusCode::TOO_MANY_REQUESTS, "Too many alarms in the last 10 minutes".into())),
+    }
 }
 
 // ---- reaching someone ---------------------------------------------------------------
@@ -674,6 +770,33 @@ mod tests {
         // Claimed: escalation stops.
         let claimed = store::AlarmState { claimed_by: Some("maier".into()), ..s1 };
         assert_eq!(plan_escalation(&s, &t1, &claimed, 0, 700), None);
+    }
+
+    #[test]
+    fn test_alarms_never_hold_up_real_ones() {
+        let conn = store::open(":memory:").unwrap();
+        let s = settings();
+        let Outcome::Created(drill) = raise_as(&conn, &s, "anna", "pc-07", true).unwrap() else { panic!() };
+        assert!(drill.title.starts_with("TEST ALARM – "));
+        assert!(drill.alarm.as_ref().unwrap().test);
+        // A real alarm from the same desktop while the test is open: the test ends, the alarm is raised.
+        let Outcome::Created(real) = raise(&conn, &s, "anna", "pc-07").unwrap() else { panic!("real alarm held up") };
+        assert!(!real.alarm.as_ref().unwrap().test);
+        assert_eq!(store::incident(&conn, &drill.id).unwrap().unwrap().status, "resolved");
+        // A test while a real alarm is open changes nothing.
+        assert_eq!(raise_as(&conn, &s, "anna", "pc-07", true).unwrap(), Outcome::Open);
+        // Tests do not use up the burst limit for real alarms.
+        let mut n = 0;
+        while matches!(raise_as(&conn, &s, "u", &format!("t-{n}"), true).unwrap(), Outcome::Created(_)) {
+            n += 1;
+        }
+        assert_eq!(raise_as(&conn, &s, "u", "t-99", true).unwrap(), Outcome::Limited);
+        assert!(matches!(raise(&conn, &s, "u", "pc-99").unwrap(), Outcome::Created(_)));
+        // Test mode makes hotkey alarms tests.
+        let conn = store::open(":memory:").unwrap();
+        store::kv_set(&conn, "alarm_test_until", &(now() + 600).to_string()).unwrap();
+        let Outcome::Created(i) = raise(&conn, &s, "bob", "pc-08").unwrap() else { panic!() };
+        assert!(i.alarm.unwrap().test);
     }
 
     #[test]

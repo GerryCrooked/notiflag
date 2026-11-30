@@ -50,6 +50,9 @@ pub struct ReportIncident {
     /// Only for silent alarms: who takes care of it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub claimed_by: String,
+    /// Only for silent alarms: a test alarm (drill).
+    #[serde(skip_serializing_if = "is_false")]
+    pub test: bool,
 }
 
 fn is_zero(v: &i64) -> bool {
@@ -151,6 +154,7 @@ fn report(app: &App) -> Report {
             unseen: i.alarm.as_ref().is_some_and(|a| a.unseen),
             fallback: i.alarm.as_ref().is_some_and(|a| a.fallback),
             claimed_by: i.alarm.as_ref().and_then(|a| a.claimed_by.clone()).unwrap_or_default(),
+            test: i.alarm.as_ref().is_some_and(|a| a.test),
             title: i.title.clone(),
             severity: i.severity.clone(),
             source: match i.source.as_str() {

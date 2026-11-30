@@ -201,10 +201,11 @@ function drawPreview() {
 function alarmMeta(i, done) {
   const a = i.alarm;
   if (!a) return [];
-  const out = (a.events || []).filter((e) => e.kind === 'fallback' || e.kind === 'escalated')
+  const out = a.test ? [h('span', { class: 'claimed' }, t('alarm_is_test', 'test alarm'))] : [];
+  out.push(...(a.events || []).filter((e) => e.kind === 'fallback' || e.kind === 'escalated')
     .map((e) => (e.kind === 'fallback'
       ? t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients')
-      : fill(t('alarm_went_step', 'escalated: step {n}'), { n: e.step })) + ' ' + when(e.at));
+      : fill(t('alarm_went_step', 'escalated: step {n}'), { n: e.step })) + ' ' + when(e.at)));
   if (a.claimed_by) out.push(h('span', { class: 'claimed' }, fill(t('alarm_claimed', '{user} is taking care of it'), { user: a.claimed_by })
     + (a.claimed_at ? ' (' + when(a.claimed_at) + ')' : '')));
   if (a.unseen && !done && !a.claimed_by) out.push(h('span', { class: 'warn' }, t('alarm_unseen', 'Nobody online sees this alarm!')));
@@ -286,6 +287,34 @@ function notify(title, body, tag) {
 async function watchAlarms() {
   if ($('side').hidden || !$('tab-incidents').hidden) return; // signed out, or Messages polls anyway
   try { noteAlarms((await api('GET', '/api/admin/incidents')).incidents); } catch { /* next round */ }
+}
+
+// ---- test alarms ---------------------------------------------------------------------
+
+async function loadTestMode() {
+  let m;
+  try { m = await api('GET', '/api/admin/alarm/test'); } catch { return; }
+  const on = m.until > m.now;
+  $('sTestModeState').textContent = on
+    ? fill(t('alarm_test_mode_until', 'Test mode is on until {time}: every alarm raised with the key combination is a test alarm.'), { time: when(m.until) })
+    : t('alarm_test_mode_hint', 'For a drill, switch on test mode: for the next hour every alarm raised with the key combination is a test alarm.');
+  $('sTestModeOn').hidden = on;
+  $('sTestModeOff').hidden = !on;
+  $('sTestComputerList').replaceChildren(...(directory.computers || []).slice(0, 2000).map((c) => h('option', { value: c })));
+}
+
+async function setTestMode(minutes) {
+  try { await api('POST', '/api/admin/alarm/test', { minutes }); say('testMsg', ''); } catch (e) { say('testMsg', e.message); }
+  loadTestMode();
+}
+
+async function raiseTest() {
+  const computer = $('sTestComputer').value.trim();
+  if (!computer) return say('testMsg', t('alarm_test_need_computer', 'Enter a computer.'));
+  try {
+    await api('POST', '/api/admin/alarm/test/raise', { computer });
+    say('testMsg', t('alarm_test_raised', 'Test alarm raised – see Messages.'), true);
+  } catch (e) { say('testMsg', e.message); }
 }
 
 function drawNotifyState() {
@@ -500,6 +529,7 @@ async function loadSettings() {
   pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
   drawAlarmSteps(settings.alarm_escalation || []);
   drawNotifyState();
+  loadTestMode();
   $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets';
   loadSounds();
   $('logoRemove').hidden = !meta.has_logo;
@@ -703,6 +733,9 @@ document.addEventListener('DOMContentLoaded', () => {
   $('sAlarmStepAdd').addEventListener('click', () => addAlarmStep({}));
   $('sNotify').addEventListener('click', async () => { try { await Notification.requestPermission(); } catch { /* old API */ } drawNotifyState(); });
   setInterval(watchAlarms, 10000);
+  $('sTestModeOn').addEventListener('click', () => setTestMode(60));
+  $('sTestModeOff').addEventListener('click', () => setTestMode(0));
+  $('sTestRaise').addEventListener('click', raiseTest);
   $('sAlarmFallback').addEventListener('change', () => { $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets'; });
   $('nav').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
   $('settingsNav').addEventListener('click', (e) => { if (e.target.dataset.sub) showSub(e.target.dataset.sub); });

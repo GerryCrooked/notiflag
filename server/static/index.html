@@ -350,6 +350,19 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <div id="sAlarmSteps"></div>
       <button type="button" class="btn ghost small" id="sAlarmStepAdd" data-i18n="alarm_step_add">+ Add step</button>
       <p class="hint" data-i18n="alarm_escalation_hint">Each step widens the alarm after the given minutes – counted from when it was raised – and the recipients get it in addition. Escalation stops as soon as someone clicks “I'll take care of it”.</p>
+      <label data-i18n="alarm_test">Test alarms</label>
+      <p class="hint" data-i18n="alarm_test_hint">Test alarms run through everything – recipients, “I'll take care of it”, fallback and escalation – but say TEST ALARM in the title and never hold up a real alarm.</p>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:1"><label for="sTestComputer" data-i18n="alarm_test_from">Raise one now, as if from computer</label>
+          <input id="sTestComputer" maxlength="64" list="sTestComputerList" placeholder="PC-EMPFANG-01"><datalist id="sTestComputerList"></datalist></div>
+        <button type="button" class="btn ghost" id="sTestRaise" data-i18n="alarm_test_raise">Raise test alarm</button>
+      </div>
+      <p class="hint" id="sTestModeState"></p>
+      <div class="row">
+        <button type="button" class="btn ghost small" id="sTestModeOn" data-i18n="alarm_test_mode_on">Drill: test mode for 60 minutes</button>
+        <button type="button" class="btn ghost small" id="sTestModeOff" data-i18n="alarm_test_mode_off" hidden>End test mode</button>
+      </div>
+      <div class="msg" id="testMsg" role="status"></div>
       <label data-i18n="notify">Notifications in this browser</label>
       <p class="hint" id="sNotifyState"></p>
       <button type="button" class="btn ghost small" id="sNotify" data-i18n="notify_enable" hidden>Turn on notifications</button>

@@ -232,5 +232,16 @@
  "notify_on": "An: Dieser Browser zeigt bei jedem neuen stillen Alarm eine Benachrichtigung, auch im Hintergrund.",
  "notify_denied": "In diesem Browser blockiert. Erlaube Benachrichtigungen für diese Seite in den Browser-Einstellungen.",
  "notify_off": "In diesem Browser aus.",
- "notify_unsupported": "Dieser Browser kann hier keine Benachrichtigungen zeigen (dafür ist HTTPS nötig)."
+ "notify_unsupported": "Dieser Browser kann hier keine Benachrichtigungen zeigen (dafür ist HTTPS nötig).",
+ "alarm_test": "Probealarme",
+ "alarm_test_hint": "Probealarme laufen durch alles – Empfänger, „Ich kümmere mich“, Ersatzempfänger und Eskalation –, tragen aber PROBEALARM im Titel und halten nie einen echten Alarm auf.",
+ "alarm_test_from": "Jetzt einen auslösen, als käme er von Computer",
+ "alarm_test_raise": "Probealarm auslösen",
+ "alarm_test_mode_on": "Übung: Probemodus für 60 Minuten",
+ "alarm_test_mode_off": "Probemodus beenden",
+ "alarm_test_mode_until": "Probemodus an bis {time}: Jeder Alarm über die Tastenkombination ist ein Probealarm.",
+ "alarm_test_mode_hint": "Für eine Übung den Probemodus einschalten: In der nächsten Stunde ist jeder Alarm über die Tastenkombination ein Probealarm.",
+ "alarm_test_need_computer": "Computer eingeben.",
+ "alarm_test_raised": "Probealarm ausgelöst – siehe Meldungen.",
+ "alarm_is_test": "Probealarm"
 }
