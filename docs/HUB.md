@@ -14,8 +14,8 @@ For implementers of a hub. All calls are JSON over HTTPS.
 `POST {HUB_URL}/api/hub/sync?rev=<n>&wait=<seconds>`, header `Authorization: Bearer <HUB_TOKEN>`, body:
 
 ```json
-{ "version": "0.6.0", "name": "Acme", "clients": 42,
-  "computers": [ { "computer": "pc-fin-01", "version": "0.6.31", "last_seen": 1794830000 } ],
+{ "version": "0.7.0", "name": "Acme", "clients": 42,
+  "computers": [ { "computer": "pc-fin-01", "version": "0.7.31", "last_seen": 1794830000 } ],
   "incidents": [ { "title": "Printer floor 2", "severity": "warning", "source": "manual" },
                  { "title": "Silent alarm from anna at PC-07", "severity": "alarm", "source": "alarm",
                    "id": "6f1c…", "created_at": 1794830100 } ],

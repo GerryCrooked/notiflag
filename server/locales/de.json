@@ -13,7 +13,7 @@
  "alarm_enabled": "Stillen Alarm auf allen Computern erlauben",
  "alarm_hint": "Ein Benutzer drückt an seinem Computer eine Tastenkombination, und die gewählten Empfänger erhalten sofort eine Meldung. Am auslösenden Computer erscheint nichts. Für Empfang, Schalter und alle, die unauffällig Hilfe holen müssen.",
  "alarm_hotkey": "Tastenkombination",
- "alarm_hotkey_hint": "Strg, Alt, Umschalt oder Win plus eine Funktionstaste (Ctrl+Shift+F12) oder zwei davon plus ein Zeichen (Ctrl+Shift+Ü – nur auf Tastaturlayouts, die es haben). Wählen Sie eine Kombination, die niemand versehentlich drückt und die kein anderes Programm nutzt.",
+ "alarm_hotkey_hint": "Strg, Alt, Umschalt oder Win plus eine Funktionstaste (Ctrl+Shift+F12) oder zwei bis drei davon plus ein Zeichen (Ctrl+Alt+Shift+H, dasselbe wie AltGr+Umschalt+H). Nicht Strg+Alt plus ein Zeichen allein: Das ist AltGr und tippt @ oder €. Wähle eine Kombination, die niemand versehentlich drückt und die kein anderes Programm nutzt.",
  "alarm_limits_hint": "Solange ein Alarm von einem Computer offen ist, ändert erneutes Drücken dort nichts. Höchstens 5 Alarme pro 10 Minuten werden auf diesem Server ausgelöst, weitere nur protokolliert.",
  "alarm_message": "Meldung",
  "alarm_minutes": "Beenden nach (min, 0 = bei Erledigt)",

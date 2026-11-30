@@ -94,7 +94,7 @@ pub struct Settings {
     pub sound_resolved: String,
     /// Silent alarm: a hotkey on the desktops raises a message (off by default).
     pub alarm_enabled: bool,
-    /// Normalised, for example `Ctrl+Shift+F12` (see alarm::parse_hotkey).
+    /// Normalised, for example `Ctrl+Alt+Shift+H` (see alarm::parse_hotkey).
     pub alarm_hotkey: String,
     /// The hotkey has to be pressed twice within 3 seconds (against false alarms).
     pub alarm_double_press: bool,
@@ -152,7 +152,7 @@ impl Default for Settings {
             sound_info: String::new(),
             sound_resolved: String::new(),
             alarm_enabled: false,
-            alarm_hotkey: "Ctrl+Shift+F12".into(),
+            alarm_hotkey: "Ctrl+Alt+Shift+H".into(),
             alarm_double_press: false,
             alarm_title: "Silent alarm from {user} at {computer}".into(),
             alarm_message: "Please check on them now.".into(),
