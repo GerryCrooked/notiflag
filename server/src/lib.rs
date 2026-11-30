@@ -484,6 +484,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         let dir = app.directory.read().unwrap();
         (dir.users.get(&user).cloned(), dir.last_sync.is_some())
     };
+    let me = alarm::desktop_name(q.user.as_deref().unwrap_or(""), &computer);
     let live = app.live.read().unwrap().clone();
     let teams = app.teams.read().unwrap().clone();
     let incidents: Vec<Value> = live
@@ -492,14 +493,21 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         .map(|i| {
             let mut v =
                 json!({"id": i.id, "title": i.title, "message": i.message, "severity": i.severity, "status": i.status});
-            if let Some(by) = i.alarm.as_ref().and_then(|a| a.claimed_by.as_deref()) {
-                v["claimed_by"] = json!(by);
+            if let Some(a) = i.alarm.as_ref() {
+                if let Some(by) = a.claimed_by.as_deref() {
+                    v["claimed_by"] = json!(by);
+                    // The one who claimed it gets the all-clear on their bar after a while.
+                    if !me.is_empty() && by.eq_ignore_ascii_case(&me) {
+                        v["clear_in"] = json!(alarm::clear_in(a, store::now()));
+                    }
+                }
             }
             v
         })
         .collect();
     let s = app.settings.read().unwrap().clone();
     let claim = alarm::claim_texts(&s.language);
+    let own = |text: &str, standard: &str| if text.trim().is_empty() { standard.to_string() } else { text.to_string() };
     Ok(Json(json!({
         "rev": rev,
         "incidents": incidents,
@@ -510,8 +518,11 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
             "initial_height_px": s.initial_height_px, "initial_seconds": s.initial_seconds,
             "over_fullscreen": s.over_fullscreen, "rdp_mode": s.rdp_mode,
             "labels": {"error": s.label_error, "warning": s.label_warning, "info": s.label_info, "resolved": s.label_resolved,
-                       "alarm": s.label_alarm, "claim_hint": claim.hint, "claim_question": claim.question,
-                       "claim_title": claim.title, "claimed": claim.claimed},
+                       "alarm": s.label_alarm, "claim_hint": own(&s.label_claim_hint, claim.hint),
+                       "claim_question": own(&s.label_claim_question, claim.question),
+                       "claim_title": own(&s.label_alarm, claim.title), "claimed": own(&s.label_claimed, claim.claimed),
+                       "clear_hint": own(&s.label_clear_hint, claim.clear_hint),
+                       "clear_question": own(&s.label_clear_question, claim.clear_question)},
             "sounds": sound::for_clients(&s, &app.sounds.read().unwrap()),
         },
         // Present only while the silent alarm is on; the desktop registers the hotkey then.
@@ -683,6 +694,12 @@ fn sanitize(mut s: Settings) -> Result<Settings, HttpError> {
         [&mut s.label_error, &mut s.label_warning, &mut s.label_info, &mut s.label_resolved, &mut s.label_alarm]
     {
         *label = clean(label, 30).replace('\n', " ");
+    }
+    for label in [&mut s.label_claim_hint, &mut s.label_claimed, &mut s.label_clear_hint] {
+        *label = clean(label, 80).replace('\n', " ");
+    }
+    for question in [&mut s.label_claim_question, &mut s.label_clear_question] {
+        *question = clean(question, 400);
     }
     s.alarm_hotkey = alarm::parse_hotkey(&s.alarm_hotkey)
         .ok_or_else(|| bad("Hotkey: Ctrl, Alt or Win plus F1–F24, or two modifiers plus a character"))?;
@@ -1335,6 +1352,7 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/client/state", get(client_state))
         .route("/api/client/alarm", post(alarm::trigger))
         .route("/api/client/alarm/claim", post(alarm::claim_from_desktop))
+        .route("/api/client/alarm/clear", post(alarm::clear_from_desktop))
         .route("/api/hooks", post(hook_header))
         .route("/api/hooks/{token}", post(hook_path))
         .route("/api/admin/incidents", get(list_incidents).post(create_incident))
