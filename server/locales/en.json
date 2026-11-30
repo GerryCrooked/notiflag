@@ -212,5 +212,7 @@
  "alarm_fallback_off": "Send it nowhere else (only flag it)",
  "alarm_fallback_hint": "Checked when the alarm is raised and every few seconds while it is open: a computer counts as online when its client contacted the server in the last 90 seconds. If nobody at all would see the alarm, it is marked here and reported to your service provider.",
  "alarm_went_fallback": "nobody among the recipients was online – sent to the fallback recipients",
- "alarm_unseen": "Nobody online sees this alarm!"
+ "alarm_unseen": "Nobody online sees this alarm!",
+ "alarm_claimed": "{user} is taking care of it",
+ "claim": "I'll take care of it"
 }

@@ -44,12 +44,15 @@ pub struct AlarmState {
     pub unseen: bool,
     /// What happened, oldest first.
     pub events: Vec<AlarmEvent>,
+    /// Who said "I'll take care of it": a user name, with the computer for desktops.
+    pub claimed_by: Option<String>,
+    pub claimed_at: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct AlarmEvent {
     pub at: i64,
-    /// `fallback`, `unseen` or `seen`.
+    /// `fallback`, `unseen`, `seen` or `claimed`.
     pub kind: String,
 }
 
