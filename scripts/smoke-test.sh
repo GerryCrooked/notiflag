@@ -84,7 +84,8 @@ on=$(printf '%s' "$saved" | sed -e 's/"alarm_enabled":false/"alarm_enabled":true
 expect "silent alarm settings are saved" "$(admin -X PUT "$BASE/api/admin/settings" -d "$on")" '"alarm_hotkey":"Ctrl+Shift+F12"'
 bad_key=$(printf '%s' "$on" | sed 's/"alarm_hotkey":"[^"]*"/"alarm_hotkey":"Ctrl+C"/')
 expect "a hotkey that would block typing is refused" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -X PUT "$BASE/api/admin/settings" -d "$bad_key")" "400"
-expect "desktops are told the hotkey" "$(client)" '"alarm":{"hotkey":"Ctrl+Shift+F12"}'
+expect "desktops are told the hotkey" "$(client)" '"hotkey":"Ctrl+Shift+F12"'
+expect "single press unless switched on" "$(client)" '"double_press":false'
 wav=$(mktemp); trap 'restore; rm -f "$wav"' EXIT
 printf 'RIFF\0\0\0\0WAVEfmt ' >"$wav"; head -c 64 /dev/zero >>"$wav"
 expect "a WAV sound is uploaded" "$(curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" -X PUT --data-binary "@$wav" "$BASE/api/admin/sounds/alarm")" '"hash"'
