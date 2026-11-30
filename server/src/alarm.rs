@@ -27,15 +27,23 @@ pub const BURST_WINDOW: i64 = 600;
 
 /// Normalises a hotkey such as `strg+umschalt+ü` to `Ctrl+Shift+Ü`.
 ///
-/// Modifiers: Ctrl (Strg, Control), Alt, Shift (Umschalt), Win. The key is F1–F24 or one
-/// character of the keyboard layout. Plain characters need two modifiers and F-keys one,
-/// and at least one modifier must be Ctrl, Alt or Win, so normal typing and shortcuts such
-/// as Ctrl+C stay untouched.
+/// Modifiers: Ctrl (Strg, Control), Alt, Shift (Umschalt), Win, and AltGr (= Ctrl+Alt, as
+/// Windows sees it). The key is F1–F24 or one character of the keyboard layout. Plain
+/// characters need two modifiers and F-keys one, and at least one modifier must be Ctrl, Alt
+/// or Win, so normal typing and shortcuts such as Ctrl+C stay untouched. Ctrl+Alt plus a
+/// character alone is refused: that is AltGr, which types @, € and the like on many layouts.
 pub fn parse_hotkey(raw: &str) -> Option<String> {
     let (mut ctrl, mut alt, mut shift, mut win) = (false, false, false, false);
     let mut key: Option<String> = None;
     for part in raw.split('+').map(str::trim) {
         let lower = part.to_lowercase();
+        if lower == "altgr" {
+            if ctrl || alt {
+                return None;
+            }
+            (ctrl, alt) = (true, true);
+            continue;
+        }
         let flag = match lower.as_str() {
             "ctrl" | "strg" | "control" => &mut ctrl,
             "alt" => &mut alt,
@@ -66,6 +74,9 @@ pub fn parse_hotkey(raw: &str) -> Option<String> {
     let mods = [ctrl, alt, shift, win].iter().filter(|m| **m).count();
     let function = key.chars().count() > 1;
     if !(ctrl || alt || win) || mods < if function { 1 } else { 2 } {
+        return None;
+    }
+    if !function && ctrl && alt && !shift && !win {
         return None;
     }
     let mut out: Vec<&str> = Vec::new();
@@ -605,6 +616,13 @@ mod tests {
     #[test]
     fn hotkeys_are_normalised_and_guarded() {
         assert_eq!(parse_hotkey("ctrl+shift+f12").as_deref(), Some("Ctrl+Shift+F12"));
+        assert_eq!(parse_hotkey("Ctrl+Alt+Shift+H").as_deref(), Some("Ctrl+Alt+Shift+H"));
+        assert_eq!(parse_hotkey("AltGr+Umschalt+h").as_deref(), Some("Ctrl+Alt+Shift+H"), "AltGr is Ctrl+Alt");
+        assert_eq!(parse_hotkey("Ctrl+Alt+Q"), None, "AltGr+Q types @ on German keyboards");
+        assert_eq!(parse_hotkey("AltGr+E"), None);
+        assert_eq!(parse_hotkey("AltGr+Ctrl+Shift+H"), None, "Ctrl twice");
+        assert_eq!(parse_hotkey("Ctrl+Alt+F9").as_deref(), Some("Ctrl+Alt+F9"), "function keys type nothing");
+        assert_eq!(parse_hotkey(&store::Settings::default().alarm_hotkey).as_deref(), Some("Ctrl+Alt+Shift+H"));
         assert_eq!(parse_hotkey("Strg + Umschalt + ü").as_deref(), Some("Ctrl+Shift+Ü"));
         assert_eq!(parse_hotkey("Shift+Alt+Ctrl+x").as_deref(), Some("Ctrl+Alt+Shift+X"));
         assert_eq!(parse_hotkey("Win+F9").as_deref(), Some("Win+F9"));

@@ -9,7 +9,7 @@ order: 9
 
 # Silent alarm
 
-A user presses a key combination on their computer, for example `Ctrl+Shift+F12`. The chosen recipients immediately see
+A user presses a key combination on their computer, for example `Ctrl+Alt+Shift+H` (the same as `AltGr+Shift+H`). The chosen recipients immediately see
 a violet message such as "Silent alarm from anna at PC-RECEPTION-01". **Nothing** appears on the computer where it was
 pressed – no confirmation, no sound, not even in its own bar.
 
@@ -26,7 +26,7 @@ Meant for reception desks, counters, practices, law firms and anyone who may nee
 | Setting | Default | Notes |
 |---|---|---|
 | *Allow the silent alarm on all computers* | off | Enables the key combination on all clients; off = it is removed again within seconds |
-| *Key combination* | `Ctrl+Shift+F12` | Ctrl, Alt, Shift or Win plus a function key, or two of them plus a character (`Ctrl+Shift+Ü`) |
+| *Key combination* | `Ctrl+Alt+Shift+H` | Ctrl, Alt, Shift or Win plus a function key, or two or three of them plus a character. `AltGr` is read as `Ctrl+Alt`. Ctrl+Alt plus a character alone is refused (that is AltGr and types `@`, `€` …). Up to 0.6 the default was `Ctrl+Shift+F12`; saved settings keep their combination |
 | *Press twice* | off | The combination has to be pressed twice within 3 seconds, against accidental alarms. Clients before 0.7 still raise on the first press |
 | *Title* | "Silent alarm from {user} at {computer}" | `{user}` and `{computer}` are replaced |
 | *Message* | "Please check on them now." | What recipients should do |

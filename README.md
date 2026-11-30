@@ -26,7 +26,7 @@ automatically, or from a person with one click.
   notification group. The customer decides whether these show right away, wait for approval or are refused.
   See [For IT service providers](docs/en/service-provider-hub.md).
 * **Overview of computers.** Every computer with the client, its last user, client version and last contact.
-* **Silent alarm (optional).** A user presses a key combination such as `Ctrl+Shift+F12` and everyone, or chosen
+* **Silent alarm (optional).** A user presses a key combination such as `Ctrl+Alt+Shift+H` and everyone, or chosen
   notification groups, get a message like "Silent alarm from anna at PC-RECEPTION-01". Nothing appears on the
   computer where it was pressed, not even in its own bar. It has its own colour (violet), label and sound,
   keeps the left part of the bar while other messages rotate, and ends only on the server or in the hub.

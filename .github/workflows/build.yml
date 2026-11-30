@@ -38,7 +38,7 @@ jobs:
       - name: Build Windows client
         working-directory: client
         env:
-          NOTIFLAG_BUILD_VERSION: 0.6.${{ github.run_number }}
+          NOTIFLAG_BUILD_VERSION: 0.7.${{ github.run_number }}
         run: cargo build --release
       - name: Build MSI
         shell: pwsh
@@ -48,7 +48,7 @@ jobs:
           wix extension add -g WixToolset.Util.wixext/5.0.2
           New-Item -ItemType Directory -Force dist | Out-Null
           wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
-            -d Exe=client/target/release/notiflag-client.exe -d Version=0.6.${{ github.run_number }} -o dist/Notiflag.msi
+            -d Exe=client/target/release/notiflag-client.exe -d Version=0.7.${{ github.run_number }} -o dist/Notiflag.msi
       - name: Install, check and uninstall the MSI
         shell: pwsh
         run: |
