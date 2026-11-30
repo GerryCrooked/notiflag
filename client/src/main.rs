@@ -129,8 +129,6 @@ mod win {
         fn IsIconic(hwnd: HWND) -> i32;
         fn GetWindowRect(hwnd: HWND, rect: *mut RECT) -> i32;
         fn MonitorFromWindow(hwnd: HWND, flags: u32) -> HMONITOR;
-        fn WindowFromPoint(point: Point) -> HWND;
-        fn GetAncestor(hwnd: HWND, flags: u32) -> HWND;
         fn IsZoomed(hwnd: HWND) -> i32;
         fn RegisterHotKey(hwnd: HWND, id: i32, modifiers: u32, key: u32) -> i32;
         fn UnregisterHotKey(hwnd: HWND, id: i32) -> i32;
@@ -144,6 +142,10 @@ mod win {
         fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
         fn QueryFullProcessImageNameW(process: *mut c_void, flags: u32, buffer: *mut u16, size: *mut u32) -> i32;
         fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmGetWindowAttribute(hwnd: HWND, attribute: u32, value: *mut c_void, size: u32) -> i32;
     }
     #[link(name = "winmm")]
     extern "system" {
@@ -1036,6 +1038,27 @@ mod win {
         1
     }
 
+    /// The frontmost window in `windows` (front to back) that covers `at`, leaving out `ours`
+    /// and windows that are hidden by the desktop window manager (cloaked apps).
+    unsafe fn front_window_at(windows: &[usize], ours: &[usize], at: &Point) -> HWND {
+        for &id in windows {
+            if ours.contains(&id) {
+                continue;
+            }
+            let hwnd = id as HWND;
+            let mut cloaked = 0u32;
+            // DWMWA_CLOAKED
+            if DwmGetWindowAttribute(hwnd, 14, &mut cloaked as *mut u32 as *mut c_void, 4) == 0 && cloaked != 0 {
+                continue;
+            }
+            let mut r: RECT = zeroed();
+            if GetWindowRect(hwnd, &mut r) != 0 && at.x >= r.left && at.x < r.right && at.y >= r.top && at.y < r.bottom {
+                return hwnd;
+            }
+        }
+        null_mut()
+    }
+
     /// True only for the main window of the classic Remote Desktop client.
     unsafe fn is_remote_desktop(hwnd: HWND) -> bool {
         if class_name(hwnd) != "TscShellContainerClass" {
@@ -1183,11 +1206,19 @@ mod win {
         let bars = ui().bars.clone();
         let mut changes: Vec<(usize, bool)> = Vec::new();
         let mut counts: Vec<(usize, u8)> = Vec::new();
+        // Top-level windows from front to back. Our own bars are skipped: during an alarm they
+        // are pushed above full-screen windows, and asking "which window is at this point"
+        // would then answer with the bar itself and never with the Remote Desktop window.
+        let mut windows: Vec<usize> = Vec::new();
+        if hide {
+            EnumWindows(Some(collect_window), &mut windows as *mut _ as LPARAM);
+        }
+        let ours: Vec<usize> = bars.iter().map(|b| b.hwnd).collect();
         for bar in &bars {
             let covered = hide && {
                 let b = bar.bounds;
                 let centre = Point { x: b.left + (b.right - b.left) / 2, y: b.top + (b.bottom - b.top) / 2 };
-                let front = GetAncestor(WindowFromPoint(centre), 2); // GA_ROOT
+                let front = front_window_at(&windows, &ours, &centre);
                 let mut rect: RECT = zeroed();
                 !front.is_null()
                     && is_remote_desktop(front)
