@@ -44,6 +44,8 @@ pub struct AlarmState {
     pub unseen: bool,
     /// What happened, oldest first.
     pub events: Vec<AlarmEvent>,
+    /// Escalation steps applied so far.
+    pub escalated: usize,
     /// Who said "I'll take care of it": a user name, with the computer for desktops.
     pub claimed_by: Option<String>,
     pub claimed_at: Option<i64>,
@@ -52,7 +54,9 @@ pub struct AlarmState {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct AlarmEvent {
     pub at: i64,
-    /// `fallback`, `unseen`, `seen` or `claimed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<usize>,
+    /// `fallback`, `unseen`, `seen`, `claimed` or `escalated` (with `step`, counted from 1).
     pub kind: String,
 }
 
@@ -103,6 +107,18 @@ pub struct Settings {
     /// or `all` (every desktop).
     pub alarm_fallback: String,
     pub alarm_fallback_targets: Vec<String>,
+    /// While nobody takes care of an alarm, it widens step by step (ascending minutes).
+    pub alarm_escalation: Vec<EscalationStep>,
+}
+
+/// One escalation step: `minutes` after the alarm, it also goes to `targets`, or to every
+/// desktop when `all` is set.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct EscalationStep {
+    pub minutes: i64,
+    pub all: bool,
+    pub targets: Vec<String>,
 }
 
 impl Default for Settings {
@@ -140,6 +156,7 @@ impl Default for Settings {
             alarm_minutes: 0,
             alarm_fallback: "all".into(),
             alarm_fallback_targets: Vec::new(),
+            alarm_escalation: Vec::new(),
         }
     }
 }

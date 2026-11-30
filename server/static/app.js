@@ -201,8 +201,10 @@ function drawPreview() {
 function alarmMeta(i, done) {
   const a = i.alarm;
   if (!a) return [];
-  const out = (a.events || []).filter((e) => e.kind === 'fallback')
-    .map((e) => t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients') + ' ' + when(e.at));
+  const out = (a.events || []).filter((e) => e.kind === 'fallback' || e.kind === 'escalated')
+    .map((e) => (e.kind === 'fallback'
+      ? t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients')
+      : fill(t('alarm_went_step', 'escalated: step {n}'), { n: e.step })) + ' ' + when(e.at));
   if (a.claimed_by) out.push(h('span', { class: 'claimed' }, fill(t('alarm_claimed', '{user} is taking care of it'), { user: a.claimed_by })
     + (a.claimed_at ? ' (' + when(a.claimed_at) + ')' : '')));
   if (a.unseen && !done && !a.claimed_by) out.push(h('span', { class: 'warn' }, t('alarm_unseen', 'Nobody online sees this alarm!')));
@@ -358,6 +360,51 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
   sAlarmHotkey: 'alarm_hotkey', sAlarmTitle: 'alarm_title', sAlarmMessage: 'alarm_message',
   sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes', sAlarmFallback: 'alarm_fallback' };
 
+// ---- escalation steps of the silent alarm -------------------------------------------------
+
+let alarmSteps = [];
+let stepSeq = 0;
+
+function drawAlarmSteps(steps) {
+  alarmSteps = [];
+  $('sAlarmSteps').replaceChildren();
+  for (const step of steps) addAlarmStep(step);
+}
+
+function addAlarmStep(step) {
+  const last = alarmSteps.length ? Number(alarmSteps[alarmSteps.length - 1].minutes.value) || 0 : 0;
+  const minutes = h('input', { type: 'number', min: 1, max: 1440, value: step.minutes || last + 5,
+    'aria-label': t('alarm_step_minutes', 'Minutes after the alarm') });
+  const mode = h('select', { 'aria-label': t('alarm_step_mode', 'To whom') },
+    h('option', { value: 'targets' }, t('alarm_step_targets', 'also to these recipients')),
+    h('option', { value: 'all' }, t('alarm_step_all', 'to every computer')));
+  mode.value = step.all ? 'all' : 'targets';
+  const host = h('div', { id: 'sAlarmStep' + (++stepSeq) });
+  const number = h('strong', {});
+  const entry = { minutes, mode };
+  const remove = h('button', { type: 'button', class: 'btn ghost small', 'aria-label': t('alarm_step_remove', 'Remove step'),
+    onclick: () => { entry.row.remove(); alarmSteps = alarmSteps.filter((e) => e !== entry); numberSteps(); } }, '×');
+  entry.row = h('div', { class: 'step' }, h('div', { class: 'row' }, number,
+    h('span', {}, t('alarm_step_after', 'after')), minutes, h('span', {}, t('alarm_step_unit', 'min')), mode, remove), host);
+  entry.number = number;
+  $('sAlarmSteps').append(entry.row);
+  entry.picker = picker(host);
+  entry.picker.set(step.targets || []);
+  const sync = () => { host.hidden = mode.value === 'all'; };
+  mode.addEventListener('change', sync);
+  sync();
+  alarmSteps.push(entry);
+  numberSteps();
+}
+
+function numberSteps() {
+  alarmSteps.forEach((e, n) => { e.number.textContent = fill(t('alarm_step', 'Step {n}'), { n: n + 1 }); });
+  $('sAlarmStepAdd').hidden = alarmSteps.length >= 10;
+}
+
+const readAlarmSteps = () => alarmSteps.map((e) => ({ minutes: Number(e.minutes.value), all: e.mode.value === 'all',
+  targets: e.mode.value === 'all' ? [] : e.picker.get() }));
+
 // ---- notification groups ---------------------------------------------------------------
 
 let editingTeam = null;
@@ -365,6 +412,7 @@ let editingTeam = null;
 async function refreshDirectory() {
   try { directory = await api('GET', '/api/admin/targets'); } catch { return; }
   for (const p of Object.values(pickers)) p.refresh();
+  for (const e of alarmSteps) e.picker.refresh();
 }
 
 async function loadTeams() {
@@ -401,6 +449,7 @@ async function loadSettings() {
   $('sAlarmEnabled').checked = settings.alarm_enabled;
   pickers.alarm.set(settings.alarm_targets || []);
   pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
+  drawAlarmSteps(settings.alarm_escalation || []);
   $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets';
   loadSounds();
   $('logoRemove').hidden = !meta.has_logo;
@@ -500,7 +549,7 @@ async function saveSettings(ev) {
   for (const other of ['brandingMsg', 'settingsMsg', 'alarmMsg', 'soundsMsg']) if (other !== msg) say(other, '');
   const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked,
     alarm_enabled: $('sAlarmEnabled').checked, alarm_targets: pickers.alarm.get(),
-    alarm_fallback_targets: pickers.alarmFallback.get() };
+    alarm_fallback_targets: pickers.alarmFallback.get(), alarm_escalation: readAlarmSteps() };
   for (const [id, key] of Object.entries(FIELDS)) next[key] = $(id).type === 'number' ? Number($(id).value) : $(id).value;
   for (const kind of soundInfo.kinds || []) next['sound_' + kind] = $('sound-' + kind).value;
   try {
@@ -600,6 +649,7 @@ async function boot(keepTab) {
 document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets')), integration: picker($('gTargets')), rule: picker($('rTargets')),
     team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')) };
+  $('sAlarmStepAdd').addEventListener('click', () => addAlarmStep({}));
   $('sAlarmFallback').addEventListener('change', () => { $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets'; });
   $('nav').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
   $('settingsNav').addEventListener('click', (e) => { if (e.target.dataset.sub) showSub(e.target.dataset.sub); });

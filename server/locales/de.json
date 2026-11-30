@@ -214,5 +214,17 @@
  "alarm_went_fallback": "kein Empfänger war online – an die Ersatzempfänger gesendet",
  "alarm_unseen": "Niemand, der online ist, sieht diesen Alarm!",
  "alarm_claimed": "{user} kümmert sich",
- "claim": "Ich kümmere mich"
+ "claim": "Ich kümmere mich",
+ "alarm_escalation": "Eskalation, solange sich niemand kümmert",
+ "alarm_step_add": "+ Stufe hinzufügen",
+ "alarm_escalation_hint": "Jede Stufe erweitert den Alarm nach den angegebenen Minuten – gezählt ab dem Auslösen –, die Empfänger bekommen ihn zusätzlich. Die Eskalation endet, sobald jemand auf „Ich kümmere mich“ klickt.",
+ "alarm_step_minutes": "Minuten nach dem Alarm",
+ "alarm_step_mode": "An wen",
+ "alarm_step_targets": "zusätzlich an diese Empfänger",
+ "alarm_step_all": "an alle Computer",
+ "alarm_step_remove": "Stufe entfernen",
+ "alarm_step_after": "nach",
+ "alarm_step_unit": "min",
+ "alarm_step": "Stufe {n}",
+ "alarm_went_step": "eskaliert: Stufe {n}"
 }
