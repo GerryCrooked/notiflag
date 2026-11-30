@@ -438,6 +438,8 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
   sResolved: 'resolved_seconds', sHeight: 'height_px', sInitialHeight: 'initial_height_px', sInitialSeconds: 'initial_seconds',
   sRdpMode: 'rdp_mode', sHubMessages: 'hub_messages', sLabelError: 'label_error', sLabelWarning: 'label_warning', sLabelInfo: 'label_info', sLabelResolved: 'label_resolved', sLabelAlarm: 'label_alarm',
   sAlarmHotkey: 'alarm_hotkey', sAlarmTitle: 'alarm_title', sAlarmMessage: 'alarm_message',
+  sClaimHint: 'label_claim_hint', sClaimed: 'label_claimed', sClearHint: 'label_clear_hint',
+  sClaimQuestion: 'label_claim_question', sClearQuestion: 'label_clear_question',
   sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes', sAlarmFallback: 'alarm_fallback' };
 
 // ---- escalation steps of the silent alarm -------------------------------------------------

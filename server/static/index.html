@@ -333,6 +333,17 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <label for="sAlarmMessage" data-i18n="alarm_message">Message</label>
       <textarea id="sAlarmMessage" maxlength="1500"></textarea>
       <p class="hint" data-i18n="alarm_placeholders">{user} and {computer} are replaced by who pressed the keys and where.</p>
+      <label data-i18n="alarm_bar_texts">Texts on the recipients' bars</label>
+      <p class="hint" data-i18n="alarm_bar_texts_hint">Leave empty for the standard text in the server language. In “Taken care of” {user} is replaced by who took it.</p>
+      <div class="row">
+        <div><label for="sClaimHint" data-i18n="claim_hint_label">Click to take it</label><input id="sClaimHint" maxlength="80" data-i18n-placeholder="claim_hint_default" placeholder="Click: I'll take care of it"></div>
+        <div><label for="sClaimed" data-i18n="claimed_label">Taken care of</label><input id="sClaimed" maxlength="80" data-i18n-placeholder="claimed_default" placeholder="{user} is on it"></div>
+        <div><label for="sClearHint" data-i18n="clear_hint_label">Click to give the all-clear</label><input id="sClearHint" maxlength="80" data-i18n-placeholder="clear_hint_default" placeholder="Click: send all-clear"></div>
+      </div>
+      <label for="sClaimQuestion" data-i18n="claim_question_label">Question when taking it</label>
+      <textarea id="sClaimQuestion" maxlength="400" rows="2" data-i18n-placeholder="claim_question_default" placeholder="Will you take care of this alarm?"></textarea>
+      <label for="sClearQuestion" data-i18n="clear_question_label">Question before the all-clear</label>
+      <textarea id="sClearQuestion" maxlength="400" rows="2" data-i18n-placeholder="clear_question_default" placeholder="Is everything all right again?"></textarea>
       <div class="row">
         <div><label for="sAlarmCooldown" data-i18n="alarm_cooldown">Ignore repeats for (s)</label><input id="sAlarmCooldown" type="number" min="0" max="86400"></div>
         <div><label for="sAlarmMinutes" data-i18n="alarm_minutes">End after (min, 0 = when resolved)</label><input id="sAlarmMinutes" type="number" min="0" max="10080"></div>
