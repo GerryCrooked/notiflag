@@ -39,7 +39,7 @@ Benutzer und Benachrichtigungsgruppen vor. Höchstens 50 Empfänger pro Meldung.
 Eine Benachrichtigungsgruppe fasst beliebige Empfänger unter einem Namen zusammen – zum Beispiel *Buchhaltung* =
 OU Buchhaltung + Computer `PC-BUCH-*` + Benutzer `chefin`.
 
-**Einstellungen → Benachrichtigungsgruppen → Gruppe anlegen oder ändern**: Name, Mitglieder (dieselben Arten wie
+**Einstellungen → Gruppen → Gruppe anlegen oder ändern**: Name, Mitglieder (dieselben Arten wie
 oben), **Speichern**. Danach steht die Gruppe bei jeder Meldung, Regel und Integration als Empfänger zur Wahl.
 
 Warum Gruppen?

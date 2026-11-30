@@ -72,7 +72,7 @@ replays all sample payloads from `integrations/` against your own server.
 
 ## Create the integration
 
-1. Sign in to the Notiflag web UI as an administrator and open **Monitoring**.
+1. Sign in to the Notiflag web UI as an administrator and open **Settings → Monitoring**.
 2. Under **Add integration** enter:
    * **Name** – e.g. `Zabbix`. It appears in the history as `monitoring:Zabbix`.
    * **Alerts without a matching rule** – start with **Hold for approval**. Alerts then wait under
@@ -150,7 +150,7 @@ discarded, no longer blocks the key: the next problem opens a new one.
 ## Rules: from technical alert to plain words
 
 Users should read "E-mail is disrupted. We are working on it." rather than `SMTP CRITICAL - connect to
-port 25 failed`. Rules do that. **Monitoring → Add rule**:
+port 25 failed`. Rules do that. **Settings → Monitoring → Add rule**:
 
 | Field | Meaning |
 |---|---|

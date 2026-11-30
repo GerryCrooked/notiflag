@@ -24,7 +24,7 @@ auf allen Clients – ohne Neuverteilung.
 
 ## Die Leiste
 
-**Einstellungen → Leiste auf den Arbeitsplätzen**:
+**Einstellungen → Leiste**:
 
 | Einstellung | Standard | Bereich | Hinweise |
 |---|---|---|---|

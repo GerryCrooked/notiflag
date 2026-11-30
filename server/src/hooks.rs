@@ -545,6 +545,7 @@ pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &E
             created_by: format!("monitoring:{}", integration.name),
             approved_by: None,
             resolved_by: None,
+            alarm: None,
         },
     )?;
     Ok(if status == "draft" { "draft" } else { "created" })

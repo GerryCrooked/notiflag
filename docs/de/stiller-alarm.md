@@ -27,11 +27,43 @@ Gedacht für Empfang, Schalter, Praxen, Kanzleien und alle, die unauffällig Hil
 |---|---|---|
 | *Stillen Alarm auf allen Computern erlauben* | aus | Schaltet die Tastenkombination auf allen Clients ein; aus = sie wird innerhalb von Sekunden wieder entfernt |
 | *Tastenkombination* | `Ctrl+Shift+F12` | Strg, Alt, Umschalt oder Win plus eine Funktionstaste, oder zwei davon plus ein Zeichen (`Ctrl+Shift+Ü`) |
+| *Zweimal drücken* | aus | Die Kombination muss innerhalb von 3 Sekunden zweimal gedrückt werden; gegen versehentliches Auslösen. Clients vor 0.7 lösen weiter beim ersten Drücken aus |
 | *Titel* | „Silent alarm from {user} at {computer}“ | `{user}` und `{computer}` werden ersetzt. Auf Deutsch z. B. „Stiller Alarm: {user} an {computer}“ |
 | *Meldung* | „Please check on them now.“ | Was die Empfänger tun sollen, z. B. „Bitte sofort nachsehen.“ |
 | *Empfänger* | alle | Am besten eine [Benachrichtigungsgruppe](empfaenger.md#benachrichtigungsgruppen) wie *Empfang und Haustechnik* |
 | *Wiederholungen ignorieren für (s)* | 300 | Nach dem Ende eines Alarms ignoriert Notiflag weitere Auslösungen derselben Sitzung so lange |
 | *Beenden nach (min, 0 = bei Erledigt)* | 0 | 0 = der Alarm bleibt, bis jemand ihn entwarnt |
+
+### Wenn keiner der Empfänger online ist
+
+*Wenn keiner der Empfänger online ist* legt fest, was passiert, wenn beim Auslösen – oder später, solange der Alarm
+offen ist – kein Computer der Empfänger erreichbar ist (der Client hat sich in den letzten 90 Sekunden nicht
+gemeldet):
+
+| Auswahl | Wirkung |
+|---|---|
+| *An alle Computer senden* (Standard) | Der Alarm geht zusätzlich an alle Computer |
+| *Zusätzlich an diese Ersatzempfänger senden* | Der Alarm geht zusätzlich an die gewählten Ersatzempfänger, z. B. eine Gruppe *Haustechnik* |
+| *Nirgends sonst hin senden* | Der Alarm wird nur markiert |
+
+Sieht den Alarm danach immer noch niemand, steht unter **Meldungen → Aktiv** in Rot „Niemand, der online ist, sieht
+diesen Alarm!“, das Server-Log enthält `NOBODY online would see it`, und ein verbundener Dienstleister sieht es im
+Hub.
+
+### Eskalation
+
+Solange sich niemand kümmert, kann der Alarm stufenweise weitere Empfänger erreichen. Unter *Eskalation, solange
+sich niemand kümmert* fügst du mit **+ Stufe hinzufügen** bis zu zehn Stufen hinzu, je mit Minuten (ab dem
+Auslösen) und Empfängern – *zusätzlich an diese Empfänger* oder *an alle Computer*. Beispiel:
+
+| Stufe | Nach | An |
+|---|---|---|
+| 1 | 2 min | Gruppe *Haustechnik* |
+| 2 | 5 min | Gruppe *Leitung* |
+| 3 | 10 min | alle Computer |
+
+Sobald jemand **Ich kümmere mich** bestätigt, endet die Eskalation. Erreichte Stufen stehen unter
+**Meldungen → Aktiv** beim Alarm.
 
 Zusätzlich lassen sich unter *Töne* ein eigener Ton und unter *Bezeichnungen vor dem Titel* ein eigenes Etikett für
 den stillen Alarm festlegen.
@@ -49,7 +81,29 @@ kein anderes Programm belegt. Zeichen wie `Ü` gibt es nur auf passenden Tastatu
 - Anwender können sie nicht wegklicken. Sie endet, wenn ein Admin sie unter **Meldungen** entwarnt, der
   Dienstleister sie im Hub beendet oder die eingestellte Zeit abläuft.
 
+## Ich kümmere mich
+
+Ein Empfänger klickt auf den violetten Alarm in seiner Leiste (der Mauszeiger wird dort zur Hand) und bestätigt
+„Kümmerst du dich um diesen Alarm?“. Danach sehen alle Empfänger den Alarm in ruhigerem Violett mit
+„maier (PC-HAUS-01) kümmert sich“ vorne. Wer zuerst bestätigt, übernimmt; der Alarm bleibt sichtbar, bis jemand
+ihn entwarnt. Wer ihn ausgelöst hat, sieht davon nichts.
+
+Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der Dienstleister sieht im Hub, wer
+übernommen hat. Clients vor 0.7 zeigen den Alarm weiter ohne Übernahme.
+
 ## Testen
+
+**Probealarme** laufen durch alles – Empfänger, „Ich kümmere mich“, Ersatzempfänger, Eskalation –, tragen aber
+„PROBEALARM –“ im Titel, zählen im Hub nicht als Alarm und halten nie einen echten Alarm auf (ein offener
+Probealarm vom selben Computer wird bei einem echten Alarm beendet; Sperrzeit und Grenze zählen Probealarme nicht).
+Unter **Einstellungen → Stiller Alarm → Probealarme**:
+
+- **Probealarm auslösen**: als käme er von einem gewählten Computer (der Client muss dort laufen).
+- **Übung: Probemodus für 60 Minuten**: Jeder Alarm über die Tastenkombination ist in dieser Zeit ein Probealarm –
+  zum Üben mit der echten Tastenkombination. **Probemodus beenden** schaltet vorher zurück.
+
+Ohne Probealarm:
+
 
 1. Einschalten, Empfänger = eine Testgruppe mit deinem eigenen PC (nicht dem, an dem du drückst).
 2. An einem zweiten PC die Kombination drücken. Dort erscheint nichts.

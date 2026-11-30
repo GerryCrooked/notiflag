@@ -58,7 +58,7 @@ erscheint auf dem Test-PC. **Entwarnen** färbt sie grün, nach 90 Sekunden ist 
 
 ## 4. Eine Meldung aus dem Monitoring
 
-Unter **Monitoring → Integration hinzufügen**: Name `Test`, *Alarme ohne passende Regel* = **Unverändert
+Unter **Einstellungen → Monitoring → Integration hinzufügen**: Name `Test`, *Alarme ohne passende Regel* = **Unverändert
 veröffentlichen**, Wartezeit `0`, **Anlegen**. Notiflag zeigt die Webhook-URL einmalig an – kopieren.
 
 ```bash
