@@ -507,6 +507,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         .collect();
     let s = app.settings.read().unwrap().clone();
     let claim = alarm::claim_texts(&s.language);
+    let own = |text: &str, standard: &str| if text.trim().is_empty() { standard.to_string() } else { text.to_string() };
     Ok(Json(json!({
         "rev": rev,
         "incidents": incidents,
@@ -517,9 +518,11 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
             "initial_height_px": s.initial_height_px, "initial_seconds": s.initial_seconds,
             "over_fullscreen": s.over_fullscreen, "rdp_mode": s.rdp_mode,
             "labels": {"error": s.label_error, "warning": s.label_warning, "info": s.label_info, "resolved": s.label_resolved,
-                       "alarm": s.label_alarm, "claim_hint": claim.hint, "claim_question": claim.question,
-                       "claim_title": claim.title, "claimed": claim.claimed,
-                       "clear_hint": claim.clear_hint, "clear_question": claim.clear_question},
+                       "alarm": s.label_alarm, "claim_hint": own(&s.label_claim_hint, claim.hint),
+                       "claim_question": own(&s.label_claim_question, claim.question),
+                       "claim_title": own(&s.label_alarm, claim.title), "claimed": own(&s.label_claimed, claim.claimed),
+                       "clear_hint": own(&s.label_clear_hint, claim.clear_hint),
+                       "clear_question": own(&s.label_clear_question, claim.clear_question)},
             "sounds": sound::for_clients(&s, &app.sounds.read().unwrap()),
         },
         // Present only while the silent alarm is on; the desktop registers the hotkey then.
@@ -691,6 +694,12 @@ fn sanitize(mut s: Settings) -> Result<Settings, HttpError> {
         [&mut s.label_error, &mut s.label_warning, &mut s.label_info, &mut s.label_resolved, &mut s.label_alarm]
     {
         *label = clean(label, 30).replace('\n', " ");
+    }
+    for label in [&mut s.label_claim_hint, &mut s.label_claimed, &mut s.label_clear_hint] {
+        *label = clean(label, 80).replace('\n', " ");
+    }
+    for question in [&mut s.label_claim_question, &mut s.label_clear_question] {
+        *question = clean(question, 400);
     }
     s.alarm_hotkey = alarm::parse_hotkey(&s.alarm_hotkey)
         .ok_or_else(|| bad("Hotkey: Ctrl, Alt or Win plus F1–F24, or two modifiers plus a character"))?;

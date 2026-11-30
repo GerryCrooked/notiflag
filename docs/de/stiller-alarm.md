@@ -94,6 +94,10 @@ Kommt **fünf Minuten** nach der Übernahme keine Entwarnung, verfällt die Übe
 kräftigem Violett an **alle** Computer und kann neu übernommen werden. Unter **Meldungen** steht dann
 „keine Entwarnung nach der Übernahme – wieder an alle geschickt“.
 
+Die Texte dazu („Klicken: Ich kümmere mich“, „{user} kümmert sich“, „Klicken: Entwarnung senden“ und die beiden
+Fragen) lassen sich unter **Einstellungen → Stiller Alarm → Texte auf den Leisten der Empfänger** frei wählen,
+zum Beispiel „Klicken: COMING!!!“. Leer bleibt der Standardtext in der Serversprache.
+
 Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der Dienstleister sieht im Hub, wer
 übernommen hat. Clients vor 0.7 zeigen den Alarm weiter ohne Übernahme.
 

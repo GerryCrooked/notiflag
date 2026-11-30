@@ -92,6 +92,10 @@ all-clear **five minutes** after taking it, the claim lapses: the alarm goes to 
 strong violet and can be taken anew. **Messages** then shows "no all-clear after taking care of it – sent to
 everyone again".
 
+The texts (“Click: I'll take care of it”, “{user} is on it”, “Click: send all-clear” and both questions) can be
+changed under **Settings → Silent alarm → Texts on the recipients' bars**, for example “Click: COMING!!!”. Empty
+keeps the standard text in the server language.
+
 Administrators take it under **Messages → Active** with **I'll take care of it**; the service provider sees in the
 hub who took it. Clients before 0.7 keep showing the alarm without claiming.
 
