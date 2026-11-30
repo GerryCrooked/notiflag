@@ -96,6 +96,8 @@ pub struct Settings {
     pub alarm_enabled: bool,
     /// Normalised, for example `Ctrl+Shift+F12` (see alarm::parse_hotkey).
     pub alarm_hotkey: String,
+    /// The hotkey has to be pressed twice within 3 seconds (against false alarms).
+    pub alarm_double_press: bool,
     /// Title and text of the alarm message; `{user}` and `{computer}` are filled in.
     pub alarm_title: String,
     pub alarm_message: String,
@@ -151,6 +153,7 @@ impl Default for Settings {
             sound_resolved: String::new(),
             alarm_enabled: false,
             alarm_hotkey: "Ctrl+Shift+F12".into(),
+            alarm_double_press: false,
             alarm_title: "Silent alarm from {user} at {computer}".into(),
             alarm_message: "Please check on them now.".into(),
             alarm_targets: Vec::new(),

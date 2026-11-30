@@ -27,6 +27,7 @@ Gedacht für Empfang, Schalter, Praxen, Kanzleien und alle, die unauffällig Hil
 |---|---|---|
 | *Stillen Alarm auf allen Computern erlauben* | aus | Schaltet die Tastenkombination auf allen Clients ein; aus = sie wird innerhalb von Sekunden wieder entfernt |
 | *Tastenkombination* | `Ctrl+Shift+F12` | Strg, Alt, Umschalt oder Win plus eine Funktionstaste, oder zwei davon plus ein Zeichen (`Ctrl+Shift+Ü`) |
+| *Zweimal drücken* | aus | Die Kombination muss innerhalb von 3 Sekunden zweimal gedrückt werden; gegen versehentliches Auslösen. Clients vor 0.7 lösen weiter beim ersten Drücken aus |
 | *Titel* | „Silent alarm from {user} at {computer}“ | `{user}` und `{computer}` werden ersetzt. Auf Deutsch z. B. „Stiller Alarm: {user} an {computer}“ |
 | *Meldung* | „Please check on them now.“ | Was die Empfänger tun sollen, z. B. „Bitte sofort nachsehen.“ |
 | *Empfänger* | alle | Am besten eine [Benachrichtigungsgruppe](empfaenger.md#benachrichtigungsgruppen) wie *Empfang und Haustechnik* |

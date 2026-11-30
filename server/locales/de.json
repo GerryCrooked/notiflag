@@ -243,5 +243,6 @@
  "alarm_test_mode_hint": "Für eine Übung den Probemodus einschalten: In der nächsten Stunde ist jeder Alarm über die Tastenkombination ein Probealarm.",
  "alarm_test_need_computer": "Computer eingeben.",
  "alarm_test_raised": "Probealarm ausgelöst – siehe Meldungen.",
- "alarm_is_test": "Probealarm"
+ "alarm_is_test": "Probealarm",
+ "alarm_double": "Zweimal drücken: Die Tastenkombination muss innerhalb von 3 Sekunden zweimal gedrückt werden (gegen Fehlalarme)"
 }

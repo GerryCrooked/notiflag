@@ -258,6 +258,8 @@ mod win {
     #[serde(default)]
     struct Alarm {
         hotkey: String,
+        /// The key combination has to be pressed twice within a few seconds.
+        double_press: bool,
     }
 
     #[derive(Deserialize)]
@@ -306,6 +308,12 @@ mod win {
     static HOTKEY: Mutex<Option<String>> = Mutex::new(None);
     /// Set while the "take care of it" question is open, so a second click does not open another.
     static CLAIM_OPEN: AtomicBool = AtomicBool::new(false);
+    /// Whether the hotkey has to be pressed twice (from the server).
+    static DOUBLE_PRESS: AtomicBool = AtomicBool::new(false);
+    /// First press of a double press, waiting for the second.
+    static FIRST_PRESS: Mutex<Option<Instant>> = Mutex::new(None);
+    /// The second press has to follow within this time.
+    const DOUBLE_PRESS_WINDOW: Duration = Duration::from_secs(3);
     /// When the last alarm was sent; a second press shortly after is ignored.
     static LAST_ALARM: Mutex<Option<Instant>> = Mutex::new(None);
     static PENDING: OnceLock<Mutex<Option<ServerState>>> = OnceLock::new();
@@ -582,6 +590,22 @@ mod win {
                 GetLastError()
             )),
             None => log(&format!("silent alarm: hotkey {text} does not exist on this keyboard layout")),
+        }
+    }
+
+    /// The hotkey was pressed: raise the alarm, or with double press wait for the second press.
+    fn hotkey_pressed() {
+        if !DOUBLE_PRESS.load(Ordering::Relaxed) {
+            return raise_alarm();
+        }
+        let mut first = FIRST_PRESS.lock().unwrap_or_else(|p| p.into_inner());
+        if first.is_some_and(|at| at.elapsed() <= DOUBLE_PRESS_WINDOW) {
+            *first = None;
+            drop(first);
+            raise_alarm();
+        } else {
+            *first = Some(Instant::now());
+            log("silent alarm: first press, waiting for the second");
         }
     }
 
@@ -1212,6 +1236,7 @@ mod win {
         let Some(next) = PENDING.get().expect("pending").lock().ok().and_then(|mut p| p.take()) else { return };
         let display = next.display.normalized();
         set_hotkey(next.alarm.as_ref().map(|a| a.hotkey.as_str()).filter(|h| !h.is_empty()));
+        DOUBLE_PRESS.store(next.alarm.as_ref().is_some_and(|a| a.double_press), Ordering::Relaxed);
         let sound = {
             let mut ui = ui();
             let started = ui.started;
@@ -1402,7 +1427,7 @@ mod win {
                 1
             }
             WM_HOTKEY if is_controller && wp == HOTKEY_ID as WPARAM => {
-                raise_alarm();
+                hotkey_pressed();
                 0
             }
             WM_TIMER if is_controller => {

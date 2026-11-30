@@ -27,6 +27,7 @@ Meant for reception desks, counters, practices, law firms and anyone who may nee
 |---|---|---|
 | *Allow the silent alarm on all computers* | off | Enables the key combination on all clients; off = it is removed again within seconds |
 | *Key combination* | `Ctrl+Shift+F12` | Ctrl, Alt, Shift or Win plus a function key, or two of them plus a character (`Ctrl+Shift+Ü`) |
+| *Press twice* | off | The combination has to be pressed twice within 3 seconds, against accidental alarms. Clients before 0.7 still raise on the first press |
 | *Title* | "Silent alarm from {user} at {computer}" | `{user}` and `{computer}` are replaced |
 | *Message* | "Please check on them now." | What recipients should do |
 | *Recipients* | everyone | Best a [notification group](recipients.md#notification-groups) such as *Reception and facilities* |

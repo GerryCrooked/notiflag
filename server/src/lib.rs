@@ -515,7 +515,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
             "sounds": sound::for_clients(&s, &app.sounds.read().unwrap()),
         },
         // Present only while the silent alarm is on; the desktop registers the hotkey then.
-        "alarm": s.alarm_enabled.then(|| json!({"hotkey": s.alarm_hotkey})),
+        "alarm": s.alarm_enabled.then(|| json!({"hotkey": s.alarm_hotkey, "double_press": s.alarm_double_press})),
     })))
 }
 
