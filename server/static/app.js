@@ -202,10 +202,12 @@ function alarmMeta(i, done) {
   const a = i.alarm;
   if (!a) return [];
   const out = a.test ? [h('span', { class: 'claimed' }, t('alarm_is_test', 'test alarm'))] : [];
-  out.push(...(a.events || []).filter((e) => e.kind === 'fallback' || e.kind === 'escalated')
-    .map((e) => (e.kind === 'fallback'
-      ? t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients')
-      : fill(t('alarm_went_step', 'escalated: step {n}'), { n: e.step })) + ' ' + when(e.at)));
+  const said = {
+    fallback: () => t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients'),
+    escalated: (e) => fill(t('alarm_went_step', 'escalated: step {n}'), { n: e.step }),
+    claim_expired: () => t('alarm_claim_expired', 'no all-clear after taking care of it – sent to everyone again'),
+  };
+  out.push(...(a.events || []).filter((e) => said[e.kind]).map((e) => said[e.kind](e) + ' ' + when(e.at)));
   if (a.claimed_by) out.push(h('span', { class: 'claimed' }, fill(t('alarm_claimed', '{user} is taking care of it'), { user: a.claimed_by })
     + (a.claimed_at ? ' (' + when(a.claimed_at) + ')' : '')));
   if (a.unseen && !done && !a.claimed_by) out.push(h('span', { class: 'warn' }, t('alarm_unseen', 'Nobody online sees this alarm!')));

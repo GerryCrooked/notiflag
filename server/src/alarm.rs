@@ -280,6 +280,8 @@ pub struct ClaimTexts {
     pub title: &'static str,
     pub question: &'static str,
     pub claimed: &'static str,
+    pub clear_hint: &'static str,
+    pub clear_question: &'static str,
 }
 
 pub fn claim_texts(language: &str) -> ClaimTexts {
@@ -289,6 +291,8 @@ pub fn claim_texts(language: &str) -> ClaimTexts {
             title: "Stiller Alarm",
             question: "Kümmerst du dich um diesen Alarm?\n\nDie anderen Empfänger sehen dann, dass du dich darum kümmerst. Wer den Alarm ausgelöst hat, sieht davon nichts.",
             claimed: "{user} kümmert sich",
+            clear_hint: "Klicken: Entwarnung senden",
+            clear_question: "Ist wieder alles in Ordnung?\n\nDie Entwarnung beendet den Alarm für alle.",
         }
     } else {
         ClaimTexts {
@@ -296,6 +300,8 @@ pub fn claim_texts(language: &str) -> ClaimTexts {
             title: "Silent alarm",
             question: "Will you take care of this alarm?\n\nThe other recipients then see that you are on it. The person who raised it sees nothing of this.",
             claimed: "{user} is on it",
+            clear_hint: "Click: send all-clear",
+            clear_question: "Is everything all right again?\n\nThe all-clear ends the alarm for everyone.",
         }
     }
 }
@@ -325,6 +331,71 @@ pub fn claim(conn: &rusqlite::Connection, id: &str, who: &str) -> store::DbResul
     state.events.push(store::AlarmEvent { at: t, step: None, kind: "claimed".into() });
     store::set_alarm_reach(conn, id, &i.targets, &state)?;
     Ok(Claim::Done)
+}
+
+/// After claiming, the bar of the one who claimed does nothing for this long; then it offers
+/// the all-clear.
+pub const CLEAR_AFTER_SECONDS: i64 = 120;
+/// Without an all-clear this long after claiming, the claim lapses and the alarm goes to every
+/// desktop again, so it cannot stay quietly "taken care of".
+pub const CLAIM_TIMEOUT_SECONDS: i64 = 300;
+
+/// Seconds until the one who claimed may send the all-clear (0: now).
+pub fn clear_in(state: &store::AlarmState, t: i64) -> i64 {
+    state.claimed_at.map_or(0, |at| (at + CLEAR_AFTER_SECONDS - t).max(0))
+}
+
+/// A claim without all-clear for too long: drop it and send the alarm to everyone.
+pub fn plan_claim_timeout(state: &store::AlarmState, t: i64) -> Option<(Vec<String>, store::AlarmState)> {
+    let at = state.claimed_at?;
+    if state.claimed_by.is_none() || t < at + CLAIM_TIMEOUT_SECONDS {
+        return None;
+    }
+    let mut next = state.clone();
+    next.claimed_by = None;
+    next.claimed_at = None;
+    next.events.push(store::AlarmEvent { at: t, step: None, kind: "claim_expired".into() });
+    Some((Vec::new(), next))
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Clear {
+    Done,
+    /// Only the one who claimed it may, and only after CLEAR_AFTER_SECONDS.
+    NotYours,
+    TooEarly(i64),
+    NotFound,
+}
+
+/// The one who took care of an alarm ends it from the desktop.
+pub fn clear(conn: &rusqlite::Connection, id: &str, who: &str) -> store::DbResult<Clear> {
+    let Some(i) = store::incident(conn, id)? else { return Ok(Clear::NotFound) };
+    if i.source != SOURCE || i.status != "active" {
+        return Ok(Clear::NotFound);
+    }
+    let state = i.alarm.clone().unwrap_or_default();
+    if !state.claimed_by.as_deref().is_some_and(|by| by.eq_ignore_ascii_case(who)) {
+        return Ok(Clear::NotYours);
+    }
+    let wait = clear_in(&state, now());
+    if wait > 0 {
+        return Ok(Clear::TooEarly(wait));
+    }
+    let mut next = state;
+    next.events.push(store::AlarmEvent { at: now(), step: None, kind: "cleared".into() });
+    store::set_alarm_reach(conn, id, &i.targets, &next)?;
+    store::resolve_incident(conn, id, &format!("desktop:{who}"))?;
+    Ok(Clear::Done)
+}
+
+/// How a desktop names its user in claims: "user (COMPUTER)".
+pub fn desktop_name(user: &str, computer: &str) -> String {
+    let user = clean(user.rsplit('\\').next().unwrap_or(""), 100).replace('\n', "");
+    let computer = clean(computer, 64).replace('\n', "");
+    if user.is_empty() || computer.is_empty() {
+        return String::new();
+    }
+    format!("{user} ({})", computer.to_uppercase())
 }
 
 fn claim_answer(app: &App, id: &str, outcome: Claim) -> Api {
@@ -369,9 +440,32 @@ pub async fn claim_from_desktop(State(app): State<App>, headers: HeaderMap, Json
     if !visible {
         return Err((StatusCode::NOT_FOUND, "No such open alarm".into()));
     }
-    let who = format!("{user} ({})", computer.to_uppercase());
+    let who = desktop_name(&form.user, &form.computer);
     let outcome = { claim(&app.db.lock().unwrap(), &form.id, &who) }.map_err(internal)?;
     claim_answer(&app, &form.id, outcome)
+}
+
+/// The one who took care of an alarm sends the all-clear from their bar.
+pub async fn clear_from_desktop(State(app): State<App>, headers: HeaderMap, Json(form): Json<DesktopClaim>) -> Api {
+    if !same(bearer(&headers), &app.cfg.client_token) {
+        return Err((StatusCode::UNAUTHORIZED, "Client token required".into()));
+    }
+    let who = desktop_name(&form.user, &form.computer);
+    if who.is_empty() {
+        return Err(bad("user and computer required"));
+    }
+    let outcome = { clear(&app.db.lock().unwrap(), &form.id, &who) }.map_err(internal)?;
+    match outcome {
+        Clear::Done => {
+            info!(id = %form.id, by = %who, "silent alarm: all-clear from the desktop");
+            refresh(&app);
+            app.uplink_wake.notify_one();
+            ok()
+        }
+        Clear::NotYours => Err((StatusCode::FORBIDDEN, "Only the one taking care of it can send the all-clear".into())),
+        Clear::TooEarly(s) => Err((StatusCode::CONFLICT, format!("All-clear possible in {s} s"))),
+        Clear::NotFound => Err((StatusCode::NOT_FOUND, "No such open alarm".into())),
+    }
 }
 
 /// An administrator takes care of it from the web interface.
@@ -523,6 +617,10 @@ pub fn check_reach(app: &App) {
             };
             let t = now();
             let (mut targets, mut next) = (i.targets.clone(), state.clone());
+            if let Some((all, lapsed)) = plan_claim_timeout(&next, t) {
+                warn!(id = %i.id, title = %i.title, "silent alarm: no all-clear after claiming, sent to everyone again");
+                (targets, next) = (all, lapsed);
+            }
             if let Some((wider, escalated)) = plan_escalation(&s, &targets, &next, i.created_at, t) {
                 warn!(id = %i.id, title = %i.title, step = escalated.escalated, "silent alarm: nobody took care of it, escalated");
                 (targets, next) = (wider, escalated);
@@ -735,6 +833,45 @@ mod tests {
         // An alarm for everyone cannot be widened; it is only flagged.
         let (targets, state) = plan_reach(&all, &[], &Default::default(), 1, |_| false).unwrap();
         assert!(targets.is_empty() && state.unseen && !state.fallback);
+    }
+
+    #[test]
+    fn all_clear_only_by_the_one_who_claimed_and_after_a_while() {
+        let conn = store::open(":memory:").unwrap();
+        let Outcome::Created(i) = raise(&conn, &settings(), "anna", "PC-07").unwrap() else { panic!() };
+        assert_eq!(clear(&conn, &i.id, "maier (PC-HAUS-01)").unwrap(), Clear::NotYours, "nobody claimed it yet");
+        assert_eq!(claim(&conn, &i.id, "maier (PC-HAUS-01)").unwrap(), Claim::Done);
+        assert_eq!(clear(&conn, &i.id, "huber (PC-HAUS-02)").unwrap(), Clear::NotYours);
+        assert!(matches!(clear(&conn, &i.id, "maier (PC-HAUS-01)").unwrap(), Clear::TooEarly(s) if s > 100));
+        // Two minutes later.
+        let mut state = store::incident(&conn, &i.id).unwrap().unwrap().alarm.unwrap();
+        state.claimed_at = Some(now() - CLEAR_AFTER_SECONDS);
+        store::set_alarm_reach(&conn, &i.id, &i.targets, &state).unwrap();
+        assert_eq!(clear_in(&state, now()), 0);
+        assert_eq!(clear(&conn, &i.id, "MAIER (pc-haus-01)").unwrap(), Clear::Done);
+        let ended = store::incident(&conn, &i.id).unwrap().unwrap();
+        assert_eq!(ended.status, "resolved");
+        assert_eq!(ended.resolved_by.as_deref(), Some("desktop:MAIER (pc-haus-01)"));
+        assert_eq!(ended.alarm.unwrap().events.last().unwrap().kind, "cleared");
+        assert_eq!(clear(&conn, &i.id, "maier (PC-HAUS-01)").unwrap(), Clear::NotFound);
+        assert_eq!(desktop_name("DOM\\maier", "pc-haus-01"), "maier (PC-HAUS-01)");
+        assert_eq!(desktop_name("", "pc"), "");
+    }
+
+    #[test]
+    fn claim_lapses_without_all_clear_and_goes_to_everyone() {
+        let claimed = store::AlarmState {
+            claimed_by: Some("maier (PC-HAUS-01)".into()),
+            claimed_at: Some(1000),
+            ..Default::default()
+        };
+        assert!(plan_claim_timeout(&claimed, 1000 + CLAIM_TIMEOUT_SECONDS - 1).is_none());
+        let (targets, next) = plan_claim_timeout(&claimed, 1000 + CLAIM_TIMEOUT_SECONDS).unwrap();
+        assert!(targets.is_empty(), "everyone");
+        assert!(next.claimed_by.is_none() && next.claimed_at.is_none());
+        assert_eq!(next.events.last().unwrap().kind, "claim_expired");
+        assert!(plan_claim_timeout(&next, 99_999).is_none(), "only once");
+        assert!(plan_claim_timeout(&Default::default(), 99_999).is_none());
     }
 
     #[test]
