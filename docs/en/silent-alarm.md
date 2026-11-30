@@ -86,6 +86,12 @@ take care of this alarm?". All recipients then see the alarm in a calmer violet 
 it" in front. The first to confirm takes it; the alarm stays until someone resolves it. The person who raised it
 sees nothing of this.
 
+Two minutes after taking it, the bar shows "Click: send all-clear" **only to the one who took it**. A click and
+the confirmation end the alarm for everyone, so whoever was on site can give the all-clear themselves. Without an
+all-clear **five minutes** after taking it, the claim lapses: the alarm goes to **every** computer again in the
+strong violet and can be taken anew. **Messages** then shows "no all-clear after taking care of it – sent to
+everyone again".
+
 Administrators take it under **Messages → Active** with **I'll take care of it**; the service provider sees in the
 hub who took it. Clients before 0.7 keep showing the alarm without claiming.
 

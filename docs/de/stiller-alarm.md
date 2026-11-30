@@ -88,6 +88,12 @@ Ein Empfänger klickt auf den violetten Alarm in seiner Leiste (der Mauszeiger w
 „maier (PC-HAUS-01) kümmert sich“ vorne. Wer zuerst bestätigt, übernimmt; der Alarm bleibt sichtbar, bis jemand
 ihn entwarnt. Wer ihn ausgelöst hat, sieht davon nichts.
 
+Zwei Minuten nach der Übernahme zeigt die Leiste **nur bei dem, der übernommen hat**, „Klicken: Entwarnung senden“.
+Ein Klick und die Bestätigung beenden den Alarm für alle – wer vor Ort war, kann also selbst Entwarnung geben.
+Kommt **fünf Minuten** nach der Übernahme keine Entwarnung, verfällt die Übernahme: Der Alarm geht wieder in
+kräftigem Violett an **alle** Computer und kann neu übernommen werden. Unter **Meldungen** steht dann
+„keine Entwarnung nach der Übernahme – wieder an alle geschickt“.
+
 Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der Dienstleister sieht im Hub, wer
 übernommen hat. Clients vor 0.7 zeigen den Alarm weiter ohne Übernahme.
 

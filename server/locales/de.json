@@ -227,6 +227,7 @@
  "alarm_step_unit": "min",
  "alarm_step": "Stufe {n}",
  "alarm_went_step": "eskaliert: Stufe {n}",
+ "alarm_claim_expired": "keine Entwarnung nach der Übernahme – wieder an alle geschickt",
  "notify": "Benachrichtigungen in diesem Browser",
  "notify_enable": "Benachrichtigungen einschalten",
  "notify_on": "An: Dieser Browser zeigt bei jedem neuen stillen Alarm eine Benachrichtigung, auch im Hintergrund.",

@@ -227,6 +227,7 @@
  "alarm_step_unit": "min",
  "alarm_step": "Step {n}",
  "alarm_went_step": "escalated: step {n}",
+ "alarm_claim_expired": "no all-clear after taking care of it – sent to everyone again",
  "notify": "Notifications in this browser",
  "notify_enable": "Turn on notifications",
  "notify_on": "On: this browser shows a notification for every new silent alarm, also in the background.",

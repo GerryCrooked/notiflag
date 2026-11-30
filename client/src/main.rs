@@ -183,6 +183,11 @@ mod win {
         status: String,
         /// Silent alarms: who takes care of it (empty while nobody does).
         claimed_by: String,
+        /// Only for the one who took care of it: seconds until the bar offers the all-clear.
+        clear_in: Option<u64>,
+        /// `clear_in` as a point in time, set when the state arrives.
+        #[serde(skip)]
+        clear_at: Option<Instant>,
     }
 
     #[derive(Clone, Deserialize)]
@@ -199,6 +204,9 @@ mod win {
         claim_question: String,
         /// For example "{user} is on it".
         claimed: String,
+        /// The all-clear by the one who took care of it. Empty from older servers.
+        clear_hint: String,
+        clear_question: String,
     }
     impl Default for Labels {
         fn default() -> Self {
@@ -212,6 +220,8 @@ mod win {
                 claim_title: String::new(),
                 claim_question: String::new(),
                 claimed: String::new(),
+                clear_hint: String::new(),
+                clear_question: String::new(),
             }
         }
     }
@@ -293,6 +303,8 @@ mod win {
     struct Ui {
         controller: usize,
         incidents: Vec<Incident>,
+        /// How many alarms offered the all-clear at the last tick (redraw when it changes).
+        clear_ready: usize,
         index: usize,
         display: Display,
         bars: Vec<Bar>,
@@ -656,12 +668,12 @@ mod win {
 
     /// Tells the server that the user at this desktop takes care of an alarm. The bar shows
     /// the result with the next update; a refusal (someone else was quicker) is only logged.
-    fn claim_alarm(id: String) {
+    fn send_claim(id: String, action: &'static str) {
         let Some(cfg) = CONNECTION.lock().unwrap_or_else(|p| p.into_inner()).clone() else { return };
         thread::spawn(move || {
             let user = env::var("USERNAME").unwrap_or_default();
             let computer = env::var("COMPUTERNAME").unwrap_or_default();
-            let url = format!("{}/api/client/alarm/claim", cfg.server_url.trim().trim_end_matches('/'));
+            let url = format!("{}/api/client/alarm/{action}", cfg.server_url.trim().trim_end_matches('/'));
             let Ok(agent) = reqwest::blocking::Client::builder()
                 .timeout(Duration::from_secs(15))
                 .user_agent(format!("notiflag-client/{VERSION}"))
@@ -673,36 +685,51 @@ mod win {
             for attempt in 1..=4u32 {
                 match agent.post(&url).bearer_auth(cfg.client_token.trim()).json(&body).send() {
                     Ok(r) if r.status().is_success() => {
-                        log("silent alarm: taken care of by this user");
+                        log(if action == "claim" { "silent alarm: taken care of by this user" } else { "silent alarm: all-clear sent" });
                         return;
                     }
                     Ok(r) if r.status().is_client_error() => {
                         let why = r.text().unwrap_or_default();
-                        log(&format!("silent alarm: claim refused ({})", why.trim()));
+                        log(&format!("silent alarm: {action} refused ({})", why.trim()));
                         return;
                     }
-                    Ok(r) => log(&format!("silent alarm: claim, server error {} (try {attempt})", r.status())),
-                    Err(e) => log(&format!("silent alarm: claim, server unreachable (try {attempt}): {e}")),
+                    Ok(r) => log(&format!("silent alarm: {action}, server error {} (try {attempt})", r.status())),
+                    Err(e) => log(&format!("silent alarm: {action}, server unreachable (try {attempt}): {e}")),
                 }
                 thread::sleep(Duration::from_secs(2));
             }
         });
     }
 
-    /// The open, unclaimed silent alarm under the horizontal position `x` of a bar `width` wide.
-    fn claimable_at(ui: &Ui, x: i32, width: i32) -> Option<Incident> {
-        if ui.display.labels.claim_question.is_empty() {
-            return None;
-        }
+    /// True when the one who took care of this alarm may send the all-clear now.
+    fn clear_ready(i: &Incident) -> bool {
+        !i.claimed_by.is_empty() && i.clear_at.is_some_and(|at| Instant::now() >= at)
+    }
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Click {
+        Claim,
+        Clear,
+    }
+
+    /// The silent alarm under the horizontal position `x` of a bar `width` wide, with what a
+    /// click on it does: claim it while nobody does, or send the all-clear when this desktop
+    /// claimed it a while ago. Nothing in between.
+    fn claimable_at(ui: &Ui, x: i32, width: i32) -> Option<(Incident, Click)> {
+        let labels = &ui.display.labels;
         let (left, main) = shown(ui);
         let under = match left {
             Some(alarm) => (x < width * 2 / 5).then_some(alarm),
             None => main.filter(|i| i.status == "active" && i.severity == "alarm"),
-        };
-        under.filter(|i| i.claimed_by.is_empty())
+        }?;
+        if under.claimed_by.is_empty() {
+            (!labels.claim_question.is_empty()).then_some((under, Click::Claim))
+        } else {
+            (clear_ready(&under) && !labels.clear_question.is_empty()).then_some((under, Click::Clear))
+        }
     }
 
-    unsafe fn claimable_under_cursor(hwnd: HWND) -> Option<Incident> {
+    unsafe fn claimable_under_cursor(hwnd: HWND) -> Option<(Incident, Click)> {
         let mut rect: RECT = zeroed();
         GetClientRect(hwnd, &mut rect);
         let mut at = zeroed();
@@ -714,12 +741,13 @@ mod win {
 
     /// A click on an unclaimed alarm: ask, then claim it.
     unsafe fn ask_to_claim(hwnd: HWND) {
-        let Some(alarm) = claimable_under_cursor(hwnd) else { return };
+        let Some((alarm, click)) = claimable_under_cursor(hwnd) else { return };
         if CLAIM_OPEN.swap(true, Ordering::SeqCst) {
             return;
         }
         let labels = ui().display.labels.clone();
-        let question = wide(&format!("{}\n\n{}", alarm.title.trim(), labels.claim_question));
+        let asked = if click == Click::Claim { &labels.claim_question } else { &labels.clear_question };
+        let question = wide(&format!("{}\n\n{}", alarm.title.trim(), asked));
         let title = wide(if labels.claim_title.is_empty() { &labels.alarm } else { &labels.claim_title });
         let answer = MessageBoxW(
             hwnd,
@@ -729,7 +757,7 @@ mod win {
         );
         CLAIM_OPEN.store(false, Ordering::SeqCst);
         if answer == IDYES {
-            claim_alarm(alarm.id);
+            send_claim(alarm.id, if click == Click::Claim { "claim" } else { "clear" });
         }
     }
 
@@ -1264,7 +1292,11 @@ mod win {
     }
 
     unsafe fn apply_state() {
-        let Some(next) = PENDING.get().expect("pending").lock().ok().and_then(|mut p| p.take()) else { return };
+        let Some(mut next) = PENDING.get().expect("pending").lock().ok().and_then(|mut p| p.take()) else { return };
+        let arrived = Instant::now();
+        for i in &mut next.incidents {
+            i.clear_at = i.clear_in.map(|s| arrived + Duration::from_secs(s));
+        }
         let display = next.display.normalized();
         set_hotkey(next.alarm.as_ref().map(|a| a.hotkey.as_str()).filter(|h| !h.is_empty()));
         DOUBLE_PRESS.store(next.alarm.as_ref().is_some_and(|a| a.double_press), Ordering::Relaxed);
@@ -1324,6 +1356,11 @@ mod win {
             if ui.emphasized_until.is_some_and(|until| Instant::now() >= until) {
                 ui.emphasized_until = None;
                 relayout = true;
+            }
+            let ready = ui.incidents.iter().filter(|i| clear_ready(i)).count();
+            if ready != ui.clear_ready {
+                ui.clear_ready = ready;
+                rotate = true; // redraw: the all-clear hint appears
             }
             if ui.last_rotation.elapsed() >= Duration::from_secs(7) {
                 if ui.incidents.len() > 1 {
@@ -1406,6 +1443,10 @@ mod win {
         if alarm && !i.claimed_by.is_empty() && !labels.claimed.is_empty() {
             // Who is on it comes first: the rest may be cut off on a narrow bar.
             line = format!("{}  \u{00B7}  {}", labels.claimed.replace("{user}", i.claimed_by.trim()), line);
+            if clear_ready(i) && !labels.clear_hint.is_empty() {
+                line.push_str("  \u{00B7}  ");
+                line.push_str(labels.clear_hint.trim());
+            }
         } else if alarm && !labels.claim_hint.is_empty() {
             line.push_str("  \u{00B7}  ");
             line.push_str(labels.claim_hint.trim());
@@ -1569,6 +1610,7 @@ mod win {
                 display: Display::default(),
                 bars: Vec::new(),
                 emphasized_until: None,
+                clear_ready: 0,
                 last_rotation: Instant::now(),
                 started: false,
             }));
