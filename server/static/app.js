@@ -252,9 +252,58 @@ function alertError(e) {
   console.error(e);
 }
 
+// ---- silent alarms in this browser: badge on Messages and desktop notifications ---------
+
+const alarmsKnown = new Set();
+let alarmsPrimed = false;
+
+// Remembers open alarms; notifies about new ones and about alarms nobody sees, but not about
+// what was already open when the page was loaded.
+function noteAlarms(incidents) {
+  const open = incidents.filter((i) => i.source === 'alarm' && i.status === 'active');
+  for (const i of open) {
+    const unseen = i.alarm && i.alarm.unseen && !i.alarm.claimed_by;
+    if (alarmsPrimed && !alarmsKnown.has(i.id)) notify(i.title, i.message, i.id);
+    if (alarmsPrimed && unseen && !alarmsKnown.has(i.id + ':unseen')) notify(t('alarm_unseen', 'Nobody online sees this alarm!'), i.title, i.id + ':unseen');
+    alarmsKnown.add(i.id);
+    if (unseen) alarmsKnown.add(i.id + ':unseen');
+  }
+  alarmsPrimed = true;
+  const waiting = open.filter((i) => !(i.alarm && i.alarm.claimed_by)).length;
+  const button = $('nav').querySelector('[data-tab="incidents"]');
+  button.classList.toggle('alarm', waiting > 0);
+  if (waiting > 0) button.dataset.alarms = waiting; else delete button.dataset.alarms;
+}
+
+function notify(title, body, tag) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const n = new Notification(title, { body: body || '', tag, requireInteraction: true });
+    n.onclick = () => { window.focus(); showTab('incidents'); n.close(); };
+  } catch { /* some browsers only allow notifications from a service worker */ }
+}
+
+async function watchAlarms() {
+  if ($('side').hidden || !$('tab-incidents').hidden) return; // signed out, or Messages polls anyway
+  try { noteAlarms((await api('GET', '/api/admin/incidents')).incidents); } catch { /* next round */ }
+}
+
+function drawNotifyState() {
+  const supported = 'Notification' in window && window.isSecureContext;
+  const state = supported ? Notification.permission : 'unsupported';
+  $('sNotifyState').textContent = {
+    granted: t('notify_on', 'On: this browser shows a notification for every new silent alarm, also in the background.'),
+    denied: t('notify_denied', 'Blocked in this browser. Allow notifications for this site in the browser settings.'),
+    default: t('notify_off', 'Off in this browser.'),
+    unsupported: t('notify_unsupported', 'This browser cannot show notifications here (they need HTTPS).'),
+  }[state];
+  $('sNotify').hidden = state !== 'default';
+}
+
 async function loadIncidents() {
   let data;
   try { data = await api('GET', '/api/admin/incidents'); } catch (e) { return alertError(e); }
+  noteAlarms(data.incidents);
   const part = (status) => data.incidents.filter((i) => i.status === status);
   const fill = (id, list) => $(id).replaceChildren(...(list.length
     ? list.map((i) => incidentRow(i, data.now)) : [h('div', { class: 'empty' }, t('nothing', 'Nothing here.'))]));
@@ -450,6 +499,7 @@ async function loadSettings() {
   pickers.alarm.set(settings.alarm_targets || []);
   pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
   drawAlarmSteps(settings.alarm_escalation || []);
+  drawNotifyState();
   $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets';
   loadSounds();
   $('logoRemove').hidden = !meta.has_logo;
@@ -627,6 +677,7 @@ async function enter() {
   const [wanted, page] = location.hash.slice(1).split('/');
   if (page) sub = page;
   showTab(TABS.includes(wanted) || wanted === 'monitoring' ? wanted : 'incidents');
+  watchAlarms();
 }
 
 async function boot(keepTab) {
@@ -650,6 +701,8 @@ document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets')), integration: picker($('gTargets')), rule: picker($('rTargets')),
     team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')) };
   $('sAlarmStepAdd').addEventListener('click', () => addAlarmStep({}));
+  $('sNotify').addEventListener('click', async () => { try { await Notification.requestPermission(); } catch { /* old API */ } drawNotifyState(); });
+  setInterval(watchAlarms, 10000);
   $('sAlarmFallback').addEventListener('change', () => { $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets'; });
   $('nav').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
   $('settingsNav').addEventListener('click', (e) => { if (e.target.dataset.sub) showSub(e.target.dataset.sub); });

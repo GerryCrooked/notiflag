@@ -32,6 +32,9 @@ nav{display:flex;flex-direction:column;gap:2px}
 nav button{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 12px;border-radius:8px;font-weight:550;opacity:.78}
 nav button:hover{opacity:1;background:rgb(255 255 255/.08)}
 nav button.on{opacity:1;background:rgb(255 255 255/.16)}
+nav button.alarm::after{content:attr(data-alarms);display:inline-block;margin-left:6px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--violet);color:#fff;font-size:12px;line-height:18px;text-align:center;box-sizing:border-box;animation:alarmPulse 1.6s ease-in-out infinite}
+@keyframes alarmPulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){nav button.alarm::after{animation:none}}
 nav button:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .foot{margin-top:auto;padding:0 8px;display:flex;justify-content:space-between;align-items:center;font-size:.85rem}
 .foot small{opacity:.6;display:inline-flex;align-items:center;gap:6px}
@@ -347,6 +350,9 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <div id="sAlarmSteps"></div>
       <button type="button" class="btn ghost small" id="sAlarmStepAdd" data-i18n="alarm_step_add">+ Add step</button>
       <p class="hint" data-i18n="alarm_escalation_hint">Each step widens the alarm after the given minutes – counted from when it was raised – and the recipients get it in addition. Escalation stops as soon as someone clicks “I'll take care of it”.</p>
+      <label data-i18n="notify">Notifications in this browser</label>
+      <p class="hint" id="sNotifyState"></p>
+      <button type="button" class="btn ghost small" id="sNotify" data-i18n="notify_enable" hidden>Turn on notifications</button>
       <p class="hint" data-i18n="alarm_limits_hint">While an alarm from a computer is open, pressing again there changes nothing. At most 5 alarms per 10 minutes are raised on this server; further ones are only logged.</p>
       <button class="btn" data-i18n="save" data-msg="alarmMsg">Save</button>
       <div class="msg" id="alarmMsg" role="status"></div>
