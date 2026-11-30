@@ -63,6 +63,12 @@ h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
 
 .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
 .grid.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.subtabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.subtabs button{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 14px;margin-bottom:-1px;font-weight:550;color:var(--soft);border-bottom:2px solid transparent}
+.subtabs button:hover{color:inherit}
+.subtabs button.on{color:inherit;border-bottom-color:var(--ink)}
+.subtabs button:focus-visible{outline:2px solid currentColor;outline-offset:-2px;border-radius:6px}
+.subpage{max-width:780px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:20px}
 .login{max-width:400px;margin:12vh auto 0}
 .note{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:10px;padding:10px 16px;margin-bottom:20px;font-size:.92rem;max-width:90ch}
@@ -169,7 +175,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   </div>
   <nav id="nav">
     <button data-tab="incidents" class="on" data-i18n="tab_incidents">Messages</button>
-    <button data-tab="monitoring" data-i18n="tab_monitoring">Monitoring</button>
     <button data-tab="deploy" data-i18n="tab_deploy">Computers</button>
     <button data-tab="settings" data-i18n="tab_settings">Settings</button>
   </nav>
@@ -241,8 +246,123 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   </div>
 </section>
 
-<section id="tab-monitoring" hidden>
-  <div class="grid">
+
+<section id="tab-settings" hidden>
+  <div class="subtabs" id="settingsNav" role="tablist">
+    <button type="button" role="tab" data-sub="general" data-i18n="sub_general">General</button>
+    <button type="button" role="tab" data-sub="bar" data-i18n="sub_bar">Bar</button>
+    <button type="button" role="tab" data-sub="alarm" data-i18n="alarm">Silent alarm</button>
+    <button type="button" role="tab" data-sub="sounds" data-i18n="sounds">Sounds</button>
+    <button type="button" role="tab" data-sub="groups" data-i18n="sub_groups">Groups</button>
+    <button type="button" role="tab" data-sub="monitoring" data-i18n="tab_monitoring">Monitoring</button>
+  </div>
+  <form id="settingsForm" class="subpage">
+    <div class="panel" data-sub="general">
+      <h2 data-i18n="branding">Branding</h2>
+      <label for="sName" data-i18n="product_name">Name</label><input id="sName" maxlength="70" required>
+      <label for="sSubtitle" data-i18n="subtitle">Subtitle</label><input id="sSubtitle" maxlength="140">
+      <div class="row">
+        <div><label for="sColor" data-i18n="color">Colour</label><input id="sColor" type="color"></div>
+        <div><label for="sLanguage" data-i18n="language">Language</label><select id="sLanguage"></select></div>
+      </div>
+      <label for="sLogo" data-i18n="logo">Logo (PNG, JPEG, WebP, max. 1 MB)</label>
+      <input id="sLogo" type="file" accept="image/png,image/jpeg,image/webp">
+      <button type="button" class="btn ghost small" id="logoRemove" data-i18n="remove_logo" style="margin-top:10px">Remove logo</button>
+      <div id="sHubBox" hidden>
+        <label for="sHubMessages" data-i18n="hub_messages">Messages from your service provider</label>
+        <select id="sHubMessages">
+          <option value="publish" data-i18n="hub_publish">Show right away</option>
+          <option value="approve" data-i18n="hub_approve">Hold for approval</option>
+          <option value="off" data-i18n="hub_off">Do not accept</option>
+        </select>
+        <p class="hint" id="sHubStatus"></p>
+      </div>
+      <label data-i18n="license">License</label>
+      <p class="hint" id="sLicense"></p>
+      <button class="btn" data-i18n="save" data-msg="brandingMsg" style="margin-top:16px">Save</button>
+      <div class="msg" id="brandingMsg" role="status"></div>
+    </div>
+    <div class="panel" data-sub="bar" hidden>
+      <h2 data-i18n="bar">Bar on the desktops</h2>
+      <div class="row">
+        <div><label for="sPosition" data-i18n="position">Position</label>
+          <select id="sPosition"><option value="top" data-i18n="top">Top</option><option value="bottom" data-i18n="bottom">Bottom</option></select></div>
+        <div><label for="sResolved" data-i18n="resolved_seconds">Show all-clear for (s)</label><input id="sResolved" type="number" min="0" max="3600"></div>
+      </div>
+      <div class="row">
+        <div><label for="sHeight" data-i18n="height">Height (px)</label><input id="sHeight" type="number" min="24" max="160"></div>
+        <div><label for="sInitialHeight" data-i18n="initial_height">Height when new (px)</label><input id="sInitialHeight" type="number" min="24" max="300"></div>
+        <div><label for="sInitialSeconds" data-i18n="initial_seconds">…for (s)</label><input id="sInitialSeconds" type="number" min="0" max="60"></div>
+      </div>
+      <label class="check" style="margin-top:16px"><input id="sAllMonitors" type="checkbox"><span data-i18n="all_monitors">Show on every monitor</span></label>
+      <label class="check"><input id="sFullscreen" type="checkbox"><span data-i18n="over_fullscreen">Stay visible above full-screen windows (remote desktop, presentations)</span></label>
+      <label for="sRdpMode" data-i18n="rdp_mode">When a Remote Desktop session fills a monitor</label>
+      <select id="sRdpMode">
+        <option value="hide" data-i18n="rdp_hide">Hide the bar on that monitor – the client on the session host shows it inside the session</option>
+        <option value="overlay" data-i18n="rdp_overlay">Show the bar on top of it</option>
+        <option value="windowed" data-i18n="rdp_windowed">Experimental: take the session out of full screen while a message is shown</option>
+      </select>
+      <p class="hint" data-i18n="rdp_mode_hint">Applies to the classic Remote Desktop client. "Hide" (default) needs the client installed on your session hosts as well – without it, users in a full-screen session see no message; choose "Show the bar on top of it" then. Sessions across several monitors hide the bar on each of them. "Take out of full screen" only acts on single-monitor sessions and restores full screen after the all-clear.</p>
+      <label data-i18n="labels">Labels in front of the title</label>
+      <div class="row tight">
+        <input id="sLabelError" maxlength="30" aria-label="error">
+        <input id="sLabelWarning" maxlength="30" aria-label="warning">
+        <input id="sLabelInfo" maxlength="30" aria-label="info">
+        <input id="sLabelResolved" maxlength="30" aria-label="resolved">
+        <input id="sLabelAlarm" maxlength="30" aria-label="silent alarm">
+      </div>
+      <button class="btn" data-i18n="save">Save</button>
+      <div class="msg" id="settingsMsg" role="status"></div>
+    </div>
+    <div class="panel" data-sub="alarm" hidden>
+      <h2 data-i18n="alarm">Silent alarm</h2>
+      <p class="hint" data-i18n="alarm_hint">A user presses a key combination on their computer and the chosen recipients get a message at once. Nothing appears on the computer where it was pressed. For reception desks, counters and anyone who may need help without drawing attention.</p>
+      <label class="check"><input id="sAlarmEnabled" type="checkbox"><span data-i18n="alarm_enabled">Allow the silent alarm on all computers</span></label>
+      <label for="sAlarmHotkey" data-i18n="alarm_hotkey">Key combination</label>
+      <input id="sAlarmHotkey" maxlength="40" placeholder="Ctrl+Shift+F12">
+      <p class="hint" data-i18n="alarm_hotkey_hint">Ctrl, Alt, Shift or Win plus a function key (Ctrl+Shift+F12), or two of them plus a character (Ctrl+Shift+Ü – only on keyboard layouts that have it). Choose one nobody presses by accident and that no other program uses.</p>
+      <label for="sAlarmTitle" data-i18n="alarm_title">Title</label>
+      <input id="sAlarmTitle" maxlength="120" required>
+      <label for="sAlarmMessage" data-i18n="alarm_message">Message</label>
+      <textarea id="sAlarmMessage" maxlength="1500"></textarea>
+      <p class="hint" data-i18n="alarm_placeholders">{user} and {computer} are replaced by who pressed the keys and where.</p>
+      <div class="row">
+        <div><label for="sAlarmCooldown" data-i18n="alarm_cooldown">Ignore repeats for (s)</label><input id="sAlarmCooldown" type="number" min="0" max="86400"></div>
+        <div><label for="sAlarmMinutes" data-i18n="alarm_minutes">End after (min, 0 = when resolved)</label><input id="sAlarmMinutes" type="number" min="0" max="10080"></div>
+      </div>
+      <label data-i18n="recipients">Recipients</label>
+      <div id="sAlarmTargets"></div>
+      <p class="hint" data-i18n="alarm_limits_hint">While an alarm from a computer is open, pressing again there changes nothing. At most 5 alarms per 10 minutes are raised on this server; further ones are only logged.</p>
+      <button class="btn" data-i18n="save" data-msg="alarmMsg">Save</button>
+      <div class="msg" id="alarmMsg" role="status"></div>
+    </div>
+    <div class="panel" data-sub="sounds" hidden>
+      <h2 data-i18n="sounds">Sounds</h2>
+      <p class="hint" data-i18n="sounds_hint">Desktops play a sound when a new message appears – once, for the most urgent new one. Windows sounds follow each computer's sound scheme and volume. Your own sounds: WAV, up to 1 MB. Never on the computer that raised a silent alarm.</p>
+      <div id="sSounds"></div>
+      <button class="btn" data-i18n="save" data-msg="soundsMsg">Save</button>
+      <div class="msg" id="soundsMsg" role="status"></div>
+    </div>
+  </form>
+  <div class="grid even" data-sub="groups" hidden>
+    <div class="panel">
+      <h2 data-i18n="teams">Notification groups</h2>
+      <p class="hint" data-i18n="teams_hint">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider sees the names and can address them too.</p>
+      <div id="teams"></div>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="team_edit">Create or change a group</h2>
+      <form id="teamForm">
+        <label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" required>
+        <label data-i18n="members">Members</label>
+        <div id="tTargets"></div>
+        <button class="btn" id="teamSave" data-i18n="create">Create</button>
+        <button type="button" class="btn ghost" id="teamCancel" data-i18n="cancel" hidden>Cancel</button>
+        <div class="msg" id="teamMsg" role="status"></div>
+      </form>
+    </div>
+  </div>
+  <div class="grid" data-sub="monitoring" hidden>
     <div>
       <div class="panel">
         <h2 data-i18n="integrations">Integrations</h2>
@@ -301,115 +421,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
           <div class="msg" id="ruleMsg" role="status"></div>
         </form>
       </div>
-    </div>
-  </div>
-</section>
-
-<section id="tab-settings" hidden>
-  <form id="settingsForm" class="grid even">
-    <div class="panel">
-      <h2 data-i18n="branding">Branding</h2>
-      <label for="sName" data-i18n="product_name">Name</label><input id="sName" maxlength="70" required>
-      <label for="sSubtitle" data-i18n="subtitle">Subtitle</label><input id="sSubtitle" maxlength="140">
-      <div class="row">
-        <div><label for="sColor" data-i18n="color">Colour</label><input id="sColor" type="color"></div>
-        <div><label for="sLanguage" data-i18n="language">Language</label><select id="sLanguage"></select></div>
-      </div>
-      <label for="sLogo" data-i18n="logo">Logo (PNG, JPEG, WebP, max. 1 MB)</label>
-      <input id="sLogo" type="file" accept="image/png,image/jpeg,image/webp">
-      <button type="button" class="btn ghost small" id="logoRemove" data-i18n="remove_logo" style="margin-top:10px">Remove logo</button>
-      <div id="sHubBox" hidden>
-        <label for="sHubMessages" data-i18n="hub_messages">Messages from your service provider</label>
-        <select id="sHubMessages">
-          <option value="publish" data-i18n="hub_publish">Show right away</option>
-          <option value="approve" data-i18n="hub_approve">Hold for approval</option>
-          <option value="off" data-i18n="hub_off">Do not accept</option>
-        </select>
-        <p class="hint" id="sHubStatus"></p>
-      </div>
-      <label data-i18n="license">License</label>
-      <p class="hint" id="sLicense"></p>
-      <button class="btn" data-i18n="save" data-msg="brandingMsg" style="margin-top:16px">Save</button>
-      <div class="msg" id="brandingMsg" role="status"></div>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="bar">Bar on the desktops</h2>
-      <div class="row">
-        <div><label for="sPosition" data-i18n="position">Position</label>
-          <select id="sPosition"><option value="top" data-i18n="top">Top</option><option value="bottom" data-i18n="bottom">Bottom</option></select></div>
-        <div><label for="sResolved" data-i18n="resolved_seconds">Show all-clear for (s)</label><input id="sResolved" type="number" min="0" max="3600"></div>
-      </div>
-      <div class="row">
-        <div><label for="sHeight" data-i18n="height">Height (px)</label><input id="sHeight" type="number" min="24" max="160"></div>
-        <div><label for="sInitialHeight" data-i18n="initial_height">Height when new (px)</label><input id="sInitialHeight" type="number" min="24" max="300"></div>
-        <div><label for="sInitialSeconds" data-i18n="initial_seconds">…for (s)</label><input id="sInitialSeconds" type="number" min="0" max="60"></div>
-      </div>
-      <label class="check" style="margin-top:16px"><input id="sAllMonitors" type="checkbox"><span data-i18n="all_monitors">Show on every monitor</span></label>
-      <label class="check"><input id="sFullscreen" type="checkbox"><span data-i18n="over_fullscreen">Stay visible above full-screen windows (remote desktop, presentations)</span></label>
-      <label for="sRdpMode" data-i18n="rdp_mode">When a Remote Desktop session fills a monitor</label>
-      <select id="sRdpMode">
-        <option value="hide" data-i18n="rdp_hide">Hide the bar on that monitor – the client on the session host shows it inside the session</option>
-        <option value="overlay" data-i18n="rdp_overlay">Show the bar on top of it</option>
-        <option value="windowed" data-i18n="rdp_windowed">Experimental: take the session out of full screen while a message is shown</option>
-      </select>
-      <p class="hint" data-i18n="rdp_mode_hint">Applies to the classic Remote Desktop client. "Hide" (default) needs the client installed on your session hosts as well – without it, users in a full-screen session see no message; choose "Show the bar on top of it" then. Sessions across several monitors hide the bar on each of them. "Take out of full screen" only acts on single-monitor sessions and restores full screen after the all-clear.</p>
-      <label data-i18n="labels">Labels in front of the title</label>
-      <div class="row tight">
-        <input id="sLabelError" maxlength="30" aria-label="error">
-        <input id="sLabelWarning" maxlength="30" aria-label="warning">
-        <input id="sLabelInfo" maxlength="30" aria-label="info">
-        <input id="sLabelResolved" maxlength="30" aria-label="resolved">
-        <input id="sLabelAlarm" maxlength="30" aria-label="silent alarm">
-      </div>
-      <button class="btn" data-i18n="save">Save</button>
-      <div class="msg" id="settingsMsg" role="status"></div>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="alarm">Silent alarm</h2>
-      <p class="hint" data-i18n="alarm_hint">A user presses a key combination on their computer and the chosen recipients get a message at once. Nothing appears on the computer where it was pressed. For reception desks, counters and anyone who may need help without drawing attention.</p>
-      <label class="check"><input id="sAlarmEnabled" type="checkbox"><span data-i18n="alarm_enabled">Allow the silent alarm on all computers</span></label>
-      <label for="sAlarmHotkey" data-i18n="alarm_hotkey">Key combination</label>
-      <input id="sAlarmHotkey" maxlength="40" placeholder="Ctrl+Shift+F12">
-      <p class="hint" data-i18n="alarm_hotkey_hint">Ctrl, Alt, Shift or Win plus a function key (Ctrl+Shift+F12), or two of them plus a character (Ctrl+Shift+Ü – only on keyboard layouts that have it). Choose one nobody presses by accident and that no other program uses.</p>
-      <label for="sAlarmTitle" data-i18n="alarm_title">Title</label>
-      <input id="sAlarmTitle" maxlength="120" required>
-      <label for="sAlarmMessage" data-i18n="alarm_message">Message</label>
-      <textarea id="sAlarmMessage" maxlength="1500"></textarea>
-      <p class="hint" data-i18n="alarm_placeholders">{user} and {computer} are replaced by who pressed the keys and where.</p>
-      <div class="row">
-        <div><label for="sAlarmCooldown" data-i18n="alarm_cooldown">Ignore repeats for (s)</label><input id="sAlarmCooldown" type="number" min="0" max="86400"></div>
-        <div><label for="sAlarmMinutes" data-i18n="alarm_minutes">End after (min, 0 = when resolved)</label><input id="sAlarmMinutes" type="number" min="0" max="10080"></div>
-      </div>
-      <label data-i18n="recipients">Recipients</label>
-      <div id="sAlarmTargets"></div>
-      <p class="hint" data-i18n="alarm_limits_hint">While an alarm from a computer is open, pressing again there changes nothing. At most 5 alarms per 10 minutes are raised on this server; further ones are only logged.</p>
-      <button class="btn" data-i18n="save" data-msg="alarmMsg">Save</button>
-      <div class="msg" id="alarmMsg" role="status"></div>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="sounds">Sounds</h2>
-      <p class="hint" data-i18n="sounds_hint">Desktops play a sound when a new message appears – once, for the most urgent new one. Windows sounds follow each computer's sound scheme and volume. Your own sounds: WAV, up to 1 MB. Never on the computer that raised a silent alarm.</p>
-      <div id="sSounds"></div>
-      <button class="btn" data-i18n="save" data-msg="soundsMsg">Save</button>
-      <div class="msg" id="soundsMsg" role="status"></div>
-    </div>
-  </form>
-  <div class="grid even">
-    <div class="panel">
-      <h2 data-i18n="teams">Notification groups</h2>
-      <p class="hint" data-i18n="teams_hint">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider sees the names and can address them too.</p>
-      <div id="teams"></div>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="team_edit">Create or change a group</h2>
-      <form id="teamForm">
-        <label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" required>
-        <label data-i18n="members">Members</label>
-        <div id="tTargets"></div>
-        <button class="btn" id="teamSave" data-i18n="create">Create</button>
-        <button type="button" class="btn ghost" id="teamCancel" data-i18n="cancel" hidden>Cancel</button>
-        <div class="msg" id="teamMsg" role="status"></div>
-      </form>
     </div>
   </div>
 </section>

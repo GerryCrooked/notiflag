@@ -24,7 +24,7 @@ redeployment.
 
 ## The bar
 
-**Settings → Bar on the desktops**:
+**Settings → Bar**:
 
 | Setting | Default | Range | Notes |
 |---|---|---|---|

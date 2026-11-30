@@ -39,7 +39,7 @@ users and notification groups. At most 50 recipients per message.
 A notification group bundles any recipients under one name – for example *Accounting* = OU Accounting + computers
 `PC-ACC-*` + user `boss`.
 
-**Settings → Notification groups → Create or change a group**: name, members (the same kinds as above), **Save**.
+**Settings → Groups → Create or change a group**: name, members (the same kinds as above), **Save**.
 The group can then be chosen as recipient for every message, rule and integration.
 
 Why groups?

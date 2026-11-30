@@ -74,7 +74,7 @@ Format](#allgemeines-format) an.
 
 ## Integration anlegen
 
-1. **Monitoring → Integration hinzufügen**:
+1. **Einstellungen → Monitoring → Integration hinzufügen**:
    - **Name**, z. B. `Zabbix`. Er erscheint in der Historie als Herkunft.
    - **Alarme ohne passende Regel**: am Anfang **Zur Freigabe vorhalten**. Solche Alarme warten unter
      *Meldungen → Wartet auf Freigabe*, bis jemand *Veröffentlichen* oder *Verwerfen* klickt.
@@ -122,7 +122,7 @@ zu *Critical* erzeugen keine zweite Meldung. Nach Entwarnen oder Verwerfen ist d
 ## Regeln
 
 Anwender sollen „E-Mail ist gestört. Wir arbeiten daran.“ lesen, nicht `SMTP CRITICAL - connect to port 25 failed`.
-Dafür gibt es Regeln. **Monitoring → Regel hinzufügen**:
+Dafür gibt es Regeln. **Einstellungen → Monitoring → Regel hinzufügen**:
 
 | Feld | Bedeutung |
 |---|---|

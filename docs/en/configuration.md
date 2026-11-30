@@ -74,4 +74,4 @@ Under **Settings**:
 | **Messages from your service provider** | Show right away, hold for approval, do not accept (with a hub only) | [For IT service providers](service-provider-hub.md) |
 | **License** | State of the license | [License](license.md) |
 
-Integrations and rules are under **Monitoring** – see [Connect your monitoring](monitoring.md).
+Integrations and rules are under **Settings → Monitoring** – see [Connect your monitoring](monitoring.md).
