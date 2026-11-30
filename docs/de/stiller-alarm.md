@@ -9,7 +9,7 @@ order: 9
 
 # Stiller Alarm
 
-Ein Anwender drückt an seinem Computer eine Tastenkombination, zum Beispiel `Strg+Umschalt+F12`. Sofort sehen die
+Ein Anwender drückt an seinem Computer eine Tastenkombination, zum Beispiel `Strg+Alt+Umschalt+H` (gleich `AltGr+Umschalt+H`). Sofort sehen die
 gewählten Empfänger eine violette Meldung wie „Stiller Alarm von anna an PC-EMPFANG-01“. Am auslösenden Computer
 erscheint **nichts** – keine Bestätigung, kein Ton, auch nicht in der eigenen Leiste.
 
@@ -26,7 +26,7 @@ Gedacht für Empfang, Schalter, Praxen, Kanzleien und alle, die unauffällig Hil
 | Einstellung | Standard | Hinweise |
 |---|---|---|
 | *Stillen Alarm auf allen Computern erlauben* | aus | Schaltet die Tastenkombination auf allen Clients ein; aus = sie wird innerhalb von Sekunden wieder entfernt |
-| *Tastenkombination* | `Ctrl+Shift+F12` | Strg, Alt, Umschalt oder Win plus eine Funktionstaste, oder zwei davon plus ein Zeichen (`Ctrl+Shift+Ü`) |
+| *Tastenkombination* | `Ctrl+Alt+Shift+H` | Strg, Alt, Umschalt oder Win plus eine Funktionstaste, oder zwei bis drei davon plus ein Zeichen. `AltGr` wird als `Ctrl+Alt` verstanden. Strg+Alt plus Zeichen allein wird abgelehnt (das ist AltGr und tippt `@`, `€` …). Bis 0.6 war `Ctrl+Shift+F12` Standard; gespeicherte Einstellungen behalten ihre Kombination |
 | *Zweimal drücken* | aus | Die Kombination muss innerhalb von 3 Sekunden zweimal gedrückt werden; gegen versehentliches Auslösen. Clients vor 0.7 lösen weiter beim ersten Drücken aus |
 | *Titel* | „Silent alarm from {user} at {computer}“ | `{user}` und `{computer}` werden ersetzt. Auf Deutsch z. B. „Stiller Alarm: {user} an {computer}“ |
 | *Meldung* | „Please check on them now.“ | Was die Empfänger tun sollen, z. B. „Bitte sofort nachsehen.“ |
