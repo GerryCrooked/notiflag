@@ -8,8 +8,13 @@
 //! computers that have connected before.
 
 use crate::store::{self, now, Incident};
-use crate::{bad, bearer, check_targets, clean, internal, refresh, same, Api, App, HttpError};
-use axum::{extract::State, http::HeaderMap, http::StatusCode, Json};
+use crate::{actor, bad, bearer, check_targets, clean, internal, ok, refresh, same, Api, App, HttpError};
+use axum::{
+    extract::{Path, State},
+    http::HeaderMap,
+    http::StatusCode,
+    Json,
+};
 use serde::Deserialize;
 use serde_json::json;
 use tracing::{info, warn};
@@ -160,6 +165,115 @@ pub fn check_settings(app: &App, s: &mut store::Settings) -> Result<(), HttpErro
         return Err(bad("Choose the fallback recipients"));
     }
     Ok(())
+}
+
+// ---- "I'll take care of it" -------------------------------------------------------------
+
+/// Texts for the desktops around claiming, in the server language. `{user}` is filled in.
+pub struct ClaimTexts {
+    pub hint: &'static str,
+    pub title: &'static str,
+    pub question: &'static str,
+    pub claimed: &'static str,
+}
+
+pub fn claim_texts(language: &str) -> ClaimTexts {
+    if language == "de" {
+        ClaimTexts {
+            hint: "Klicken: Ich kümmere mich",
+            title: "Stiller Alarm",
+            question: "Kümmerst du dich um diesen Alarm?\n\nDie anderen Empfänger sehen dann, dass du dich darum kümmerst. Wer den Alarm ausgelöst hat, sieht davon nichts.",
+            claimed: "{user} kümmert sich",
+        }
+    } else {
+        ClaimTexts {
+            hint: "Click: I'll take care of it",
+            title: "Silent alarm",
+            question: "Will you take care of this alarm?\n\nThe other recipients then see that you are on it. The person who raised it sees nothing of this.",
+            claimed: "{user} is on it",
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Claim {
+    Done,
+    /// Someone else was quicker.
+    Taken(String),
+    /// Not an open silent alarm.
+    NotFound,
+}
+
+/// Records who takes care of an open alarm. The first one wins; the same person again is fine.
+pub fn claim(conn: &rusqlite::Connection, id: &str, who: &str) -> store::DbResult<Claim> {
+    let Some(i) = store::incident(conn, id)? else { return Ok(Claim::NotFound) };
+    if i.source != SOURCE || i.status != "active" {
+        return Ok(Claim::NotFound);
+    }
+    let mut state = i.alarm.clone().unwrap_or_default();
+    if let Some(by) = &state.claimed_by {
+        return Ok(if by.eq_ignore_ascii_case(who) { Claim::Done } else { Claim::Taken(by.clone()) });
+    }
+    let t = now();
+    state.claimed_by = Some(who.to_string());
+    state.claimed_at = Some(t);
+    state.events.push(store::AlarmEvent { at: t, kind: "claimed".into() });
+    store::set_alarm_reach(conn, id, &i.targets, &state)?;
+    Ok(Claim::Done)
+}
+
+fn claim_answer(app: &App, id: &str, outcome: Claim) -> Api {
+    match outcome {
+        Claim::Done => {
+            info!(id = %id, "silent alarm claimed");
+            refresh(app);
+            app.uplink_wake.notify_one();
+            ok()
+        }
+        Claim::Taken(by) => Err((StatusCode::CONFLICT, format!("Already taken care of by {by}"))),
+        Claim::NotFound => Err((StatusCode::NOT_FOUND, "No such open alarm".into())),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct DesktopClaim {
+    id: String,
+    #[serde(default)]
+    user: String,
+    #[serde(default)]
+    computer: String,
+}
+
+/// A recipient clicked the alarm on their bar. Only someone who sees the alarm may claim it.
+pub async fn claim_from_desktop(State(app): State<App>, headers: HeaderMap, Json(form): Json<DesktopClaim>) -> Api {
+    if !same(bearer(&headers), &app.cfg.client_token) {
+        return Err((StatusCode::UNAUTHORIZED, "Client token required".into()));
+    }
+    let user = clean(form.user.rsplit('\\').next().unwrap_or(""), 100).replace('\n', "");
+    let computer = clean(&form.computer, 64).replace('\n', "");
+    if user.is_empty() || computer.is_empty() {
+        return Err(bad("user and computer required"));
+    }
+    let lower = user.to_lowercase();
+    let visible = app.live.read().unwrap().iter().any(|i| {
+        i.id == form.id && !hidden_for(i, &computer) && {
+            let person = app.directory.read().unwrap().users.get(&lower).cloned();
+            crate::visible_with(i, &lower, &computer, person.as_ref(), &app.teams.read().unwrap())
+        }
+    });
+    if !visible {
+        return Err((StatusCode::NOT_FOUND, "No such open alarm".into()));
+    }
+    let who = format!("{user} ({})", computer.to_uppercase());
+    let outcome = { claim(&app.db.lock().unwrap(), &form.id, &who) }.map_err(internal)?;
+    claim_answer(&app, &form.id, outcome)
+}
+
+/// An administrator takes care of it from the web interface.
+pub async fn claim_from_admin(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
+    let who = actor(&app, &headers)?;
+    let outcome = { claim(&app.db.lock().unwrap(), &id, &who) }.map_err(internal)?;
+    claim_answer(&app, &id, outcome)
 }
 
 // ---- reaching someone ---------------------------------------------------------------
@@ -449,6 +563,26 @@ mod tests {
         // An alarm for everyone cannot be widened; it is only flagged.
         let (targets, state) = plan_reach(&all, &[], &Default::default(), 1, |_| false).unwrap();
         assert!(targets.is_empty() && state.unseen && !state.fallback);
+    }
+
+    #[test]
+    fn first_claim_wins() {
+        let conn = store::open(":memory:").unwrap();
+        let Outcome::Created(i) = raise(&conn, &settings(), "anna", "PC-07").unwrap() else { panic!() };
+        assert_eq!(claim(&conn, &i.id, "maier (PC-HAUS-01)").unwrap(), Claim::Done);
+        assert_eq!(claim(&conn, &i.id, "MAIER (pc-haus-01)").unwrap(), Claim::Done, "same person again");
+        assert_eq!(claim(&conn, &i.id, "huber (PC-HAUS-02)").unwrap(), Claim::Taken("maier (PC-HAUS-01)".into()));
+        let state = store::incident(&conn, &i.id).unwrap().unwrap().alarm.unwrap();
+        assert_eq!(state.claimed_by.as_deref(), Some("maier (PC-HAUS-01)"));
+        assert_eq!(state.events.last().unwrap().kind, "claimed");
+        assert_eq!(claim(&conn, "nope", "x").unwrap(), Claim::NotFound);
+        store::resolve_incident(&conn, &i.id, "admin").unwrap();
+        let Outcome::Created(_) =
+            raise(&conn, &store::Settings { alarm_cooldown_seconds: 0, ..settings() }, "anna", "PC-07").unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(claim(&conn, &i.id, "huber").unwrap(), Claim::NotFound, "resolved alarms cannot be claimed");
     }
 
     #[test]

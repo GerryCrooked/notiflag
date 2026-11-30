@@ -47,6 +47,9 @@ pub struct ReportIncident {
     /// recipients was online.
     #[serde(skip_serializing_if = "is_false")]
     pub fallback: bool,
+    /// Only for silent alarms: who takes care of it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub claimed_by: String,
 }
 
 fn is_zero(v: &i64) -> bool {
@@ -147,6 +150,7 @@ fn report(app: &App) -> Report {
             created_at: if i.source == crate::alarm::SOURCE { i.created_at } else { 0 },
             unseen: i.alarm.as_ref().is_some_and(|a| a.unseen),
             fallback: i.alarm.as_ref().is_some_and(|a| a.fallback),
+            claimed_by: i.alarm.as_ref().and_then(|a| a.claimed_by.clone()).unwrap_or_default(),
             title: i.title.clone(),
             severity: i.severity.clone(),
             source: match i.source.as_str() {

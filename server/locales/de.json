@@ -212,5 +212,7 @@
  "alarm_fallback_off": "Nirgends sonst hin senden (nur markieren)",
  "alarm_fallback_hint": "Geprüft beim Auslösen und alle paar Sekunden, solange der Alarm offen ist: Ein Computer gilt als online, wenn sein Client sich in den letzten 90 Sekunden beim Server gemeldet hat. Sieht den Alarm überhaupt niemand, wird er hier markiert und an deinen Dienstleister gemeldet.",
  "alarm_went_fallback": "kein Empfänger war online – an die Ersatzempfänger gesendet",
- "alarm_unseen": "Niemand, der online ist, sieht diesen Alarm!"
+ "alarm_unseen": "Niemand, der online ist, sieht diesen Alarm!",
+ "alarm_claimed": "{user} kümmert sich",
+ "claim": "Ich kümmere mich"
 }

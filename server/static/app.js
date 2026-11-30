@@ -203,7 +203,9 @@ function alarmMeta(i, done) {
   if (!a) return [];
   const out = (a.events || []).filter((e) => e.kind === 'fallback')
     .map((e) => t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients') + ' ' + when(e.at));
-  if (a.unseen && !done) out.push(h('span', { class: 'warn' }, t('alarm_unseen', 'Nobody online sees this alarm!')));
+  if (a.claimed_by) out.push(h('span', { class: 'claimed' }, fill(t('alarm_claimed', '{user} is taking care of it'), { user: a.claimed_by })
+    + (a.claimed_at ? ' (' + when(a.claimed_at) + ')' : '')));
+  if (a.unseen && !done && !a.claimed_by) out.push(h('span', { class: 'warn' }, t('alarm_unseen', 'Nobody online sees this alarm!')));
   return out;
 }
 
@@ -228,7 +230,10 @@ function incidentRow(i, now) {
   const acts = [];
   if (draft) acts.push(act(t('publish', 'Publish'), '', () => change('POST', i.id + '/publish')),
                        act(t('discard', 'Discard'), 'ghost', () => change('DELETE', i.id)));
-  else if (!done) acts.push(act(t('resolve', 'Resolve'), '', () => change('POST', i.id + '/resolve')));
+  else if (!done) {
+    if (i.source === 'alarm' && i.alarm && !i.alarm.claimed_by && !waiting) acts.push(act(t('claim', "I'll take care of it"), 'ghost', () => change('POST', i.id + '/claim')));
+    acts.push(act(t('resolve', 'Resolve'), '', () => change('POST', i.id + '/resolve')));
+  }
   return h('div', { class: 'item ' + (draft ? 'draft' : discarded ? 'done discarded ' + i.severity + (i.ends_at ? ' over' : '') : done ? 'done ' + i.severity : i.severity) },
     h('div', { class: 'body' }, h('strong', {}, i.title), i.message && i.message !== i.title ? h('p', {}, i.message) : null,
       h('div', { class: 'meta' }, metaLine)),

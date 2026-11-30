@@ -63,6 +63,16 @@ Characters such as `Ü` exist only on matching keyboard layouts.
 - Users cannot dismiss it. It ends when an admin resolves it under **Messages**, the service provider ends it in the
   hub, or the configured time runs out.
 
+## I'll take care of it
+
+A recipient clicks the violet alarm on their bar (the pointer turns into a hand there) and confirms "Will you
+take care of this alarm?". All recipients then see the alarm in a calmer violet with "maier (PC-HAUS-01) is on
+it" in front. The first to confirm takes it; the alarm stays until someone resolves it. The person who raised it
+sees nothing of this.
+
+Administrators take it under **Messages → Active** with **I'll take care of it**; the service provider sees in the
+hub who took it. Clients before 0.7 keep showing the alarm without claiming.
+
 ## Test
 
 1. Switch it on, recipients = a test group with your own PC (not the one where you press the keys).

@@ -65,6 +65,16 @@ kein anderes Programm belegt. Zeichen wie `Ü` gibt es nur auf passenden Tastatu
 - Anwender können sie nicht wegklicken. Sie endet, wenn ein Admin sie unter **Meldungen** entwarnt, der
   Dienstleister sie im Hub beendet oder die eingestellte Zeit abläuft.
 
+## Ich kümmere mich
+
+Ein Empfänger klickt auf den violetten Alarm in seiner Leiste (der Mauszeiger wird dort zur Hand) und bestätigt
+„Kümmerst du dich um diesen Alarm?“. Danach sehen alle Empfänger den Alarm in ruhigerem Violett mit
+„maier (PC-HAUS-01) kümmert sich“ vorne. Wer zuerst bestätigt, übernimmt; der Alarm bleibt sichtbar, bis jemand
+ihn entwarnt. Wer ihn ausgelöst hat, sieht davon nichts.
+
+Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der Dienstleister sieht im Hub, wer
+übernommen hat. Clients vor 0.7 zeigen den Alarm weiter ohne Übernahme.
+
 ## Testen
 
 1. Einschalten, Empfänger = eine Testgruppe mit deinem eigenen PC (nicht dem, an dem du drückst).
