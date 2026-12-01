@@ -28,8 +28,8 @@ Gedacht für Empfang, Schalter, Praxen, Kanzleien und alle, die unauffällig Hil
 | *Stillen Alarm auf allen Computern erlauben* | aus | Schaltet die Tastenkombination auf allen Clients ein; aus = sie wird innerhalb von Sekunden wieder entfernt |
 | *Tastenkombination* | `Ctrl+Alt+Shift+H` | Strg, Alt, Umschalt oder Win plus eine Funktionstaste, oder zwei bis drei davon plus ein Zeichen. `AltGr` wird als `Ctrl+Alt` verstanden. Strg+Alt plus Zeichen allein wird abgelehnt (das ist AltGr und tippt `@`, `€` …). Bis 0.6 war `Ctrl+Shift+F12` Standard; gespeicherte Einstellungen behalten ihre Kombination |
 | *Zweimal drücken* | aus | Die Kombination muss innerhalb von 3 Sekunden zweimal gedrückt werden; gegen versehentliches Auslösen. Clients vor 0.7 lösen weiter beim ersten Drücken aus |
-| *Titel* | „Silent alarm from {user} at {computer}“ | `{user}` und `{computer}` werden ersetzt. Auf Deutsch z. B. „Stiller Alarm: {user} an {computer}“ |
-| *Meldung* | „Please check on them now.“ | Was die Empfänger tun sollen, z. B. „Bitte sofort nachsehen.“ |
+| *Titel* | Standardtext der Sprache, auf Deutsch „Stiller Alarm von {user} an {computer}“ | `{user}` und `{computer}` werden ersetzt. Leer folgt der eingestellten Sprache |
+| *Meldung* | Standardtext der Sprache, auf Deutsch „Bitte sofort nachsehen.“ | Was die Empfänger tun sollen. Leer folgt der eingestellten Sprache |
 | *Empfänger* | alle | Am besten eine [Benachrichtigungsgruppe](empfaenger.md#benachrichtigungsgruppen) wie *Empfang und Haustechnik* |
 | *Wiederholungen ignorieren für (s)* | 300 | Nach dem Ende eines Alarms ignoriert Notiflag weitere Auslösungen derselben Sitzung so lange |
 | *Beenden nach (min, 0 = bei Erledigt)* | 0 | 0 = der Alarm bleibt, bis jemand ihn entwarnt |
@@ -104,7 +104,7 @@ Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der 
 ## Testen
 
 **Probealarme** laufen durch alles – Empfänger, „Ich kümmere mich“, Ersatzempfänger, Eskalation –, tragen aber
-„PROBEALARM –“ im Titel, zählen im Hub nicht als Alarm und halten nie einen echten Alarm auf (ein offener
+„PROBEALARM –“ (in der eingestellten Sprache) im Titel, zählen im Hub nicht als Alarm und halten nie einen echten Alarm auf (ein offener
 Probealarm vom selben Computer wird bei einem echten Alarm beendet; Sperrzeit und Grenze zählen Probealarme nicht).
 Unter **Einstellungen → Stiller Alarm → Probealarme**:
 

@@ -28,7 +28,7 @@ Notiflag has two places for settings:
 | `RETENTION_DAYS` | `90` | How long resolved messages stay in the history |
 | `RUST_LOG` | `info` | Log detail (`warn`, `info`, `debug`) |
 | `DATABASE_PATH` | `/data/notiflag.sqlite` | Database file in the container |
-| `LOCALES_DIR` | `/data/locales` | Folder for extra UI languages (see [Appearance and sounds](appearance.md#language)) |
+| `LOCALES_DIR` | `/data/locales` | Folder for uploaded or own language files (see [Appearance and sounds](appearance.md#language)) |
 | `CLIENT_MSI` | `/data/Notiflag.msi`, else the one in the image | Installer offered on the **Computers** page |
 | `ADMIN_SESSION_HOURS` | `8` | How long a web UI sign-in lasts |
 
