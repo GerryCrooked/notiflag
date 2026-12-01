@@ -52,8 +52,9 @@ Meldungen an alle, an Computer und an Benachrichtigungsgruppen aus Computern.
 Ja: *Anzeigen ab* und *Automatisch entwarnen um* bei jeder Meldung, z. B. für Wartungsfenster.
 
 **Welche Sprachen?**
-Die Weboberfläche gibt es auf Deutsch und Englisch, weitere Sprachen lassen sich als JSON-Datei ergänzen. Die Texte
-auf der Leiste schreibst du selbst.
+Zwölf eingebaut: Deutsch, Englisch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch, Portugiesisch
+(Brasilien), Türkisch, Japanisch, Koreanisch und vereinfachtes Chinesisch. Weitere lassen sich als JSON-Datei
+hochladen. Siehe [Darstellung](darstellung.md#sprache).
 
 **Ist der stille Alarm ein Notrufsystem?**
 Nein. Er ist ein zusätzlicher, unauffälliger Kanal ohne Empfangsbestätigung. Siehe [Stiller Alarm](stiller-alarm.md).

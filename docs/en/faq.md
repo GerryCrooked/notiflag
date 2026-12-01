@@ -51,8 +51,8 @@ computers and to notification groups made of computers work.
 Yes: *Show from* and *Resolve automatically at* on every message, e.g. for maintenance windows.
 
 **Which languages?**
-The web UI is available in English and German; more languages can be added as a JSON file. The texts on the bar are
-written by you.
+Twelve built in: English, German, Spanish, French, Italian, Dutch, Polish, Portuguese (Brazil), Turkish, Japanese,
+Korean and Simplified Chinese. More can be uploaded as a JSON file. See [Appearance](appearance.md#language).
 
 **Is the silent alarm an emergency call system?**
 No. It is an additional, quiet channel without acknowledgement. See [Silent alarm](silent-alarm.md).
