@@ -3,6 +3,8 @@
 
 const $ = (id) => document.getElementById(id);
 let strings = {};
+// English text of every server error -> its key, to show errors in the UI language.
+let errorKeys = {};
 let meta = {};
 let settings = {};
 let directory = { directory: false, groups: [], ous: [], users: [] };
@@ -35,7 +37,13 @@ async function api(method, path, body) {
   else if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
   const res = await fetch(path, opts);
   const text = await res.text();
-  if (!res.ok) { const e = new Error(text || res.statusText); e.status = res.status; throw e; }
+  if (!res.ok) {
+    // The server answers in English; known texts are shown in the UI language.
+    // Known as a whole, or as the start of "<text>: <details>".
+    const head = errorKeys[text] ? text : text.split(': ')[0];
+    const shown = errorKeys[head] ? t(errorKeys[head], head) + text.slice(head.length) : text;
+    const e = new Error(shown || res.statusText); e.status = res.status; throw e;
+  }
   try { return JSON.parse(text); } catch { return text; }
 }
 
@@ -159,6 +167,8 @@ function drawSeverity() {
       t('sev_' + v, v))));
 }
 
+// The label shown on the bar: own text, else the standard one of the server language.
+const barLabel = (kind) => settings['label_' + kind] || t('bar_label_' + kind, '');
 const barText = (label, title, message) =>
   (label ? label + ': ' : '') + title + (message && message !== title ? '  \u2013  ' + message.replace(/\s+/g, ' ') : '');
 
@@ -170,12 +180,12 @@ function drawPreview() {
   bar.hidden = false;
   if (title) {
     bar.className = 'bar ' + severity;
-    bar.textContent = barText(settings['label_' + severity], title, $('iMessage').value.trim());
+    bar.textContent = barText(barLabel(severity), title, $('iMessage').value.trim());
     $('stageTitle').textContent = t('stage_draft', 'This is how it will look');
     $('stageNote').textContent = t('stage_draft_note', 'Nobody sees it until you publish.');
   } else if (onScreen.length) {
     const kindOf = (i) => (i.status === 'resolved' ? 'resolved' : i.severity);
-    const part = (i) => h('span', { class: 'part ' + kindOf(i) }, barText(settings['label_' + kindOf(i)], i.title, i.message));
+    const part = (i) => h('span', { class: 'part ' + kindOf(i) }, barText(barLabel(kindOf(i)), i.title, i.message));
     // An active silent alarm keeps the left part of the bar while other messages take turns on the right.
     const alarms = onScreen.filter((i) => i.status === 'active' && i.severity === 'alarm');
     const others = onScreen.filter((i) => !alarms.includes(i));
@@ -185,7 +195,7 @@ function drawPreview() {
     } else {
       const i = alarms[0] || onScreen[0];
       bar.className = 'bar ' + kindOf(i);
-      bar.textContent = barText(settings['label_' + kindOf(i)], i.title, i.message);
+      bar.textContent = barText(barLabel(kindOf(i)), i.title, i.message);
     }
     $('stageTitle').textContent = onScreen.length === 1 ? t('stage_one', 'One message is on screen')
       : onScreen.length + ' ' + t('stage_many', 'messages are on screen');
@@ -524,7 +534,8 @@ function resetTeamForm() {
 
 async function loadSettings() {
   try { settings = await api('GET', '/api/admin/settings'); } catch (e) { return alertError(e); }
-  $('sLanguage').replaceChildren(...(meta.languages || ['en']).map((l) => h('option', { value: l }, l)));
+  $('sLanguage').replaceChildren(...(meta.languages || [{ code: 'en', name: 'English' }])
+    .map((l) => h('option', { value: l.code }, l.name === l.code ? l.code : l.name + ' (' + l.code + ')')));
   for (const [id, key] of Object.entries(FIELDS)) $(id).value = settings[key];
   $('sAllMonitors').checked = settings.all_monitors;
   $('sFullscreen').checked = settings.over_fullscreen;
@@ -538,6 +549,7 @@ async function loadSettings() {
   $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets';
   loadSounds();
   $('logoRemove').hidden = !meta.has_logo;
+  loadLanguages();
   loadTeams();
   $('sHubBox').hidden = !meta.uplink;
   if (meta.uplink) {
@@ -563,8 +575,7 @@ const SOUND_NAMES = { SystemAsterisk: 'Asterisk', SystemExclamation: 'Exclamatio
 
 async function loadSounds() {
   try { soundInfo = await api('GET', '/api/admin/sounds'); } catch { return; }
-  const kindName = (k) => (k === 'resolved' ? settings.label_resolved || t('sev_resolved', 'All-clear')
-    : settings['label_' + k] || t('sev_' + k, k));
+  const kindName = (k) => settings['label_' + k] || t('sev_' + k, k);
   $('sSounds').replaceChildren(...soundInfo.kinds.map((kind) => {
     const choice = h('select', { id: 'sound-' + kind, 'aria-label': kindName(kind) },
       h('option', { value: '' }, t('sound_none', 'No sound')),
@@ -651,6 +662,48 @@ async function saveSettings(ev) {
   } catch (e) { say(msg, e.message); }
 }
 
+// ---- languages ---------------------------------------------------------------------
+
+async function loadLanguages() {
+  let list;
+  try { list = await api('GET', '/api/admin/locales'); } catch { return; }
+  $('langList').replaceChildren(...list.map((l) => {
+    const origin = l.builtin ? (l.custom ? t('language_changed', 'built in, with own changes') : t('language_builtin', 'built in'))
+      : t('language_custom', 'own file');
+    const state = l.english_left ? fill(t('language_english_left', '{n} of {total} texts still in English'), { n: l.english_left, total: l.texts })
+      : t('language_complete', 'complete');
+    const notes = [origin, state];
+    if (!l.reviewed) notes.push(t('language_unreviewed', 'machine translation – corrections welcome'));
+    const download = h('a', { class: 'btn ghost small', href: '/api/locales/' + l.code, download: l.code + '.json', style: 'margin:0' },
+      t('language_download', 'Download'));
+    const remove = l.custom && h('button', { type: 'button', class: 'btn ghost small', style: 'margin:0 0 0 6px', onclick: async () => {
+      if (!confirm(fill(t('language_remove_confirm', 'Remove the own file of {code}?'), { code: l.code }))) return;
+      try { await api('DELETE', '/api/admin/locales/' + l.code); await boot(true); } catch (e) { say('langMsg', e.message); }
+    } }, t('language_remove', 'Remove own file'));
+    return h('tr', {}, h('td', {}, h('strong', {}, l.name), ' ', h('small', {}, l.code)),
+      h('td', { style: 'white-space:normal' }, notes.join(' · ')), h('td', { style: 'text-align:right' }, download, remove));
+  }));
+}
+
+async function uploadLanguage() {
+  const file = $('langFile').files[0];
+  if (!file) return say('langMsg', t('language_add', 'Upload language file') + '?');
+  const text = await file.text();
+  // Code: typed in, else from the file (_meta.code), else from the file name.
+  let code = $('langCode').value.trim().toLowerCase();
+  if (!code) { try { code = (JSON.parse(text)._meta || {}).code || ''; } catch { /* the server explains */ } }
+  if (!code) code = file.name.replace(/\.json$/i, '').toLowerCase();
+  try {
+    const r = await api('PUT', '/api/admin/locales/' + encodeURIComponent(code), new Blob([text], { type: 'application/json' }));
+    $('langFile').value = ''; $('langCode').value = '';
+    await boot(true);
+    const done = fill(t('language_uploaded', 'Language {code} loaded.'), { code: r.code });
+    say('langMsg', r.placeholders.length
+      ? done + ' ' + fill(t('language_placeholders', 'Check these texts – their placeholders such as {user} differ from English: {keys}'), { keys: r.placeholders.join(', ') })
+      : done, !r.placeholders.length);
+  } catch (e) { say('langMsg', e.message); }
+}
+
 // ---- shell -----------------------------------------------------------------------
 
 function applyBrand() {
@@ -664,6 +717,7 @@ function applyBrand() {
   if (meta.has_logo) $('logo').src = '/api/logo?' + Date.now();
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n, el.textContent); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder, el.placeholder); });
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria, el.getAttribute('aria-label'))); });
   const standalone = meta.mode !== 'directory';
   $('userField').hidden = standalone;
   $('passLabel').textContent = standalone ? t('admin_token', 'Administrator token') : t('password', 'Password');
@@ -718,6 +772,11 @@ async function enter() {
 async function boot(keepTab) {
   meta = await api('GET', '/api/meta');
   try { strings = await api('GET', '/api/locales/' + meta.language); } catch { strings = {}; }
+  try {
+    const en = meta.language === 'en' ? strings : await api('GET', '/api/locales/en');
+    errorKeys = {};
+    for (const [k, v] of Object.entries(en)) if (k.startsWith('err_')) errorKeys[v] = k;
+  } catch { errorKeys = {}; }
   if (meta.script && !window.Notiflag.loaded) {
     window.Notiflag.loaded = true;
     await new Promise((done) => {
@@ -811,6 +870,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('teamCancel').addEventListener('click', resetTeamForm);
   $('cFilter').addEventListener('input', loadComputers);
   $('settingsForm').addEventListener('submit', saveSettings);
+  $('langUpload').addEventListener('click', uploadLanguage);
   $('logoRemove').addEventListener('click', async () => {
     try { await api('DELETE', '/api/admin/logo'); await boot(true); } catch (e) { say('settingsMsg', e.message); }
   });

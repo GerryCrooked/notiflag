@@ -110,7 +110,7 @@ pub async fn upload(State(app): State<App>, headers: HeaderMap, Path(kind): Path
     admin(&app, &headers)?;
     check_kind(&kind)?;
     if body.len() > MAX_BYTES || !is_wav(&body) {
-        return Err(bad("Only WAV files up to 1 MB"));
+        return Err(bad("err_sound_file"));
     }
     let hash: String = {
         use sha2::{Digest, Sha256};

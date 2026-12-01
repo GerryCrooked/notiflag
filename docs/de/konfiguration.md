@@ -29,7 +29,7 @@ Notiflag hat zwei Orte für Einstellungen:
 | `RETENTION_DAYS` | `90` | Wie lange entwarnte Meldungen in der Historie bleiben |
 | `RUST_LOG` | `info` | Ausführlichkeit des Logs (`warn`, `info`, `debug`) |
 | `DATABASE_PATH` | `/data/notiflag.sqlite` | Datenbankdatei im Container |
-| `LOCALES_DIR` | `/data/locales` | Ordner für zusätzliche Sprachen der Oberfläche (siehe [Darstellung und Töne](darstellung.md#sprache)) |
+| `LOCALES_DIR` | `/data/locales` | Ordner für hochgeladene oder eigene Sprachdateien (siehe [Darstellung und Töne](darstellung.md#sprache)) |
 | `CLIENT_MSI` | `/data/Notiflag.msi`, sonst der im Image | Installer, den die Seite **Computer** anbietet |
 | `ADMIN_SESSION_HOURS` | `8` | Wie lange eine Anmeldung an der Weboberfläche gilt |
 

@@ -195,7 +195,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   <p class="hint" id="loginHint"></p>
   <form id="loginForm">
     <div id="userField"><label for="user" data-i18n="username">Username</label><input id="user" autocomplete="username"></div>
-    <label for="pass" id="passLabel">Password</label><input id="pass" type="password" autocomplete="current-password" required>
+    <label for="pass" id="passLabel" data-i18n="password">Password</label><input id="pass" type="password" autocomplete="current-password" required>
     <button class="btn" data-i18n="sign_in">Sign in</button>
     <div class="msg bad" id="loginMsg" role="alert"></div>
   </form>
@@ -266,7 +266,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     <div class="panel" data-sub="general">
       <h2 data-i18n="branding">Branding</h2>
       <label for="sName" data-i18n="product_name">Name</label><input id="sName" maxlength="70" required>
-      <label for="sSubtitle" data-i18n="subtitle">Subtitle</label><input id="sSubtitle" maxlength="140">
+      <label for="sSubtitle" data-i18n="subtitle">Subtitle</label><input id="sSubtitle" maxlength="140" data-i18n-placeholder="brand_subtitle_default" placeholder="Service status notifications">
       <div class="row">
         <div><label for="sColor" data-i18n="color">Colour</label><input id="sColor" type="color"></div>
         <div><label for="sLanguage" data-i18n="language">Language</label><select id="sLanguage"></select></div>
@@ -287,6 +287,23 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <p class="hint" id="sLicense"></p>
       <button class="btn" data-i18n="save" data-msg="brandingMsg" style="margin-top:16px">Save</button>
       <div class="msg" id="brandingMsg" role="status"></div>
+    </div>
+    <div class="panel" data-sub="general">
+      <h2 data-i18n="languages">Languages</h2>
+      <p class="hint" data-i18n="languages_hint">Built-in languages can be changed text by text: download one, edit it and upload it again. A file with a new code adds a language. Texts missing in a file are shown in English. Files are kept in LOCALES_DIR (/data/locales) – you can also place them there by hand.</p>
+      <div class="table"><table>
+        <tbody id="langList"></tbody>
+      </table></div>
+      <div class="row">
+        <div><label for="langFile" data-i18n="language_add">Upload language file</label><input id="langFile" type="file" accept="application/json,.json"></div>
+        <div><label for="langCode" data-i18n="language_code">Language code (e.g. sv or pt-pt)</label><input id="langCode" maxlength="16" pattern="[a-zA-Z0-9-]{2,16}" autocomplete="off"></div>
+      </div>
+      <div class="row tight" style="margin-top:10px">
+        <button type="button" class="btn small" id="langUpload" data-i18n="language_add">Upload language file</button>
+        <a class="btn ghost small" id="langTemplate" href="/api/locales/en" download="en.json" data-i18n="language_template">Download English template</a>
+      </div>
+      <div class="msg" id="langMsg" role="status"></div>
+      <p class="hint" data-i18n="language_contribute">Translated Notiflag into your language or improved a translation? Please share the file with the project so everyone gets it.</p>
     </div>
     <div class="panel" data-sub="bar" hidden>
       <h2 data-i18n="bar">Bar on the desktops</h2>
@@ -311,12 +328,13 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <p class="hint" data-i18n="rdp_mode_hint">Applies to the classic Remote Desktop client. "Hide" (default) needs the client installed on your session hosts as well – without it, users in a full-screen session see no message; choose "Show the bar on top of it" then. Sessions across several monitors hide the bar on each of them. "Take out of full screen" only acts on single-monitor sessions and restores full screen after the all-clear.</p>
       <label data-i18n="labels">Labels in front of the title</label>
       <div class="row tight">
-        <input id="sLabelError" maxlength="30" aria-label="error">
-        <input id="sLabelWarning" maxlength="30" aria-label="warning">
-        <input id="sLabelInfo" maxlength="30" aria-label="info">
-        <input id="sLabelResolved" maxlength="30" aria-label="resolved">
-        <input id="sLabelAlarm" maxlength="30" aria-label="silent alarm">
+        <input id="sLabelError" maxlength="30" aria-label="error" data-i18n-aria="sev_error" data-i18n-placeholder="bar_label_error" placeholder="Outage">
+        <input id="sLabelWarning" maxlength="30" aria-label="warning" data-i18n-aria="sev_warning" data-i18n-placeholder="bar_label_warning" placeholder="Degraded">
+        <input id="sLabelInfo" maxlength="30" aria-label="info" data-i18n-aria="sev_info" data-i18n-placeholder="bar_label_info" placeholder="Notice">
+        <input id="sLabelResolved" maxlength="30" aria-label="resolved" data-i18n-aria="sev_resolved" data-i18n-placeholder="bar_label_resolved" placeholder="Resolved">
+        <input id="sLabelAlarm" maxlength="30" aria-label="silent alarm" data-i18n-aria="sev_alarm" data-i18n-placeholder="bar_label_alarm" placeholder="Silent alarm">
       </div>
+      <p class="hint" data-i18n="labels_hint">Leave empty for the standard text in the server language.</p>
       <button class="btn" data-i18n="save">Save</button>
       <div class="msg" id="settingsMsg" role="status"></div>
     </div>
@@ -329,9 +347,9 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <p class="hint" data-i18n="alarm_hotkey_hint">Ctrl, Alt, Shift or Win plus a function key (Ctrl+Shift+F12), or two or three of them plus a character (Ctrl+Alt+Shift+H, the same as AltGr+Shift+H). Not Ctrl+Alt plus a character alone: that is AltGr and types @ or €. Choose one nobody presses by accident and that no other program uses.</p>
       <label class="check"><input id="sAlarmDouble" type="checkbox"><span data-i18n="alarm_double">Press twice: the key combination has to be pressed twice within 3 seconds (against false alarms)</span></label>
       <label for="sAlarmTitle" data-i18n="alarm_title">Title</label>
-      <input id="sAlarmTitle" maxlength="120" required>
+      <input id="sAlarmTitle" maxlength="120" data-i18n-placeholder="alarm_title_default" placeholder="Silent alarm from {user} at {computer}">
       <label for="sAlarmMessage" data-i18n="alarm_message">Message</label>
-      <textarea id="sAlarmMessage" maxlength="1500"></textarea>
+      <textarea id="sAlarmMessage" maxlength="1500" data-i18n-placeholder="alarm_message_default" placeholder="Please check on them now."></textarea>
       <p class="hint" data-i18n="alarm_placeholders">{user} and {computer} are replaced by who pressed the keys and where.</p>
       <label data-i18n="alarm_bar_texts">Texts on the recipients' bars</label>
       <p class="hint" data-i18n="alarm_bar_texts_hint">Leave empty for the standard text in the server language. In “Taken care of” {user} is replaced by who took it.</p>

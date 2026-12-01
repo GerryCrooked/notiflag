@@ -8,7 +8,7 @@
 //! computers that have connected before.
 
 use crate::store::{self, now, Incident};
-use crate::{actor, bad, bearer, check_targets, clean, internal, ok, refresh, same, Api, App, HttpError};
+use crate::{actor, bad, bearer, check_targets, clean, i18n, internal, ok, refresh, same, Api, App, HttpError};
 use axum::{
     extract::{Path, State},
     http::HeaderMap,
@@ -132,15 +132,6 @@ pub fn test_until(conn: &rusqlite::Connection) -> i64 {
     store::kv_get(conn, "alarm_test_until").ok().flatten().and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
-/// Title prefix of test alarms.
-fn test_prefix(language: &str) -> &'static str {
-    if language == "de" {
-        "PROBEALARM – "
-    } else {
-        "TEST ALARM – "
-    }
-}
-
 /// Decides and, when allowed, stores the alarm; a test alarm while test mode is on.
 pub fn raise(conn: &rusqlite::Connection, s: &store::Settings, user: &str, computer: &str) -> store::DbResult<Outcome> {
     raise_as(conn, s, user, computer, false)
@@ -181,11 +172,13 @@ pub fn raise_as(
         return Ok(Outcome::Limited);
     }
     let shown_computer = computer.to_uppercase();
-    let prefix = if test { test_prefix(&s.language) } else { "" };
+    let prefix = if test { i18n::text(&s.language, "alarm_test_prefix") } else { String::new() };
+    let title = i18n::or_standard(&s.alarm_title, &s.language, "alarm_title_default");
+    let message = i18n::or_standard(&s.alarm_message, &s.language, "alarm_message_default");
     let incident = Incident {
         id: uuid::Uuid::new_v4().to_string(),
-        title: clean(&format!("{prefix}{}", fill(&s.alarm_title, user, &shown_computer)), 120).replace('\n', " "),
-        message: clean(&fill(&s.alarm_message, user, &shown_computer), 1500),
+        title: clean(&format!("{prefix}{}", fill(&title, user, &shown_computer)), 120).replace('\n', " "),
+        message: clean(&fill(&message, user, &shown_computer), 1500),
         severity: SOURCE.into(),
         targets: s.alarm_targets.clone(),
         status: "active".into(),
@@ -212,18 +205,18 @@ pub fn check_settings(app: &App, s: &mut store::Settings) -> Result<(), HttpErro
     }
     s.alarm_fallback_targets = check_targets(app, &s.alarm_fallback_targets)?;
     if s.alarm_fallback == "targets" && s.alarm_fallback_targets.is_empty() {
-        return Err(bad("Choose the fallback recipients"));
+        return Err(bad("err_fallback_targets"));
     }
     if s.alarm_escalation.len() > MAX_STEPS {
-        return Err(bad("At most 10 escalation steps"));
+        return Err(bad("err_escalation_max"));
     }
     for step in &mut s.alarm_escalation {
         if !(1..=1440).contains(&step.minutes) {
-            return Err(bad("Escalation steps need 1 to 1440 minutes"));
+            return Err(bad("err_escalation_minutes"));
         }
         step.targets = if step.all { Vec::new() } else { check_targets(app, &step.targets)? };
         if !step.all && step.targets.is_empty() {
-            return Err(bad("Choose recipients for every escalation step"));
+            return Err(bad("err_escalation_targets"));
         }
     }
     s.alarm_escalation.sort_by_key(|step| step.minutes);
@@ -273,38 +266,6 @@ pub fn plan_escalation(
 }
 
 // ---- "I'll take care of it" -------------------------------------------------------------
-
-/// Texts for the desktops around claiming, in the server language. `{user}` is filled in.
-pub struct ClaimTexts {
-    pub hint: &'static str,
-    pub title: &'static str,
-    pub question: &'static str,
-    pub claimed: &'static str,
-    pub clear_hint: &'static str,
-    pub clear_question: &'static str,
-}
-
-pub fn claim_texts(language: &str) -> ClaimTexts {
-    if language == "de" {
-        ClaimTexts {
-            hint: "Klicken: Ich kümmere mich",
-            title: "Stiller Alarm",
-            question: "Kümmerst du dich um diesen Alarm?\n\nDie anderen Empfänger sehen dann, dass du dich darum kümmerst. Wer den Alarm ausgelöst hat, sieht davon nichts.",
-            claimed: "{user} kümmert sich",
-            clear_hint: "Klicken: Entwarnung senden",
-            clear_question: "Ist wieder alles in Ordnung?\n\nDie Entwarnung beendet den Alarm für alle.",
-        }
-    } else {
-        ClaimTexts {
-            hint: "Click: I'll take care of it",
-            title: "Silent alarm",
-            question: "Will you take care of this alarm?\n\nThe other recipients then see that you are on it. The person who raised it sees nothing of this.",
-            claimed: "{user} is on it",
-            clear_hint: "Click: send all-clear",
-            clear_question: "Is everything all right again?\n\nThe all-clear ends the alarm for everyone.",
-        }
-    }
-}
 
 #[derive(Debug, PartialEq)]
 pub enum Claim {
@@ -407,7 +368,7 @@ fn claim_answer(app: &App, id: &str, outcome: Claim) -> Api {
             ok()
         }
         Claim::Taken(by) => Err((StatusCode::CONFLICT, format!("Already taken care of by {by}"))),
-        Claim::NotFound => Err((StatusCode::NOT_FOUND, "No such open alarm".into())),
+        Claim::NotFound => Err((StatusCode::NOT_FOUND, i18n::en("err_alarm_gone"))),
     }
 }
 
@@ -438,7 +399,7 @@ pub async fn claim_from_desktop(State(app): State<App>, headers: HeaderMap, Json
         }
     });
     if !visible {
-        return Err((StatusCode::NOT_FOUND, "No such open alarm".into()));
+        return Err((StatusCode::NOT_FOUND, i18n::en("err_alarm_gone")));
     }
     let who = desktop_name(&form.user, &form.computer);
     let outcome = { claim(&app.db.lock().unwrap(), &form.id, &who) }.map_err(internal)?;
@@ -464,7 +425,7 @@ pub async fn clear_from_desktop(State(app): State<App>, headers: HeaderMap, Json
         }
         Clear::NotYours => Err((StatusCode::FORBIDDEN, "Only the one taking care of it can send the all-clear".into())),
         Clear::TooEarly(s) => Err((StatusCode::CONFLICT, format!("All-clear possible in {s} s"))),
-        Clear::NotFound => Err((StatusCode::NOT_FOUND, "No such open alarm".into())),
+        Clear::NotFound => Err((StatusCode::NOT_FOUND, i18n::en("err_alarm_gone"))),
     }
 }
 
@@ -509,12 +470,12 @@ pub async fn raise_test(State(app): State<App>, headers: HeaderMap, Json(form): 
     let by = actor(&app, &headers)?;
     let computer = clean(&form.computer, 64).replace('\n', "");
     if computer.is_empty() {
-        return Err(bad("computer required"));
+        return Err(bad("err_computer_required"));
     }
     let known = { store::client_seen_since(&app.db.lock().unwrap(), &computer.to_lowercase(), now() - 30 * 86_400) }
         .map_err(internal)?;
     if !known {
-        return Err(bad("Unknown computer: it has to have the client running"));
+        return Err(bad("err_unknown_computer"));
     }
     let s = app.settings.read().unwrap().clone();
     let outcome = { raise_as(&app.db.lock().unwrap(), &s, &by, &computer, true) }.map_err(internal)?;
@@ -526,9 +487,9 @@ pub async fn raise_test(State(app): State<App>, headers: HeaderMap, Json(form): 
             app.uplink_wake.notify_one();
             ok()
         }
-        Outcome::Open => Err((StatusCode::CONFLICT, "An alarm from this computer is still open".into())),
-        Outcome::Cooldown => Err((StatusCode::CONFLICT, "Wait a moment: the last alarm from there just ended".into())),
-        Outcome::Limited => Err((StatusCode::TOO_MANY_REQUESTS, "Too many alarms in the last 10 minutes".into())),
+        Outcome::Open => Err((StatusCode::CONFLICT, i18n::en("err_alarm_open"))),
+        Outcome::Cooldown => Err((StatusCode::CONFLICT, i18n::en("err_alarm_cooldown"))),
+        Outcome::Limited => Err((StatusCode::TOO_MANY_REQUESTS, i18n::en("err_alarm_limited"))),
     }
 }
 
