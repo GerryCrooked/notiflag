@@ -9,6 +9,7 @@ mod ad;
 pub mod alarm;
 pub mod glob;
 mod hooks;
+pub mod i18n;
 pub mod license;
 mod m365;
 pub mod sound;
@@ -158,10 +159,12 @@ fn env_num<T: std::str::FromStr>(key: &str, default: T) -> T {
 }
 pub fn internal(e: impl std::fmt::Display) -> HttpError {
     error!("internal error: {e}");
-    (StatusCode::INTERNAL_SERVER_ERROR, "Internal error".into())
+    (StatusCode::INTERNAL_SERVER_ERROR, i18n::en("err_internal"))
 }
-pub fn bad(msg: &str) -> HttpError {
-    (StatusCode::BAD_REQUEST, msg.into())
+/// 400 with the English text of `key` (see `err_*` in locales/en.json); the web UI shows it in
+/// its own language. Any other text is sent as it is.
+pub fn bad(key: &str) -> HttpError {
+    (StatusCode::BAD_REQUEST, i18n::en(key))
 }
 pub fn ok() -> Api {
     Ok(Json(json!({"ok": true})))
@@ -185,9 +188,6 @@ pub fn bearer(headers: &HeaderMap) -> &str {
 }
 fn valid_color(s: &str) -> bool {
     s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
-}
-fn valid_locale(s: &str) -> bool {
-    (2..=16).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 pub fn clean(s: &str, max: usize) -> String {
     s.trim().chars().filter(|c| !c.is_control() || *c == '\n').take(max).collect()
@@ -227,7 +227,7 @@ fn session_id(headers: &HeaderMap) -> Option<String> {
 }
 
 fn session_user(app: &App, headers: &HeaderMap) -> Result<String, HttpError> {
-    let denied = || (StatusCode::UNAUTHORIZED, "Sign-in required".to_string());
+    let denied = || (StatusCode::UNAUTHORIZED, i18n::en("err_sign_in"));
     let sid = session_id(headers).ok_or_else(denied)?;
     let username = {
         let sessions = app.sessions.lock().unwrap();
@@ -243,7 +243,7 @@ fn session_user(app: &App, headers: &HeaderMap) -> Result<String, HttpError> {
         let dir = app.directory.read().unwrap();
         let allowed = dir.users.get(&username).is_some_and(|p| ad::is_admin(p, &adc.admin_group));
         if !allowed {
-            return Err((StatusCode::FORBIDDEN, "Administrator group membership required".into()));
+            return Err((StatusCode::FORBIDDEN, i18n::en("err_admin_group")));
         }
     }
     Ok(username)
@@ -274,7 +274,7 @@ async fn login(State(app): State<App>, Json(form): Json<LoginForm>) -> Result<Re
         None => {
             // Flat delay on failure: cheap brute-force damping without state.
             tokio::time::sleep(Duration::from_millis(1200)).await;
-            return Err((StatusCode::UNAUTHORIZED, "Invalid credentials".into()));
+            return Err((StatusCode::UNAUTHORIZED, i18n::en("err_credentials")));
         }
     };
     let sid = random_token();
@@ -331,32 +331,19 @@ async fn me(State(app): State<App>, headers: HeaderMap) -> Api {
 
 // ---- public metadata -------------------------------------------------------------
 
-fn extra_locales(dir: &str) -> Vec<String> {
-    let mut found: Vec<String> = std::fs::read_dir(dir)
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".json")).map(str::to_owned))
-                .filter(|n| valid_locale(n) && n != "en" && n != "de")
-                .collect()
-        })
-        .unwrap_or_default();
-    found.sort();
-    found
-}
-
 async fn meta(State(app): State<App>) -> Api {
     let s = app.settings.read().unwrap().clone();
     let has_logo = {
         let db = app.db.lock().unwrap();
         store::logo(&db).map_err(internal)?.is_some()
     };
-    let mut languages = vec!["en".to_string(), "de".to_string()];
-    languages.extend(extra_locales(&app.cfg.locales_dir));
+    // Files added to the folder by hand show up without a restart.
+    i18n::locales().reload();
+    let languages = i18n::locales().menu();
     Ok(Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "mode": if app.cfg.ad.is_some() { "directory" } else { "standalone" },
-        "name": s.name, "subtitle": s.subtitle, "color": s.color, "language": s.language,
+        "name": s.name, "subtitle": i18n::or_standard(&s.subtitle, &s.language, "brand_subtitle_default"), "color": s.color, "language": s.language,
         "has_logo": has_logo, "languages": languages,
         "uplink": app.cfg.uplink.is_some(),
         "extension": app.ext.as_ref().map(|e| e.name), "script": app.ext.as_ref().is_some_and(|e| !e.script.is_empty()),
@@ -372,17 +359,45 @@ async fn logo(State(app): State<App>) -> Result<Response, HttpError> {
     Ok(([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "no-cache".to_string())], data).into_response())
 }
 
-async fn locale(State(app): State<App>, Path(name): Path<String>) -> Result<Response, HttpError> {
-    let body = match name.as_str() {
-        "en" => include_str!("../locales/en.json").to_string(),
-        "de" => include_str!("../locales/de.json").to_string(),
-        other if valid_locale(other) => {
-            std::fs::read_to_string(std::path::Path::new(&app.cfg.locales_dir).join(format!("{other}.json")))
-                .map_err(|_| (StatusCode::NOT_FOUND, "Unknown language".to_string()))?
-        }
-        _ => return Err((StatusCode::NOT_FOUND, "Unknown language".into())),
-    };
-    Ok(([(header::CONTENT_TYPE, "application/json; charset=utf-8")], body).into_response())
+async fn locale(Path(name): Path<String>) -> Result<Response, HttpError> {
+    let texts = i18n::locales()
+        .get(&name.to_ascii_lowercase())
+        .ok_or_else(|| (StatusCode::NOT_FOUND, i18n::en("err_language_unknown")))?;
+    let body = serde_json::to_string_pretty(&*texts).unwrap_or_default();
+    Ok(([(header::CONTENT_TYPE, "application/json; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], body)
+        .into_response())
+}
+
+/// Languages with where they come from and how much is still English.
+async fn list_locales(State(app): State<App>, headers: HeaderMap) -> Api {
+    admin(&app, &headers)?;
+    i18n::locales().reload();
+    Ok(Json(json!(i18n::locales().overview())))
+}
+
+/// Adds a language, or replaces texts of a built-in one, from an uploaded JSON file.
+async fn put_locale(State(app): State<App>, headers: HeaderMap, Path(code): Path<String>, body: Bytes) -> Api {
+    admin(&app, &headers)?;
+    let text = std::str::from_utf8(&body).map_err(|_| bad("err_language_file"))?;
+    let (code, odd) = i18n::locales()
+        .save(&code, text)
+        .map_err(|why| (StatusCode::BAD_REQUEST, format!("{}: {why}", i18n::en("err_language_file"))))?;
+    info!("language file {code} stored");
+    // The bar texts may have changed.
+    app.rev.send_modify(|v| *v += 1);
+    refresh(&app);
+    Ok(Json(json!({"code": code, "placeholders": odd})))
+}
+
+/// Removes an uploaded language file; a built-in language keeps its own texts.
+async fn delete_locale(State(app): State<App>, headers: HeaderMap, Path(code): Path<String>) -> Api {
+    admin(&app, &headers)?;
+    if !i18n::locales().remove(&code).map_err(internal)? {
+        return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found")));
+    }
+    app.rev.send_modify(|v| *v += 1);
+    refresh(&app);
+    ok()
 }
 
 async fn index() -> Response {
@@ -506,8 +521,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         })
         .collect();
     let s = app.settings.read().unwrap().clone();
-    let claim = alarm::claim_texts(&s.language);
-    let own = |text: &str, standard: &str| if text.trim().is_empty() { standard.to_string() } else { text.to_string() };
+    let std = |own: &str, key: &str| i18n::or_standard(own, &s.language, key);
     Ok(Json(json!({
         "rev": rev,
         "incidents": incidents,
@@ -517,12 +531,14 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
             "position": s.position, "all_monitors": s.all_monitors, "height_px": s.height_px,
             "initial_height_px": s.initial_height_px, "initial_seconds": s.initial_seconds,
             "over_fullscreen": s.over_fullscreen, "rdp_mode": s.rdp_mode,
-            "labels": {"error": s.label_error, "warning": s.label_warning, "info": s.label_info, "resolved": s.label_resolved,
-                       "alarm": s.label_alarm, "claim_hint": own(&s.label_claim_hint, claim.hint),
-                       "claim_question": own(&s.label_claim_question, claim.question),
-                       "claim_title": own(&s.label_alarm, claim.title), "claimed": own(&s.label_claimed, claim.claimed),
-                       "clear_hint": own(&s.label_clear_hint, claim.clear_hint),
-                       "clear_question": own(&s.label_clear_question, claim.clear_question)},
+            "labels": {"error": std(&s.label_error, "bar_label_error"), "warning": std(&s.label_warning, "bar_label_warning"),
+                       "info": std(&s.label_info, "bar_label_info"), "resolved": std(&s.label_resolved, "bar_label_resolved"),
+                       "alarm": std(&s.label_alarm, "bar_label_alarm"),
+                       "claim_hint": std(&s.label_claim_hint, "claim_hint_default"),
+                       "claim_question": std(&s.label_claim_question, "claim_question_default"),
+                       "claim_title": std(&s.label_alarm, "bar_label_alarm"), "claimed": std(&s.label_claimed, "claimed_default"),
+                       "clear_hint": std(&s.label_clear_hint, "clear_hint_default"),
+                       "clear_question": std(&s.label_clear_question, "clear_question_default")},
             "sounds": sound::for_clients(&s, &app.sounds.read().unwrap()),
         },
         // Present only while the silent alarm is on; the desktop registers the hotkey then.
@@ -534,23 +550,23 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
 
 fn check_targets(app: &App, targets: &[String]) -> Result<Vec<String>, HttpError> {
     if targets.len() > 50 {
-        return Err(bad("At most 50 targets"));
+        return Err(bad("err_targets_max"));
     }
     let mut out = Vec::new();
     for t in targets {
-        let (kind, value) = t.split_once(':').ok_or_else(|| bad("Target must look like kind:value"))?;
+        let (kind, value) = t.split_once(':').ok_or_else(|| bad("err_target_format"))?;
         let value = value.trim();
         if value.is_empty() || value.len() > 400 {
-            return Err(bad("Target value missing or too long"));
+            return Err(bad("err_target_value"));
         }
         match kind {
             "host" => {}
             "group" | "ou" | "user" if app.cfg.ad.is_some() => {}
-            "group" | "ou" | "user" => return Err(bad("Directory targets need AD_ENABLED=yes")),
+            "group" | "ou" | "user" => return Err(bad("err_directory_off")),
             "team" if app.teams.read().unwrap().iter().any(|t| t.name.eq_ignore_ascii_case(value)) => {}
-            "team" => return Err(bad("Unknown notification group")),
+            "team" => return Err(bad("err_unknown_team")),
             kind if app.ext.as_ref().is_some_and(|e| e.target_kinds.contains(&kind)) => {}
-            _ => return Err(bad("Unknown target kind (host, group, ou, user, team)")),
+            _ => return Err(bad("err_target_kind")),
         }
         out.push(format!("{kind}:{value}"));
     }
@@ -562,7 +578,7 @@ fn check_severity(raw: Option<&str>) -> Result<String, HttpError> {
     if ["error", "warning", "info"].contains(&s.as_str()) {
         Ok(s)
     } else {
-        Err(bad("Severity must be error, warning or info"))
+        Err(bad("err_severity"))
     }
 }
 
@@ -581,12 +597,12 @@ struct NewIncident {
 fn create(app: &App, form: NewIncident, source: &str, by: &str) -> Api {
     let title = clean(&form.title, 120);
     if title.is_empty() {
-        return Err(bad("Title required (max. 120 characters)"));
+        return Err(bad("err_title"));
     }
     let t = now();
     let starts_at = form.starts_at.filter(|v| *v > t).unwrap_or(t);
     if form.ends_at.is_some_and(|end| end <= starts_at) {
-        return Err(bad("End must be after start"));
+        return Err(bad("err_end_before_start"));
     }
     let incident = Incident {
         id: uuid::Uuid::new_v4().to_string(),
@@ -640,7 +656,7 @@ async fn list_incidents(State(app): State<App>, headers: HeaderMap) -> Api {
 
 fn change(app: &App, result: store::DbResult<usize>) -> Api {
     if result.map_err(internal)? == 0 {
-        return Err((StatusCode::NOT_FOUND, "Not found or already in that state".into()));
+        return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found_state")));
     }
     refresh(app);
     app.uplink_wake.notify_one();
@@ -676,8 +692,8 @@ fn sanitize(mut s: Settings) -> Result<Settings, HttpError> {
     s.name = clean(&s.name, 70);
     s.subtitle = clean(&s.subtitle, 140);
     s.language = s.language.trim().to_ascii_lowercase();
-    if s.name.is_empty() || !valid_color(&s.color) || !valid_locale(&s.language) {
-        return Err(bad("Name, #rrggbb colour and language are required"));
+    if s.name.is_empty() || !valid_color(&s.color) || !i18n::valid_code(&s.language) {
+        return Err(bad("err_branding"));
     }
     s.position = if s.position == "bottom" { "bottom".into() } else { "top".into() };
     if !["publish", "approve", "off"].contains(&s.hub_messages.as_str()) {
@@ -701,13 +717,9 @@ fn sanitize(mut s: Settings) -> Result<Settings, HttpError> {
     for question in [&mut s.label_claim_question, &mut s.label_clear_question] {
         *question = clean(question, 400);
     }
-    s.alarm_hotkey = alarm::parse_hotkey(&s.alarm_hotkey)
-        .ok_or_else(|| bad("Hotkey: Ctrl, Alt or Win plus F1–F24, or two modifiers plus a character"))?;
+    s.alarm_hotkey = alarm::parse_hotkey(&s.alarm_hotkey).ok_or_else(|| bad("err_hotkey"))?;
     s.alarm_title = clean(&s.alarm_title, 120).replace('\n', " ");
     s.alarm_message = clean(&s.alarm_message, 1500);
-    if s.alarm_title.is_empty() {
-        return Err(bad("Alarm title required"));
-    }
     for value in
         [&mut s.sound_alarm, &mut s.sound_error, &mut s.sound_warning, &mut s.sound_info, &mut s.sound_resolved]
     {
@@ -741,7 +753,7 @@ async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(form): Js
 async fn put_logo(State(app): State<App>, headers: HeaderMap, body: Bytes) -> Api {
     admin(&app, &headers)?;
     if body.is_empty() || body.len() > 1_000_000 {
-        return Err(bad("Logo must be between 1 byte and 1 MB"));
+        return Err(bad("err_logo_size"));
     }
     let mime = if body.starts_with(&[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) {
         "image/png"
@@ -750,7 +762,7 @@ async fn put_logo(State(app): State<App>, headers: HeaderMap, body: Bytes) -> Ap
     } else if body.len() > 12 && &body[..4] == b"RIFF" && &body[8..12] == b"WEBP" {
         "image/webp"
     } else {
-        return Err(bad("Only PNG, JPEG or WebP"));
+        return Err(bad("err_logo_type"));
     };
     let db = app.db.lock().unwrap();
     store::set_logo(&db, Some((&body[..], mime))).map_err(internal)?;
@@ -776,7 +788,7 @@ fn msi_path(cfg: &Config) -> Option<std::path::PathBuf> {
 }
 
 fn read_msi(cfg: &Config) -> Result<Vec<u8>, HttpError> {
-    let missing = || (StatusCode::NOT_FOUND, "No installer on this server".to_string());
+    let missing = || (StatusCode::NOT_FOUND, i18n::en("err_no_msi"));
     std::fs::read(msi_path(cfg).ok_or_else(missing)?).map_err(|_| missing())
 }
 
@@ -836,10 +848,10 @@ async fn client_package(
     let server = q.server.trim().trim_end_matches('/');
     let local = server.starts_with("http://127.0.0.1") || server.starts_with("http://localhost");
     if !(server.starts_with("https://") || local) || !script_safe(server) {
-        return Err(bad("server must be an https:// address without special characters"));
+        return Err(bad("err_server_url"));
     }
     if !script_safe(&app.cfg.client_token) {
-        return Err(bad("CLIENT_TOKEN contains characters that cannot be written into an install script"));
+        return Err(bad("err_client_token_chars"));
     }
     let msi = read_msi(&app.cfg)?;
     let (install, uninstall, readme) = install_scripts(server, &app.cfg.client_token);
@@ -916,20 +928,20 @@ async fn list_teams(State(app): State<App>, headers: HeaderMap) -> Api {
 fn save_team(app: &App, id: String, form: TeamForm) -> Api {
     let name = clean(&form.name, 60).replace('\n', " ");
     if name.is_empty() || name.contains([':', '/', '*', '?']) {
-        return Err(bad("Name required, without : / * ?"));
+        return Err(bad("err_team_name"));
     }
     if form.targets.is_empty() {
-        return Err(bad("Add at least one member"));
+        return Err(bad("err_team_members_none"));
     }
     let targets = check_targets(app, &form.targets)?;
     if targets.iter().any(|t| t.starts_with("team:")) {
-        return Err(bad("Members can be computers, users, groups and OUs"));
+        return Err(bad("err_team_members_kind"));
     }
     let team = store::Team { id, name, targets };
     {
         let db = app.db.lock().unwrap();
         if store::team_name_taken(&db, &team.name, &team.id).map_err(internal)? {
-            return Err((StatusCode::CONFLICT, "A notification group with this name exists".into()));
+            return Err((StatusCode::CONFLICT, i18n::en("err_team_exists")));
         }
         store::save_team(&db, &team).map_err(internal)?;
     }
@@ -950,7 +962,7 @@ async fn update_team(
 ) -> Api {
     admin(&app, &headers)?;
     if !app.teams.read().unwrap().iter().any(|t| t.id == id) {
-        return Err((StatusCode::NOT_FOUND, "Not found".into()));
+        return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found")));
     }
     save_team(&app, id, form)
 }
@@ -959,7 +971,7 @@ async fn delete_team(State(app): State<App>, headers: HeaderMap, Path(id): Path<
     admin(&app, &headers)?;
     let n = { store::delete_team(&app.db.lock().unwrap(), &id) }.map_err(internal)?;
     if n == 0 {
-        return Err((StatusCode::NOT_FOUND, "Not found".into()));
+        return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found")));
     }
     reload_teams(&app)?;
     ok()
@@ -989,7 +1001,7 @@ async fn create_integration(State(app): State<App>, headers: HeaderMap, Json(for
     let name = clean(&form.name, 60);
     let unmatched = form.unmatched.unwrap_or_else(|| "draft".into());
     if name.is_empty() || !["draft", "publish", "ignore"].contains(&unmatched.as_str()) {
-        return Err(bad("Name required; unmatched must be draft, publish or ignore"));
+        return Err(bad("err_integration"));
     }
     let integration = Integration {
         id: uuid::Uuid::new_v4().to_string(),
@@ -1012,7 +1024,7 @@ async fn delete_integration(State(app): State<App>, headers: HeaderMap, Path(id)
     admin(&app, &headers)?;
     let n = { store::delete_integration(&app.db.lock().unwrap(), &id) }.map_err(internal)?;
     if n == 0 {
-        return Err((StatusCode::NOT_FOUND, "Not found".into()));
+        return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found")));
     }
     ok()
 }
@@ -1044,7 +1056,7 @@ async fn create_rule(State(app): State<App>, headers: HeaderMap, Json(form): Jso
         targets: check_targets(&app, &form.targets)?,
     };
     if rule.pattern.is_empty() || rule.title.is_empty() {
-        return Err(bad("Pattern and title required"));
+        return Err(bad("err_rule"));
     }
     let db = app.db.lock().unwrap();
     store::insert_rule(&db, &rule).map_err(internal)?;
@@ -1055,7 +1067,7 @@ async fn delete_rule(State(app): State<App>, headers: HeaderMap, Path(id): Path<
     admin(&app, &headers)?;
     let n = { store::delete_rule(&app.db.lock().unwrap(), &id) }.map_err(internal)?;
     if n == 0 {
-        return Err((StatusCode::NOT_FOUND, "Not found".into()));
+        return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found")));
     }
     ok()
 }
@@ -1216,7 +1228,28 @@ fn initial_settings(conn: &Connection) -> Settings {
             target.insert(key, value);
         }
     }
-    serde_json::from_value(merged).unwrap_or(fallback)
+    let mut s: Settings = serde_json::from_value(merged).unwrap_or(fallback);
+    forget_english_defaults(&mut s);
+    s
+}
+
+/// Up to 0.7 the standard texts were stored in English. Unchanged ones are emptied, so they
+/// follow the server language from now on; own texts stay.
+fn forget_english_defaults(s: &mut Settings) {
+    for (value, old) in [
+        (&mut s.subtitle, "Service status notifications"),
+        (&mut s.label_error, "Outage"),
+        (&mut s.label_warning, "Degraded"),
+        (&mut s.label_info, "Notice"),
+        (&mut s.label_resolved, "Resolved"),
+        (&mut s.label_alarm, "Silent alarm"),
+        (&mut s.alarm_title, "Silent alarm from {user} at {computer}"),
+        (&mut s.alarm_message, "Please check on them now."),
+    ] {
+        if value.trim() == old {
+            value.clear();
+        }
+    }
 }
 
 async fn directory_loop(app: App, adc: ad::AdConfig) {
@@ -1306,6 +1339,7 @@ pub async fn run(ext: Option<Extension>) {
     let live = store::live_incidents(&conn, settings.resolved_seconds).expect("load incidents");
     let teams = store::teams(&conn).expect("load notification groups");
     let ad_cfg = cfg.ad.clone();
+    i18n::init(&cfg.locales_dir);
     let app: App = Arc::new(Inner {
         cfg,
         db: Mutex::new(conn),
@@ -1364,6 +1398,8 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/alarm/test/raise", post(alarm::raise_test))
         .route("/api/admin/settings", get(get_settings).put(put_settings))
         .route("/api/admin/logo", put(put_logo).delete(delete_logo))
+        .route("/api/admin/locales", get(list_locales))
+        .route("/api/admin/locales/{code}", put(put_locale).delete(delete_locale))
         .route("/api/admin/sounds", get(sound::list))
         .route("/api/admin/sounds/{kind}", put(sound::upload).delete(sound::remove))
         .route("/api/sounds/{kind}", get(sound::download))

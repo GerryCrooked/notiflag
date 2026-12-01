@@ -17,9 +17,9 @@ auf allen Clients – ohne Neuverteilung.
 | Einstellung | Standard | Hinweise |
 |---|---|---|
 | *Name* | Notiflag | Steht in der Weboberfläche (und beim Dienstleister im Hub). Höchstens 70 Zeichen |
-| *Untertitel* | „Service status notifications“ | Zeile unter dem Namen in der Weboberfläche. Höchstens 140 Zeichen |
+| *Untertitel* | Standardtext der Sprache | Zeile unter dem Namen in der Weboberfläche. Höchstens 140 Zeichen |
 | *Farbe* | `#1f3a5f` | Farbe der Seitenleiste in der Weboberfläche |
-| *Sprache* | Englisch | Sprache der Weboberfläche (siehe unten) |
+| *Sprache* | Englisch | Sprache der Weboberfläche und der Standardtexte auf der Leiste (siehe unten) |
 | *Logo* | – | PNG, JPEG oder WebP, höchstens 1 MB. *Logo entfernen* setzt es zurück |
 
 ## Die Leiste
@@ -36,12 +36,12 @@ auf allen Clients – ohne Neuverteilung.
 | *Auf jedem Monitor anzeigen* | an | | Aus = nur auf dem Hauptmonitor |
 | *Über Vollbildfenstern sichtbar bleiben* | an | | Siehe [Windows-Client](windows-client.md#vollbild-und-remotedesktop) |
 | *Wenn eine Remotedesktop-Sitzung einen Monitor ausfüllt* | Ausblenden | | Ausblenden, darüber anzeigen oder (experimentell) aus dem Vollbild nehmen |
-| *Bezeichnungen vor dem Titel* | Outage, Degraded, Notice, Resolved, Silent alarm | | Das Etikett vor dem Titel pro Art, z. B. „Störung“, „Einschränkung“, „Hinweis“, „Erledigt“, „Stiller Alarm“ |
+| *Bezeichnungen vor dem Titel* | Standardtext der Sprache | | Das Etikett vor dem Titel pro Art. Leer: „Störung“, „Eingeschränkt“, „Hinweis“, „Behoben“, „Stiller Alarm“ in der Serversprache |
 
 Die Vorschau oben auf der Seite **Meldungen** zeigt, wie die Leiste mit diesen Einstellungen aussieht.
 
-Tipp für deutschsprachige Arbeitsplätze: Die Bezeichnungen sind ab Werk englisch. Trage einmal die deutschen
-Begriffe ein.
+Leere Bezeichnungen folgen der eingestellten Sprache. Installationen bis 0.7 hatten die englischen Begriffe fest
+gespeichert; unveränderte Werte werden beim Update geleert und folgen danach ebenfalls der Sprache.
 
 ## Töne
 
@@ -63,11 +63,49 @@ So klingt es an den Arbeitsplätzen:
 
 ## Sprache
 
-Die Weboberfläche gibt es auf Deutsch und Englisch (*Einstellungen → Branding → Sprache*). Weitere Sprachen:
+*Einstellungen → Branding → Sprache* legt die Sprache der Weboberfläche **und** aller Standardtexte auf den
+Arbeitsplätzen fest: Bezeichnungen, Titel und Meldung des stillen Alarms, die Texte zum Übernehmen und das Präfix
+PROBEALARM. Was du in diese Felder selbst einträgst, bleibt; leere Felder folgen der Sprache.
 
-1. `server/locales/en.json` aus dem Repository kopieren und die Werte übersetzen (die Schlüssel bleiben).
-2. Als `/data/locales/<code>.json` ins Volume legen, z. B. `fr.json`.
-3. Unter *Sprache* den Code eintragen.
+Eingebaut:
 
-Die Texte **auf der Leiste** (Titel, Nachricht, Bezeichnungen) schreibst du selbst – sie sind unabhängig von der
-Sprache der Oberfläche.
+| Code | Sprache | | Code | Sprache |
+|---|---|---|---|---|
+| `en` | English (Englisch) | | `ja` | 日本語 (Japanisch) |
+| `de` | Deutsch | | `ko` | 한국어 (Koreanisch) |
+| `es` | Español (Spanisch) | | `nl` | Nederlands (Niederländisch) |
+| `fr` | Français (Französisch) | | `pl` | Polski (Polnisch) |
+| `it` | Italiano (Italienisch) | | `pt-br` | Português (Brasil) |
+| `tr` | Türkçe (Türkisch) | | `zh-hans` | 简体中文 (vereinfachtes Chinesisch) |
+
+Deutsch und Englisch werden mit dem Produkt gepflegt. Die anderen sind maschinell übersetzt und in der Liste so
+gekennzeichnet – Korrekturen sind willkommen (siehe unten).
+
+### Sprache ergänzen oder ändern
+
+Der Bereich **Sprachen** unter *Einstellungen → Allgemein* listet alle Sprachen und wie viele Texte noch fehlen.
+
+- **Texte einer eingebauten Sprache ändern:** *Herunterladen*, die gewünschten Texte bearbeiten, die Datei mit
+  demselben Code hochladen. Nur was in deiner Datei steht, ersetzt die eingebauten Texte; *Eigene Datei entfernen*
+  stellt sie wieder her.
+- **Sprache hinzufügen:** *Englische Vorlage herunterladen*, die Werte übersetzen (die Schlüssel bleiben), mit einem
+  neuen Code wie `sv` oder `pt-pt` hochladen. Noch nicht übersetzte Texte erscheinen auf Englisch.
+- Hochgeladene Dateien liegen in `LOCALES_DIR` (Standard `/data/locales`, im Daten-Volume). Du kannst
+  `<code>.json` auch von Hand dort ablegen; sie erscheint beim nächsten Öffnen der Einstellungen.
+
+Die Datei ist flaches JSON. `_meta` ist optional und gibt den Namen im Sprachmenü an:
+
+```json
+{
+  "_meta": { "code": "sv", "name": "Svenska", "author": "Dein Name", "reviewed": true },
+  "save": "Spara",
+  "cancel": "Avbryt"
+}
+```
+
+Platzhalter wie `{user}`, `{computer}` oder `{n}` genau wie im Englischen lassen – der Upload nennt jeden Text, bei
+dem sie abweichen. Schlüssel, die Notiflag nicht kennt, werden ignoriert; eine Datei für eine neuere Version lädt
+also trotzdem.
+
+**Übersetzung teilen:** einen Pull Request mit der Datei in `server/locales/` stellen oder sie an ein Issue hängen.
+Die Tests prüfen, dass jede eingebaute Sprache alle Texte mit denselben Platzhaltern hat.

@@ -28,8 +28,8 @@ Meant for reception desks, counters, practices, law firms and anyone who may nee
 | *Allow the silent alarm on all computers* | off | Enables the key combination on all clients; off = it is removed again within seconds |
 | *Key combination* | `Ctrl+Alt+Shift+H` | Ctrl, Alt, Shift or Win plus a function key, or two or three of them plus a character. `AltGr` is read as `Ctrl+Alt`. Ctrl+Alt plus a character alone is refused (that is AltGr and types `@`, `€` …). Up to 0.6 the default was `Ctrl+Shift+F12`; saved settings keep their combination |
 | *Press twice* | off | The combination has to be pressed twice within 3 seconds, against accidental alarms. Clients before 0.7 still raise on the first press |
-| *Title* | "Silent alarm from {user} at {computer}" | `{user}` and `{computer}` are replaced |
-| *Message* | "Please check on them now." | What recipients should do |
+| *Title* | standard text of the language, in English "Silent alarm from {user} at {computer}" | `{user}` and `{computer}` are replaced. Empty follows the server language |
+| *Message* | standard text of the language, in English "Please check on them now." | What recipients should do. Empty follows the server language |
 | *Recipients* | everyone | Best a [notification group](recipients.md#notification-groups) such as *Reception and facilities* |
 | *Ignore repeats for (s)* | 300 | After an alarm ends, further presses from the same session are ignored this long |
 | *End after (min, 0 = when resolved)* | 0 | 0 = the alarm stays until someone resolves it |
@@ -102,7 +102,7 @@ hub who took it. Clients before 0.7 keep showing the alarm without claiming.
 ## Test
 
 **Test alarms** run through everything – recipients, "I'll take care of it", fallback, escalation – but say
-"TEST ALARM –" in the title, do not count as alarms in the hub and never hold up a real alarm (an open test alarm
+"TEST ALARM –" (in the server language) in the title, do not count as alarms in the hub and never hold up a real alarm (an open test alarm
 from the same computer ends when a real one comes; cooldown and limit leave tests out). Under
 **Settings → Silent alarm → Test alarms**:
 

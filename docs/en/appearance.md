@@ -17,9 +17,9 @@ redeployment.
 | Setting | Default | Notes |
 |---|---|---|
 | *Name* | Notiflag | Shown in the web UI (and to the service provider in the hub). At most 70 characters |
-| *Subtitle* | "Service status notifications" | Line below the name in the web UI. At most 140 characters |
+| *Subtitle* | standard text of the language | Line below the name in the web UI. At most 140 characters |
 | *Colour* | `#1f3a5f` | Colour of the side rail in the web UI |
-| *Language* | English | Language of the web UI (see below) |
+| *Language* | English | Language of the web UI and of the standard texts on the bar (see below) |
 | *Logo* | – | PNG, JPEG or WebP, at most 1 MB. *Remove logo* resets it |
 
 ## The bar
@@ -36,7 +36,7 @@ redeployment.
 | *Show on every monitor* | on | | Off = primary monitor only |
 | *Stay visible above full-screen windows* | on | | See [Windows client](windows-client.md#full-screen-windows-and-remote-desktop) |
 | *When a Remote Desktop session fills a monitor* | Hide | | Hide, show on top, or (experimental) take out of full screen |
-| *Labels in front of the title* | Outage, Degraded, Notice, Resolved, Silent alarm | | The label in front of the title per kind |
+| *Labels in front of the title* | standard text of the language | | The label in front of the title per kind. Empty: “Outage”, “Degraded”, “Notice”, “Resolved”, “Silent alarm” in the server language |
 
 The preview at the top of the **Messages** page shows the bar with these settings.
 
@@ -60,10 +60,47 @@ How it sounds on the desks:
 
 ## Language
 
-The web UI is available in English and German (*Settings → Branding → Language*). More languages:
+*Settings → Branding → Language* sets the language of the web UI **and** of every standard text the desktops show:
+labels, the silent alarm's title and message, the texts for taking care of an alarm, and the TEST ALARM prefix.
+Whatever you type into those fields yourself stays as it is; empty fields follow the language.
 
-1. Copy `server/locales/en.json` from the repository and translate the values (keep the keys).
-2. Put it into the volume as `/data/locales/<code>.json`, e.g. `fr.json`.
-3. Enter the code under *Language*.
+Built in:
 
-The texts **on the bar** (title, message, labels) are written by you – they do not depend on the UI language.
+| Code | Language | | Code | Language |
+|---|---|---|---|---|
+| `en` | English | | `ja` | 日本語 (Japanese) |
+| `de` | Deutsch (German) | | `ko` | 한국어 (Korean) |
+| `es` | Español (Spanish) | | `nl` | Nederlands (Dutch) |
+| `fr` | Français (French) | | `pl` | Polski (Polish) |
+| `it` | Italiano (Italian) | | `pt-br` | Português (Brasil) |
+| `tr` | Türkçe (Turkish) | | `zh-hans` | 简体中文 (Simplified Chinese) |
+
+English and German are maintained with the product. The others are machine translations, marked as such in the
+list – corrections are welcome (see below).
+
+### Adding or changing a language
+
+The panel **Languages** under *Settings → General* lists every language with how many texts are still missing.
+
+- **Change texts of a built-in language:** *Download* it, edit the texts you want, upload the file with the same code.
+  Only what is in your file replaces the built-in texts; *Remove own file* goes back to them.
+- **Add a language:** *Download English template*, translate the values (keep the keys), upload it with a new code
+  such as `sv` or `pt-pt`. Texts you have not translated yet are shown in English.
+- Uploaded files are kept in `LOCALES_DIR` (default `/data/locales`, inside the data volume). You can also place
+  `<code>.json` there by hand; it shows up the next time the settings page is opened.
+
+The file is flat JSON. `_meta` is optional and gives the name shown in the language menu:
+
+```json
+{
+  "_meta": { "code": "sv", "name": "Svenska", "author": "Your name", "reviewed": true },
+  "save": "Spara",
+  "cancel": "Avbryt"
+}
+```
+
+Keep placeholders such as `{user}`, `{computer}` or `{n}` exactly as in English – the upload names every text where
+they differ. Keys that Notiflag does not know are ignored, so a file made for a newer version still loads.
+
+**Sharing a translation:** open a pull request with the file in `server/locales/` or attach it to an issue. The
+tests check that every built-in language has all texts with the same placeholders.
