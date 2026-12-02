@@ -4,6 +4,9 @@
 //! language or replace single texts of a built-in one. A text missing in a language falls back
 //! to English, so a half-done translation never shows empty buttons.
 //!
+//! An add-on (see `Extension::locales`) brings its own language files; their texts are merged
+//! into the built-in languages, so uploads, downloads and the English fallback cover them too.
+//!
 //! A language file is a flat JSON object `"key": "text"` plus an optional `_meta` object:
 //! `{"_meta": {"code": "sv", "name": "Svenska", "author": "…", "reviewed": false}, "save": "Spara", …}`.
 
@@ -47,9 +50,88 @@ fn valid_key(k: &str) -> bool {
     (1..=64).contains(&k.len()) && k.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
+static EXTRA: std::sync::OnceLock<&'static [(&'static str, &'static str)]> = std::sync::OnceLock::new();
+
+/// Adds an add-on's built-in language files (code, file), English among them. Must be called
+/// before any text is used; later calls are ignored.
+pub fn add_builtin(files: &'static [(&'static str, &'static str)]) {
+    if EXTRA.set(files).is_err() {
+        warn!("add-on language files registered twice; ignored");
+    }
+}
+
+/// Built-in language files of the core and the add-on, the core's English first.
+fn builtin() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
+    BUILTIN.iter().chain(EXTRA.get().copied().unwrap_or(&[]).iter())
+}
+
 fn english() -> &'static Texts {
     static EN: std::sync::OnceLock<Texts> = std::sync::OnceLock::new();
-    EN.get_or_init(|| parse(BUILTIN[0].1).expect("built-in en.json"))
+    EN.get_or_init(|| {
+        let mut en = Texts::new();
+        for (code, body) in builtin().filter(|(code, _)| *code == "en") {
+            let texts = parse(body).unwrap_or_else(|e| panic!("built-in {code}.json: {e}"));
+            for (k, v) in texts {
+                if k != "_meta" {
+                    en.entry(k).or_insert(v);
+                }
+            }
+        }
+        en
+    })
+}
+
+/// Checks an add-on's language files like the core's own: every language has exactly the
+/// English texts, with the same placeholders, none empty. For the add-on's tests.
+pub fn check_builtin(files: &[(&str, &str)]) -> Vec<String> {
+    let keys = |body: &str| -> Result<Vec<String>, String> {
+        Ok(parse(body)?.keys().filter(|k| *k != "_meta").cloned().collect())
+    };
+    let Some(en) = files.iter().find(|(c, _)| *c == "en").map(|(_, b)| keys(b)) else {
+        return vec!["no en file".into()];
+    };
+    let en = match en {
+        Ok(en) => en,
+        Err(e) => return vec![format!("en: {e}")],
+    };
+    let core = parse(BUILTIN[0].1).expect("built-in en.json");
+    let mut problems = Vec::new();
+    for k in en.iter().filter(|k| core.contains_key(*k)) {
+        problems.push(format!("en: {k} is a core text"));
+    }
+    let english = parse(files.iter().find(|(c, _)| *c == "en").unwrap().1).unwrap();
+    for (code, body) in files {
+        let texts = match parse(body) {
+            Ok(t) => t,
+            Err(e) => {
+                problems.push(format!("{code}: {e}"));
+                continue;
+            }
+        };
+        if !valid_code(code) {
+            problems.push(format!("{code}: invalid code"));
+        }
+        for k in en.iter().filter(|k| !texts.contains_key(*k)) {
+            problems.push(format!("{code}: {k} missing"));
+        }
+        for (k, v) in &texts {
+            if k == "_meta" {
+                continue;
+            }
+            let Some(theirs) = english.get(k).and_then(Value::as_str) else {
+                problems.push(format!("{code}: {k} unknown"));
+                continue;
+            };
+            let mine = v.as_str().unwrap_or("");
+            if mine.trim().is_empty() {
+                problems.push(format!("{code}: {k} is empty"));
+            }
+            if placeholders(mine) != placeholders(theirs) {
+                problems.push(format!("{code}: {k} placeholders differ"));
+            }
+        }
+    }
+    problems
 }
 
 /// The English text of `key`, for messages the server writes itself (API errors).
@@ -177,8 +259,14 @@ impl Locales {
     /// Reads the built-in languages and the folder again.
     pub fn reload(&self) {
         let mut sources: BTreeMap<String, (Option<Texts>, Option<Texts>)> = BTreeMap::new();
-        for (code, body) in BUILTIN {
-            sources.entry(code.to_string()).or_default().0 = Some(parse(body).expect("built-in language file"));
+        for (code, body) in builtin() {
+            let texts = parse(body).expect("built-in language file");
+            let slot = sources.entry(code.to_string()).or_default();
+            match &mut slot.0 {
+                // The add-on's texts join the core's of the same language.
+                Some(have) => have.extend(texts.into_iter().filter(|(k, _)| k != "_meta")),
+                None => slot.0 = Some(texts),
+            }
         }
         if let Some(entries) = (!self.dir.as_os_str().is_empty()).then(|| std::fs::read_dir(&self.dir).ok()).flatten() {
             for entry in entries.flatten() {
@@ -196,7 +284,7 @@ impl Locales {
                 }
             }
         }
-        let en = sources.get("en").and_then(|(b, _)| b.clone()).unwrap_or_default();
+        let en = english().clone();
         let mut all = BTreeMap::new();
         for (code, (builtin, custom)) in sources {
             let mut texts = en.clone();
@@ -367,6 +455,23 @@ mod tests {
         assert!(l.remove("sv").unwrap() && !l.has("sv"));
         assert!(!l.remove("../x").unwrap());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn addon_files_are_checked() {
+        let good: &[(&str, &str)] = &[
+            ("en", r#"{"_meta":{"name":"English"},"x_hello":"Hello {name}"}"#),
+            ("de", r#"{"_meta":{"name":"Deutsch"},"x_hello":"Hallo {name}"}"#),
+        ];
+        assert_eq!(check_builtin(good), Vec::<String>::new());
+        let bad: &[(&str, &str)] =
+            &[("en", r#"{"x_hello":"Hello {name}","save":"Save"}"#), ("de", r#"{"x_hello":"Hallo","x_more":"?"}"#)];
+        let problems = check_builtin(bad);
+        for p in
+            ["en: save is a core text", "de: x_hello placeholders differ", "de: x_more unknown", "de: save missing"]
+        {
+            assert!(problems.iter().any(|x| x == p), "{p} not in {problems:?}");
+        }
     }
 
     #[test]

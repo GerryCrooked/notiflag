@@ -124,6 +124,12 @@ pub struct Extension {
     pub decorate: fn(&Connection, &Incident, &mut Value),
     /// JavaScript served as /ext.js and loaded by the admin UI after app.js.
     pub script: &'static str,
+    /// Built-in language files (code, JSON) with the add-on's own texts, English among them.
+    /// They are merged into the server's languages: the UI gets them with `Notiflag.t`, uploaded
+    /// language files may translate them, and missing texts fall back to English. Keys must not
+    /// clash with the core's; API errors use keys starting with `err_`. Check them in a test
+    /// with [`i18n::check_builtin`].
+    pub locales: &'static [(&'static str, &'static str)],
 }
 
 // ---- helpers -----------------------------------------------------------------
@@ -1312,6 +1318,10 @@ async fn ext_js(State(app): State<App>) -> Response {
 }
 
 pub async fn run(ext: Option<Extension>) {
+    // Before any text is used: the add-on's texts are part of English and every language.
+    if let Some(e) = ext.as_ref().filter(|e| !e.locales.is_empty()) {
+        i18n::add_builtin(e.locales);
+    }
     let addr: SocketAddr = env_get("LISTEN_ADDR", "0.0.0.0:8080").parse().expect("LISTEN_ADDR");
     if env::args().any(|a| a == "--healthcheck") {
         let probe = SocketAddr::from(([127, 0, 0, 1], addr.port()));
