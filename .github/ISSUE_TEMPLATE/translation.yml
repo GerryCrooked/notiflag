@@ -1,0 +1,33 @@
+name: Translation / Übersetzung
+description: Correct texts of a language or offer a new one. / Texte einer Sprache korrigieren oder eine neue anbieten.
+labels: [translation]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language / Sprache
+      placeholder: "fr, pt-br, sv …"
+    validations:
+      required: true
+  - type: textarea
+    id: changes
+    attributes:
+      label: Texts / Texte
+      description: >-
+        One line per text: key, current text, your suggestion. For a whole language, attach the JSON file (download it
+        under Settings → Languages). / Eine Zeile pro Text: Schlüssel, bisheriger Text, dein Vorschlag. Für eine ganze
+        Sprache die JSON-Datei anhängen (Download unter Einstellungen → Sprachen).
+      placeholder: "alarm_claimed: {user} s'en occupe → {user} prend en charge"
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights / Rechte
+      options:
+        - label: >-
+            The texts are my own work, and I grant GerryCrooked the right to use, change and distribute them without
+            restriction, also in commercial and proprietary products (see CONTRIBUTING.md). / Die Texte stammen von mir,
+            und ich räume GerryCrooked das Recht ein, sie uneingeschränkt zu nutzen, zu ändern und zu verbreiten, auch in
+            kommerziellen und proprietären Produkten (siehe CONTRIBUTING.md).
+          required: true

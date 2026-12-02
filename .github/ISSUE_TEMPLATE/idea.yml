@@ -1,0 +1,24 @@
+name: Idea / Idee
+description: A feature or change you would like. / Eine Funktion oder Änderung, die du dir wünschst.
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve? / Welches Problem würde es lösen?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / Deine Idee
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights / Rechte
+      options:
+        - label: >-
+            I grant GerryCrooked the right to use my suggestion without restriction, also in commercial and proprietary
+            products (see CONTRIBUTING.md). / Ich räume GerryCrooked das Recht ein, meinen Vorschlag uneingeschränkt zu
+            nutzen, auch in kommerziellen und proprietären Produkten (siehe CONTRIBUTING.md).
+          required: true

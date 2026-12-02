@@ -107,5 +107,7 @@ Platzhalter wie `{user}`, `{computer}` oder `{n}` genau wie im Englischen lassen
 dem sie abweichen. Schlüssel, die Notiflag nicht kennt, werden ignoriert; eine Datei für eine neuere Version lädt
 also trotzdem.
 
-**Übersetzung teilen:** einen Pull Request mit der Datei in `server/locales/` stellen oder sie an ein Issue hängen.
-Die Tests prüfen, dass jede eingebaute Sprache alle Texte mit denselben Platzhaltern hat.
+**Übersetzung teilen:** ein [Übersetzungs-Issue](https://github.com/GerryCrooked/notiflag/issues/new?template=translation.yml)
+mit deinen Korrekturen oder der angehängten JSON-Datei anlegen; Pull Requests werden nicht angenommen (siehe
+`CONTRIBUTING.md`). Der Autor übernimmt die Texte; die Tests prüfen, dass jede eingebaute Sprache alle Texte mit
+denselben Platzhaltern hat.

@@ -200,6 +200,7 @@ The code in this repository is licensed under the GNU Affero General Public Lice
 `LICENSE`. Features for service providers (central hub, multi-customer messaging, white-label builds) are
 available under a separate commercial licence.
 
-External code contributions are not accepted at the moment; bug reports and ideas are welcome as issues.
+Pull requests are not accepted; bug reports, ideas and translation corrections are welcome as
+[issues](https://github.com/GerryCrooked/notiflag/issues/new/choose), see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 If Notiflag saves you a few phone calls: [buy me a coffee](https://buymeacoffee.com/crookedgerry).

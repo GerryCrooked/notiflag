@@ -1,0 +1,29 @@
+name: Bug report / Fehler melden
+description: Something does not work as described. / Etwas funktioniert nicht wie beschrieben.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Was ist passiert?
+      description: What you did, what you expected, what happened instead. / Was du getan hast, was du erwartet hast, was stattdessen passiert ist.
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server version / Server-Version
+      placeholder: "0.7.1"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Desktop client version and Windows version / Client-Version und Windows-Version
+      placeholder: "0.7.1, Windows 11 24H2"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines / Log-Zeilen
+      description: Remove tokens, names and addresses first. / Vorher Tokens, Namen und Adressen entfernen.
+      render: text
