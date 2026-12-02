@@ -14,7 +14,7 @@
 -->
 <?ifndef Name?><?define Name = "Notiflag"?><?endif?>
 <?ifndef Manufacturer?><?define Manufacturer = "Notiflag"?><?endif?>
-<?ifndef Version?><?define Version = "0.7.0"?><?endif?>
+<?ifndef Version?><?define Version = "0.7.1"?><?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Package Name="$(var.Name)" Manufacturer="$(var.Manufacturer)" Version="$(var.Version)"
            UpgradeCode="F2AB1717-0FB6-469F-B034-2B30660AD560" Scope="perMachine" Compressed="yes">

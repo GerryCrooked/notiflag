@@ -883,8 +883,9 @@ document.addEventListener('DOMContentLoaded', () => {
 //   tab:   { id, label, render(section), load(), every }   adds a page to the navigation
 //   kinds: [{ kind, label, options(), placeholder, labelFor(value) }]   extra recipient kinds
 //   incidentMeta(incident): [text, ...]   extra details under a message
+// Texts: Notiflag.t(key) from the add-on's language files (Extension::locales), fill(text, {name: value}).
 window.Notiflag = {
-  h, t, api, when, say, $,
+  h, t, fill, api, when, say, $,
   meta: () => meta,
   directory: () => directory,
   refreshDirectory: () => refreshDirectory(),
