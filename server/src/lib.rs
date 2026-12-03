@@ -55,7 +55,6 @@ pub type Api = Result<Json<Value>, HttpError>;
 struct Config {
     admin_token: String,
     client_token: String,
-    legacy_webhook_token: String,
     session_hours: i64,
     retention_days: i64,
     locales_dir: String,
@@ -137,19 +136,9 @@ pub struct Extension {
 fn env_get(key: &str, default: &str) -> String {
     env::var(key).ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| default.to_owned())
 }
-/// DATABASE_PATH, else /data/notiflag.sqlite. A data volume from before the rename to Notiflag
-/// keeps its /data/statusbar.sqlite as long as no notiflag.sqlite exists.
+/// DATABASE_PATH, else /data/notiflag.sqlite.
 fn database_path() -> String {
-    const CURRENT: &str = "/data/notiflag.sqlite";
-    const LEGACY: &str = "/data/statusbar.sqlite";
-    if let Some(path) = env::var("DATABASE_PATH").ok().filter(|v| !v.trim().is_empty()) {
-        return path;
-    }
-    if !std::path::Path::new(CURRENT).exists() && std::path::Path::new(LEGACY).exists() {
-        info!("using the existing database {LEGACY} (from before the rename to Notiflag)");
-        return LEGACY.to_owned();
-    }
-    CURRENT.to_owned()
+    env_get("DATABASE_PATH", "/data/notiflag.sqlite")
 }
 fn env_bool(key: &str, default: bool) -> bool {
     match env::var(key).ok().map(|s| s.trim().to_ascii_lowercase()) {
@@ -785,8 +774,7 @@ async fn delete_logo(State(app): State<App>, headers: HeaderMap) -> Api {
 /// The installer: an explicit CLIENT_MSI, else one placed in the data volume, else the one shipped in the image.
 fn msi_path(cfg: &Config) -> Option<std::path::PathBuf> {
     let candidates: Vec<&str> = if cfg.client_msi.is_empty() {
-        // Statusbar.msi: placed by installations from before the rename to Notiflag.
-        vec!["/data/Notiflag.msi", "/data/Statusbar.msi", "/opt/notiflag/Notiflag.msi"]
+        vec!["/data/Notiflag.msi", "/opt/notiflag/Notiflag.msi"]
     } else {
         vec![cfg.client_msi.as_str()]
     };
@@ -1120,36 +1108,6 @@ async fn hook_path(State(app): State<App>, Path(token): Path<String>, body: Byte
     run_hook(&app, &token, &body)
 }
 
-/// Pre-0.5 webhook (`WEBHOOK_TOKEN`): creates a plain incident, cannot resolve.
-#[derive(Deserialize)]
-struct LegacyIncident {
-    title: String,
-    #[serde(default)]
-    message: String,
-    severity: Option<String>,
-    target_type: Option<String>,
-    target_dn: Option<String>,
-}
-async fn legacy_webhook(State(app): State<App>, headers: HeaderMap, Json(old): Json<LegacyIncident>) -> Api {
-    if !same(bearer(&headers), &app.cfg.legacy_webhook_token) {
-        return Err((StatusCode::UNAUTHORIZED, "Bearer token required".into()));
-    }
-    let targets = match (old.target_type.as_deref().unwrap_or("all"), old.target_dn) {
-        ("all", _) => vec![],
-        (kind @ ("group" | "ou" | "user"), Some(dn)) => vec![format!("{kind}:{dn}")],
-        _ => return Err(bad("Unsupported target")),
-    };
-    let form = NewIncident {
-        title: old.title,
-        message: old.message,
-        severity: old.severity,
-        targets,
-        starts_at: None,
-        ends_at: None,
-    };
-    create(&app, form, "webhook", "api")
-}
-
 // ---- startup ---------------------------------------------------------------------------
 
 fn load_config() -> Config {
@@ -1168,7 +1126,6 @@ fn load_config() -> Config {
     let cfg = Config {
         admin_token: env_get("ADMIN_TOKEN", ""),
         client_token: env_get("CLIENT_TOKEN", ""),
-        legacy_webhook_token: env_get("WEBHOOK_TOKEN", ""),
         session_hours: env_num("ADMIN_SESSION_HOURS", 8i64).clamp(1, 24),
         retention_days: env_num("RETENTION_DAYS", 90i64).clamp(1, 3650),
         locales_dir: env_get("LOCALES_DIR", "/data/locales"),
@@ -1211,51 +1168,16 @@ fn load_config() -> Config {
     cfg
 }
 
-/// Stored settings win; anything not stored yet (first start, or display values after an
-/// upgrade from a pre-0.5 database) falls back to the old BAR_* variables, then to defaults.
+/// Stored settings win; anything not stored yet falls back to the defaults.
 fn initial_settings(conn: &Connection) -> Settings {
-    let d = Settings::default();
-    let fallback = Settings {
-        position: env_get("BAR_POSITION", &d.position).to_ascii_lowercase(),
-        all_monitors: env_bool("BAR_ALL_MONITORS", d.all_monitors),
-        height_px: env_num("BAR_HEIGHT_PX", d.height_px),
-        initial_height_px: env_num("BAR_INITIAL_HEIGHT_PX", d.initial_height_px),
-        initial_seconds: env_num("BAR_INITIAL_SECONDS", d.initial_seconds),
-        resolved_seconds: env_num("RESOLVED_DISPLAY_SECONDS", d.resolved_seconds),
-        ..d
-    };
+    let fallback = Settings::default();
     let mut merged = json!(fallback);
     if let (Some(target), Ok(Some(Value::Object(stored)))) = (merged.as_object_mut(), store::load_settings_raw(conn)) {
-        // Pre-release builds stored a boolean instead of the mode.
-        if stored.get("rdp_windowed") == Some(&Value::Bool(true)) && !stored.contains_key("rdp_mode") {
-            target.insert("rdp_mode".into(), json!("windowed"));
-        }
         for (key, value) in stored {
             target.insert(key, value);
         }
     }
-    let mut s: Settings = serde_json::from_value(merged).unwrap_or(fallback);
-    forget_english_defaults(&mut s);
-    s
-}
-
-/// Up to 0.7 the standard texts were stored in English. Unchanged ones are emptied, so they
-/// follow the server language from now on; own texts stay.
-fn forget_english_defaults(s: &mut Settings) {
-    for (value, old) in [
-        (&mut s.subtitle, "Service status notifications"),
-        (&mut s.label_error, "Outage"),
-        (&mut s.label_warning, "Degraded"),
-        (&mut s.label_info, "Notice"),
-        (&mut s.label_resolved, "Resolved"),
-        (&mut s.label_alarm, "Silent alarm"),
-        (&mut s.alarm_title, "Silent alarm from {user} at {computer}"),
-        (&mut s.alarm_message, "Please check on them now."),
-    ] {
-        if value.trim() == old {
-            value.clear();
-        }
-    }
+    serde_json::from_value(merged).unwrap_or(fallback)
 }
 
 async fn directory_loop(app: App, adc: ad::AdConfig) {
@@ -1340,11 +1262,7 @@ pub async fn run(ext: Option<Extension>) {
     if let Some(e) = ext.as_ref().filter(|e| !e.schema.is_empty()) {
         conn.execute_batch(e.schema).expect("extension schema");
     }
-    let mut settings = sanitize(initial_settings(&conn)).unwrap_or_default();
-    // The untouched default name from before the rename to Notiflag; a name someone chose stays.
-    if settings.name == "Statusbar" {
-        settings.name = store::Settings::default().name;
-    }
+    let settings = sanitize(initial_settings(&conn)).unwrap_or_default();
     store::save_settings(&conn, &settings).expect("store settings");
     let live = store::live_incidents(&conn, settings.resolved_seconds).expect("load incidents");
     let teams = store::teams(&conn).expect("load notification groups");
@@ -1427,9 +1345,6 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/license", get(license::license_status))
         .route("/api/admin/m365", get(m365::m365_status))
         .route("/api/admin/computers", get(computers));
-    if !app.cfg.legacy_webhook_token.is_empty() {
-        router = router.route("/api/webhooks/incidents", post(legacy_webhook));
-    }
     if let Some(add_routes) = app.ext.as_ref().map(|e| e.routes) {
         router = add_routes(router);
     }

@@ -879,7 +879,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ---- add-on API -------------------------------------------------------------------------
-// An add-on served as /ext.js calls Notiflag.extend({...}) (Statusbar.extend still works for older add-ons):
+// An add-on served as /ext.js calls Notiflag.extend({...}):
 //   tab:   { id, label, render(section), load(), every }   adds a page to the navigation
 //   kinds: [{ kind, label, options(), placeholder, labelFor(value) }]   extra recipient kinds
 //   incidentMeta(incident): [text, ...]   extra details under a message
@@ -904,5 +904,4 @@ window.Notiflag = {
     for (const p of Object.values(pickers)) p.refresh();
   },
 };
-window.Statusbar = window.Notiflag;
 

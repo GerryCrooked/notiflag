@@ -132,39 +132,6 @@ curl -X POST https://status.example.com/api/admin/incidents -H "Authorization: B
 
 Optional `starts_at` / `ends_at` (Unix seconds) schedule a message and resolve it automatically.
 
-## Upgrading from Statusbar
-
-Notiflag was called Statusbar up to 0.5. Version 0.6 only changes names; existing installations keep working:
-
-* **Server:** an existing `/data/statusbar.sqlite` is used as long as there is no `notiflag.sqlite` (or set
-  `DATABASE_PATH`). A `Statusbar.msi` in the data volume is still offered. The compose service is now
-  `notiflag`: run `docker compose up -d --remove-orphans` once, so the old `statusbar` container goes away.
-  The binary is `/usr/local/bin/notiflag-server`. The default of `AD_ADMIN_GROUP` is now `Notiflag-Admins`
-  (only relevant if it is not set).
-* **Clients:** install `Notiflag.msi` over the old package, no parameters needed: it replaces Statusbar and takes
-  server and token from `HKLM\Software\Statusbar` over. `install-client.ps1` removes an old script installation.
-  A Notiflag client also reads the old configuration (`HKLM\Software\Statusbar`,
-  `%ProgramData%\Statusbar\client.json`) as long as its own is missing, and never runs next to an old client.
-* **Add-ons:** `Statusbar.extend(...)` still works; new add-ons call `Notiflag.extend(...)`. The library crate is
-  now `notiflag_core` (package `notiflag-server`), the client build variables are `NOTIFLAG_APP_NAME` and
-  `NOTIFLAG_BUILD_VERSION` (the `STATUSBAR_` names still work).
-* **Integrations:** the webhook API is unchanged, scripts already installed keep working. The files in
-  `integrations/` have new names (`notiflag-notify.sh`, Checkmk `notiflag`, …).
-
-## Upgrading from 0.4
-
-The 0.5 server migrates an existing database on first start (messages, branding and logo are carried over, the old
-tables are kept with a `_v04` suffix) and still answers 0.4 clients, so server and clients can be updated
-independently. Changes to plan for:
-
-* The default database path is now `/data/notiflag.sqlite`; set `DATABASE_PATH` to keep an existing file.
-* `AD_ADMIN_GROUP` no longer has an organisation-specific default – set it explicitly.
-* Bar settings moved from `BAR_*` variables to the web UI (existing values are read once as initial defaults).
-* "Custom groups" from 0.4 are taken over as notification groups on first start.
-* `WEBHOOK_TOKEN` and `/api/webhooks/incidents` keep working if the variable is set; new set-ups should use integrations.
-* The client is now `notiflag-client.exe` with its configuration in `%ProgramData%\Notiflag\client.json`.
-* The experimental remote-desktop window resizing is gone; see [Windows client](docs/en/windows-client.md#full-screen-windows-and-remote-desktop).
-
 ## Development
 
 ```bash

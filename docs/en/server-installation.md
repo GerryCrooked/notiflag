@@ -180,29 +180,3 @@ docker compose logs notiflag | grep "monitoring event"  # incoming monitoring ev
 
 `GET /health` answers `ok`, `GET /api/meta` returns version and name. The web UI shows the state of the license, the
 hub connection and Microsoft 365 under **Settings** (sub-pages *General* and *Monitoring*).
-
-## Upgrading from Statusbar (0.5)
-
-Version 0.6 only changes names; existing installations keep working:
-
-- **Server:** an existing `/data/statusbar.sqlite` is used as long as there is no `notiflag.sqlite` (or set
-  `DATABASE_PATH`). A `Statusbar.msi` in the data volume is still offered. The compose service is now `notiflag`:
-  run `docker compose up -d --remove-orphans` once, so the old `statusbar` container goes away. The default of
-  `AD_ADMIN_GROUP` is now `Notiflag-Admins` (only relevant if it is not set).
-- **Clients:** install `Notiflag.msi` over the old package, no parameters needed: it replaces Statusbar and takes
-  server and token from `HKLM\Software\Statusbar` over. `install-client.ps1` removes an old script installation.
-  Until it is updated, a computer keeps running the old client, which talks to the new server as before.
-- **Integrations:** the webhook API is unchanged, scripts already installed keep working. The files in
-  `integrations/` have new names (`notiflag-notify.sh`, Checkmk `notiflag`, …).
-
-## Upgrading from 0.4
-
-From 0.5 on, the server migrates an existing database at first start (messages, branding and logo; the old tables
-are kept with a `_v04` suffix) and still answers 0.4 clients. Plan for:
-
-- The default database path is now `/data/notiflag.sqlite`; set `DATABASE_PATH` to keep an existing file.
-- `AD_ADMIN_GROUP` no longer has an organisation-specific default – set it explicitly.
-- Bar settings moved from `BAR_*` variables to the web UI (existing values are read once as initial defaults).
-- "Custom groups" from 0.4 become notification groups at first start.
-- `WEBHOOK_TOKEN` and `/api/webhooks/incidents` keep working if the variable is set; new set-ups use integrations.
-- The client is now `notiflag-client.exe` with its configuration in `%ProgramData%\Notiflag\client.json`.

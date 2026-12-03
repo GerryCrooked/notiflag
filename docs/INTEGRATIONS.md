@@ -291,9 +291,6 @@ Three equivalent ways, use whatever your tool supports best:
 | Bearer header | `POST https://status.example.com/api/hooks` with `Authorization: Bearer <token>` (exactly this spelling) | Alertmanager, Grafana, Uptime Kuma: keeps the token out of URLs and access logs |
 | Query parameter | `POST https://status.example.com/api/hooks?token=<token>` | tools that can neither change the path nor set headers |
 
-The pre-0.5 endpoint `/api/webhooks/incidents` (`WEBHOOK_TOKEN`) creates messages but can never resolve
-them. Use integrations instead.
-
 ## Troubleshooting
 
 Start with one manual call from the monitoring server itself – it tests network, TLS, token and the

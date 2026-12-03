@@ -59,20 +59,3 @@ Details und Zertifikate: [Active Directory](active-directory.md).
 | `LICENSE_URL` | Anderes Lizenzportal (nur für Tests) |
 | `HUB_URL`, `HUB_TOKEN` | Verbindung zum Hub deines IT-Dienstleisters. Siehe [Für IT-Dienstleister](dienstleister-hub.md) |
 | `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` oder `M365_CLIENT_SECRET_FILE` | Microsoft 365 Service Health (in Entwicklung). Weitere `M365_*`: [Anleitung](https://github.com/GerryCrooked/notiflag/blob/main/integrations/microsoft-365/README.md) |
-| `WEBHOOK_TOKEN` | Nur für Einrichtungen von vor 0.5 (`/api/webhooks/incidents`); neue Einrichtungen nutzen Integrationen |
-
-## Einstellungen in der Weboberfläche
-
-Unter **Einstellungen**:
-
-| Bereich | Was du einstellst | Mehr dazu |
-|---|---|---|
-| **Branding** | Name, Untertitel, Farbe, Sprache der Oberfläche, Logo | [Darstellung und Töne](darstellung.md) |
-| **Leiste auf den Arbeitsplätzen** | Position, Höhe, Anzeigedauer der Entwarnung, Monitore, Vollbild- und Remotedesktop-Verhalten, Bezeichnungen | [Darstellung und Töne](darstellung.md#die-leiste) |
-| **Töne** | Ton pro Art der Meldung | [Darstellung und Töne](darstellung.md#töne) |
-| **Stiller Alarm** | Ein/aus, Tastenkombination, Texte, Empfänger, Grenzen | [Stiller Alarm](stiller-alarm.md) |
-| **Benachrichtigungsgruppen** | Empfänger unter einem Namen bündeln | [Empfänger](empfaenger.md#benachrichtigungsgruppen) |
-| **Meldungen deines Dienstleisters** | Sofort anzeigen, zur Freigabe vorhalten, nicht annehmen (nur mit Hub) | [Für IT-Dienstleister](dienstleister-hub.md) |
-| **Lizenz** | Zustand der Lizenz | [Lizenz](lizenz.md) |
-
-Unter **Einstellungen → Monitoring** legst du Integrationen und Regeln an – siehe [Monitoring anbinden](monitoring.md).

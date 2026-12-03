@@ -70,20 +70,6 @@ jobs:
           $remove = Start-Process msiexec -Wait -PassThru -ArgumentList '/x dist\Notiflag.msi /qn'
           if ($remove.ExitCode -ne 0) { throw 'uninstall failed' }
           if (Test-Path "$env:ProgramFiles\Notiflag") { throw 'files left behind' }
-          # A computer from before the rename to Notiflag: the package takes server and token over without
-          # parameters and removes the old autostart entry.
-          New-Item -Force 'HKLM:\Software\Statusbar' | Out-Null
-          New-ItemProperty -Force 'HKLM:\Software\Statusbar' -Name ServerUrl -Value 'https://legacy.example.com' | Out-Null
-          New-ItemProperty -Force 'HKLM:\Software\Statusbar' -Name ClientToken -Value 'ci-legacy-token' | Out-Null
-          New-ItemProperty -Force 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Statusbar -Value '"C:\old\statusbar-client.exe"' | Out-Null
-          $migrate = Start-Process msiexec -Wait -PassThru -ArgumentList '/i dist\Notiflag.msi /qn /l*v migrate.log'
-          if ($migrate.ExitCode -ne 0) { Get-Content migrate.log -Tail 60; exit 1 }
-          $saved = Get-ItemProperty 'HKLM:\Software\Notiflag'
-          if ($saved.ServerUrl -ne 'https://legacy.example.com' -or $saved.ClientToken -ne 'ci-legacy-token') { Get-Content migrate.log -Tail 80; throw 'old settings not taken over' }
-          if ((Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run').Statusbar) { throw 'old autostart entry left' }
-          $remove = Start-Process msiexec -Wait -PassThru -ArgumentList '/x dist\Notiflag.msi /qn'
-          if ($remove.ExitCode -ne 0) { throw 'uninstall after migration failed' }
-          Remove-Item -Recurse -Force 'HKLM:\Software\Statusbar'
       - uses: actions/upload-artifact@v4
         with:
           name: notiflag-client-windows-x64
