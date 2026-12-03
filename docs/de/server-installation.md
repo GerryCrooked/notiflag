@@ -1,7 +1,7 @@
 ---
 id: server
 title: Server installieren und betreiben
-description: Notiflag-Server mit Docker installieren, per HTTPS erreichbar machen, aktualisieren und sichern.
+description: Notiflag-Server mit Docker installieren, per HTTPS erreichbar machen, Updates einspielen und Daten sichern – alles für den laufenden Betrieb.
 lang: de
 slug: server-installation
 order: 3

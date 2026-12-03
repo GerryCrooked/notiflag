@@ -1,7 +1,8 @@
 ---
 id: quickstart
 title: Schnellstart
-description: Notiflag-Server starten, einen Windows-Client verbinden und die erste Meldung schicken – in etwa 15 Minuten.
+seo_title: Schnellstart: Notiflag in 15 Minuten einrichten – Doku
+description: Notiflag-Server mit Docker starten, den ersten Windows-Client verbinden und die erste Meldung schicken – in etwa 15 Minuten startklar.
 lang: de
 slug: schnellstart
 order: 2

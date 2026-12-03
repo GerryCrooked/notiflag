@@ -1,7 +1,8 @@
 ---
 id: configuration
 title: Configuration
-description: Every setting of the Notiflag server, in .env and in the web UI.
+seo_title: Configure the Notiflag server: all settings – Docs
+description: Every setting of the Notiflag server at a glance: variables in the .env file, options in the web UI, default values and examples.
 lang: en
 slug: configuration
 order: 4

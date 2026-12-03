@@ -1,6 +1,7 @@
 ---
 id: license
 title: License
+seo_title: Activate and manage your license – Notiflag Docs
 description: Free up to 10 PCs, beyond that with a license key – how PCs are counted, how to enter the key and what is sent to the license portal.
 lang: en
 slug: license

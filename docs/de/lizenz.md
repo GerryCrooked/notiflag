@@ -1,6 +1,7 @@
 ---
 id: license
 title: Lizenz
+seo_title: Lizenz aktivieren und verwalten – Notiflag Doku
 description: Bis 10 PCs kostenlos, darüber mit Lizenzschlüssel – wie gezählt wird, wie der Schlüssel eingetragen wird und was an das Lizenzportal geht.
 lang: de
 slug: lizenz

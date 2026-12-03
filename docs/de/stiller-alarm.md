@@ -1,7 +1,8 @@
 ---
 id: silent-alarm
 title: Stiller Alarm
-description: Mit einer Tastenkombination unauffällig Hilfe holen – einrichten, testen, Grenzen und Datenschutz.
+seo_title: Stiller Alarm: per Tastenkürzel unauffällig Hilfe holen
+description: Mit einer Tastenkombination unauffällig Hilfe holen, etwa am Empfang, in Praxen und Kanzleien – einrichten, testen, Grenzen und Datenschutz.
 lang: de
 slug: stiller-alarm
 order: 9

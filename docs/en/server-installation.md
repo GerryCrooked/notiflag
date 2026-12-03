@@ -1,7 +1,7 @@
 ---
 id: server
 title: Install and run the server
-description: Install the Notiflag server with Docker, make it reachable over HTTPS, update and back it up.
+description: Install the Notiflag server with Docker, make it reachable over HTTPS, apply updates and back up your data – everything for day-to-day operation.
 lang: en
 slug: server-installation
 order: 3

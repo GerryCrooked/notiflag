@@ -1,6 +1,7 @@
 ---
 id: service-provider
 title: Für IT-Dienstleister
+seo_title: Dienstleister-Hub: viele Kunden zentral versorgen
 description: Kundenserver mit dem Notiflag-Hub verbinden, Meldungen an einen, mehrere oder alle Kunden schicken, und was der Kunde dabei steuert.
 lang: de
 slug: dienstleister-hub

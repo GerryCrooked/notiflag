@@ -1,7 +1,7 @@
 ---
 id: security
 title: Security and privacy
-description: Security model, stored data, data flows and limits of Notiflag – read before rolling out.
+description: Security model, stored data, data flows and deliberate limits of Notiflag – worth reading carefully before rolling it out in your company.
 lang: en
 slug: security-and-privacy
 order: 14

@@ -1,7 +1,8 @@
 ---
 id: recipients
 title: Recipients
-description: Send messages to everyone, to computers by name pattern, to AD groups, OUs, users or notification groups.
+seo_title: Choose recipients and groups – Notiflag Docs
+description: Send messages to everyone or target specific computers by name pattern, AD groups, OUs, individual users or notification groups.
 lang: en
 slug: recipients
 order: 7

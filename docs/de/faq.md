@@ -1,7 +1,8 @@
 ---
 id: faq
 title: Häufige Fragen
-description: Antworten auf häufige Fragen zu Notiflag – Betriebssysteme, Cloud, Kosten, Datenschutz und Grenzen.
+seo_title: Häufige Fragen zu Notiflag (FAQ) – Doku
+description: Antworten auf häufige Fragen zu Notiflag: unterstützte Betriebssysteme, Cloud, Kosten, Datenschutz und was Notiflag bewusst nicht kann.
 lang: de
 slug: faq
 order: 17

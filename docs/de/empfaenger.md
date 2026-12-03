@@ -1,7 +1,8 @@
 ---
 id: recipients
 title: Empfänger
-description: Meldungen an alle, an Computer nach Namensmuster, an AD-Gruppen, OUs, Benutzer oder Benachrichtigungsgruppen schicken.
+seo_title: Empfänger und Gruppen festlegen – Notiflag Doku
+description: Meldungen an alle schicken oder gezielt an Computer nach Namensmuster, an AD-Gruppen, OUs, einzelne Benutzer oder Benachrichtigungsgruppen.
 lang: de
 slug: empfaenger
 order: 7

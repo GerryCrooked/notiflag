@@ -15,7 +15,7 @@
         "order": 2,
         "slug": "schnellstart",
         "title": "Schnellstart",
-        "description": "Notiflag-Server starten, einen Windows-Client verbinden und die erste Meldung schicken – in etwa 15 Minuten.",
+        "description": "Notiflag-Server mit Docker starten, den ersten Windows-Client verbinden und die erste Meldung schicken – in etwa 15 Minuten startklar.",
         "path": "de/schnellstart.md"
       },
       {
@@ -23,7 +23,7 @@
         "order": 3,
         "slug": "server-installation",
         "title": "Server installieren und betreiben",
-        "description": "Notiflag-Server mit Docker installieren, per HTTPS erreichbar machen, aktualisieren und sichern.",
+        "description": "Notiflag-Server mit Docker installieren, per HTTPS erreichbar machen, Updates einspielen und Daten sichern – alles für den laufenden Betrieb.",
         "path": "de/server-installation.md"
       },
       {
@@ -31,7 +31,7 @@
         "order": 4,
         "slug": "konfiguration",
         "title": "Konfiguration",
-        "description": "Alle Einstellungen des Notiflag-Servers in .env und in der Weboberfläche.",
+        "description": "Alle Einstellungen des Notiflag-Servers im Überblick: Variablen in der .env-Datei, Optionen in der Weboberfläche, Standardwerte und Beispiele.",
         "path": "de/konfiguration.md"
       },
       {
@@ -47,7 +47,7 @@
         "order": 6,
         "slug": "meldungen",
         "title": "Meldungen",
-        "description": "Meldungen schreiben, planen, freigeben und entwarnen – und was die Dringlichkeiten bedeuten.",
+        "description": "Meldungen schreiben, zeitlich planen, freigeben und entwarnen – und wann Störung, Einschränkung oder Hinweis die richtige Dringlichkeit ist.",
         "path": "de/meldungen.md"
       },
       {
@@ -55,7 +55,7 @@
         "order": 7,
         "slug": "empfaenger",
         "title": "Empfänger",
-        "description": "Meldungen an alle, an Computer nach Namensmuster, an AD-Gruppen, OUs, Benutzer oder Benachrichtigungsgruppen schicken.",
+        "description": "Meldungen an alle schicken oder gezielt an Computer nach Namensmuster, an AD-Gruppen, OUs, einzelne Benutzer oder Benachrichtigungsgruppen.",
         "path": "de/empfaenger.md"
       },
       {
@@ -63,7 +63,7 @@
         "order": 8,
         "slug": "active-directory",
         "title": "Active Directory",
-        "description": "Anmeldung mit Verzeichniskonten und Empfänger nach AD-Gruppe, OU und Benutzer einrichten.",
+        "description": "Anmeldung mit Verzeichniskonten einrichten und Meldungen gezielt an AD-Gruppen, OUs und einzelne Benutzer schicken – Schritt für Schritt erklärt.",
         "path": "de/active-directory.md"
       },
       {
@@ -71,7 +71,7 @@
         "order": 9,
         "slug": "stiller-alarm",
         "title": "Stiller Alarm",
-        "description": "Mit einer Tastenkombination unauffällig Hilfe holen – einrichten, testen, Grenzen und Datenschutz.",
+        "description": "Mit einer Tastenkombination unauffällig Hilfe holen, etwa am Empfang, in Praxen und Kanzleien – einrichten, testen, Grenzen und Datenschutz.",
         "path": "de/stiller-alarm.md"
       },
       {
@@ -79,7 +79,7 @@
         "order": 10,
         "slug": "darstellung",
         "title": "Darstellung und Töne",
-        "description": "Name, Farbe, Logo, Sprache, Position und Höhe der Leiste, Vollbild-Verhalten, Bezeichnungen und Töne einstellen.",
+        "description": "Name, Farbe, Logo, Sprache, Position und Höhe der Statusleiste einstellen – dazu Vollbild-Verhalten, eigene Bezeichnungen und Töne.",
         "path": "de/darstellung.md"
       },
       {
@@ -111,7 +111,7 @@
         "order": 14,
         "slug": "sicherheit-und-datenschutz",
         "title": "Sicherheit und Datenschutz",
-        "description": "Sicherheitsmodell, gespeicherte Daten, Datenflüsse und Grenzen von Notiflag – vor dem Rollout lesen.",
+        "description": "Sicherheitsmodell, gespeicherte Daten, Datenflüsse und bewusste Grenzen von Notiflag – bitte vor dem Rollout im Unternehmen in Ruhe lesen.",
         "path": "de/sicherheit-und-datenschutz.md"
       },
       {
@@ -119,7 +119,7 @@
         "order": 15,
         "slug": "api",
         "title": "API",
-        "description": "HTTP-API des Notiflag-Servers – Meldungen per Skript, Monitoring-Webhooks, Einstellungen, Gruppen und Zustand.",
+        "description": "HTTP-API des Notiflag-Servers: Meldungen per Skript senden, Monitoring-Webhooks empfangen, Einstellungen, Gruppen und Zustand abfragen.",
         "path": "de/api.md"
       },
       {
@@ -127,7 +127,7 @@
         "order": 16,
         "slug": "fehlerbehebung",
         "title": "Fehlerbehebung",
-        "description": "Häufige Probleme mit Server, Client, Monitoring, Active Directory und Lizenz – und wie du sie löst.",
+        "description": "Häufige Probleme mit Server, Windows-Client, Monitoring-Anbindung, Active Directory und Lizenz – mit Ursache und Lösung, Schritt für Schritt.",
         "path": "de/fehlerbehebung.md"
       },
       {
@@ -135,7 +135,7 @@
         "order": 17,
         "slug": "faq",
         "title": "Häufige Fragen",
-        "description": "Antworten auf häufige Fragen zu Notiflag – Betriebssysteme, Cloud, Kosten, Datenschutz und Grenzen.",
+        "description": "Antworten auf häufige Fragen zu Notiflag: unterstützte Betriebssysteme, Cloud, Kosten, Datenschutz und was Notiflag bewusst nicht kann.",
         "path": "de/faq.md"
       }
     ],
@@ -153,7 +153,7 @@
         "order": 2,
         "slug": "quickstart",
         "title": "Quick start",
-        "description": "Start a Notiflag server, connect a Windows client and send the first message – in about 15 minutes.",
+        "description": "Start a Notiflag server with Docker, connect the first Windows client and send the first message – up and running in about 15 minutes.",
         "path": "en/quickstart.md"
       },
       {
@@ -161,7 +161,7 @@
         "order": 3,
         "slug": "server-installation",
         "title": "Install and run the server",
-        "description": "Install the Notiflag server with Docker, make it reachable over HTTPS, update and back it up.",
+        "description": "Install the Notiflag server with Docker, make it reachable over HTTPS, apply updates and back up your data – everything for day-to-day operation.",
         "path": "en/server-installation.md"
       },
       {
@@ -169,7 +169,7 @@
         "order": 4,
         "slug": "configuration",
         "title": "Configuration",
-        "description": "Every setting of the Notiflag server, in .env and in the web UI.",
+        "description": "Every setting of the Notiflag server at a glance: variables in the .env file, options in the web UI, default values and examples.",
         "path": "en/configuration.md"
       },
       {
@@ -177,7 +177,7 @@
         "order": 5,
         "slug": "windows-client",
         "title": "Windows client",
-        "description": "Roll out the Notiflag client with the MSI, Group Policy, Intune or a script, and how it behaves on the desktop, with full-screen windows and on terminal servers.",
+        "description": "Roll out the Notiflag client with the MSI, Group Policy, Intune or a script, and how it behaves with full-screen windows and on terminal servers.",
         "path": "en/windows-client.md"
       },
       {
@@ -185,7 +185,7 @@
         "order": 6,
         "slug": "messages",
         "title": "Messages",
-        "description": "Write, schedule, approve and resolve messages – and what the severities mean.",
+        "description": "Write, schedule, approve and resolve messages – and when outage, degraded or notice is the right severity for what is going on.",
         "path": "en/messages.md"
       },
       {
@@ -193,7 +193,7 @@
         "order": 7,
         "slug": "recipients",
         "title": "Recipients",
-        "description": "Send messages to everyone, to computers by name pattern, to AD groups, OUs, users or notification groups.",
+        "description": "Send messages to everyone or target specific computers by name pattern, AD groups, OUs, individual users or notification groups.",
         "path": "en/recipients.md"
       },
       {
@@ -201,7 +201,7 @@
         "order": 8,
         "slug": "active-directory",
         "title": "Active Directory",
-        "description": "Set up sign-in with directory accounts and recipients by AD group, OU and user.",
+        "description": "Set up sign-in with directory accounts and send messages to specific AD groups, OUs and individual users – explained step by step.",
         "path": "en/active-directory.md"
       },
       {
@@ -209,7 +209,7 @@
         "order": 9,
         "slug": "silent-alarm",
         "title": "Silent alarm",
-        "description": "Call for help quietly with a key combination – set up, test, limits and privacy.",
+        "description": "Call for help quietly with a key combination, for example at reception, in medical practices or law offices – set up, test, limits and privacy.",
         "path": "en/silent-alarm.md"
       },
       {
@@ -217,7 +217,7 @@
         "order": 10,
         "slug": "appearance",
         "title": "Appearance and sounds",
-        "description": "Set name, colour, logo, language, position and height of the bar, full-screen behaviour, labels and sounds.",
+        "description": "Set the name, colour, logo, language, position and height of the status bar, plus full-screen behaviour, custom labels and sounds.",
         "path": "en/appearance.md"
       },
       {
@@ -249,7 +249,7 @@
         "order": 14,
         "slug": "security-and-privacy",
         "title": "Security and privacy",
-        "description": "Security model, stored data, data flows and limits of Notiflag – read before rolling out.",
+        "description": "Security model, stored data, data flows and deliberate limits of Notiflag – worth reading carefully before rolling it out in your company.",
         "path": "en/security-and-privacy.md"
       },
       {
@@ -257,7 +257,7 @@
         "order": 15,
         "slug": "api",
         "title": "API",
-        "description": "HTTP API of the Notiflag server – messages from scripts, monitoring webhooks, settings, groups and status.",
+        "description": "HTTP API of the Notiflag server: send messages from scripts, receive monitoring webhooks, read and change settings, groups and status.",
         "path": "en/api.md"
       },
       {
@@ -265,7 +265,7 @@
         "order": 16,
         "slug": "troubleshooting",
         "title": "Troubleshooting",
-        "description": "Common problems with server, client, monitoring, Active Directory and license – and how to fix them.",
+        "description": "Common problems with the server, Windows client, monitoring, Active Directory and license – with the cause and the fix, step by step.",
         "path": "en/troubleshooting.md"
       },
       {
@@ -273,7 +273,7 @@
         "order": 17,
         "slug": "faq",
         "title": "FAQ",
-        "description": "Answers to common questions about Notiflag – operating systems, cloud, cost, privacy and limits.",
+        "description": "Answers to common questions about Notiflag: supported operating systems, cloud, cost, privacy and what Notiflag deliberately does not do.",
         "path": "en/faq.md"
       }
     ]
