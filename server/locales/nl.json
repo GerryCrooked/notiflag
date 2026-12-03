@@ -203,6 +203,7 @@
  "license_free": "gratis",
  "license_hub": "Gedekt door je dienstverlener.",
  "license_max": "{n} van {max} computers",
+ "license_total": "{total} op alle installaties met deze licentie",
  "license_never_blocks": "Meldingen blijven zonder beperking werken.",
  "license_none": "Geen licentie – gratis tot {free} computers ({n} verbonden).",
  "license_note_hub": "Een hub heeft een hublicentie nodig. Voer die in als LICENSE_KEY.",

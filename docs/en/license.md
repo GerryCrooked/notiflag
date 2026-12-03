@@ -24,6 +24,14 @@ restriction.
 Counted are the computers that connected to the server with the client in the last 30 days. The **Computers** page
 lists them with name, last user, client version and last contact. A terminal server counts as one computer.
 
+**Several servers, one key:** if the same key runs on several servers (e.g. one per site), the computers of all
+of them add up. The license page then also shows the total.
+
+**More computers than licensed:** a short peak (a move, new hardware) is no problem. If the total was above the
+purchased quantity on at least 7 of the last 30 days, the subscription is raised automatically to the level
+reached on those days, at the tier price of the new quantity, prorated for the rest of the term. Nothing is
+charged retroactively. The key stays the same.
+
 ## Enter the license key
 
 After purchase the key (`SBL-…`) arrives by e-mail. In the server's `.env`:

@@ -203,6 +203,7 @@
  "license_free": "gratuita",
  "license_hub": "Cubierta por tu proveedor de servicios.",
  "license_max": "{n} de {max} equipos",
+ "license_total": "{total} en todas las instalaciones con esta licencia",
  "license_never_blocks": "Los mensajes siguen funcionando sin restricciones.",
  "license_none": "Sin licencia – gratis hasta {free} equipos ({n} conectados).",
  "license_note_hub": "Un hub necesita una licencia de hub. Introdúcela como LICENSE_KEY.",

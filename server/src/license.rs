@@ -67,6 +67,8 @@ pub struct Answer {
     pub kind: Option<String>,
     pub licensee: Option<String>,
     pub max_computers: Option<i64>,
+    /// Computers of all installations with this license, as the portal last saw them.
+    pub computers_total: Option<i64>,
     pub valid_until: Option<i64>,
     pub free: bool,
 }
@@ -153,7 +155,9 @@ pub fn evaluate(
         // A key was set on purpose, so a broken one is always mentioned.
         return verdict(status, Some("invalid"));
     }
-    if a.max_computers.is_some_and(|m| computers > m) {
+    // Several installations may share one license: their sum counts too.
+    let used = computers.max(a.computers_total.unwrap_or(0));
+    if a.max_computers.is_some_and(|m| used > m) {
         return verdict("valid", Some("over_limit"));
     }
     // Still fine, but tell the admin before the grace period runs out.
@@ -187,6 +191,7 @@ pub async fn license_status(State(app): State<App>, headers: HeaderMap) -> Api {
     Ok(Json(json!({
         "kind": kind(), "configured": has_key, "state": verdict.state, "notice": verdict.notice,
         "free_limit": verdict.free_limit, "computers": count,
+        "computers_total": a.and_then(|a| a.computers_total),
         "licensee": a.and_then(|a| a.licensee.clone()), "max_computers": a.and_then(|a| a.max_computers),
         "valid_until": a.and_then(|a| a.valid_until), "free": a.is_some_and(|a| a.free),
         "good_until": a.map(Answer::good_until), "last_ok": state.last_ok, "last_error": state.last_error, "now": t,
@@ -283,6 +288,7 @@ mod tests {
             kind: Some("server".into()),
             licensee: Some("Praxis".into()),
             max_computers: Some(50),
+            computers_total: None,
             valid_until: None,
             free: true,
         }
@@ -323,6 +329,8 @@ mod tests {
         let valid = answer("valid");
         assert_eq!(notice("server", true, false, Some(&valid), false, 50), None);
         assert_eq!(notice("server", true, false, Some(&valid), false, 51), Some("over_limit"));
+        let shared = Answer { computers_total: Some(70), ..valid.clone() };
+        assert_eq!(notice("server", true, false, Some(&shared), false, 30), Some("over_limit"), "sum of installations");
         // A broken key is always mentioned.
         assert_eq!(notice("server", true, false, Some(&answer("revoked")), false, 1), Some("invalid"));
         let ended = Answer { valid_until: Some(t - 1), ..answer("valid") };

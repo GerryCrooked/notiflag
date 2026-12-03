@@ -203,6 +203,7 @@
  "license_free": "ücretsiz",
  "license_hub": "Hizmet sağlayıcınız tarafından karşılanıyor.",
  "license_max": "{max} bilgisayardan {n}",
+ "license_total": "Bu lisansla tüm kurulumlarda {total}",
  "license_never_blocks": "Bildirimler kısıtlama olmadan çalışmaya devam eder.",
  "license_none": "Lisans yok – {free} bilgisayara kadar ücretsiz ({n} bağlı).",
  "license_note_hub": "Bir hub, hub lisansı gerektirir. Bunu LICENSE_KEY olarak girin.",
