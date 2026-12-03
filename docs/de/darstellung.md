@@ -1,7 +1,8 @@
 ---
 id: appearance
 title: Darstellung und Töne
-description: Name, Farbe, Logo, Sprache, Position und Höhe der Leiste, Vollbild-Verhalten, Bezeichnungen und Töne einstellen.
+seo_title: Statusleiste anpassen: Darstellung und Töne – Doku
+description: Name, Farbe, Logo, Sprache, Position und Höhe der Statusleiste einstellen – dazu Vollbild-Verhalten, eigene Bezeichnungen und Töne.
 lang: de
 slug: darstellung
 order: 10

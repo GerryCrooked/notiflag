@@ -1,7 +1,8 @@
 ---
 id: quickstart
 title: Quick start
-description: Start a Notiflag server, connect a Windows client and send the first message – in about 15 minutes.
+seo_title: Quick start: set up Notiflag in 15 minutes – Docs
+description: Start a Notiflag server with Docker, connect the first Windows client and send the first message – up and running in about 15 minutes.
 lang: en
 slug: quickstart
 order: 2

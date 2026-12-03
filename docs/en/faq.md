@@ -1,7 +1,8 @@
 ---
 id: faq
 title: FAQ
-description: Answers to common questions about Notiflag – operating systems, cloud, cost, privacy and limits.
+seo_title: Notiflag FAQ: frequently asked questions – Docs
+description: Answers to common questions about Notiflag: supported operating systems, cloud, cost, privacy and what Notiflag deliberately does not do.
 lang: en
 slug: faq
 order: 17

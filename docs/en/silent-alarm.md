@@ -1,7 +1,8 @@
 ---
 id: silent-alarm
 title: Silent alarm
-description: Call for help quietly with a key combination – set up, test, limits and privacy.
+seo_title: Silent alarm: call for help quietly with a hotkey
+description: Call for help quietly with a key combination, for example at reception, in medical practices or law offices – set up, test, limits and privacy.
 lang: en
 slug: silent-alarm
 order: 9

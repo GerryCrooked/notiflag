@@ -1,6 +1,7 @@
 ---
 id: monitoring
 title: Connect your monitoring
+seo_title: Connect monitoring: Zabbix, Checkmk, PRTG & webhooks
 description: Connect monitoring, RMM, ticket systems and Microsoft 365 to Notiflag – integrations, rules, delay, keys and troubleshooting.
 lang: en
 slug: monitoring

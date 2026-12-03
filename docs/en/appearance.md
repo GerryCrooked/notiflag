@@ -1,7 +1,8 @@
 ---
 id: appearance
 title: Appearance and sounds
-description: Set name, colour, logo, language, position and height of the bar, full-screen behaviour, labels and sounds.
+seo_title: Customize the status bar: appearance and sounds
+description: Set the name, colour, logo, language, position and height of the status bar, plus full-screen behaviour, custom labels and sounds.
 lang: en
 slug: appearance
 order: 10

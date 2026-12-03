@@ -1,7 +1,8 @@
 ---
 id: messages
 title: Messages
-description: Write, schedule, approve and resolve messages – and what the severities mean.
+seo_title: Send messages: outage, notice, all clear – Notiflag Docs
+description: Write, schedule, approve and resolve messages – and when outage, degraded or notice is the right severity for what is going on.
 lang: en
 slug: messages
 order: 6

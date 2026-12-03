@@ -1,7 +1,8 @@
 ---
 id: client
 title: Windows client
-description: Roll out the Notiflag client with the MSI, Group Policy, Intune or a script, and how it behaves on the desktop, with full-screen windows and on terminal servers.
+seo_title: Install and deploy the Windows client – Notiflag Docs
+description: Roll out the Notiflag client with the MSI, Group Policy, Intune or a script, and how it behaves with full-screen windows and on terminal servers.
 lang: en
 slug: windows-client
 order: 5

@@ -1,7 +1,7 @@
 ---
 id: security
 title: Sicherheit und Datenschutz
-description: Sicherheitsmodell, gespeicherte Daten, Datenflüsse und Grenzen von Notiflag – vor dem Rollout lesen.
+description: Sicherheitsmodell, gespeicherte Daten, Datenflüsse und bewusste Grenzen von Notiflag – bitte vor dem Rollout im Unternehmen in Ruhe lesen.
 lang: de
 slug: sicherheit-und-datenschutz
 order: 14
