@@ -35,3 +35,6 @@ jobs:
           WP_USER: ${{ secrets.WP_USER }}
           WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
         run: python3 upload.py --status publish --finish
+      - name: Check hreflang x-default (mu-plugin on the server)
+        working-directory: website
+        run: python3 check-hreflang.py
