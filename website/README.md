@@ -45,3 +45,9 @@ through the REST API, so the workflow does not copy them: after a rebuild of the
 
 The start pages (`/`, `/en/`) are Brizy pages and are edited in WordPress; this workflow does not touch them.
 If the header or footer of the legal pages changes, copy their HTML into `shell/` again.
+
+## llms.txt
+
+`llms.txt` is a guide for AI assistants (format: llmstxt.org) and is uploaded by hand to the web root
+(`public_html/llms.txt`, served as https://notiflag.de/llms.txt). It may only link URLs that are in
+https://notiflag.de/sitemap_index.xml. When pages are added, renamed or removed, update it and upload it again.
