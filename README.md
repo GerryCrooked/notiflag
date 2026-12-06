@@ -2,6 +2,8 @@
 
 **Tell every desk what is going on – before the phones start ringing.**
 
+**Website:** [notiflag.de](https://notiflag.de/en/) · [Documentation](https://notiflag.de/en/docs/) · [Deutsch](https://notiflag.de/)
+
 Notiflag puts a slim coloured bar at the edge of your users' Windows desktops when something is down, degraded or
 planned, and takes it away with a green all-clear when it is over. Messages come from your monitoring
 automatically, or from a person with one click.
@@ -33,6 +35,17 @@ automatically, or from a person with one click.
   Off by default; see [Silent alarm](docs/en/silent-alarm.md).
 * **Sounds (optional).** Each kind – silent alarm, outage, degraded, notice, all-clear – can play a standard
   Windows sound or your own WAV file when a new message appears.
+
+## Integrations
+
+Step-by-step guides on the website:
+
+* [Checkmk](https://notiflag.de/en/integrations/checkmk/) – one notification script, one rule
+* [Zabbix](https://notiflag.de/en/integrations/zabbix/) – import the media type
+* [PRTG](https://notiflag.de/en/integrations/prtg/) – PowerShell script or HTTP action
+* [All integrations](https://notiflag.de/en/integrations/) and the [documentation](https://notiflag.de/en/docs/)
+
+The scripts and media types themselves are in [integrations/](integrations/README.md).
 
 ## Documentation
 
