@@ -39,6 +39,9 @@ through the REST API, so the workflow does not copy them: after a rebuild of the
 - `notiflag-hreflang.php` adds `hreflang="x-default"` pointing at the English page (Polylang free cannot).
   After publishing, the workflow runs `check-hreflang.py`: every page in the sitemap must have exactly one
   x-default link with the same href as its `en` link. If the file is missing on the server, this step fails.
+- `notiflag-no-language-cookie.php` stops Polylang from setting the `pll_language` cookie; while it is set,
+  SiteGround caches no page (`x-proxy-cache-info: SKIP_CACHE_SET_COOKIE`). Check after upload:
+  `curl -sI https://notiflag.de/ | grep -i 'set-cookie\|x-proxy-cache'` (second request: HIT, no cookie).
 
 The start pages (`/`, `/en/`) are Brizy pages and are edited in WordPress; this workflow does not touch them.
 If the header or footer of the legal pages changes, copy their HTML into `shell/` again.
