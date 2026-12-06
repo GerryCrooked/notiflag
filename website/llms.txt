@@ -1,0 +1,73 @@
+# Notiflag
+
+> Notiflag shows outages, maintenance and notices as a status bar on every Windows PC in a company, automatically from monitoring (Zabbix, Checkmk, PRTG, webhooks) or by hand from a web UI, with an all-clear when the problem is resolved. The server is self-hosted (Docker); the Windows client is rolled out via MSI, Group Policy, Intune or script. Free up to 10 PCs with all features; beyond that a license key is needed.
+
+The website is bilingual: German pages have no prefix, English pages are under /en/. Each section below lists English pages first, then the German counterparts.
+
+## Product
+
+- [Notiflag (English home page, prices)](https://notiflag.de/en/): what Notiflag does, prices and purchase
+- [What is Notiflag?](https://notiflag.de/en/docs/): overview of the product and the documentation
+- [Quick start](https://notiflag.de/en/docs/quickstart/): Docker server, first Windows client and first message in about 15 minutes
+- [FAQ](https://notiflag.de/en/docs/faq/): supported operating systems, cloud, cost, privacy and deliberate limits
+- [Notiflag (deutsche Startseite, Preise)](https://notiflag.de/): Produkt, Preise und Kauf
+- [Was ist Notiflag?](https://notiflag.de/doku/): Überblick über Produkt und Doku
+- [Schnellstart](https://notiflag.de/doku/schnellstart/): Server, erster Client und erste Meldung in etwa 15 Minuten
+- [Häufige Fragen](https://notiflag.de/doku/faq/)
+
+## Integrations
+
+- [Integrations overview](https://notiflag.de/en/integrations/): Zabbix, Checkmk, PRTG, Nagios, Grafana, RMM and ticketing tools
+- [Zabbix](https://notiflag.de/en/integrations/zabbix/): import the media type; problems and recoveries appear on every PC
+- [Checkmk](https://notiflag.de/en/integrations/checkmk/): one notification script and one rule for CRIT/DOWN and OK
+- [PRTG](https://notiflag.de/en/integrations/prtg/): PowerShell script or HTTP action for Down, Warning and Up
+- [Connect monitoring](https://notiflag.de/en/docs/monitoring/): webhooks, rules, delay, keys and troubleshooting for all sources
+- [Integrationen (Übersicht)](https://notiflag.de/integrationen/)
+- [Zabbix](https://notiflag.de/integrationen/zabbix/)
+- [Checkmk](https://notiflag.de/integrationen/checkmk/)
+- [PRTG](https://notiflag.de/integrationen/prtg/)
+- [Monitoring anbinden](https://notiflag.de/doku/monitoring/)
+
+## Documentation (English)
+
+- [Install and run the server](https://notiflag.de/en/docs/server-installation/): Docker, HTTPS, updates, backups
+- [Configure the server](https://notiflag.de/en/docs/configuration/): every .env variable and web UI option
+- [Install and deploy the Windows client](https://notiflag.de/en/docs/windows-client/): MSI, Group Policy, Intune, terminal servers
+- [Send messages](https://notiflag.de/en/docs/messages/): write, schedule, approve and resolve; outage, degraded or notice
+- [Choose recipients and groups](https://notiflag.de/en/docs/recipients/): name patterns, AD groups, OUs, users
+- [Active Directory](https://notiflag.de/en/docs/active-directory/): sign-in with directory accounts and AD targeting
+- [Customize the status bar](https://notiflag.de/en/docs/appearance/): name, colour, logo, language, position, sounds
+- [Silent alarm](https://notiflag.de/en/docs/silent-alarm/): call for help quietly with a hotkey
+- [Service provider hub](https://notiflag.de/en/docs/service-provider-hub/): serve many customer servers centrally
+- [REST API](https://notiflag.de/en/docs/api/): send messages and receive webhooks over HTTP
+- [Security and privacy](https://notiflag.de/en/docs/security-and-privacy/): security model, stored data, data flows
+- [Troubleshooting](https://notiflag.de/en/docs/troubleshooting/): common problems with cause and fix
+
+## Dokumentation (Deutsch)
+
+- [Server installieren und betreiben](https://notiflag.de/doku/server-installation/)
+- [Server konfigurieren](https://notiflag.de/doku/konfiguration/)
+- [Windows-Client installieren und verteilen](https://notiflag.de/doku/windows-client/)
+- [Meldungen senden](https://notiflag.de/doku/meldungen/)
+- [Empfänger und Gruppen](https://notiflag.de/doku/empfaenger/)
+- [Active Directory](https://notiflag.de/doku/active-directory/)
+- [Statusleiste anpassen](https://notiflag.de/doku/darstellung/)
+- [Stiller Alarm](https://notiflag.de/doku/stiller-alarm/)
+- [Dienstleister-Hub](https://notiflag.de/doku/dienstleister-hub/)
+- [REST-API](https://notiflag.de/doku/api/)
+- [Sicherheit und Datenschutz](https://notiflag.de/doku/sicherheit-und-datenschutz/)
+- [Fehlerbehebung](https://notiflag.de/doku/fehlerbehebung/)
+
+## License and prices
+
+- [License](https://notiflag.de/en/docs/license/): free up to 10 PCs, how PCs are counted, entering the key
+- [Lizenz](https://notiflag.de/doku/lizenz/)
+- [Terms and license conditions](https://notiflag.de/en/terms/)
+- [AGB und Lizenzbedingungen](https://notiflag.de/agb/)
+
+## Optional
+
+- [Privacy policy](https://notiflag.de/en/privacy/)
+- [Legal notice](https://notiflag.de/en/legal-notice/)
+- [Datenschutzerklärung](https://notiflag.de/datenschutz/)
+- [Impressum](https://notiflag.de/impressum/)
