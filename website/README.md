@@ -1,0 +1,47 @@
+# Website pages
+
+The docs (`docs/de`, `docs/en`) and the integration pages (`website/integrations/de`, `/en`) are published
+to notiflag.de as WordPress pages (`/doku/…`, `/en/docs/…`, `/integrationen/…`, `/en/integrations/…`).
+The workflow `.github/workflows/website.yml` does this on every push to `main` that touches them.
+
+- `build.mjs` renders the Markdown into the page shell of the legal pages (`shell/de.html`, `shell/en.html`:
+  fonts, styles, header, footer) and writes `out/` plus a manifest per collection.
+- `upload.py` creates or updates the pages (Polylang language and translations, Rank Math title,
+  description and share image), leaves unchanged pages alone, then purges the SiteGround cache and sends the
+  changed URLs to IndexNow.
+
+Front matter used: `title`, `seo_title` (search result title, at most 60 characters; default
+"title – Notiflag Doku"), `description` (120–155 characters), `slug`, `order`, `id` (same in both languages,
+links the translations), `lang`.
+
+## Run by hand
+
+```bash
+cd website && npm ci
+node build.mjs docs && node build.mjs int
+WP_USER=… WP_APP_PASSWORD=… python3 upload.py --status publish --finish
+python3 check-hreflang.py
+```
+
+`--dry-run` shows what would be created or updated; `--only docs|int` limits it to one collection.
+
+## Secrets
+
+`WP_USER` and `WP_APP_PASSWORD`: a WordPress user with the Administrator role (Rank Math meta, cache purge,
+IndexNow) and an application password made for this workflow only (Users → Profile → Application passwords).
+
+## Server files (mu-plugins)
+
+`wordpress/mu-plugins/` holds files that live on the server under `wp-content/mu-plugins/`. They cannot go
+through the REST API, so the workflow does not copy them: after a rebuild of the site, upload them by hand
+(SiteGround file manager or SFTP). The workflow never writes to `wp-content`, so it does not delete them either.
+
+- `notiflag-hreflang.php` adds `hreflang="x-default"` pointing at the English page (Polylang free cannot).
+  After publishing, the workflow runs `check-hreflang.py`: every page in the sitemap must have exactly one
+  x-default link with the same href as its `en` link. If the file is missing on the server, this step fails.
+- `notiflag-no-language-cookie.php` stops Polylang from setting the `pll_language` cookie; while it is set,
+  SiteGround caches no page (`x-proxy-cache-info: SKIP_CACHE_SET_COOKIE`). Check after upload:
+  `curl -sI https://notiflag.de/ | grep -i 'set-cookie\|x-proxy-cache'` (second request: HIT, no cookie).
+
+The start pages (`/`, `/en/`) are Brizy pages and are edited in WordPress; this workflow does not touch them.
+If the header or footer of the legal pages changes, copy their HTML into `shell/` again.

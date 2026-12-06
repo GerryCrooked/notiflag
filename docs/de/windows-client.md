@@ -1,6 +1,7 @@
 ---
 id: client
 title: Windows-Client
+seo_title: Windows-Client installieren und verteilen – Notiflag Doku
 description: Den Notiflag-Client per MSI, GPO, Intune oder Skript verteilen, und wie er sich auf dem Desktop, bei Vollbild und auf Terminalservern verhält.
 lang: de
 slug: windows-client

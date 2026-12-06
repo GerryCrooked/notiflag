@@ -1,7 +1,8 @@
 ---
 id: active-directory
 title: Active Directory
-description: Anmeldung mit Verzeichniskonten und Empfänger nach AD-Gruppe, OU und Benutzer einrichten.
+seo_title: Notiflag mit Active Directory verbinden – Doku
+description: Anmeldung mit Verzeichniskonten einrichten und Meldungen gezielt an AD-Gruppen, OUs und einzelne Benutzer schicken – Schritt für Schritt erklärt.
 lang: de
 slug: active-directory
 order: 8

@@ -1,6 +1,7 @@
 ---
 id: overview
 title: What is Notiflag?
+seo_title: What is Notiflag? Outage alerts on every Windows PC
 description: Notiflag shows every desk a status bar when something is down, degraded or planned – automatically from your monitoring or with one click.
 lang: en
 slug: overview

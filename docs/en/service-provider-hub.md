@@ -1,6 +1,7 @@
 ---
 id: service-provider
 title: For IT service providers
+seo_title: Service provider hub: serve many clients centrally
 description: Connect customer servers to the Notiflag hub, send messages to one, several or all customers, and what the customer controls.
 lang: en
 slug: service-provider-hub

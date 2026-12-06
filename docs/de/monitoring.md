@@ -1,6 +1,7 @@
 ---
 id: monitoring
 title: Monitoring anbinden
+seo_title: Monitoring anbinden: Zabbix, Checkmk, PRTG & Webhooks
 description: Monitoring, RMM, Ticketsysteme und Microsoft 365 an Notiflag anbinden – Integrationen, Regeln, Wartezeit, Schlüssel und Fehlersuche.
 lang: de
 slug: monitoring

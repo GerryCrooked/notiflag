@@ -1,7 +1,8 @@
 ---
 id: messages
 title: Meldungen
-description: Meldungen schreiben, planen, freigeben und entwarnen – und was die Dringlichkeiten bedeuten.
+seo_title: Meldungen senden: Störung, Hinweis, Entwarnung – Doku
+description: Meldungen schreiben, zeitlich planen, freigeben und entwarnen – und wann Störung, Einschränkung oder Hinweis die richtige Dringlichkeit ist.
 lang: de
 slug: meldungen
 order: 6

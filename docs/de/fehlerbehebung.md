@@ -1,7 +1,8 @@
 ---
 id: troubleshooting
 title: Fehlerbehebung
-description: Häufige Probleme mit Server, Client, Monitoring, Active Directory und Lizenz – und wie du sie löst.
+seo_title: Fehlerbehebung: häufige Probleme lösen – Notiflag Doku
+description: Häufige Probleme mit Server, Windows-Client, Monitoring-Anbindung, Active Directory und Lizenz – mit Ursache und Lösung, Schritt für Schritt.
 lang: de
 slug: fehlerbehebung
 order: 16

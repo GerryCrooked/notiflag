@@ -1,7 +1,8 @@
 ---
 id: active-directory
 title: Active Directory
-description: Set up sign-in with directory accounts and recipients by AD group, OU and user.
+seo_title: Connect Notiflag to Active Directory – Docs
+description: Set up sign-in with directory accounts and send messages to specific AD groups, OUs and individual users – explained step by step.
 lang: en
 slug: active-directory
 order: 8

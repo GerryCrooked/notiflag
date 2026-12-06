@@ -1,0 +1,9 @@
+{
+  "name": "notiflag-website",
+  "private": true,
+  "description": "Builds the docs and integration pages of notiflag.de from docs/ and website/integrations/",
+  "type": "module",
+  "dependencies": {
+    "marked": "15.0.12"
+  }
+}

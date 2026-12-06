@@ -1,7 +1,8 @@
 ---
 id: api
 title: API
-description: HTTP-API des Notiflag-Servers – Meldungen per Skript, Monitoring-Webhooks, Einstellungen, Gruppen und Zustand.
+seo_title: REST-API: Meldungen per HTTP senden – Notiflag Doku
+description: HTTP-API des Notiflag-Servers: Meldungen per Skript senden, Monitoring-Webhooks empfangen, Einstellungen, Gruppen und Zustand abfragen.
 lang: de
 slug: api
 order: 15

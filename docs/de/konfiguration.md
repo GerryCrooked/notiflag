@@ -1,7 +1,8 @@
 ---
 id: configuration
 title: Konfiguration
-description: Alle Einstellungen des Notiflag-Servers in .env und in der Weboberfläche.
+seo_title: Notiflag-Server konfigurieren: alle Einstellungen – Doku
+description: Alle Einstellungen des Notiflag-Servers im Überblick: Variablen in der .env-Datei, Optionen in der Weboberfläche, Standardwerte und Beispiele.
 lang: de
 slug: konfiguration
 order: 4

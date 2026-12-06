@@ -1,0 +1,40 @@
+name: website
+# Publishes the docs (docs/) and the integration pages (website/integrations/) to notiflag.de.
+# Needs the repository secrets WP_USER and WP_APP_PASSWORD (a WordPress application password).
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, website/**, .github/workflows/website.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: website
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Check docs navigation
+        run: python3 scripts/docs-nav.py --check
+      - name: Build pages
+        working-directory: website
+        run: |
+          npm ci --no-audit --no-fund
+          node build.mjs docs
+          node build.mjs int
+      - name: Publish to notiflag.de
+        working-directory: website
+        env:
+          WP_USER: ${{ secrets.WP_USER }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+        run: python3 upload.py --status publish --finish
+      - name: Check hreflang x-default (mu-plugin on the server)
+        working-directory: website
+        run: python3 check-hreflang.py

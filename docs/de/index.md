@@ -1,6 +1,7 @@
 ---
 id: overview
 title: Was ist Notiflag?
+seo_title: Was ist Notiflag? Störungsmeldungen auf allen Windows-PCs
 description: Notiflag zeigt allen Arbeitsplätzen eine Statusleiste, wenn etwas gestört, eingeschränkt oder geplant ist – automatisch aus dem Monitoring oder per Klick.
 lang: de
 slug: ueberblick

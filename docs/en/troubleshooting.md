@@ -1,7 +1,8 @@
 ---
 id: troubleshooting
 title: Troubleshooting
-description: Common problems with server, client, monitoring, Active Directory and license – and how to fix them.
+seo_title: Troubleshooting: fix common problems – Notiflag Docs
+description: Common problems with the server, Windows client, monitoring, Active Directory and license – with the cause and the fix, step by step.
 lang: en
 slug: troubleshooting
 order: 16
