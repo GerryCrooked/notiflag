@@ -15,7 +15,7 @@ order: 13
 | **Bis 10 PCs** | kostenlos, alle Funktionen, ohne Ablaufdatum |
 | **Ab 11 PCs** | Lizenzschlüssel nötig – Preise und Kauf auf [notiflag.de](https://notiflag.de) |
 | **Kundenserver an einem Hub** | keine eigene Lizenz nötig, beliebig viele PCs |
-| **Hub für IT-Dienstleister** | Hub-Lizenz, Partnerkonditionen auf Anfrage |
+| **Hub für IT-Dienstleister** | Hub-Lizenz: 50 € pro Monat plus 1 € pro PC (Höchststand im Monat), netto – [kaufen](https://licensestatusbar.it-klein.com/buy) oder Partnerkonditionen anfragen |
 
 **Es wird nie etwas gesperrt.** Ohne gültige Lizenz zeigt die Weboberfläche einen Hinweis; Meldungen funktionieren
 uneingeschränkt weiter.

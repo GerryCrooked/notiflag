@@ -15,7 +15,7 @@ order: 13
 | **Up to 10 PCs** | free, all features, no expiry |
 | **From 11 PCs** | license key needed – prices and purchase at [notiflag.de](https://notiflag.de/en/) |
 | **Customer servers on a hub** | no license of their own, any number of PCs |
-| **Hub for IT service providers** | hub license, partner terms on request |
+| **Hub for IT service providers** | hub license: €50 per month plus €1 per PC (monthly peak), excl. VAT – [buy](https://licensestatusbar.it-klein.com/buy) or ask for partner terms |
 
 **Nothing is ever blocked.** Without a valid license the web UI shows a notice; messages keep working without
 restriction.
