@@ -42,6 +42,9 @@ through the REST API, so the workflow does not copy them: after a rebuild of the
 - `notiflag-no-language-cookie.php` stops Polylang from setting the `pll_language` cookie; while it is set,
   SiteGround caches no page (`x-proxy-cache-info: SKIP_CACHE_SET_COOKIE`). Check after upload:
   `curl -sI https://notiflag.de/ | grep -i 'set-cookie\|x-proxy-cache'` (second request: HIT, no cookie).
+- `notiflag-no-bunny-fonts.php` removes Brizy's `fonts.bunny.net` stylesheet and preconnect from the front end
+  (Overpass in 18 styles, unused: the start pages only use the self-hosted Archivo and IBM Plex fonts).
+  Check after upload and purging the SiteGround cache: `curl -s https://notiflag.de/ | grep -c bunny` must print 0.
 
 The start pages (`/`, `/en/`) are Brizy pages and are edited in WordPress; this workflow does not touch them.
 If the header or footer of the legal pages changes, copy their HTML into `shell/` again.
