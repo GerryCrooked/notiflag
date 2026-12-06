@@ -6,8 +6,10 @@
   Nutzern sowie Geräte- und **Benachrichtigungsvorlagen**; Filter „Notifications“ vorhanden. Einreichung über
   „Submit your script“. Laut Paessler-Hilfeartikel: Name, E-Mail, Angaben zum Skript und **Link auf das
   Projekt** (GitHub empfohlen, Open-Source-Lizenz); der Support prüft und nimmt auf.
-  **[PRÜFEN]** Formularfelder im Detail und ob Benachrichtigungsskripte angenommen werden – ließ sich nicht
-  abrufen.
+  Am 06.12. nachgelesen: Die Sensor-Hub-Seite hat Filter mit „Notifications“ und nennt ausdrücklich
+  „device and notification templates“ → Benachrichtigungsskripte passen. Das Einreichformular selbst steckt in
+  der Seite (Anker „submit your script“) und ließ sich nicht maschinell lesen: Felder beim Ausfüllen sehen.
+  Hinweis der Seite: „These scripts are not part of PRTG and Paessler does not support them.“
 - Alternative: Beitrag in der Paessler Knowledge Base als Frage/Antwort („How can PRTG notify me …?“, Tag
   `custom-script-exe`) **[PRÜFEN, ob die KB noch Beiträge annimmt]**.
 

@@ -1,8 +1,18 @@
 # Community-Beiträge
 
-Beide Beiträge nennen offen, dass Notiflag ein eigenes Projekt ist. Vor dem Posten die Regeln zur
-Eigenwerbung lesen **[PRÜFEN: r/sysadmin hat strenge Regeln für Vendor-Beiträge; administrator.de ebenso]**.
-Ziel ist eine sachliche Diskussion über das Problem, nicht Werbung.
+Beide Beiträge nennen offen, dass Notiflag ein eigenes Projekt ist. Ziel ist eine sachliche Diskussion über das
+Problem, nicht Werbung.
+
+**administrator.de – nicht so posten.** Diskussionsrichtlinien (https://administrator.de/help/8, Regel 4):
+„Kommerzielle Werbung in Beiträgen und Kommentaren ist verboten“; Nutzungsbedingungen
+(https://administrator.de/help/80, Abschnitt 5): „Jede gewerbliche Nutzung der Administrator-Webseite ist
+unzulässig.“ Notiflag verkauft Lizenzen, also kommerziell. Erlaubt sind: Homepage im Mitgliederprofil, ein
+bezahlter, als [Anzeige] gekennzeichneter **Showcase** (https://administrator.de/showcase/prices/) oder der
+Leitfaden für Firmen (https://administrator.de/help/73). Den Text unten nur verwenden, wenn der Betreiber es
+vorher ausdrücklich erlaubt – oder die Frage ohne Produktnennung stellen.
+
+**Reddit r/sysadmin:** Die Regeln konnte ich nicht abrufen (reddit.com sperrt das). Vor dem Posten die Regeln
+in der Seitenleiste selbst lesen; Vendor-Beiträge sind dort oft eingeschränkt.
 
 ## administrator.de (DE)
 

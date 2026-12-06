@@ -14,4 +14,5 @@ Für eine Produkt- oder Referenzseite auf it-klein.com. Link-Ziel: https://notif
 >
 > **[Mehr zu Notiflag auf notiflag.de](https://notiflag.de/)**
 
-Optional als Referenz: „Notiflag ist ein Produkt der IT-Klein.“ **[PRÜFEN: Firmenbezeichnung/Rechtsform wie im Impressum]**
+Optional als Referenz: „Notiflag ist ein Produkt von IT-Klein (IT Beratung, -Service & Webdesign – Gerhard Klein).“
+Bezeichnung wie im Impressum von notiflag.de.

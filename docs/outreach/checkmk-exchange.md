@@ -7,15 +7,24 @@ moderiert. Versionen nach Semantic Versioning (X.Y.Z), Start 1.0.0.
 
 ## Vor dem Hochladen klären
 
-1. **Lizenz [PRÜFEN, Entscheidung]:** Die Checkmk-Doku zu MKPs (docs.checkmk.com, devel_mkps) nennt GPL v2 für
-   Pakete. Das Repo steht unter AGPL-3.0. Da alle Rechte bei dir liegen, kannst du das Skript `integrations/checkmk/notiflag`
-   zusätzlich unter GPL v2 freigeben – das wäre eine bewusste Entscheidung (ggf. Lizenzkopf im Skript).
+1. **Lizenz [ENTSCHEIDUNG]:** Die Exchange-Seite selbst nennt keine Lizenz. Die Entwickler-Doku
+   (https://docs.checkmk.com/latest/en/devel_mkps.html, Abschnitt 3) sagt: „Be aware that your extension uses
+   programming interfaces licensed under GPL v2 and is therefore also subject to the GPL v2 license.“
+   Das Repo steht unter AGPL-3.0, und AGPL-3.0 ist mit GPL v2 nicht verträglich. **Empfehlung:** nur das Skript
+   `integrations/checkmk/notiflag` zusätzlich unter GPL-2.0-or-later freigeben (Lizenzkopf
+   `SPDX-License-Identifier: AGPL-3.0-or-later OR GPL-2.0-or-later` im Skript). Das Skript ist ein dünner
+   Webhook-Sender ohne Produktlogik; Server und Client bleiben AGPL. Das geht nur, weil alle Rechte bei dir liegen.
 2. **Pfad im MKP [PRÜFEN]:** Notification-Skripte liegen in `~/local/share/check_mk/notifications/`. Dass `mkp`
    diesen Teil als `notifications` erfasst, konnte ich in der aktuellen Doku nicht nachlesen → auf der Testsite
    mit `mkp template` prüfen (die Datei muss dort unter `files` → `notifications` auftauchen).
-3. Regeln der Exchange laut Doku: keine Zugriffe außerhalb des Site-Verzeichnisses, keine fremden APIs.
-   Das Skript schreibt nichts lokal und sendet nur an die vom Admin eingetragene Webhook-URL – passt
-   **[PRÜFEN: Prüfer könnten den ausgehenden HTTP-Aufruf hinterfragen; ist bei Notification-Plugins üblich]**.
+3. **Risiko Ablehnung:** Die Doku (devel_mkps, Abschnitt 3) sagt: „Packages that read from or write to
+   directories outside a site directory, or that use APIs not provided by Checkmk, will be rejected.“
+   Das Skript schreibt nichts außerhalb der Site, ruft aber die Webhook-URL des Notiflag-Servers auf. Ob das als
+   „API not provided by Checkmk“ zählt, sagt die Doku nicht; Benachrichtigungs-Plugins für Slack, Teams usw.
+   tun dasselbe. In der Beschreibung deshalb klar sagen: Ziel ist nur die URL, die der Admin einträgt, kein
+   Dienst von uns. Wird es abgelehnt, bleibt die Anleitung auf notiflag.de der Weg.
+4. Metadaten laut Doku (Abschnitt 2.4): `name`, `title`, `author`, `version` (X.Y.Z), `version.min_required`,
+   `version.usable_until`, `download_url`, `description`, `files`. Ein Checkmk-Entwickler prüft jedes Paket.
 
 ## MKP bauen (auf einer Checkmk-2.4-Testsite, als Site-User)
 
@@ -25,7 +34,7 @@ chmod 755 ~/local/share/check_mk/notifications/notiflag
 mkp template notiflag > ~/tmp/notiflag.info
 # ~/tmp/notiflag.info bearbeiten (Python-Dict):
 #   'title': 'Notiflag: alerts as a status bar on Windows desktops',
-#   'author': 'IT-Klein',                       [PRÜFEN: Name wie gewünscht]
+#   'author': 'IT-Klein (Gerhard Klein)',
 #   'version': '1.0.0',
 #   'version.min_required': '2.3.0',            [PRÜFEN: getestet ist 2.4; Skript läuft ab 2.0]
 #   'download_url': 'https://notiflag.de/en/integrations/checkmk/',
