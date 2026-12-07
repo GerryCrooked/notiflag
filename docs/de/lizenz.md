@@ -26,6 +26,11 @@ Gezählt werden die Computer, die sich in den letzten 30 Tagen mit dem Client be
 **Computer** zeigt sie mit Namen, letztem Benutzer, Client-Version und letztem Kontakt. Ein Terminalserver zählt als
 ein Computer.
 
+**Am Hub** zählen die eigenen Computer des Hubs plus die Computer aller Kunden, die sich in den letzten 30 Tagen
+gemeldet haben. Verglichen wird nicht nach Namen, denn zwei Kunden können je einen `PC01` haben. Zieht ein Computer
+vom Hub zu einem Kundenserver um (oder von einem Kunden zum anderen), zählt er deshalb bis zu 30 Tage doppelt; danach
+fällt der alte Eintrag von selbst weg.
+
 ## Lizenzschlüssel eintragen
 
 Nach dem Kauf kommt der Schlüssel (`SBL-…`) per E-Mail. In die `.env` des Servers:

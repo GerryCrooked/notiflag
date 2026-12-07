@@ -25,6 +25,11 @@ restriction.
 Counted are the computers that connected to the server with the client in the last 30 days. The **Computers** page
 lists them with name, last user, client version and last contact. A terminal server counts as one computer.
 
+**On a hub**, the hub's own computers count plus the computers of all customers heard from in the last 30 days. They
+are not compared by name, because two customers may each have a `PC01`. A computer that moves from the hub to a
+customer server (or from one customer to another) therefore counts twice for up to 30 days; then the old entry drops
+out by itself.
+
 ## Enter the license key
 
 After purchase the key (`SBL-…`) arrives by e-mail. In the server's `.env`:
