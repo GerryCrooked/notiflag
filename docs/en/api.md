@@ -71,6 +71,7 @@ A message in the answer and in the list:
 | `POST /api/hooks/{token}` (or `/api/hooks` with bearer token or `?token=`) | Report a problem or recovery – format in [Connect your monitoring](monitoring.md#generic-format) |
 | `GET /api/admin/integrations` | Integrations and rules |
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – the answer contains `token` once |
+| `PUT /api/admin/integrations/{id}` | Change the same fields; omitted ones keep their value, the token stays |
 | `DELETE /api/admin/integrations/{id}` | Delete an integration |
 | `POST /api/admin/rules` | `{"pattern","title","message","severity","targets"}` (`severity` empty = as reported) |
 | `DELETE /api/admin/rules/{id}` | Delete a rule |

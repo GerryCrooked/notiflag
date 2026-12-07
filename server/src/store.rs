@@ -705,6 +705,13 @@ pub fn insert_integration(conn: &Connection, i: &Integration, token_hash: &str) 
     )?;
     Ok(())
 }
+/// Changes name, handling, delay and recipients; the token and the event counter stay.
+pub fn update_integration(conn: &Connection, i: &Integration) -> DbResult<usize> {
+    conn.execute(
+        "UPDATE integrations SET name=?1, unmatched=?2, delay_seconds=?3, targets=?4 WHERE id=?5",
+        params![i.name, i.unmatched, i.delay_seconds, to_json(&i.targets), i.id],
+    )
+}
 pub fn delete_integration(conn: &Connection, id: &str) -> DbResult<usize> {
     conn.execute("DELETE FROM integrations WHERE id=?1", [id])
 }

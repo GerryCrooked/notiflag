@@ -1026,6 +1026,49 @@ async fn create_integration(State(app): State<App>, headers: HeaderMap, Json(for
     Ok(Json(json!({"integration": integration, "token": token})))
 }
 
+/// Fields left out keep their value, so a partial change never widens the recipients to everyone.
+#[derive(Deserialize)]
+struct IntegrationChange {
+    name: Option<String>,
+    unmatched: Option<String>,
+    delay_seconds: Option<i64>,
+    targets: Option<Vec<String>>,
+}
+
+/// Changes an integration without touching its token: the monitoring system keeps its URL.
+async fn update_integration(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(form): Json<IntegrationChange>,
+) -> Api {
+    admin(&app, &headers)?;
+    let targets = form.targets.map(|t| check_targets(&app, &t)).transpose()?;
+    let db = app.db.lock().unwrap();
+    let mut integration = store::integrations(&db)
+        .map_err(internal)?
+        .into_iter()
+        .find(|i| i.id == id)
+        .ok_or_else(|| (StatusCode::NOT_FOUND, i18n::en("err_not_found")))?;
+    if let Some(name) = form.name {
+        integration.name = clean(&name, 60);
+    }
+    if let Some(unmatched) = form.unmatched {
+        integration.unmatched = unmatched;
+    }
+    if let Some(delay) = form.delay_seconds {
+        integration.delay_seconds = delay.clamp(0, 3600);
+    }
+    if let Some(targets) = targets {
+        integration.targets = targets;
+    }
+    if integration.name.is_empty() || !["draft", "publish", "ignore"].contains(&integration.unmatched.as_str()) {
+        return Err(bad("err_integration"));
+    }
+    store::update_integration(&db, &integration).map_err(internal)?;
+    Ok(Json(json!({"integration": integration})))
+}
+
 async fn delete_integration(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
     admin(&app, &headers)?;
     let n = { store::delete_integration(&app.db.lock().unwrap(), &id) }.map_err(internal)?;
@@ -1420,7 +1463,7 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/client.msi", get(client_msi))
         .route("/api/admin/client-package.zip", get(client_package))
         .route("/api/admin/integrations", get(list_integrations).post(create_integration))
-        .route("/api/admin/integrations/{id}", delete(delete_integration))
+        .route("/api/admin/integrations/{id}", put(update_integration).delete(delete_integration))
         .route("/api/admin/rules", post(create_rule))
         .route("/api/admin/rules/{id}", delete(delete_rule))
         .route("/api/admin/uplink", get(uplink::uplink_status))

@@ -365,6 +365,23 @@ const toUnix = (value) => (value ? Math.floor(new Date(value).getTime() / 1000) 
 
 // ---- monitoring ------------------------------------------------------------------
 
+let editingIntegration = null;
+
+function editIntegration(g) {
+  editingIntegration = g.id;
+  $('gName').value = g.name; $('gUnmatched').value = g.unmatched; $('gDelay').value = g.delay_seconds;
+  pickers.integration.set(g.targets);
+  $('gHeading').textContent = t('edit', 'Edit') + ': ' + g.name;
+  $('gSave').textContent = t('save', 'Save'); $('gCancel').hidden = false;
+  say('integrationMsg', ''); $('gName').focus();
+}
+
+function resetIntegrationForm() {
+  editingIntegration = null; $('integrationForm').reset(); pickers.integration.clear(); say('integrationMsg', '');
+  $('gHeading').textContent = t('add_integration', 'Add integration');
+  $('gSave').textContent = t('create', 'Create'); $('gCancel').hidden = true;
+}
+
 async function loadMonitoring() {
   let data, m365 = null;
   try { data = await api('GET', '/api/admin/integrations'); } catch (e) { return alertError(e); }
@@ -378,18 +395,21 @@ async function loadMonitoring() {
   };
   const del = (path, id) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
     if (!confirm(t('confirm_delete', 'Delete?'))) return;
-    try { await api('DELETE', path + id); } catch (e) { alertError(e); }
+    try { await api('DELETE', path + id); if (id === editingIntegration) resetIntegrationForm(); } catch (e) { alertError(e); }
     loadMonitoring();
   } }, t('delete', 'Delete'));
   $('integrations').replaceChildren(...(data.integrations.length ? data.integrations.map((g) =>
     h('div', { class: 'item' },
       h('div', { class: 'body' }, h('strong', {}, g.name),
         h('div', { class: 'meta' }, [t('unmatched_' + g.unmatched, g.unmatched),
+          t('to', 'to') + ' ' + (g.targets.length ? g.targets.map(targetLabel).join(', ') : everyone()),
           g.delay_seconds ? g.delay_seconds + ' s ' + t('delay_short', 'delay') : null,
           g.last_seen ? t('last_seen', 'last event') + ' ' + when(g.last_seen) + ' (' + g.events + ')' : t('never_seen', 'no events yet'),
           m365Line(g),
         ].filter(Boolean).map((p) => (typeof p === 'string' ? h('span', {}, p) : p)))),
-      h('div', { class: 'acts' }, del('/api/admin/integrations/', g.id))))
+      h('div', { class: 'acts' },
+        h('button', { type: 'button', class: 'btn small ghost', onclick: () => editIntegration(g) }, t('edit', 'Edit')),
+        del('/api/admin/integrations/', g.id))))
     : [h('div', { class: 'empty' }, t('no_integrations', 'No integration yet.'))]));
   $('rules').replaceChildren(...(data.rules.length ? data.rules.map((r) =>
     h('div', { class: 'item ' + (r.severity || '') },
@@ -831,16 +851,24 @@ document.addEventListener('DOMContentLoaded', () => {
   $('integrationForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      const made = await api('POST', '/api/admin/integrations', { name: $('gName').value, unmatched: $('gUnmatched').value,
-        delay_seconds: Number($('gDelay').value) || 0, targets: pickers.integration.get() });
+      const body = { name: $('gName').value, unmatched: $('gUnmatched').value,
+        delay_seconds: Number($('gDelay').value) || 0, targets: pickers.integration.get() };
+      if (editingIntegration) {
+        await api('PUT', '/api/admin/integrations/' + editingIntegration, body);
+        resetIntegrationForm(); say('integrationMsg', t('saved', 'Saved.'), true);
+        return loadMonitoring();
+      }
+      const made = await api('POST', '/api/admin/integrations', body);
       const url = location.origin + '/api/hooks/' + made.token;
       $('tokenUrl').textContent = url;
       $('tokenCurl').textContent = "curl -X POST '" + url + "' -H 'Content-Type: application/json' \\\n  -d '{\"status\":\"problem\",\"host\":\"mail01\",\"service\":\"SMTP\",\"message\":\"test\"}'";
       $('tokenBox').hidden = false;
-      ev.target.reset(); pickers.integration.clear(); say('integrationMsg', '');
+      resetIntegrationForm();
       loadMonitoring();
     } catch (e) { say('integrationMsg', e.message); }
   });
+
+  $('gCancel').addEventListener('click', resetIntegrationForm);
 
   $('ruleForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
