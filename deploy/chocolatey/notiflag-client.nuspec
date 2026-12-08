@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>notiflag-client</id>
+    <!-- build.ps1 replaces this with the version of the MSI. -->
+    <version>0.0.0</version>
+    <title>Notiflag client</title>
+    <authors>Notiflag</authors>
+    <projectUrl>https://notiflag.de/en/</projectUrl>
+    <tags>notiflag status-bar notifications</tags>
+    <summary>Status bar for outages, maintenance and notices on Windows PCs.</summary>
+    <description>Installs the Notiflag client for all users of the computer.
+
+Package parameters, needed for the first installation only:
+
+- `/ServerUrl:https://status.example.com`
+- `/ClientToken:CLIENT_TOKEN`
+
+Updates keep the stored values.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

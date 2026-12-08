@@ -57,20 +57,12 @@ Group Policy software installation cannot pass MSI parameters directly. Two prov
 - **Transform (MST)**: create an MST with Orca that sets `SERVERURL` and `CLIENTTOKEN`, and add it under
   *Modifications* in the Group Policy software installation.
 
-### Microsoft Intune
+### Intune, SCCM, Ivanti, Chocolatey and others
 
-*Apps → Windows → Add → Line-of-business app*, upload `Notiflag.msi` and enter as **Command-line arguments**:
+Step by step: [Software deployment](software-deployment.md), including detection, exit codes and updates.
 
-```text
-SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN>
-```
-
-Install context: device. Alternatively as a Win32 app (`.intunewin`) with `install.cmd` as install command.
-
-### Other deployment tools
-
-Any tool that installs MSIs silently (SCCM/MECM, PDQ, baramundi, RMM tools): use the `msiexec` command above.
-Exit code `0` means success.
+**In Intune**, deploy it as a Win32 app, not as a line-of-business app: Microsoft allows only one command-line argument
+there, and Notiflag needs address and token.
 
 ## Roll out with the script
 

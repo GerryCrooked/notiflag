@@ -84,6 +84,34 @@ jobs:
           $remove = Start-Process msiexec -Wait -PassThru -ArgumentList '/x dist\Notiflag.msi /qn'
           if ($remove.ExitCode -ne 0) { throw 'uninstall after migration failed' }
           Remove-Item -Recurse -Force 'HKLM:\Software\Statusbar'
+      - name: Chocolatey package and detection script
+        shell: pwsh
+        run: |
+          # Windows PowerShell, which Intune and Configuration Manager use.
+          function Detect($minimum) { powershell -NoProfile -ExecutionPolicy Bypass -File deploy\detect-notiflag.ps1 -MinimumVersion $minimum }
+          $version = '0.7.${{ github.run_number }}'
+          if (Detect '0.0.0') { throw 'detected although not installed' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy\chocolatey\build.ps1 -Msi dist\Notiflag.msi -OutputDirectory dist
+          if (-not (Test-Path "dist\notiflag-client.$version.nupkg")) { throw 'package missing or wrong version' }
+          choco install notiflag-client --yes --no-progress --source "$pwd\dist" --params "'/ServerUrl:https://status.example.com /ClientToken:ci-token'"
+          if ($LASTEXITCODE -ne 0) { throw 'choco install failed' }
+          $saved = Get-ItemProperty 'HKLM:\Software\Notiflag'
+          if ($saved.ServerUrl -ne 'https://status.example.com' -or $saved.ClientToken -ne 'ci-token') { throw 'parameters not passed on' }
+          if ((Detect $version) -ne "Notiflag $version") { throw 'installed version not detected' }
+          if (Detect '99.0.0') { throw 'older version accepted' }
+          # An update without parameters keeps the stored values: a second MSI with a higher version.
+          wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
+            -d Exe=client/target/release/notiflag-client.exe -d Version=0.8.0 -o update/Notiflag.msi
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy\chocolatey\build.ps1 -Msi update\Notiflag.msi -OutputDirectory update
+          choco upgrade notiflag-client --yes --no-progress --source "$pwd\update"
+          if ($LASTEXITCODE -ne 0) { throw 'choco upgrade failed' }
+          if ((Detect '0.8.0') -ne 'Notiflag 0.8.0') { throw 'update not detected' }
+          $saved = Get-ItemProperty 'HKLM:\Software\Notiflag'
+          if ($saved.ServerUrl -ne 'https://status.example.com' -or $saved.ClientToken -ne 'ci-token') { throw 'values lost on update' }
+          choco uninstall notiflag-client --yes
+          if ($LASTEXITCODE -ne 0) { throw 'choco uninstall failed' }
+          if (Test-Path "$env:ProgramFiles\Notiflag") { throw 'files left behind' }
+          if (Detect '0.0.0') { throw 'still detected after removal' }
       - uses: actions/upload-artifact@v4
         with:
           name: notiflag-client-windows-x64

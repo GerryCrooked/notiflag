@@ -59,21 +59,12 @@ Eine MSI mit Parametern lässt sich per GPO-Softwareinstallation nicht direkt ü
 - **Transform (MST)**: Mit Orca eine MST erzeugen, die `SERVERURL` und `CLIENTTOKEN` setzt, und sie in der
   GPO-Softwareinstallation unter *Änderungen* angeben.
 
-### Microsoft Intune
+### Intune, SCCM, Ivanti, Chocolatey und andere
 
-*Apps → Windows → Hinzufügen → Branchenspezifische App (LOB)*, `Notiflag.msi` hochladen und als
-**Befehlszeilenargumente** eintragen:
+Schritt für Schritt: [Softwareverteilung](softwareverteilung.md). Dort stehen auch Erkennung, Rückgabewerte und Updates.
 
-```text
-SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN>
-```
-
-Installationskontext: Gerät. Alternativ als Win32-App (`.intunewin`) mit `install.cmd` als Installationsbefehl.
-
-### Andere Softwareverteilungen
-
-Jede Verteilung, die MSIs still installieren kann (SCCM/MECM, PDQ, baramundi, RMM-Werkzeuge): den
-`msiexec`-Befehl von oben verwenden. Rückgabewert `0` bedeutet erfolgreich.
+**In Intune** als Win32-App verteilen, nicht als branchenspezifische App (LOB): Dort erlaubt Microsoft nur ein
+Befehlszeilenargument, Notiflag braucht Adresse und Token.
 
 ## Verteilen mit dem Skript
 
