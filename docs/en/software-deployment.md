@@ -14,8 +14,8 @@ The Notiflag client is a normal MSI and can be rolled out with any tool that ins
 values every tool needs, then the steps for the common ones. For Group Policy see
 [Windows client](windows-client.md#group-policy).
 
-> **What is tested:** with every build we automatically install, update and remove the MSI and the Chocolatey package on
-> Windows and run the detection script. The steps in Intune, Configuration Manager, Ivanti, ManageEngine and PDQ come from the
+> **What is tested:** with every build we automatically install, update and remove the MSI (also with the MST) and the Chocolatey package on
+> Windows and run the detection script. The steps in the other tools come from the
 > linked vendor documentation and are **not tested in those products**. For baramundi we could not read the vendor
 > documentation either. As of December 8, 2026.
 
@@ -28,6 +28,7 @@ version. `install.cmd` contains your server's address and client token, so keep 
 |---|---|
 | Install | `install.cmd` |
 | or directly | `msiexec /i Notiflag.msi SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN> /qn /norestart` |
+| or with the MST | `msiexec /i Notiflag.msi TRANSFORMS=Notiflag.mst /qn /norestart`; the MST is in the package (from the version after 0.7.1) |
 | Uninstall | `uninstall.cmd` from **the same** version folder |
 | Context | computer/system, 64-bit; nobody needs to be signed in |
 | Success | `0`; `3010` means successful, restart required |
@@ -104,7 +105,8 @@ Error `1603` on the first installation usually means that the address or token i
 
 **Ivanti DSM** is a different product. Its
 [MSI package wizard](https://help.ivanti.com/iv/help/en_US/DSM/vNow/Aufgaben/N_AUF_SWV_PKE_MSI_PaketInProjektAufnehmen.htm)
-takes `Notiflag.msi`; `SERVERURL` and `CLIENTTOKEN` have to be passed as MSI properties or with a transform (MST).
+takes `Notiflag.msi`; `SERVERURL` and `CLIENTTOKEN` have to be passed as MSI properties or with the ready-made
+`Notiflag.mst`.
 
 ## ManageEngine Endpoint Central
 
@@ -168,7 +170,66 @@ messages.
 
 Field names may differ, see the [baramundi documentation](https://docs.baramundi.com/).
 
+## RMM tools for service providers
+
+**Every customer has their own values.** For each customer, use the address and client token of their own Notiflag server,
+and never deploy a package to the wrong customer.
+
+**NinjaOne**, following [Install Application](https://www.ninjaone.com/docs/endpoint-management/scripting-and-automation/install-application-automations/)
+(we could only read excerpts):
+
+1. **Administration → Library → Automation**, create an installation and upload `Notiflag.msi`.
+2. Parameters: `SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN>`. NinjaOne adds the silent switches itself.
+3. Run it on a test PC, then schedule it through the customer's policy.
+
+**Datto RMM**, following [Creating a component](https://rmm.datto.com/help/en/Content/3NEWUI/Automation/Components/CreateAComponent.htm)
+and [Scripting](https://rmm.datto.com/help/en/Content/3NEWUI/Automation/Components/Scripting.htm):
+
+1. Create a component of the category **Applications** and attach `Notiflag.msi` under **Files**.
+2. As batch script:
+
+   ```bat
+   @echo off
+   msiexec /i Notiflag.msi SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN> /qn /norestart
+   exit /b %ERRORLEVEL%
+   ```
+
+**Atera, N-able, Tactical RMM and others:** run the MSI or `install.cmd` as system with the
+[values for every tool](#values-for-every-tool).
+
+## Action1
+
+Following [Customize software package installation](https://www.action1.com/documentation/customize-package-installation/) (we
+could only read excerpts): create a custom package with `Notiflag.msi` and enter in the version, under **Installation**, as
+**Silent install switches**:
+
+```text
+/qn /norestart SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN>
+```
+
+## ACMP (Aagon)
+
+Following [Create a Windows package (German)](https://doc.aagon.com/bin/view/ACMP/67/ACMP-Solutions/Client%20Commands/Client%20Command%20erstellen/Paket%20Wizard/Windows%20Paket%20erstellen/):
+
+1. In the package wizard, choose the installation type for MSI/MSP files and add `Notiflag.msi`.
+2. On the last page, set `SERVERURL` and `CLIENTTOKEN` in the MSI properties.
+
+According to the guide the wizard only takes transform files in CSV format, so `Notiflag.mst` does not fit there. We could not
+check whether it accepts new properties. If not, run `install.cmd` through a Client Command.
+
+## opsi
+
+Following [Integrating your own software (German)](https://docs.opsi.org/opsi-docs-de/4.3/clients/windows-client/softwareintegration.html):
+create an opsi product, put `Notiflag.msi` next to the script and add to the section `[Winbatch_install]` of
+`setup.opsiscript`:
+
+```text
+msiexec /i "%ScriptPath%\Notiflag.msi" SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN> /qn /norestart
+```
+
+Then build it with `opsi-makepackage` and install it on the server with `opsi-package-manager -i`.
+
 ## Other tools
 
-We have no separate guide for HCL BigFix, Tanium, Omnissa Workspace ONE, Matrix42 Empirum, ACMP, opsi and RMM tools. If they
+We have no separate guide for HCL BigFix, Tanium, Omnissa Workspace ONE and Matrix42 Empirum. If they
 can run an MSI or a script as system, the [values for every tool](#values-for-every-tool) are enough.

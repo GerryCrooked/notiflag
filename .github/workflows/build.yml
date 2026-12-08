@@ -28,6 +28,15 @@ jobs:
           server/target/release/notiflag-server &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1 && break; sleep 1; done
           scripts/smoke-test.sh
+          # The transform this server hands out; the job "transform" installs with it on Windows.
+          curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" -o Notiflag.mst \
+            'http://127.0.0.1:8080/api/admin/client.mst?server=https://status.example.com'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transform
+          path: Notiflag.mst
+          if-no-files-found: error
+          retention-days: 14
       - name: Service-provider connection test
         run: scripts/uplink-test.sh server/target/release/notiflag-server
   client:
@@ -120,6 +129,97 @@ jobs:
             dist/Notiflag.msi
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-test
+          path: update/Notiflag.msi
+          if-no-files-found: error
+          retention-days: 1
+  transform:
+    # The transform from the running server, applied by the real Windows Installer.
+    needs: [server, client]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Install with the transform, update and remove
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem notiflag-client-windows-x64 -Recurse -Filter Notiflag.msi).FullName
+          $mst = "$pwd\transform\Notiflag.mst"
+          function Msi($arguments) {
+            $p = Start-Process msiexec -Wait -PassThru -ArgumentList "$arguments /qn /norestart /l*v $pwd\msi.log"
+            $p.ExitCode
+          }
+          function Fail($text) {
+            $log = (Select-String -Path msi.log -Pattern 'transform|error|1603|1624' | Select-Object -Last 12 | ForEach-Object Line) -join ' | '
+            Write-Output "::error::$text $log"
+            exit 1
+          }
+          function Check($text) {
+            $saved = Get-ItemProperty 'HKLM:\Software\Notiflag' -ErrorAction SilentlyContinue
+            if ($saved.ServerUrl -ne 'https://status.example.com' -or $saved.ClientToken -ne 'ci-client-token-0123456789abcdef012345678') { Fail $text }
+          }
+          $code = Msi "/i $msi TRANSFORMS=$mst"
+          if ($code -ne 0) { Fail "install with transform: $code" }
+          Check 'values of the transform not written'
+          # The same transform fits a newer installer.
+          $code = Msi "/i $pwd\update-test\Notiflag.msi TRANSFORMS=$mst"
+          if ($code -ne 0) { Fail "update with transform: $code" }
+          Check 'values lost on update'
+          $code = Msi "/x $pwd\update-test\Notiflag.msi"
+          if ($code -ne 0) { Fail "uninstall: $code" }
+          if (Test-Path "$env:ProgramFiles\Notiflag") { Fail 'files left behind' }
+      - name: Without values only with UNCONFIGURED=1, then the client waits for them
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem notiflag-client-windows-x64 -Recurse -Filter Notiflag.msi).FullName
+          function Msi($arguments) { (Start-Process msiexec -Wait -PassThru -ArgumentList "$arguments /qn /norestart").ExitCode }
+          function Fail($text) { Write-Output "::error::$text"; exit 1 }
+          $code = Msi "/i $msi"
+          if ($code -ne 1603) { Fail "installed without values: $code" }
+          $code = Msi "/i $msi UNCONFIGURED=1 NOSTART=1"
+          if ($code -ne 0) { Fail "UNCONFIGURED=1: $code" }
+          $log = "$env:LOCALAPPDATA\Notiflag\client.log"
+          Remove-Item $log -ErrorAction SilentlyContinue
+          $client = Start-Process "$env:ProgramFiles\Notiflag\notiflag-client.exe" -PassThru
+          Start-Sleep -Seconds 5
+          if ($client.HasExited) { Fail 'client ended without configuration' }
+          if (-not (Select-String -Path $log -Pattern 'waiting for server and token' -Quiet)) { Fail "log: $(Get-Content $log -Raw)" }
+          Set-ItemProperty 'HKLM:\Software\Notiflag' -Name ServerUrl -Value 'https://localhost:1'
+          Set-ItemProperty 'HKLM:\Software\Notiflag' -Name ClientToken -Value 'ci-token'
+          $found = $false
+          foreach ($i in 1..20) {
+            Start-Sleep -Seconds 3
+            if (Select-String -Path $log -Pattern 'server unreachable' -Quiet) { $found = $true; break }
+          }
+          if (-not $found) { Fail "values not picked up, log: $(Get-Content $log -Raw)" }
+          $code = Msi "/x $msi"
+          if ($code -ne 0) { Fail "uninstall: $code" }
+  release:
+    # Version tags: the installer as a public download, unchanged from the build above.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [image, transform]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: notiflag-client-windows-x64
+          path: artifact
+      - name: Attach the installer to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir out
+          cp "$(find artifact -name Notiflag.msi)" out/Notiflag.msi
+          (cd out && sha256sum Notiflag.msi > Notiflag.msi.sha256)
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" $pre \
+            --verify-tag --title "Notiflag ${GITHUB_REF_NAME#v}" \
+            --notes "Windows client installer, version 0.7.${{ github.run_number }}."
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber
   image:
     # Server image with the client installer inside. Published for main and for version tags.
     needs: [server, client]

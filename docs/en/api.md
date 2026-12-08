@@ -92,7 +92,8 @@ A message in the answer and in the list:
 |---|---|
 | `GET /api/admin/computers` | Computers with the client: name, last user, client version, last contact |
 | `GET /api/admin/client.msi` | The installer |
-| `GET /api/admin/client-package.zip` | ZIP with installer, `install.cmd`, `uninstall.cmd` for this server |
+| `GET /api/admin/client.mst?server=https://…` | Transform with address and client token |
+| `GET /api/admin/client-package.zip?server=https://…` | ZIP with installer, `install.cmd`, `uninstall.cmd` and `Notiflag.mst` for this server |
 | `GET /api/admin/license` | License state |
 | `GET /api/admin/uplink` | Hub connection state |
 | `GET /health` | `ok` when the server runs |

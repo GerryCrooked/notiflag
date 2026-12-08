@@ -110,6 +110,8 @@
  "discard": "Verwerfen",
  "discarded_at": "verworfen",
  "download_msi": "Nur den Installer (Notiflag.msi)",
+ "download_mst": "Nur die Transformationsdatei für diesen Server (Notiflag.mst)",
+ "mst_hint": "Für Gruppenrichtlinien und Werkzeuge, die einer MSI keine Parameter übergeben können. Enthält Adresse und Client-Token.",
  "download_package": "Paket für diesen Server herunterladen",
  "drafts": "Wartet auf Freigabe",
  "drafts_hint": "Kommt vom Monitoring oder von deinem Dienstleister und ist bisher für niemanden sichtbar.",

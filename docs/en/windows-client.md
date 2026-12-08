@@ -43,19 +43,40 @@ In the web UI under **Computers**:
 - **Download the package for this server**: a ZIP with the unchanged `Notiflag.msi` plus `install.cmd` and
   `uninstall.cmd`, filled in with this server's address and client token.
 - **Only the installer (Notiflag.msi)**: the MSI on its own.
+- **Only the transform (Notiflag.mst)**: this server's address and client token as a ready-made MST, for example for Group
+  Policy. It is also in the ZIP. Available from the version after 0.7.1.
 - Below them are the ready commands for deployment tools to copy.
 
 The released server image contains the MSI. For a self-built server see [Build the client](#build-the-client).
 
 ### Group Policy
 
-Group Policy software installation cannot pass MSI parameters directly. Two proven ways:
+Group Policy software installation cannot pass parameters to an MSI. Use the ready-made MST:
 
-- **Startup script** (Computer Configuration → Policies → Windows Settings → Scripts → Startup): put `install.cmd` from
-  the package and `Notiflag.msi` on a share the computer accounts can read and add `install.cmd` as startup script.
-  The computer installs or updates at start; running it again does no harm.
-- **Transform (MST)**: create an MST with Orca that sets `SERVERURL` and `CLIENTTOKEN`, and add it under
-  *Modifications* in the Group Policy software installation.
+1. Put `Notiflag.msi` and `Notiflag.mst` from the package on a share the computer accounts can read.
+2. In the Group Policy: *Computer Configuration → Policies → Software Settings → Software installation → New → Package*.
+   Select the MSI through its network path (`\\server\share\…`) and choose **Advanced** as method.
+3. On the **Modifications** tab, add `Notiflag.mst` and **only then** confirm with OK. An MST cannot be added later.
+4. The computer installs at its next start.
+
+The same MST fits every version of the MSI. You only need a new one if the address or client token changes. It contains the
+client token, so keep it on internal shares.
+
+**Alternative startup script** (*Computer Configuration → Policies → Windows Settings → Scripts → Startup*): add
+`install.cmd` with the MSI in the same folder. The computer installs or updates at start; running it again does no harm.
+
+### Install first, set the values later
+
+Without address and token the MSI stops, so that a forgotten parameter is noticed. With `UNCONFIGURED=1` it installs anyway
+(from the version after 0.7.1):
+
+```bat
+msiexec /i Notiflag.msi UNCONFIGURED=1 /qn
+```
+
+The client then shows nothing and waits. As soon as the strings `ServerUrl` and `ClientToken` exist under
+`HKLM\Software\Notiflag`, for example from Group Policy (*Preferences → Windows Settings → Registry*), it connects within
+half a minute.
 
 ### Intune, SCCM, Ivanti, Chocolatey and others
 
