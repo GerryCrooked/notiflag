@@ -19,6 +19,12 @@ Jira Cloud sends from Atlassian's cloud: Notiflag must be reachable from the int
 publicly trusted certificate, on port 443 (Jira Automation only allows a few ports, 443 and 8443 among
 them). Jira Data Center sends from your own server.
 
+## Official vendor documentation
+
+* [Send web request](https://support.atlassian.com/cloud-automation/docs/jira-automation-actions/#Send-web-request) – automation action *Send web request*
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Jira`, policy **Hold for approval**, delay `0`.
@@ -26,6 +32,8 @@ Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is sho
 Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
 
 ## 2. Set up Jira
+
+Vendor documentation: [Send web request](https://support.atlassian.com/cloud-automation/docs/jira-automation-actions/#Send-web-request).
 
 *Project settings → Automation → Create rule* (or *Settings → System → Global automation* for several
 projects), twice.

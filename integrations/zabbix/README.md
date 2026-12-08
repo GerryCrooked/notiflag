@@ -10,6 +10,14 @@ closes the problem), the message gets its green all-clear and disappears.
 
 Tested with Zabbix 7.0: trigger → action → media type → Notiflag, problem and recovery, imported media type.
 
+## Official vendor documentation
+
+* [Webhook media type](https://www.zabbix.com/documentation/7.0/en/manual/config/notifications/media/webhook) – media type *Webhook*, parameters and script (7.0)
+* [Import media types](https://www.zabbix.com/documentation/7.0/en/manual/xml_export_import/media) – export and import of media types (7.0)
+* [Action operations](https://www.zabbix.com/documentation/7.0/en/manual/config/notifications/action/operation) – operations and recovery operations of a trigger action (7.0)
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Zabbix`, policy *Hold for approval*, delay `60`.
@@ -19,6 +27,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 ## 2. Set up Zabbix
 
 ### 2.1 Media type
+
+Vendor documentation: [Import media types](https://www.zabbix.com/documentation/7.0/en/manual/xml_export_import/media), [Webhook media type](https://www.zabbix.com/documentation/7.0/en/manual/config/notifications/media/webhook).
 
 **Zabbix 7.0 and later**
 
@@ -61,6 +71,8 @@ Zabbix only sends an alert to a user who has **read permission on the host**. Us
 3. *Add*, *Add* (save the user).
 
 ### 2.3 Trigger action
+
+Vendor documentation: [Action operations](https://www.zabbix.com/documentation/7.0/en/manual/config/notifications/action/operation).
 
 *Alerts → Actions → Trigger actions → Create action* (6.x: *Configuration → Actions*):
 

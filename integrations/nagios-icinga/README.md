@@ -12,6 +12,17 @@ notification gives it the green all-clear and takes it away.
 Tested end to end with Nagios Core 4.5.12 and Icinga 2.14.5 (host and service problem, acknowledgement
 skipped, recovery), against a throwaway Notiflag server.
 
+## Official vendor documentation
+
+* [Nagios: notifications](https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/notifications.html) – when Nagios Core 4 sends notifications
+* [Nagios: command objects](https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/objectdefinitions.html#command) – command definitions in Nagios Core 4
+* [Icinga 2: notifications](https://icinga.com/docs/icinga-2/latest/doc/03-monitoring-basics/#notifications) – users, notification commands and apply rules
+* [Naemon: notifications](https://www.naemon.io/documentation/usersguide/notifications.html) – the same for Naemon
+
+Icinga and Naemon link to the current version.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Nagios` (or `Icinga`), policy *Hold for approval*, delay `60`.
@@ -54,6 +65,8 @@ sudo -u nagios env NOTIFLAG_URL_FILE=/etc/notiflag/webhook-url \
 
 ## 3a. Nagios Core, Naemon, Icinga 1
 
+Vendor documentation: [Nagios: command objects](https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/objectdefinitions.html#command), [Nagios: notifications](https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/notifications.html), [Naemon: notifications](https://www.naemon.io/documentation/usersguide/notifications.html).
+
 1. Copy `nagios.cfg` to e.g. `/etc/nagios/objects/notiflag.cfg` (Naemon: `/etc/naemon/conf.d/notiflag.cfg`)
    and include it in `nagios.cfg` with `cfg_file=…` (not needed for a `cfg_dir`).
 2. It defines the commands `notiflag-host` / `notiflag-service` and a **contact `notiflag`** that stands
@@ -81,6 +94,8 @@ and custom notifications are skipped, only PROBLEM and RECOVERY are sent. Nagios
 of `illegal_macro_output_chars` (`` ` ~ $ & | ' " < > ``) from plugin output before it reaches the script.
 
 ## 3b. Icinga 2
+
+Vendor documentation: [Icinga 2: notifications](https://icinga.com/docs/icinga-2/latest/doc/03-monitoring-basics/#notifications).
 
 1. Copy `icinga2.conf` to `/etc/icinga2/conf.d/notiflag.conf`. With a cluster or Icinga Director-managed
    setup, put the objects into the master zone (`zones.d/master/`) or recreate them in the Director

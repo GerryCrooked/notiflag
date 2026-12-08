@@ -16,6 +16,14 @@ Tested with GLPI 12.0: webhooks for *new* and *update*, a ticket created and sol
 with quotes and backslashes, HTML in the description. Webhooks exist since GLPI 10.0; the filter tab and
 the private-network setting in step 2.1 are from newer versions – older ones simply lack them.
 
+## Official vendor documentation
+
+* [Webhook](https://help.glpi-project.org/documentation/modules/configuration/webhook) – create a webhook: event, filter, target, query log
+
+GLPI labels this documentation *GLPI 11*; this guide was tested with 12.0.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `GLPI`, policy **Hold for approval**, delay `0`.
@@ -46,6 +54,8 @@ Pick what marks a ticket for Notiflag, e.g. a ticket category `Outage for all us
 (*Setup → Dropdowns → ITIL categories*). Agents choose it for known outages.
 
 ### 2.3 Two webhooks
+
+Vendor documentation: [Webhook](https://help.glpi-project.org/documentation/modules/configuration/webhook).
 
 *Setup → Webhooks → Add*, twice (only *Event* differs):
 

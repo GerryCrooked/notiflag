@@ -17,6 +17,15 @@ Znuny 6.x/7.x and OTRS 6 Community share.
 
 (Znuny no longer offers *Execute custom command* in the Generic Agent; modules are the supported way.)
 
+## Official vendor documentation
+
+* [Znuny: Generic Agent](https://doc.znuny.org/znuny/admin/automation/generic_agent/index.html) – scheduled and event-based jobs, custom modules
+* [OTRS: Generic Agent](https://academy.otrs.com/doc/admin/processes-automation/generic-agent/) – the same for OTRS
+
+The links go to the current versions.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Znuny`, policy **Hold for approval**, delay `0`.
@@ -41,6 +50,8 @@ systemctl reload apache2   # mod_perl loads modules at start
 screen.
 
 ## 3. Generic Agent job
+
+Vendor documentation: [Znuny: Generic Agent](https://doc.znuny.org/znuny/admin/automation/generic_agent/index.html), [OTRS: Generic Agent](https://academy.otrs.com/doc/admin/processes-automation/generic-agent/).
 
 *Admin → Generic Agent → Add job*:
 
