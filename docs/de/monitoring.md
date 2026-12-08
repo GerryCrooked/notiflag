@@ -121,6 +121,10 @@ Die Doku von ConnectWise und die API-Referenz von Atera liegen hinter einem Logi
    `https://status.example.com/api/hooks/sb_0123456789abcdef…`
 3. **Jetzt kopieren** – gespeichert wird nur ein Hash des Tokens. Verloren? Integration löschen und neu anlegen.
 
+Name, Umgang mit Alarmen, Wartezeit und Empfänger änderst du später mit **Bearbeiten**; die Webhook-URL bleibt
+gleich. Die Änderung gilt für neue Alarme. Die Integration für Microsoft 365 wird über ihren Namen gefunden: Beim
+Umbenennen auch `M365_INTEGRATION` anpassen.
+
 Behandle die URL wie ein Passwort: Wer sie hat, kann Meldungen auf alle Bildschirme bringen. Die Liste der
 Integrationen zeigt *letztes Ereignis* und einen Zähler – der schnellste Weg zu sehen, ob überhaupt etwas ankommt.
 

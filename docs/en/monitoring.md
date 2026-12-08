@@ -119,6 +119,10 @@ see the Atera guide.
    `https://status.example.com/api/hooks/sb_0123456789abcdef…`
 3. **Copy it now** – only a hash of the token is stored. Lost it? Delete the integration and create a new one.
 
+Name, handling of alerts, delay and recipients can be changed later with **Edit**; the webhook URL stays the same.
+The change applies to new alerts. The Microsoft 365 integration is found by its name: when renaming it, change
+`M365_INTEGRATION` too.
+
 Treat the URL like a password: whoever has it can put messages on every screen. The integration list shows *last
 event* and a counter – the quickest way to see whether anything arrives at all.
 
