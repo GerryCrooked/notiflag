@@ -12,6 +12,14 @@ Notiflag reads Grafana's webhook format as it is.
 Tested with Grafana 13.0: contact point created in the UI/API and by file provisioning, a real alert rule
 firing and resolving, and the contact point's *Test* button.
 
+## Official vendor documentation
+
+* [Webhook contact point](https://archive.grafana.com/docs/grafana/v13.0/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/) – contact point type *Webhook* (13.0)
+* [File provisioning](https://grafana.com/docs/grafana/latest/alerting/set-up/provision-alerting-resources/file-provisioning/) – contact points from files (current version)
+* [Notification policies](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/create-notification-policy/) – routing alerts by label (current version)
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Grafana`, policy *Hold for approval*, delay `60`.
@@ -21,6 +29,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 ## 2. Set up Grafana
 
 ### 2.1 Contact point (UI)
+
+Vendor documentation: [Webhook contact point](https://archive.grafana.com/docs/grafana/v13.0/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/).
 
 *Alerting → Contact points → + Add contact point*:
 
@@ -40,6 +50,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 
 ### 2.1 (alternative) Contact point by file provisioning
 
+Vendor documentation: [File provisioning](https://grafana.com/docs/grafana/latest/alerting/set-up/provision-alerting-resources/file-provisioning/).
+
 ```bash
 install -m 640 -o root -g grafana /dev/null /etc/grafana/notiflag.token
 printf '%s\n' 'sb_0123…' > /etc/grafana/notiflag.token
@@ -51,6 +63,8 @@ systemctl restart grafana-server
 mount the token as a secret file to the same path.
 
 ### 2.2 Send the right alerts to Notiflag
+
+Vendor documentation: [Notification policies](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/create-notification-policy/).
 
 Either per alert rule (simplest, Grafana 11 and later):
 

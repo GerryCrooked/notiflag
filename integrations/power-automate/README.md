@@ -20,6 +20,13 @@ Requirements:
   Microsoft's cloud. (With an on-premises data gateway you can also reach internal servers; that needs
   a custom connector.)
 
+## Official vendor documentation
+
+* [E-mail triggers](https://learn.microsoft.com/en-us/power-automate/email-triggers) – start a flow when an e-mail arrives
+* [HTTP action](https://learn.microsoft.com/en-us/azure/connectors/connectors-native-http) – the built-in HTTP action (documented for Azure Logic Apps, same action)
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Mail alerts`, policy *Hold for approval*, delay `0`.
@@ -32,6 +39,8 @@ Use a shared mailbox, e.g. `alerts@example.com`, and point the devices' alert e-
 them with a mail flow rule). The flow owner needs *Full Access* to the shared mailbox.
 
 ## 3. Build the flow
+
+Vendor documentation: [E-mail triggers](https://learn.microsoft.com/en-us/power-automate/email-triggers), [HTTP action](https://learn.microsoft.com/en-us/azure/connectors/connectors-native-http).
 
 Example: a UPS that writes *"UPS on battery"* when the power fails and *"Power restored"* afterwards.
 

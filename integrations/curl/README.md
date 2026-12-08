@@ -13,6 +13,13 @@ again: cron jobs, backup software, deployment pipelines, home-grown checks, Wind
 Tested with bash, dash and busybox `sh` against a throwaway Notiflag server, including messages with
 quotes, backslashes, line breaks and tabs.
 
+## Official vendor documentation
+
+* [curl man page](https://curl.se/docs/manpage.html) – all options
+* [HTTP POST with curl](https://everything.curl.dev/http/post/index.html) – sending data with `-d` and `--data-binary`
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name e.g. `Scripts` or `Backup`, policy *Hold for approval*, delay `0`
@@ -20,6 +27,8 @@ for jobs (they do not flap) or `60` for checks. Copy the webhook URL – it is s
 Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
 
 ## 2. Plain curl
+
+Vendor documentation: [HTTP POST with curl](https://everything.curl.dev/http/post/index.html).
 
 ```bash
 URL='https://status.example.com/api/hooks/<token>'

@@ -26,6 +26,14 @@ Notiflag ──client credentials──► login.microsoftonline.com ──token
           ◄── open issues ── new issue: message opens · issue gone: all-clear · Graph down: nothing changes
 ```
 
+## Official vendor documentation
+
+* [Service communications API](https://learn.microsoft.com/en-us/graph/api/resources/service-communications-api-overview?view=graph-rest-1.0) – what Graph offers for service health
+* [List issues](https://learn.microsoft.com/en-us/graph/api/serviceannouncement-list-issues?view=graph-rest-1.0) – the request Notiflag sends
+* [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) – app registration in Microsoft Entra ID
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*:
@@ -40,6 +48,8 @@ Notiflag ──client credentials──► login.microsoftonline.com ──token
 You do not need the webhook URL; the token is not used.
 
 ## 2. Register an app in Microsoft Entra ID
+
+Vendor documentation: [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app).
 
 You need a Global Administrator or Privileged Role Administrator for the consent.
 

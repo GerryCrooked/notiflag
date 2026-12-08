@@ -1,0 +1,17 @@
+name: doc-links
+# Weekly report on external links in docs/ and integrations/. Never fails because of a link:
+# the result is in the job summary, dead links also show up as warnings.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check external links
+        run: python3 scripts/check-doc-links.py

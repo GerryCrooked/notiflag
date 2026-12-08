@@ -25,6 +25,14 @@ cron (every 2 min) ─► atera-notiflag.py ─GET /api/v3/alerts─► Atera
                          └  alert archived or gone ─────────► the same Notiflag (all-clear)
 ```
 
+## Official vendor documentation
+
+* [Using the Atera API](https://support.atera.com/hc/en-us/articles/219083397-Using-the-Atera-API) – API tokens and available data
+
+**Atera is retiring its legacy API keys:** according to the page above, new ones can no longer be created since November 10, 2026, and existing ones stop working on **January 26, 2027**. Tools then need an API token and the host `https://api.atera.com`. The bundled script still uses a legacy key. **Gap:** the API reference (`app.atera.com/apidocs`) is behind a login.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in each customer's Notiflag
 
 *Monitoring → Add integration*, name `Atera`, policy **Hold for approval**, delay `0` (the script already
@@ -33,6 +41,8 @@ Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is sho
 Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
 
 ## 2. Atera API key
+
+Vendor documentation: [Using the Atera API](https://support.atera.com/hc/en-us/articles/219083397-Using-the-Atera-API).
 
 Atera: *Admin → Data management → API* → copy the **API key**. It can read all customers – keep it on the
 service provider's side only, never on a customer server.

@@ -10,6 +10,14 @@ gets its green all-clear and disappears. Notiflag reads Uptime Kuma's webhook fo
 
 Tested with Uptime Kuma 1.23: notification created, *Test* sent, an HTTP monitor going down and up again.
 
+## Official vendor documentation
+
+* [Webhook provider (source)](https://github.com/louislam/uptime-kuma/blob/1.23.16/server/notification-providers/webhook.js) – what the *Webhook* notification of 1.23 sends
+
+**Gap:** the project has no documentation page for the *Webhook* notification; its wiki only refers to the source code. The click path is described in step 2.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Uptime Kuma`, policy *Hold for approval*, delay `60`.
@@ -19,6 +27,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 Use one integration per Uptime Kuma instance: keys are built from monitor IDs, which start at 1 in every instance.
 
 ## 2. Set up Uptime Kuma
+
+Vendor documentation: [Webhook provider (source)](https://github.com/louislam/uptime-kuma/blob/1.23.16/server/notification-providers/webhook.js).
 
 *Settings → Notifications → Setup Notification* (or in a monitor: *Notifications → Setup Notification*):
 

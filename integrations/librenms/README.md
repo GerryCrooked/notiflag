@@ -11,6 +11,15 @@ LibreNMS's built-in **API** transport does it, with a JSON body you paste in.
 Tested with LibreNMS 26.11: a ping-only device going down and up again under the rule *Devices up/down*,
 including device and rule names with quotes and backslashes, and the transport's *Test* button.
 
+## Official vendor documentation
+
+* [API transport](https://docs.librenms.org/Alerting/Transports/Api/) – alert transport *API*
+* [Alert templates](https://docs.librenms.org/Alerting/Templates/) – placeholders and template syntax
+
+LibreNMS documents the current version only.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `LibreNMS`, policy *Hold for approval*, delay `60` (`0` while testing).
@@ -21,6 +30,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 ## 2. Set up LibreNMS
 
 ### 2.1 Alert transport
+
+Vendor documentation: [API transport](https://docs.librenms.org/Alerting/Transports/Api/), [Alert templates](https://docs.librenms.org/Alerting/Templates/).
 
 *Alerts → Alert Transports → Create alert transport*:
 

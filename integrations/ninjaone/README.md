@@ -16,6 +16,15 @@ scripts that pop up a toast; Notiflag shows the status to everyone it concerns.
 NinjaOne publishes no sample delivery. If a real condition does not behave as described below, please
 send the JSON body you received (Troubleshooting shows how to find it) so the parser can be adjusted.
 
+## Official vendor documentation
+
+* [Notification channels](https://www.ninjaone.com/docs/getting-started/alerting-and-notifications/endpoint-notification-channels-alerts/) – create a channel of type *Webhook* and use it in conditions
+* [API webhook](https://app.ninjaone.com/apidocs-beta/core-resources/operations/configureWebhook) – `PUT /v2/webhook` in the public API reference
+
+The API reference needs JavaScript; the link check only sees that the page answers.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `NinjaOne`, policy *Hold for approval*, delay `60` (`0` while testing).
@@ -28,6 +37,8 @@ trusted certificate.
 ## 2. Set up NinjaOne
 
 ### 2.1 Notification channel (recommended)
+
+Vendor documentation: [Notification channels](https://www.ninjaone.com/docs/getting-started/alerting-and-notifications/endpoint-notification-channels-alerts/).
 
 A notification channel is only used by the conditions you attach it to, which is what you want for users.
 
@@ -49,6 +60,8 @@ Notification channel deliveries do **not** include the device name – only its 
 comes from the condition (`subject` / `sourceName`), and rules match on the key (section 5).
 
 ### 2.2 API webhook (alternative, with device names)
+
+Vendor documentation: [API webhook](https://app.ninjaone.com/apidocs-beta/core-resources/operations/configureWebhook).
 
 NinjaOne's API webhook (`PUT /v2/webhook`, system administrator API client) can add the device object and
 an authorization header, but sends the activities of *all* devices of the chosen organizations.

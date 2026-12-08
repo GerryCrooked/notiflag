@@ -17,6 +17,14 @@ A **business rule** on the incident table does it with ServiceNow's outbound RES
 Notiflag must be reachable from your instance: over the internet with a publicly trusted certificate,
 or through a **MID Server** on your network (see step 3).
 
+## Official vendor documentation
+
+* [Business rules](https://www.servicenow.com/docs/r/zurich/api-reference/business-rules-classic/c_BusinessRules.html) – business rules (release Zurich)
+
+The ServiceNow documentation needs JavaScript; the link check only sees that the page answers. **Gap:** no directly checkable page was found for `sn_ws.RESTMessageV2`; search for it in the [ServiceNow developer portal](https://developer.servicenow.com/).
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `ServiceNow`, policy **Hold for approval**, delay `0`.
@@ -36,6 +44,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 | Write roles | `admin` |
 
 ## 3. Business rule
+
+Vendor documentation: [Business rules](https://www.servicenow.com/docs/r/zurich/api-reference/business-rules-classic/c_BusinessRules.html).
 
 *All → System Definition → Business Rules → New*:
 

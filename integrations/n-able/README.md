@@ -17,6 +17,15 @@ them. If a real notification does not behave as described, please send its XML (
 
 **N-sight RMM** (the other N-able RMM) is covered in [other RMMs](../other-rmm/README.md).
 
+## Official vendor documentation
+
+* [User notification methods](https://documentation.n-able.com/N-central/userguide/Content/User_Management/Role%20Based%20Permissions/user_notification_methods.htm) – add *Third Party Integration – HTTP* to a user
+* [XML notifications schema](https://developer.n-able.com/n-central/docs/xml-notifications-schema) – the fields of the XML N-central sends
+
+According to N-able, XML notifications are an option that must be enabled with the N-central licence.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 One integration **per customer**, in that customer's Notiflag: *Monitoring → Add integration*, name
@@ -27,6 +36,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 ## 2. Set up N-central
 
 ### 2.1 A "user" for the customer's Notiflag
+
+Vendor documentation: [User notification methods](https://documentation.n-able.com/N-central/userguide/Content/User_Management/Role%20Based%20Permissions/user_notification_methods.htm), [XML notifications schema](https://developer.n-able.com/n-central/docs/xml-notifications-schema).
 
 N-central sends notifications to users, so each Notiflag is a user with an HTTP notification method:
 

@@ -22,6 +22,15 @@ schema, and with the parser tests in `server/src/hooks.rs`. **Not tested against
 subscription.** If something does not behave as described, please send the payload from the alert's
 history (see Troubleshooting).
 
+## Official vendor documentation
+
+* [Action groups](https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/action-groups) – create an action group with a webhook
+* [Common alert schema](https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/alerts-common-schema) – the payload Notiflag reads
+* [Service Health alerts](https://learn.microsoft.com/en-us/azure/service-health/alerts-activity-log-service-notifications-portal) – alerts on Microsoft's own incidents
+* [Resource Health alerts](https://learn.microsoft.com/en-us/azure/service-health/resource-health-alert-monitor-guide) – alerts on a single resource
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Azure`, policy *Hold for approval*, delay `60` (`0` while testing).
@@ -34,6 +43,8 @@ from its own data centres. If you filter by source address, allow the Azure serv
 ## 2. Set up Azure
 
 ### 2.1 Action group
+
+Vendor documentation: [Action groups](https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/action-groups), [Common alert schema](https://learn.microsoft.com/en-us/azure/azure-monitor/alerts/alerts-common-schema).
 
 *Monitor → Alerts → Action groups → + Create*:
 
@@ -71,6 +82,8 @@ Metric alerts are stateful by default.
 
 ### 2.3 Service Health
 
+Vendor documentation: [Service Health alerts](https://learn.microsoft.com/en-us/azure/service-health/alerts-activity-log-service-notifications-portal).
+
 *Monitor → Service Health → Health alerts → + Create service health alert*:
 
 1. *Condition*: subscription, the **services** your users depend on (e.g. *Virtual Machines*,
@@ -87,6 +100,8 @@ tracking ID, so Notiflag keeps one message and answers further updates with `dup
 with stage *Resolved* (or *RCA*, *Complete*, *Canceled*) resolves it.
 
 ### 2.4 Resource Health (optional)
+
+Vendor documentation: [Resource Health alerts](https://learn.microsoft.com/en-us/azure/service-health/resource-health-alert-monitor-guide).
 
 *Monitor → Service Health → Resource health → + Add resource health alert*: choose the resources,
 *Current resource status* **Unavailable** and **Degraded** and also **Available** (that is the

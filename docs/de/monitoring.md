@@ -49,6 +49,42 @@ wurde entwarnt. „Nur nach Doku“ heißt: Die Daten folgen der Dokumentation d
 getestet, aber nicht vom Produkt selbst gesendet. Systeme ohne eigene Anleitung binden sich mit dem [allgemeinen
 Format](#allgemeines-format) an.
 
+## Doku der Hersteller
+
+Hier steht beim Hersteller, wo du im jeweiligen System Webhook, Skript oder Kanal einrichtest. Viele Seiten gibt es nur auf
+Englisch.
+
+| System | Hersteller-Doku |
+|---|---|
+| Zabbix | [Webhook media type](https://www.zabbix.com/documentation/7.0/en/manual/config/notifications/media/webhook), [Import media types](https://www.zabbix.com/documentation/7.0/en/manual/xml_export_import/media), [Action operations](https://www.zabbix.com/documentation/7.0/en/manual/config/notifications/action/operation) |
+| Checkmk | [Notification scripts](https://docs.checkmk.com/2.4.0/de/notifications.html#scripts), [Notification rules](https://docs.checkmk.com/2.4.0/de/notifications.html) |
+| PRTG | [Notification templates](https://www.paessler.com/manuals/prtg/notification_templates), [Notification triggers](https://www.paessler.com/manuals/prtg/notification_triggers_settings), [Custom notifications](https://www.paessler.com/manuals/prtg/custom_notifications) |
+| Nagios, Naemon, Icinga | [Nagios: notifications](https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/notifications.html), [Nagios: command objects](https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/objectdefinitions.html#command), [Icinga 2: notifications](https://icinga.com/docs/icinga-2/latest/doc/03-monitoring-basics/#notifications), [Naemon: notifications](https://www.naemon.io/documentation/usersguide/notifications.html) |
+| Prometheus Alertmanager | [webhook_config](https://prometheus.io/docs/alerting/0.28/configuration/#webhook_config), [Alerting rules](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/) |
+| Grafana | [Webhook contact point](https://archive.grafana.com/docs/grafana/v13.0/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/), [File provisioning](https://grafana.com/docs/grafana/latest/alerting/set-up/provision-alerting-resources/file-provisioning/), [Notification policies](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/create-notification-policy/) |
+| Uptime Kuma | [Webhook provider (source)](https://github.com/louislam/uptime-kuma/blob/1.23.16/server/notification-providers/webhook.js) |
+| LibreNMS | [API transport](https://docs.librenms.org/Alerting/Transports/Api/), [Alert templates](https://docs.librenms.org/Alerting/Templates/) |
+| Microsoft 365 | [Service communications API](https://learn.microsoft.com/de-de/graph/api/resources/service-communications-api-overview?view=graph-rest-1.0), [List issues](https://learn.microsoft.com/de-de/graph/api/serviceannouncement-list-issues?view=graph-rest-1.0), [Register an app](https://learn.microsoft.com/de-de/entra/identity-platform/quickstart-register-app) |
+| Azure Monitor | [Action groups](https://learn.microsoft.com/de-de/azure/azure-monitor/alerts/action-groups), [Common alert schema](https://learn.microsoft.com/de-de/azure/azure-monitor/alerts/alerts-common-schema), [Service Health alerts](https://learn.microsoft.com/de-de/azure/service-health/alerts-activity-log-service-notifications-portal), [Resource Health alerts](https://learn.microsoft.com/de-de/azure/service-health/resource-health-alert-monitor-guide) |
+| Power Automate | [E-mail triggers](https://learn.microsoft.com/de-de/power-automate/email-triggers), [HTTP action](https://learn.microsoft.com/de-de/azure/connectors/connectors-native-http) |
+| NinjaOne | [Notification channels](https://www.ninjaone.com/docs/getting-started/alerting-and-notifications/endpoint-notification-channels-alerts/), [API webhook](https://app.ninjaone.com/apidocs-beta/core-resources/operations/configureWebhook) |
+| Atera | [Using the Atera API](https://support.atera.com/hc/en-us/articles/219083397-Using-the-Atera-API) |
+| Datto RMM | [Monitor webhooks](https://rmm.datto.com/help/en/Content/3NEWUI/Monitors/Webhooks.htm) |
+| N-able N-central | [User notification methods](https://documentation.n-able.com/N-central/userguide/Content/User_Management/Role%20Based%20Permissions/user_notification_methods.htm), [XML notifications schema](https://developer.n-able.com/n-central/docs/xml-notifications-schema) |
+| Tactical RMM | [Web hooks](https://docs.tacticalrmm.com/functions/webhooks/), [Alerting](https://docs.tacticalrmm.com/functions/alerting/) |
+| Kaseya VSA 9, N-sight | [Kaseya VSA 9: alerts](https://help.vsa9.kaseya.com/help/Content/VSA/4239.htm), [N-sight: server alerts](https://documentation.n-able.com/remote-management/userguide/Content/selectemailsforspecificchecksorwhereaserverisoverdue.htm), [N-sight: mail templates](https://documentation.n-able.com/remote-management/userguide/Content/setupthemailtemplates.htm) |
+| Zammad | [Add webhooks](https://admin-docs.zammad.org/de/latest/manage/webhook/add.html), [Trigger](https://admin-docs.zammad.org/de/latest/manage/trigger.html) |
+| GLPI | [Webhook](https://help.glpi-project.org/documentation/modules/configuration/webhook) |
+| Znuny / OTRS | [Znuny: Generic Agent](https://doc.znuny.org/znuny/admin/automation/generic_agent/index.html), [OTRS: Generic Agent](https://academy.otrs.com/doc/admin/processes-automation/generic-agent/) |
+| Jira Service Management | [Send web request](https://support.atlassian.com/cloud-automation/docs/jira-automation-actions/#Send-web-request) |
+| ServiceNow | [Business rules](https://www.servicenow.com/docs/r/zurich/api-reference/business-rules-classic/c_BusinessRules.html) |
+| TOPdesk | [Creating actions](https://docs.topdesk.com/en/creating-actions.html), [Action sequences](https://docs.topdesk.com/en/composing-your-action-sequence.html) |
+| curl | [curl man page](https://curl.se/docs/manpage.html), [HTTP POST with curl](https://everything.curl.dev/http/post/index.html) |
+
+Stand der Links: 08.12.2026. Lücken: Uptime Kuma hat keine eigene Seite zum Webhook (der Link zeigt auf den Quellcode).
+Die Doku von ConnectWise und die API-Referenz von Atera liegen hinter einem Login. Atera schaltet alte API-Keys am
+26.01.2027 ab; Details in der Atera-Anleitung.
+
 ## So funktioniert es
 
 ```text

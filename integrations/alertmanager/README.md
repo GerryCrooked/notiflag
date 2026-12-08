@@ -13,6 +13,13 @@ no adapter in between.
 Tested with Alertmanager 0.28.1 (config check with `amtool`, alert pushed through the API, firing and
 resolved delivered with the Bearer token from a file).
 
+## Official vendor documentation
+
+* [webhook_config](https://prometheus.io/docs/alerting/0.28/configuration/#webhook_config) – receiver type webhook (0.28)
+* [Alerting rules](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/) – labels and annotations in Prometheus alert rules
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Alertmanager`, policy *Hold for approval*, delay `60`.
@@ -20,6 +27,8 @@ Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is sho
 Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
 
 ## 2. Set up Alertmanager
+
+Vendor documentation: [webhook_config](https://prometheus.io/docs/alerting/0.28/configuration/#webhook_config), [Alerting rules](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/).
 
 1. Put **only the token** (the part after `/api/hooks/`, starting with `sb_`) into a file:
 
