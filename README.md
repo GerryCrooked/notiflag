@@ -138,7 +138,9 @@ Notiflag was called Statusbar up to 0.5. Version 0.6 only changes names; existin
 
 * **Server:** an existing `/data/statusbar.sqlite` is used as long as there is no `notiflag.sqlite` (or set
   `DATABASE_PATH`). A `Statusbar.msi` in the data volume is still offered. The compose service is now
-  `notiflag`: run `docker compose up -d --remove-orphans` once, so the old `statusbar` container goes away.
+  `notiflag`: rename it in your own `compose.override.yaml` too (otherwise Compose starts a second, unconfigured
+  service and builds from source), then run `docker compose up -d --remove-orphans` once, so the old `statusbar`
+  container goes away.
   The binary is `/usr/local/bin/notiflag-server`. The default of `AD_ADMIN_GROUP` is now `Notiflag-Admins`
   (only relevant if it is not set).
 * **Clients:** install `Notiflag.msi` over the old package, no parameters needed: it replaces Statusbar and takes

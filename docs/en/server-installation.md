@@ -189,6 +189,18 @@ Version 0.6 only changes names; existing installations keep working:
   `DATABASE_PATH`). A `Statusbar.msi` in the data volume is still offered. The compose service is now `notiflag`:
   run `docker compose up -d --remove-orphans` once, so the old `statusbar` container goes away. The default of
   `AD_ADMIN_GROUP` is now `Notiflag-Admins` (only relevant if it is not set).
+- **Your own `compose.override.yaml`:** before the first start, rename the service there from `statusbar` to
+  `notiflag` as well. Otherwise Compose adds a second service `statusbar` without settings (it stops with
+  "Set a random ADMIN_TOKEN…") and builds `notiflag` from source instead of pulling the image.
+
+  ```yaml
+  services:
+    notiflag:          # was: statusbar
+      image: ghcr.io/gerrycrooked/notiflag:latest
+      build: !reset null
+  ```
+
+  Afterwards `docker compose config --services` must list only `notiflag` (plus services of your own).
 - **Clients:** install `Notiflag.msi` over the old package, no parameters needed: it replaces Statusbar and takes
   server and token from `HKLM\Software\Statusbar` over. `install-client.ps1` removes an old script installation.
   Until it is updated, a computer keeps running the old client, which talks to the new server as before.
