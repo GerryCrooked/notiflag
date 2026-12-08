@@ -143,6 +143,11 @@ git pull --ff-only && docker compose build --no-cache && docker compose up -d
 The database is migrated automatically at start. Server and clients can be updated independently; update the
 server first, then the clients (new MSI through your deployment tool).
 
+**Before updating to 0.8.0:** check whether the data volume contains `statusbar.sqlite` but no `notiflag.sqlite` (an
+installation from when Notiflag was called Statusbar). The server no longer finds that file on its own and would start
+empty. Set `DATABASE_PATH=/data/statusbar.sqlite` in `.env` first. If your own
+`compose.override.yaml` still has a service `statusbar`, rename it to `notiflag`. Update clients older than 0.6 to 0.7.1 before 0.8.0.
+
 ## Backup and restore
 
 All data – messages, settings, logo, own sounds – is in the database `/data/notiflag.sqlite` in the volume
@@ -180,41 +185,3 @@ docker compose logs notiflag | grep "monitoring event"  # incoming monitoring ev
 
 `GET /health` answers `ok`, `GET /api/meta` returns version and name. The web UI shows the state of the license, the
 hub connection and Microsoft 365 under **Settings** (sub-pages *General* and *Monitoring*).
-
-## Upgrading from Statusbar (0.5)
-
-Version 0.6 only changes names; existing installations keep working:
-
-- **Server:** an existing `/data/statusbar.sqlite` is used as long as there is no `notiflag.sqlite` (or set
-  `DATABASE_PATH`). A `Statusbar.msi` in the data volume is still offered. The compose service is now `notiflag`:
-  run `docker compose up -d --remove-orphans` once, so the old `statusbar` container goes away. The default of
-  `AD_ADMIN_GROUP` is now `Notiflag-Admins` (only relevant if it is not set).
-- **Your own `compose.override.yaml`:** before the first start, rename the service there from `statusbar` to
-  `notiflag` as well. Otherwise Compose adds a second service `statusbar` without settings (it stops with
-  "Set a random ADMIN_TOKEN…") and builds `notiflag` from source instead of pulling the image.
-
-  ```yaml
-  services:
-    notiflag:          # was: statusbar
-      image: ghcr.io/gerrycrooked/notiflag:latest
-      build: !reset null
-  ```
-
-  Afterwards `docker compose config --services` must list only `notiflag` (plus services of your own).
-- **Clients:** install `Notiflag.msi` over the old package, no parameters needed: it replaces Statusbar and takes
-  server and token from `HKLM\Software\Statusbar` over. `install-client.ps1` removes an old script installation.
-  Until it is updated, a computer keeps running the old client, which talks to the new server as before.
-- **Integrations:** the webhook API is unchanged, scripts already installed keep working. The files in
-  `integrations/` have new names (`notiflag-notify.sh`, Checkmk `notiflag`, …).
-
-## Upgrading from 0.4
-
-From 0.5 on, the server migrates an existing database at first start (messages, branding and logo; the old tables
-are kept with a `_v04` suffix) and still answers 0.4 clients. Plan for:
-
-- The default database path is now `/data/notiflag.sqlite`; set `DATABASE_PATH` to keep an existing file.
-- `AD_ADMIN_GROUP` no longer has an organisation-specific default – set it explicitly.
-- Bar settings moved from `BAR_*` variables to the web UI (existing values are read once as initial defaults).
-- "Custom groups" from 0.4 become notification groups at first start.
-- `WEBHOOK_TOKEN` and `/api/webhooks/incidents` keep working if the variable is set; new set-ups use integrations.
-- The client is now `notiflag-client.exe` with its configuration in `%ProgramData%\Notiflag\client.json`.

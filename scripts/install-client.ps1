@@ -23,15 +23,6 @@ Get-Process -Name 'notiflag-client' -ErrorAction SilentlyContinue | Stop-Process
 Start-Sleep -Milliseconds 500
 Copy-Item (Resolve-Path $ExePath).Path $target -Force
 
-# A script installation from before the rename to Notiflag: stop it and remove it. Its configuration is
-# replaced by the one written below. (An MSI installation of Statusbar is left alone: remove it with
-# msiexec, or simply install Notiflag.msi, which replaces it.)
-if ($Name -eq 'Notiflag' -and -not (Test-Path 'HKLM:\Software\Statusbar')) {
-  Get-Process -Name 'statusbar-client' -ErrorAction SilentlyContinue | Stop-Process -Force
-  Remove-ItemProperty -Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Statusbar' -ErrorAction SilentlyContinue
-  Remove-Item -Recurse -Force (Join-Path $env:ProgramFiles 'Statusbar'), (Join-Path $env:ProgramData 'Statusbar') -ErrorAction SilentlyContinue
-}
-
 $json = @{ server_url = $ServerUrl.TrimEnd('/'); client_token = $Token } | ConvertTo-Json
 [IO.File]::WriteAllText((Join-Path $configDir 'client.json'), $json, (New-Object Text.UTF8Encoding($false)))
 # Users may read the configuration, only administrators and SYSTEM may change it.

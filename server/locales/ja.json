@@ -204,6 +204,7 @@
  "license_free": "無料",
  "license_hub": "サービス事業者のライセンスでカバーされています。",
  "license_max": "{max} 台中 {n} 台",
+ "license_total": "このライセンスの全インストールで {total} 台",
  "license_never_blocks": "メッセージは制限なく動作し続けます。",
  "license_none": "ライセンスなし – {free} 台まで無料 ({n} 台接続中)。",
  "license_note_hub": "ハブにはハブライセンスが必要です。LICENSE_KEY として入力してください。",

@@ -628,14 +628,16 @@ async function loadLicense() {
   let l;
   try { l = await api('GET', '/api/admin/license'); } catch { return; }
   const day = (ts) => new Date(ts * 1000).toLocaleDateString(meta.language || undefined);
-  const v = { n: l.computers, free: l.free_limit, max: l.max_computers, licensee: l.licensee || '',
+  // Several installations with one key: the portal's sum counts for the limit.
+  const shared = l.computers_total && l.computers_total > l.computers;
+  const v = { n: l.computers, total: l.computers_total, free: l.free_limit, max: l.max_computers, licensee: l.licensee || '',
     until: l.good_until ? day(l.good_until) : '', since: l.last_ok ? day(l.last_ok) : '',
     state: t('license_state_' + l.state, l.state) };
   const notes = {
     unlicensed: l.kind === 'hub'
       ? t('license_note_hub', 'A hub needs a hub license. Enter it as LICENSE_KEY.')
       : t('license_note_unlicensed', '{n} computers use Notiflag. Up to {free} it is free; for more, please enter a license as LICENSE_KEY.'),
-    over_limit: t('license_note_over', 'The license covers {max} computers, {n} are connected.'),
+    over_limit: fill(t('license_note_over', 'The license covers {max} computers, {n} are connected.'), shared ? { ...v, n: l.computers_total } : v),
     invalid: t('license_note_invalid', 'The license key does not work: {state}.'),
     stale: t('license_note_stale', 'The license portal has not been reachable since {since}, so the license could not be confirmed.'),
     unverified: t('license_note_unverified', 'The license portal cannot be reached, the license has not been confirmed yet.'),
@@ -650,6 +652,7 @@ async function loadLicense() {
   else if (l.state === 'valid') {
     const parts = [fill(t('license_valid', 'Licensed to {licensee}'), v)];
     parts.push(l.max_computers ? fill(t('license_max', '{n} of {max} computers'), v) : fill(t('license_unlimited', '{n} computers, no limit'), v));
+    if (shared) parts.push(fill(t('license_total', '{total} on all installations with this license'), v));
     if (l.valid_until) parts.push(t('license_until', 'valid until') + ' ' + day(l.valid_until));
     if (l.free) parts.push(t('license_free', 'free of charge'));
     if (l.last_ok) parts.push(t('license_checked', 'checked') + ' ' + when(l.last_ok));
@@ -908,7 +911,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ---- add-on API -------------------------------------------------------------------------
-// An add-on served as /ext.js calls Notiflag.extend({...}) (Statusbar.extend still works for older add-ons):
+// An add-on served as /ext.js calls Notiflag.extend({...}):
 //   tab:   { id, label, render(section), load(), every }   adds a page to the navigation
 //   kinds: [{ kind, label, options(), placeholder, labelFor(value) }]   extra recipient kinds
 //   incidentMeta(incident): [text, ...]   extra details under a message
@@ -933,5 +936,4 @@ window.Notiflag = {
     for (const p of Object.values(pickers)) p.refresh();
   },
 };
-window.Statusbar = window.Notiflag;
 

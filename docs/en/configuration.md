@@ -59,20 +59,3 @@ Details and certificates: [Active Directory](active-directory.md).
 | `LICENSE_URL` | Another license portal (testing only) |
 | `HUB_URL`, `HUB_TOKEN` | Connection to your IT service provider's hub. See [For IT service providers](service-provider-hub.md) |
 | `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` or `M365_CLIENT_SECRET_FILE` | Microsoft 365 service health (in development). More `M365_*`: [guide](https://github.com/GerryCrooked/notiflag/blob/main/integrations/microsoft-365/README.md) |
-| `WEBHOOK_TOKEN` | Only for set-ups from before 0.5 (`/api/webhooks/incidents`); new set-ups use integrations |
-
-## Settings in the web UI
-
-Under **Settings**:
-
-| Section | What you set | More |
-|---|---|---|
-| **Branding** | Name, subtitle, colour, UI language, logo | [Appearance and sounds](appearance.md) |
-| **Bar on the desktops** | Position, height, how long the all-clear shows, monitors, full-screen and Remote Desktop behaviour, labels | [Appearance and sounds](appearance.md#the-bar) |
-| **Sounds** | A sound per kind of message | [Appearance and sounds](appearance.md#sounds) |
-| **Silent alarm** | On/off, key combination, texts, recipients, limits | [Silent alarm](silent-alarm.md) |
-| **Notification groups** | Bundle recipients under one name | [Recipients](recipients.md#notification-groups) |
-| **Messages from your service provider** | Show right away, hold for approval, do not accept (with a hub only) | [For IT service providers](service-provider-hub.md) |
-| **License** | State of the license | [License](license.md) |
-
-Integrations and rules are under **Settings → Monitoring** – see [Connect your monitoring](monitoring.md).

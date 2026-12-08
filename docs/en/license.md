@@ -30,6 +30,14 @@ are not compared by name, because two customers may each have a `PC01`. A comput
 customer server (or from one customer to another) therefore counts twice for up to 30 days; then the old entry drops
 out by itself.
 
+**Several servers, one key:** if the same key runs on several servers (e.g. one per site), the computers of all
+of them add up. The license page then also shows the total.
+
+**More computers than licensed:** a short peak (a move, new hardware) is no problem. If the total was above the
+purchased quantity on at least 7 of the last 30 days, the subscription is raised automatically to the level
+reached on those days, at the tier price of the new quantity, prorated for the rest of the term. Nothing is
+charged retroactively. The key stays the same.
+
 ## Enter the license key
 
 After purchase the key (`SBL-…`) arrives by e-mail. In the server's `.env`:

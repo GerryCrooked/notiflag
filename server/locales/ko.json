@@ -204,6 +204,7 @@
  "license_free": "무료",
  "license_hub": "서비스 제공업체의 라이선스로 적용됩니다.",
  "license_max": "{max}대 중 {n}대",
+ "license_total": "이 라이선스의 모든 설치에서 {total}대",
  "license_never_blocks": "메시지는 제한 없이 계속 작동합니다.",
  "license_none": "라이선스 없음 – {free}대까지 무료({n}대 연결됨).",
  "license_note_hub": "허브에는 허브 라이선스가 필요합니다. LICENSE_KEY로 입력하세요.",
