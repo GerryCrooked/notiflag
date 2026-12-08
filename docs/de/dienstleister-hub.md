@@ -101,7 +101,8 @@ Einstellungen, Tokens.
 ## Lizenz
 
 Kundenserver, die mit einem Hub verbunden sind, brauchen keine eigene Lizenz – unabhängig von der Zahl der PCs. Der
-Hub braucht eine Hub-Lizenz (`LICENSE_KEY` im Hub). Partnerkonditionen gibt es auf Anfrage über
+Hub braucht eine Hub-Lizenz (`LICENSE_KEY` im Hub); gezählt werden seine eigenen Computer und die aller Kunden, siehe
+[Wie gezählt wird](lizenz.md#wie-gezählt-wird). Partnerkonditionen gibt es auf Anfrage über
 [notiflag.de](https://notiflag.de). Siehe [Lizenz](lizenz.md).
 
 ## Protokoll
