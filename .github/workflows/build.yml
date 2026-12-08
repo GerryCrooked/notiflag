@@ -3,21 +3,24 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+# Jobs that compile or run third-party code only get read access. Only "publish" and "release",
+# which build nothing, may write.
 permissions:
   contents: read
-  packages: write
 jobs:
   server:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Unit tests
         working-directory: server
-        run: cargo test
+        run: cargo test --locked
       - name: Build
         working-directory: server
-        run: cargo build --release
+        run: cargo build --release --locked
       - name: End-to-end smoke test
         env:
           ADMIN_TOKEN: ci-admin-token-0123456789abcdef0123456789
@@ -43,13 +46,15 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Build Windows client
         working-directory: client
         env:
           NOTIFLAG_BUILD_VERSION: 0.8.${{ github.run_number }}
         run: |
-          cargo build --release
+          cargo build --release --locked
           $info = (Get-Item target\release\notiflag-client.exe).VersionInfo
           $version = '0.8.${{ github.run_number }}'
           if ($info.ProductName -ne 'Notiflag' -or $info.ProductVersion -ne $version -or $info.FileVersionRaw -ne "$version.0") {
@@ -191,7 +196,7 @@ jobs:
   release:
     # Version tags: the installer as a public download, unchanged from the build above.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [image, transform]
+    needs: publish
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -214,11 +219,13 @@ jobs:
             --notes "Windows client installer, version 0.8.${{ github.run_number }}."
           gh release upload "$GITHUB_REF_NAME" out/* --clobber
   image:
-    # Server image with the client installer inside. Published for main and for version tags.
+    # Server image with the client installer inside. Built and checked here, published by the next job.
     needs: [server, client]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: notiflag-client-windows-x64
@@ -240,11 +247,34 @@ jobs:
           unzip -p setup.zip install.cmd | grep -q 'SERVERURL=https://status.example.com CLIENTTOKEN=ci-client-token'
           cmp <(unzip -p setup.zip Notiflag.msi) server/dist/Notiflag.msi
           docker logs sb | tail -5
-      - name: Publish to GHCR
+      - name: Save the checked image
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        run: docker save notiflag:ci | gzip > image.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: image
+          path: image.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    # Only main and version tags, and only after every test has passed, the Windows ones included.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: [image, transform]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+      - name: Publish to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gunzip -c image.tar.gz | docker load
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           tag="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_NAME" = main ] && tag=edge
           docker tag notiflag:ci "$image:$tag" && docker push "$image:$tag"
           # Release candidates (v0.7.0-rc.1) get their own tag only, never latest.

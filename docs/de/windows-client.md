@@ -176,7 +176,7 @@ Nur nötig, wenn du den Server selbst baust oder den Client unter eigenem Namen 
 - **GitHub Actions**: jeder Push baut `notiflag-client.exe` und `Notiflag.msi` (Artefakt
   `notiflag-client-windows-x64`).
 - **Linux im Container**: `scripts/build-client.sh` → `dist/notiflag-client.exe`.
-- **Windows**: `cd client && cargo build --release`.
+- **Windows**: `cd client && cargo build --release --locked`.
 
 Die Builds sind nicht signiert. Signiere EXE und MSI mit deinem Code-Signing-Zertifikat, bevor du sie verteilst:
 
