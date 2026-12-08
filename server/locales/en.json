@@ -110,6 +110,8 @@
  "discard": "Discard",
  "discarded_at": "discarded",
  "download_msi": "Only the installer (Notiflag.msi)",
+ "download_mst": "Only the transform for this server (Notiflag.mst)",
+ "mst_hint": "For Group Policy and tools that cannot pass parameters to an MSI. Contains address and client token.",
  "download_package": "Download the package for this server",
  "drafts": "Waiting for approval",
  "drafts_hint": "From monitoring or your service provider, not shown to anyone yet.",

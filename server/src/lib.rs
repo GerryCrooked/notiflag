@@ -12,6 +12,7 @@ mod hooks;
 pub mod i18n;
 pub mod license;
 mod m365;
+mod mst;
 pub mod sound;
 pub mod store;
 mod uplink;
@@ -835,13 +836,42 @@ fn install_scripts(server: &str, token: &str) -> (String, String, String) {
     let readme = format!(
         "Client package for {server}\r\n\r\n\
          install.cmd    installs or updates silently (run as administrator or from your deployment tool)\r\n\
-         uninstall.cmd  removes the client\r\n\r\n\
+         uninstall.cmd  removes the client\r\n\
+         Notiflag.mst   the same values as a transform, for Group Policy and tools without MSI parameters\r\n\r\n\
          Deployment tools can call the installer directly:\r\n\
          msiexec /i Notiflag.msi SERVERURL={server} CLIENTTOKEN=<token from install.cmd> /qn\r\n\r\n\
          The client starts at each user's next sign-in. The package contains the client token:\r\n\
          it lets a computer read messages and nothing else. Keep it inside your organisation.\r\n"
     );
     (install, uninstall, readme)
+}
+
+/// The server address for a package, checked together with the token.
+fn package_server<'a>(app: &App, q: &'a PackageQuery) -> Result<&'a str, HttpError> {
+    let server = q.server.trim().trim_end_matches('/');
+    let local = server.starts_with("http://127.0.0.1") || server.starts_with("http://localhost");
+    if !(server.starts_with("https://") || local) || !script_safe(server) {
+        return Err(bad("err_server_url"));
+    }
+    if !script_safe(&app.cfg.client_token) {
+        return Err(bad("err_client_token_chars"));
+    }
+    Ok(server)
+}
+
+fn client_transform(server: &str, token: &str) -> Result<Vec<u8>, HttpError> {
+    mst::properties(&[("SERVERURL", server), ("CLIENTTOKEN", token)]).map_err(internal)
+}
+
+/// Transform with this server's address and token, for Group Policy and tools without MSI parameters.
+async fn client_mst(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Query(q): Query<PackageQuery>,
+) -> Result<Response, HttpError> {
+    admin(&app, &headers)?;
+    let server = package_server(&app, &q)?;
+    Ok(download("application/octet-stream", "Notiflag.mst", client_transform(server, &app.cfg.client_token)?))
 }
 
 /// The unchanged (signed) installer plus scripts filled in for this server, as one ZIP.
@@ -851,18 +881,13 @@ async fn client_package(
     Query(q): Query<PackageQuery>,
 ) -> Result<Response, HttpError> {
     admin(&app, &headers)?;
-    let server = q.server.trim().trim_end_matches('/');
-    let local = server.starts_with("http://127.0.0.1") || server.starts_with("http://localhost");
-    if !(server.starts_with("https://") || local) || !script_safe(server) {
-        return Err(bad("err_server_url"));
-    }
-    if !script_safe(&app.cfg.client_token) {
-        return Err(bad("err_client_token_chars"));
-    }
+    let server = package_server(&app, &q)?;
     let msi = read_msi(&app.cfg)?;
+    let mst = client_transform(server, &app.cfg.client_token)?;
     let (install, uninstall, readme) = install_scripts(server, &app.cfg.client_token);
     let archive = zip::archive(&[
         ("Notiflag.msi", &msi[..]),
+        ("Notiflag.mst", &mst[..]),
         ("install.cmd", install.as_bytes()),
         ("uninstall.cmd", uninstall.as_bytes()),
         ("README.txt", readme.as_bytes()),
@@ -1461,6 +1486,7 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/teams/{id}", put(update_team).delete(delete_team))
         .route("/api/admin/deploy", get(deploy))
         .route("/api/admin/client.msi", get(client_msi))
+        .route("/api/admin/client.mst", get(client_mst))
         .route("/api/admin/client-package.zip", get(client_package))
         .route("/api/admin/integrations", get(list_integrations).post(create_integration))
         .route("/api/admin/integrations/{id}", put(update_integration).delete(delete_integration))

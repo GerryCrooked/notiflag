@@ -449,6 +449,22 @@ mod win {
         Some(cfg)
     }
 
+    /// The MSI may be installed without server and token (UNCONFIGURED=1) and get them later, for example from
+    /// Group Policy. Looks for changes every 30 seconds and logs a problem only once.
+    fn wait_for_config() -> Config {
+        let sources = || (registry_config(), fs::read_to_string(config_path()).ok());
+        loop {
+            let seen = sources();
+            if let Some(cfg) = load_config() {
+                return cfg;
+            }
+            log("no usable configuration yet, waiting for server and token");
+            while sources() == seen {
+                thread::sleep(Duration::from_secs(30));
+            }
+        }
+    }
+
     // ---- network ---------------------------------------------------------------
 
     fn state_url(cfg: &Config) -> String {
@@ -1563,7 +1579,7 @@ mod win {
             SetProcessDpiAwarenessContext(-4);
         }
         log(&format!("{APP} client {VERSION} starting"));
-        let Some(cfg) = load_config() else { return };
+        let cfg = wait_for_config();
         let _ = PENDING.set(Mutex::new(None));
         unsafe {
             let class = wide(APP);

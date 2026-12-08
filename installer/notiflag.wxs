@@ -54,8 +54,11 @@
                  Condition="Installed AND NOT REMOVE AND (SERVERURL &lt;&gt; SAVEDURL OR CLIENTTOKEN &lt;&gt; SAVEDTOKEN)" />
     <SetProperty Id="REINSTALLMODE" Value="omus" Before="CostInitialize" Sequence="both"
                  Condition="Installed AND NOT REMOVE AND (SERVERURL &lt;&gt; SAVEDURL OR CLIENTTOKEN &lt;&gt; SAVEDTOKEN)" />
-    <Launch Condition="Installed OR (SERVERURL AND CLIENTTOKEN)"
-            Message="Pass the server and token: msiexec /i Notiflag.msi SERVERURL=https://... CLIENTTOKEN=..." />
+    <!-- Forgetting the values should fail. UNCONFIGURED=1 installs without them, for package catalogues; the
+         client then waits until ServerUrl and ClientToken appear in the registry. -->
+    <Property Id="UNCONFIGURED" Secure="yes" />
+    <Launch Condition="Installed OR (SERVERURL AND CLIENTTOKEN) OR UNCONFIGURED = 1"
+            Message="Pass the server and token: msiexec /i Notiflag.msi SERVERURL=https://... CLIENTTOKEN=... (or UNCONFIGURED=1 to set them later in the registry)" />
 
     <!-- The client runs in user sessions; end it so files can be replaced or removed without a reboot. -->
     <util:CloseApplication Id="CloseClient" Target="notiflag-client.exe" TerminateProcess="0" RebootPrompt="no" />

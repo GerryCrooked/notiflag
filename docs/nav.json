@@ -137,6 +137,14 @@
         "title": "Häufige Fragen",
         "description": "Antworten auf häufige Fragen zu Notiflag: unterstützte Betriebssysteme, Cloud, Kosten, Datenschutz und was Notiflag bewusst nicht kann.",
         "path": "de/faq.md"
+      },
+      {
+        "id": "software-deployment",
+        "order": 18,
+        "slug": "softwareverteilung",
+        "title": "Softwareverteilung",
+        "description": "Den Notiflag-Client mit Intune, Configuration Manager, Ivanti, ManageEngine, PDQ, Chocolatey oder baramundi verteilen, aktualisieren und entfernen.",
+        "path": "de/softwareverteilung.md"
       }
     ],
     "en": [
@@ -275,6 +283,14 @@
         "title": "FAQ",
         "description": "Answers to common questions about Notiflag: supported operating systems, cloud, cost, privacy and what Notiflag deliberately does not do.",
         "path": "en/faq.md"
+      },
+      {
+        "id": "software-deployment",
+        "order": 18,
+        "slug": "software-deployment",
+        "title": "Software deployment",
+        "description": "Deploy, update and remove the Notiflag client with Intune, Configuration Manager, Ivanti, ManageEngine, PDQ, Chocolatey or baramundi.",
+        "path": "en/software-deployment.md"
       }
     ]
   }
