@@ -28,12 +28,12 @@ version. `install.cmd` contains your server's address and client token, so keep 
 |---|---|
 | Install | `install.cmd` |
 | or directly | `msiexec /i Notiflag.msi SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN> /qn /norestart` |
-| or with the MST | `msiexec /i Notiflag.msi TRANSFORMS=Notiflag.mst /qn /norestart`; the MST is in the package (from the version after 0.7.1) |
+| or with the MST | `msiexec /i Notiflag.msi TRANSFORMS=Notiflag.mst /qn /norestart`; the MST is in the package (from version 0.8.0) |
 | Uninstall | `uninstall.cmd` from **the same** version folder |
 | Context | computer/system, 64-bit; nobody needs to be signed in |
 | Success | `0`; `3010` means successful, restart required |
 | Detection, simple | file `C:\Program Files\Notiflag\notiflag-client.exe` exists |
-| Detection with version | [`detect-notiflag.ps1`](https://github.com/GerryCrooked/notiflag/blob/main/deploy/detect-notiflag.ps1), or installed software `Notiflag` in at least the version you want |
+| Detection with version | [`detect-notiflag.ps1`](https://github.com/GerryCrooked/notiflag/blob/main/deploy/detect-notiflag.ps1), or installed software `Notiflag` in at least the version you want. From 0.8.0 the file `notiflag-client.exe` carries the version of the MSI too |
 
 ### Detection and version
 

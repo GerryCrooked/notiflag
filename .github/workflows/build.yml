@@ -47,8 +47,15 @@ jobs:
       - name: Build Windows client
         working-directory: client
         env:
-          NOTIFLAG_BUILD_VERSION: 0.7.${{ github.run_number }}
-        run: cargo build --release
+          NOTIFLAG_BUILD_VERSION: 0.8.${{ github.run_number }}
+        run: |
+          cargo build --release
+          $info = (Get-Item target\release\notiflag-client.exe).VersionInfo
+          $version = '0.8.${{ github.run_number }}'
+          if ($info.ProductName -ne 'Notiflag' -or $info.ProductVersion -ne $version -or $info.FileVersionRaw -ne "$version.0") {
+            Write-Output "::error::version details: $($info.ProductName) | $($info.ProductVersion) | $($info.FileVersionRaw)"
+            exit 1
+          }
       - name: Build MSI
         shell: pwsh
         run: |
@@ -57,7 +64,7 @@ jobs:
           wix extension add -g WixToolset.Util.wixext/5.0.2
           New-Item -ItemType Directory -Force dist | Out-Null
           wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
-            -d Exe=client/target/release/notiflag-client.exe -d Version=0.7.${{ github.run_number }} -o dist/Notiflag.msi
+            -d Exe=client/target/release/notiflag-client.exe -d Version=0.8.${{ github.run_number }} -o dist/Notiflag.msi
       - name: Install, check and uninstall the MSI
         shell: pwsh
         run: |
@@ -98,7 +105,7 @@ jobs:
         run: |
           # Windows PowerShell, which Intune and Configuration Manager use.
           function Detect($minimum) { powershell -NoProfile -ExecutionPolicy Bypass -File deploy\detect-notiflag.ps1 -MinimumVersion $minimum }
-          $version = '0.7.${{ github.run_number }}'
+          $version = '0.8.${{ github.run_number }}'
           if (Detect '0.0.0') { throw 'detected although not installed' }
           powershell -NoProfile -ExecutionPolicy Bypass -File deploy\chocolatey\build.ps1 -Msi dist\Notiflag.msi -OutputDirectory dist
           if (-not (Test-Path "dist\notiflag-client.$version.nupkg")) { throw 'package missing or wrong version' }
@@ -110,11 +117,11 @@ jobs:
           if (Detect '99.0.0') { throw 'older version accepted' }
           # An update without parameters keeps the stored values: a second MSI with a higher version.
           wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
-            -d Exe=client/target/release/notiflag-client.exe -d Version=0.8.0 -o update/Notiflag.msi
+            -d Exe=client/target/release/notiflag-client.exe -d Version=0.9.0 -o update/Notiflag.msi
           powershell -NoProfile -ExecutionPolicy Bypass -File deploy\chocolatey\build.ps1 -Msi update\Notiflag.msi -OutputDirectory update
           choco upgrade notiflag-client --yes --no-progress --source "$pwd\update"
           if ($LASTEXITCODE -ne 0) { throw 'choco upgrade failed' }
-          if ((Detect '0.8.0') -ne 'Notiflag 0.8.0') { throw 'update not detected' }
+          if ((Detect '0.9.0') -ne 'Notiflag 0.9.0') { throw 'update not detected' }
           $saved = Get-ItemProperty 'HKLM:\Software\Notiflag'
           if ($saved.ServerUrl -ne 'https://status.example.com' -or $saved.ClientToken -ne 'ci-token') { throw 'values lost on update' }
           choco uninstall notiflag-client --yes
@@ -217,8 +224,8 @@ jobs:
           (cd out && sha256sum Notiflag.msi > Notiflag.msi.sha256)
           case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" $pre \
-            --verify-tag --title "Notiflag ${GITHUB_REF_NAME#v}" \
-            --notes "Windows client installer, version 0.7.${{ github.run_number }}."
+            --verify-tag --generate-notes --title "Notiflag ${GITHUB_REF_NAME#v}" \
+            --notes "Windows client installer, version 0.8.${{ github.run_number }}."
           gh release upload "$GITHUB_REF_NAME" out/* --clobber
   image:
     # Server image with the client installer inside. Published for main and for version tags.

@@ -45,7 +45,7 @@ In der Weboberfläche unter **Computer**:
   `uninstall.cmd`, ausgefüllt mit Adresse und Client-Token dieses Servers.
 - **Nur den Installer (Notiflag.msi)**: die MSI allein.
 - **Nur die Transformationsdatei (Notiflag.mst)**: Adresse und Client-Token dieses Servers als fertige MST, zum Beispiel
-  für Gruppenrichtlinien. Sie liegt auch im ZIP. Gibt es ab der Version nach 0.7.1.
+  für Gruppenrichtlinien. Sie liegt auch im ZIP. Gibt es ab Version 0.8.0.
 - Darunter stehen die fertigen Befehle für Softwareverteilungen zum Kopieren.
 
 Das veröffentlichte Server-Image enthält die MSI. Bei einem selbst gebauten Server siehe [Client
@@ -72,7 +72,7 @@ Lauf schadet nicht.
 ### Erst installieren, Werte später setzen
 
 Ohne Adresse und Token bricht die MSI ab, damit ein vergessener Parameter auffällt. Mit `UNCONFIGURED=1` installiert sie
-trotzdem (ab der Version nach 0.7.1):
+trotzdem (ab Version 0.8.0):
 
 ```bat
 msiexec /i Notiflag.msi UNCONFIGURED=1 /qn

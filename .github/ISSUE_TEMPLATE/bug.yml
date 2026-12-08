@@ -13,14 +13,14 @@ body:
     id: server
     attributes:
       label: Server version / Server-Version
-      placeholder: "0.7.1"
+      placeholder: "0.8.0"
     validations:
       required: true
   - type: input
     id: client
     attributes:
       label: Desktop client version and Windows version / Client-Version und Windows-Version
-      placeholder: "0.7.1, Windows 11 24H2"
+      placeholder: "0.8.0, Windows 11 24H2"
   - type: textarea
     id: logs
     attributes:
