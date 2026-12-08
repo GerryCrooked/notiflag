@@ -71,6 +71,7 @@ Install context: device. Alternatively as a Win32 app (`.intunewin`) with `insta
 
 Any tool that installs MSIs silently (SCCM/MECM, PDQ, baramundi, RMM tools): use the `msiexec` command above.
 Exit code `0` means success.
+Step by step for baramundi: [baramundi](baramundi.md).
 
 ## Roll out with the script
 

@@ -137,6 +137,14 @@
         "title": "Häufige Fragen",
         "description": "Antworten auf häufige Fragen zu Notiflag: unterstützte Betriebssysteme, Cloud, Kosten, Datenschutz und was Notiflag bewusst nicht kann.",
         "path": "de/faq.md"
+      },
+      {
+        "id": "baramundi",
+        "order": 18,
+        "slug": "baramundi",
+        "title": "baramundi",
+        "description": "Den Notiflag-Client mit der baramundi Management Suite verteilen – und was sich aus baramundi als Meldung an Notiflag schicken lässt.",
+        "path": "de/baramundi.md"
       }
     ],
     "en": [
@@ -275,6 +283,14 @@
         "title": "FAQ",
         "description": "Answers to common questions about Notiflag: supported operating systems, cloud, cost, privacy and what Notiflag deliberately does not do.",
         "path": "en/faq.md"
+      },
+      {
+        "id": "baramundi",
+        "order": 18,
+        "slug": "baramundi",
+        "title": "baramundi",
+        "description": "Deploy the Notiflag client with the baramundi Management Suite – and what baramundi can send to Notiflag as a message.",
+        "path": "en/baramundi.md"
       }
     ]
   }

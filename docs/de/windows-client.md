@@ -74,6 +74,7 @@ Installationskontext: Gerät. Alternativ als Win32-App (`.intunewin`) mit `insta
 
 Jede Verteilung, die MSIs still installieren kann (SCCM/MECM, PDQ, baramundi, RMM-Werkzeuge): den
 `msiexec`-Befehl von oben verwenden. Rückgabewert `0` bedeutet erfolgreich.
+Schritt für Schritt für baramundi: [baramundi](baramundi.md).
 
 ## Verteilen mit dem Skript
 
