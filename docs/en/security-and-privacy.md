@@ -57,6 +57,7 @@ silent alarm, inform the users and, where applicable, involve the works council 
 | Service provider's hub | `HUB_URL` set | Version, name, computer list, titles of active messages, group names – see [For IT service providers](service-provider-hub.md#what-is-sent-to-the-hub) |
 | Microsoft Graph | `M365_*` set | Reads your tenant's service health issues; nothing is sent to Microsoft apart from the sign-in |
 | Domain controller | `AD_ENABLED=yes` | Read-only LDAP queries |
+| GitHub (`api.github.com`) | `UPDATE_CHECK` not `no` (on by default) | Every 6 hours a request for the newest release, for the update notice. Nothing about your installation is sent; GitHub sees the server's address |
 
 Nothing else: no telemetry, no usage statistics, no external fonts or scripts in the web UI.
 

@@ -1,5 +1,9 @@
 # Notiflag
 
+[![Docker Hub](https://img.shields.io/docker/pulls/notiflag/server?label=Docker%20Hub)](https://hub.docker.com/r/notiflag/server)
+[![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-gerrycrooked%2Fnotiflag-blue)](https://github.com/GerryCrooked/notiflag/pkgs/container/notiflag)
+[![Latest release](https://img.shields.io/github/v/release/GerryCrooked/notiflag)](https://github.com/GerryCrooked/notiflag/releases/latest)
+
 **Tell every desk what is going on – before the phones start ringing.**
 
 Notiflag puts a slim coloured bar at the edge of your users' Windows desktops when something is down, degraded or
@@ -44,9 +48,11 @@ Complete documentation in English and German: [docs/](docs/README.md) –
 **1. Server** (Linux with Docker):
 
 ```bash
-git clone <this repository> notiflag && cd notiflag
-scripts/setup.sh                # creates .env with random tokens
-docker compose up -d --build
+mkdir notiflag && cd notiflag
+base=https://github.com/GerryCrooked/notiflag/releases/latest/download
+curl -fsSL -O "$base/compose.yaml" -O "$base/setup.sh"
+sh setup.sh                     # creates .env with random tokens
+docker compose up -d            # image: docker.io/notiflag/server (also ghcr.io/gerrycrooked/notiflag)
 ```
 
 Open `http://127.0.0.1:8080`, sign in with the `ADMIN_TOKEN` from `.env`. For real use put an HTTPS reverse proxy

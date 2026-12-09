@@ -33,6 +33,9 @@ Notiflag hat zwei Orte für Einstellungen:
 | `LOCALES_DIR` | `/data/locales` | Ordner für hochgeladene oder eigene Sprachdateien (siehe [Darstellung und Töne](darstellung.md#sprache)) |
 | `CLIENT_MSI` | `/data/Notiflag.msi`, sonst der im Image | Installer, den die Seite **Computer** anbietet |
 | `ADMIN_SESSION_HOURS` | `8` | Wie lange eine Anmeldung an der Weboberfläche gilt |
+| `UPDATE_CHECK` | `yes` | `no` = nicht bei GitHub nach neuen Releases fragen; die Weboberfläche zeigt dann keinen Update-Hinweis. Siehe [Aktualisieren](server-installation.md#aktualisieren) |
+| `UPDATE_CHECK_HOURS` | `6` | Abstand dieser Abfrage (1 bis 168) |
+| `NOTIFLAG_VERSION`, `NOTIFLAG_IMAGE` | `0.8`, `docker.io/notiflag/server` | Liest Docker Compose, nicht der Server: Version und Image. Siehe [Image und Version](server-installation.md#image-und-version) |
 
 Ein Wechsel von `CLIENT_TOKEN` trennt alle Clients, bis sie den neuen Token haben (MSI mit `CLIENTTOKEN=<neu>`
 neu verteilen).

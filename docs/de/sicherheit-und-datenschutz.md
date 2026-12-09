@@ -58,6 +58,7 @@ Einbindung von Betriebsrat und Datenschutzbeauftragten.
 | Hub des Dienstleisters | `HUB_URL` gesetzt | Version, Name, Computerliste, Titel aktiver Meldungen, Gruppennamen – siehe [Für IT-Dienstleister](dienstleister-hub.md#was-an-den-hub-geht) |
 | Microsoft Graph | `M365_*` gesetzt | Abruf der Service-Health-Störungen deines Tenants; es werden keine Daten an Microsoft gesendet außer der Anmeldung |
 | Domain Controller | `AD_ENABLED=yes` | Lesende LDAP-Abfragen |
+| GitHub (`api.github.com`) | `UPDATE_CHECK` nicht `no` (standardmäßig an) | Alle 6 Stunden eine Abfrage des neuesten Releases, für den Update-Hinweis. Über deine Installation wird nichts übertragen; GitHub sieht die Adresse des Servers |
 
 Sonst nichts: keine Telemetrie, keine Nutzungsstatistik, keine externen Schriften oder Skripte in der Weboberfläche.
 
