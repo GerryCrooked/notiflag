@@ -248,6 +248,11 @@ CREATE TABLE IF NOT EXISTS teams(
   id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, targets TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS clients(
   computer TEXT PRIMARY KEY, user TEXT NOT NULL, last_seen INTEGER NOT NULL, version TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS entra_targets(
+  target TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', members INTEGER NOT NULL DEFAULT 0,
+  synced_at INTEGER, last_used INTEGER NOT NULL, error TEXT);
+CREATE TABLE IF NOT EXISTS entra_members(
+  target TEXT NOT NULL, member TEXT NOT NULL, PRIMARY KEY(target, member)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS rules(
   id TEXT PRIMARY KEY, pattern TEXT NOT NULL, title TEXT NOT NULL, message TEXT NOT NULL,
   severity TEXT NOT NULL, targets TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -265,6 +270,8 @@ pub fn open(path: &str) -> DbResult<Connection> {
         ("incidents", "resolved_by", "TEXT"),
         ("clients", "version", "TEXT NOT NULL DEFAULT ''"),
         ("incidents", "alarm", "TEXT"),
+        ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
+        ("clients", "entra_device", "TEXT NOT NULL DEFAULT ''"),
     ] {
         let present: i64 =
             tx.query_row("SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2", params![table, column], |r| {
@@ -529,18 +536,28 @@ pub fn open_by_source(conn: &Connection, source: &str) -> DbResult<Vec<Incident>
 
 // ---- desktops seen ------------------------------------------------------------
 
-/// Upserts (computer, user, last_seen) entries collected since the last flush.
-/// Upserts (computer, user, client version, last_seen) entries collected since the last flush.
-/// An empty version (clients before 0.5.1 do not send one) keeps the stored value.
-pub fn record_clients(conn: &Connection, entries: &[(String, String, String, i64)]) -> DbResult<()> {
+/// A desktop seen since the last flush.
+pub struct SeenClient {
+    pub computer: String,
+    pub user: String,
+    /// Empty for clients before 0.5.1, which keeps the stored value.
+    pub version: String,
+    pub seen: i64,
+    /// Checked Entra ID identity at this contact; empty without one.
+    pub entra_oid: String,
+    pub entra_device: String,
+}
+
+pub fn record_clients(conn: &Connection, entries: &[SeenClient]) -> DbResult<()> {
     let mut st = conn.prepare(
-        "INSERT INTO clients(computer,user,version,last_seen) VALUES (?1,?2,?3,?4)
+        "INSERT INTO clients(computer,user,version,last_seen,entra_oid,entra_device) VALUES (?1,?2,?3,?4,?5,?6)
          ON CONFLICT(computer) DO UPDATE SET user=excluded.user,
            version=CASE WHEN excluded.version='' THEN version ELSE excluded.version END,
-           last_seen=MAX(last_seen, excluded.last_seen)",
+           last_seen=MAX(last_seen, excluded.last_seen),
+           entra_oid=excluded.entra_oid, entra_device=excluded.entra_device",
     )?;
-    for (computer, user, version, seen) in entries {
-        st.execute(params![computer, user, version, seen])?;
+    for c in entries {
+        st.execute(params![c.computer, c.user, c.version, c.seen, c.entra_oid, c.entra_device])?;
     }
     Ok(())
 }
@@ -551,6 +568,12 @@ pub struct Computer {
     pub user: String,
     pub version: String,
     pub last_seen: i64,
+    /// The desktop proved an Entra ID account at its last contact.
+    pub entra: bool,
+    #[serde(skip)]
+    pub entra_oid: String,
+    #[serde(skip)]
+    pub entra_device: String,
 }
 
 /// Whether this computer (lower case) has contacted the server since `since`.
@@ -565,10 +588,20 @@ pub fn client_seen_since(conn: &Connection, computer: &str, since: i64) -> DbRes
 /// Computers seen since `since`, most recent first.
 pub fn computers(conn: &Connection, since: i64) -> DbResult<Vec<Computer>> {
     let mut st = conn.prepare(
-        "SELECT computer,user,version,last_seen FROM clients WHERE last_seen>=?1 ORDER BY last_seen DESC LIMIT 5000",
+        "SELECT computer,user,version,last_seen,entra_oid,entra_device FROM clients
+         WHERE last_seen>=?1 ORDER BY last_seen DESC LIMIT 5000",
     )?;
     let rows = st.query_map([since], |r| {
-        Ok(Computer { computer: r.get(0)?, user: r.get(1)?, version: r.get(2)?, last_seen: r.get(3)? })
+        let entra_oid: String = r.get(4)?;
+        Ok(Computer {
+            computer: r.get(0)?,
+            user: r.get(1)?,
+            version: r.get(2)?,
+            last_seen: r.get(3)?,
+            entra: !entra_oid.is_empty(),
+            entra_oid,
+            entra_device: r.get(5)?,
+        })
     })?;
     rows.collect()
 }

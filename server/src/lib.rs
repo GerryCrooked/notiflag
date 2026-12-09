@@ -7,7 +7,9 @@
 
 mod ad;
 pub mod alarm;
+mod entra;
 pub mod glob;
+mod graph;
 mod hooks;
 pub mod i18n;
 pub mod license;
@@ -70,6 +72,8 @@ struct Config {
     m365: Option<m365::M365Config>,
     /// Ask GitHub for new releases every this many hours (`UPDATE_CHECK`, `UPDATE_CHECK_HOURS`).
     update_check: Option<u64>,
+    /// Entra ID recipients (`ENTRA_ENABLED` …).
+    entra: Option<entra::EntraConfig>,
 }
 
 struct Session {
@@ -87,8 +91,8 @@ pub struct Inner {
     pub rev: watch::Sender<u64>,
     directory: RwLock<ad::Directory>,
     sessions: Mutex<HashMap<String, Session>>,
-    /// Desktops seen since the last flush: computer -> (user, client version, time).
-    seen: Mutex<HashMap<String, (String, String, i64)>>,
+    /// Desktops seen since the last flush: computer -> (user, client version, time, Entra identity).
+    seen: Mutex<HashMap<String, Seen>>,
     uplink: Mutex<uplink::UplinkState>,
     license: Mutex<license::LicenseState>,
     m365: Mutex<m365::M365State>,
@@ -103,9 +107,19 @@ pub struct Inner {
     pub teams: RwLock<Vec<store::Team>>,
     /// Kinds of message with an uploaded sound -> short hash of the file.
     pub sounds: RwLock<HashMap<String, String>>,
+    /// Microsoft Graph with the customer's app registration (Entra ID recipients).
+    graph: Option<Arc<graph::Graph>>,
+    /// Members of the Entra ID recipients in use.
+    pub entra: RwLock<entra::Snapshot>,
+    /// Checked client tokens and the tenant's signing keys.
+    identities: Mutex<entra::Identities>,
+    /// Signalled when a new Entra ID recipient is chosen, so it is read at once.
+    entra_wake: Notify,
     ext: Option<Extension>,
 }
 pub type App = Arc<Inner>;
+/// A desktop's last contact: user, client version, time, checked Entra ID identity.
+type Seen = (String, String, i64, Option<entra::Verified>);
 
 impl Inner {
     fn m365_cfg(&self) -> Option<&m365::M365Config> {
@@ -447,8 +461,23 @@ struct ClientQuery {
     wait: Option<u64>,
 }
 
-/// One plain recipient: computer pattern or directory user, group or OU.
-fn matches_target(t: &str, user: &str, computer: &str, person: Option<&ad::Person>) -> bool {
+/// Who sits at a desktop, as far as the server knows.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Desk<'a> {
+    pub user: &'a str,
+    pub computer: &'a str,
+    pub person: Option<&'a ad::Person>,
+    /// Checked Entra ID identity, with the members of the Entra recipients.
+    pub entra: Option<&'a entra::Verified>,
+    pub snapshot: Option<&'a entra::Snapshot>,
+}
+
+/// One plain recipient: computer pattern, directory user, group or OU, or Entra ID recipient.
+fn matches_target(t: &str, d: &Desk) -> bool {
+    let (user, computer, person) = (d.user, d.computer, d.person);
+    if let Some(m) = d.snapshot.and_then(|snap| entra::matches(t, d.entra, snap)) {
+        return m;
+    }
     match t.split_once(':') {
         Some(("host", pattern)) => !computer.is_empty() && glob::matches(pattern, computer),
         Some(("user", name)) => person.is_some() && name.eq_ignore_ascii_case(user),
@@ -458,13 +487,7 @@ fn matches_target(t: &str, user: &str, computer: &str, person: Option<&ad::Perso
     }
 }
 
-pub(crate) fn visible_with(
-    i: &Incident,
-    user: &str,
-    computer: &str,
-    person: Option<&ad::Person>,
-    teams: &[store::Team],
-) -> bool {
+pub(crate) fn visible_with(i: &Incident, d: &Desk, teams: &[store::Team]) -> bool {
     if i.targets.is_empty() {
         return true;
     }
@@ -472,20 +495,21 @@ pub(crate) fn visible_with(
         Some(("team", name)) => teams
             .iter()
             .find(|team| team.name.eq_ignore_ascii_case(name.trim()))
-            .is_some_and(|team| team.targets.iter().any(|m| matches_target(m, user, computer, person))),
-        _ => matches_target(t, user, computer, person),
+            .is_some_and(|team| team.targets.iter().any(|m| matches_target(m, d))),
+        _ => matches_target(t, d),
     })
 }
 
 #[cfg(test)]
 fn visible(i: &Incident, user: &str, computer: &str, person: Option<&ad::Person>) -> bool {
-    visible_with(i, user, computer, person, &[])
+    visible_with(i, &Desk { user, computer, person, ..Desk::default() }, &[])
 }
 
 async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Query<ClientQuery>) -> Api {
     if !same(bearer(&headers), &app.cfg.client_token) {
         return Err((StatusCode::UNAUTHORIZED, "Client token required".into()));
     }
+    let who = entra::identity(&app, headers.get("x-notiflag-identity").and_then(|v| v.to_str().ok())).await;
     {
         // Remember the desktop (flushed to the database by housekeeping).
         let user = clean(q.user.as_deref().unwrap_or(""), 200);
@@ -493,7 +517,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         let version = clean(q.version.as_deref().unwrap_or(""), 30);
         let key = if computer.is_empty() { user.to_lowercase() } else { computer };
         if !key.is_empty() {
-            app.seen.lock().unwrap().insert(key, (user, version, now()));
+            app.seen.lock().unwrap().insert(key, (user, version, now(), who.clone()));
         }
     }
     // Long-poll: a client that already has the current revision waits for the next change.
@@ -513,9 +537,17 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
     let me = alarm::desktop_name(q.user.as_deref().unwrap_or(""), &computer);
     let live = app.live.read().unwrap().clone();
     let teams = app.teams.read().unwrap().clone();
+    let snapshot = app.entra.read().unwrap();
+    let desk = Desk {
+        user: &user,
+        computer: &computer,
+        person: person.as_ref(),
+        entra: who.as_ref(),
+        snapshot: Some(&snapshot),
+    };
     let incidents: Vec<Value> = live
         .iter()
-        .filter(|i| visible_with(i, &user, &computer, person.as_ref(), &teams) && !alarm::hidden_for(i, &computer))
+        .filter(|i| visible_with(i, &desk, &teams) && !alarm::hidden_for(i, &computer))
         .map(|i| {
             let mut v =
                 json!({"id": i.id, "title": i.title, "message": i.message, "severity": i.severity, "status": i.status});
@@ -531,6 +563,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
             v
         })
         .collect();
+    drop(snapshot);
     let s = app.settings.read().unwrap().clone();
     let std = |own: &str, key: &str| i18n::or_standard(own, &s.language, key);
     Ok(Json(json!({
@@ -554,6 +587,8 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         },
         // Present only while the silent alarm is on; the desktop registers the hotkey then.
         "alarm": s.alarm_enabled.then(|| json!({"hotkey": s.alarm_hotkey, "double_press": s.alarm_double_press})),
+        // Present when Entra ID recipients are on: the client then proves its account.
+        "entra": app.cfg.entra.as_ref().map(|c| json!({"client_id": c.client_id})),
     })))
 }
 
@@ -576,6 +611,18 @@ fn check_targets(app: &App, targets: &[String]) -> Result<Vec<String>, HttpError
             "group" | "ou" | "user" => return Err(bad("err_directory_off")),
             "team" if app.teams.read().unwrap().iter().any(|t| t.name.eq_ignore_ascii_case(value)) => {}
             "team" => return Err(bad("err_unknown_team")),
+            "entra-group" | "entra-user" | "entra-device-group" if app.cfg.entra.is_none() => {
+                return Err(bad("err_entra_off"))
+            }
+            "entra-group" | "entra-user" | "entra-device-group" => {
+                if !entra::is_guid(value) {
+                    return Err(bad("err_target_value"));
+                }
+                out.push(format!("{kind}:{}", value.to_ascii_lowercase()));
+                // Read the members now if this recipient is new.
+                app.entra_wake.notify_one();
+                continue;
+            }
             kind if app.ext.as_ref().is_some_and(|e| e.target_kinds.contains(&kind)) => {}
             _ => return Err(bad("err_target_kind")),
         }
@@ -929,7 +976,12 @@ async fn targets(State(app): State<App>, headers: HeaderMap) -> Api {
     let dir = app.directory.read().unwrap();
     let mut users: Vec<&String> = dir.users.keys().collect();
     users.sort();
+    let entra_names = match app.cfg.entra {
+        Some(_) => Some(entra::names(&app.db.lock().unwrap()).map_err(internal)?),
+        None => None,
+    };
     let mut out = json!({
+        "entra": entra_names.map(|names| json!({"names": names, "stale": entra::stale(&app)})),
         "directory": app.cfg.ad.is_some(),
         "teams": teams, "computers": computers,
         "groups": dir.groups, "ous": dir.ous, "users": users,
@@ -952,6 +1004,7 @@ async fn computers(State(app): State<App>, headers: HeaderMap) -> Api {
     let list = { store::computers(&app.db.lock().unwrap(), t - uplink::ACTIVE_WINDOW) }.map_err(internal)?;
     Ok(Json(json!({
         "computers": list, "now": t, "server_version": env!("CARGO_PKG_VERSION"), "msi_version": msi_version(&app),
+        "entra_min_version": app.cfg.entra.as_ref().map(|_| entra::CLIENT_MIN),
     })))
 }
 
@@ -1238,6 +1291,7 @@ fn load_config() -> Config {
             license::LicenseConfig { key, url: env_get("LICENSE_URL", license::DEFAULT_URL).trim().to_string() }
         }),
         m365: m365::load_config(),
+        entra: entra::load_config(),
         update_check: env_bool("UPDATE_CHECK", true).then(|| env_num("UPDATE_CHECK_HOURS", 6u64).clamp(1, 168)),
     };
     let (hub_url, hub_token) = (env_get("HUB_URL", ""), env_get("HUB_TOKEN", ""));
@@ -1307,12 +1361,19 @@ async fn directory_loop(app: App, adc: ad::AdConfig) {
 async fn housekeeping_loop(app: App) {
     loop {
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let seen: Vec<(String, String, String, i64)> = app
+        let seen: Vec<store::SeenClient> = app
             .seen
             .lock()
             .unwrap()
             .drain()
-            .map(|(computer, (user, version, at))| (computer, user, version, at))
+            .map(|(computer, (user, version, at, who))| store::SeenClient {
+                computer,
+                user,
+                version,
+                seen: at,
+                entra_oid: who.as_ref().map(|w| w.oid.clone()).unwrap_or_default(),
+                entra_device: who.and_then(|w| w.device_id).unwrap_or_default(),
+            })
             .collect();
         let result = {
             let db = app.db.lock().unwrap();
@@ -1370,6 +1431,8 @@ pub async fn run(ext: Option<Extension>) {
     let live = store::live_incidents(&conn, settings.resolved_seconds).expect("load incidents");
     let teams = store::teams(&conn).expect("load notification groups");
     let ad_cfg = cfg.ad.clone();
+    let entra_snapshot = entra::load(&conn).expect("load Entra ID recipients");
+    let entra_graph = cfg.entra.as_ref().map(|c| Arc::new(entra::connect(c)));
     i18n::init(&cfg.locales_dir);
     let app: App = Arc::new(Inner {
         cfg,
@@ -1389,6 +1452,10 @@ pub async fn run(ext: Option<Extension>) {
         uplink_wake: Notify::new(),
         teams: RwLock::new(teams),
         sounds: RwLock::new(HashMap::new()),
+        graph: entra_graph,
+        entra: RwLock::new(entra_snapshot),
+        identities: Mutex::new(entra::Identities::default()),
+        entra_wake: Notify::new(),
         ext,
     });
     if let Some(adc) = ad_cfg {
@@ -1403,6 +1470,9 @@ pub async fn run(ext: Option<Extension>) {
     }
     if let Some(m) = app.cfg.m365.clone() {
         tokio::spawn(m365::m365_loop(app.clone(), m));
+    }
+    if let Some(graph) = app.graph.clone() {
+        tokio::spawn(entra::sync_loop(app.clone(), graph));
     }
     if let (true, Some(hours)) = (app.update_check_enabled(), app.cfg.update_check) {
         tokio::spawn(update::update_loop(app.clone(), hours));
@@ -1453,6 +1523,9 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/uplink", get(uplink::uplink_status))
         .route("/api/admin/license", get(license::license_status))
         .route("/api/admin/m365", get(m365::m365_status))
+        .route("/api/admin/entra", get(entra::status))
+        .route("/api/admin/entra/test", post(entra::test))
+        .route("/api/admin/entra/search", get(entra::search))
         .route("/api/admin/update", get(update::update_status))
         .route("/api/admin/computers", get(computers));
     if let Some(add_routes) = app.ext.as_ref().map(|e| e.routes) {
@@ -1544,6 +1617,10 @@ mod tests {
         assert!(!script_safe("https://x.example/%PATH%"));
     }
 
+    fn desk<'a>(user: &'a str, computer: &'a str, person: Option<&'a ad::Person>) -> Desk<'a> {
+        Desk { user, computer, person, ..Desk::default() }
+    }
+
     #[test]
     fn notification_groups_combine_their_members() {
         let finance = store::Team {
@@ -1552,14 +1629,45 @@ mod tests {
             targets: vec!["host:PC-FIN-*".into(), "group:CN=Finance,DC=example,DC=local".into()],
         };
         let i = incident(&["team:finance"]);
-        assert!(visible_with(&i, "anna", "pc-fin-03", None, std::slice::from_ref(&finance)));
-        assert!(!visible_with(&i, "anna", "pc-hr-01", None, std::slice::from_ref(&finance)));
+        assert!(visible_with(&i, &desk("anna", "pc-fin-03", None), std::slice::from_ref(&finance)));
+        assert!(!visible_with(&i, &desk("anna", "pc-hr-01", None), std::slice::from_ref(&finance)));
         let p = ad::Person {
             dn: "CN=Bob,DC=example,DC=local".into(),
             groups: ["cn=finance,dc=example,dc=local".to_string()].into_iter().collect(),
         };
-        assert!(visible_with(&i, "bob", "laptop-7", Some(&p), std::slice::from_ref(&finance)));
-        assert!(!visible_with(&incident(&["team:Unknown"]), "anna", "pc-fin-03", None, &[finance]));
+        assert!(visible_with(&i, &desk("bob", "laptop-7", Some(&p)), std::slice::from_ref(&finance)));
+        assert!(!visible_with(&incident(&["team:Unknown"]), &desk("anna", "pc-fin-03", None), &[finance]));
+    }
+
+    #[test]
+    fn entra_and_directory_recipients_mix() {
+        let sales = "11111111-0000-0000-0000-000000000001";
+        let mut snap = entra::Snapshot::default();
+        snap.members.insert(format!("entra-group:{sales}"), ["oid-anna".to_string()].into_iter().collect());
+        let team = store::Team {
+            id: "1".into(),
+            name: "Sales".into(),
+            targets: vec![format!("entra-group:{sales}"), "group:CN=Sales,DC=example,DC=local".into()],
+        };
+        let i = incident(&["team:Sales"]);
+        let anna = entra::Verified { oid: "oid-anna".into(), device_id: None };
+        // Cloud-only user with a checked identity.
+        let d = Desk { entra: Some(&anna), snapshot: Some(&snap), ..desk("anna", "pc-1", None) };
+        assert!(visible_with(&i, &d, std::slice::from_ref(&team)));
+        // Same user name, but no checked identity (old client or token missing): not reached.
+        let d = Desk { snapshot: Some(&snap), ..desk("anna", "pc-1", None) };
+        assert!(!visible_with(&i, &d, std::slice::from_ref(&team)));
+        // Hybrid: the AD group still works without an Entra identity.
+        let bob = ad::Person {
+            dn: "CN=Bob,DC=example,DC=local".into(),
+            groups: ["cn=sales,dc=example,dc=local".to_string()].into_iter().collect(),
+        };
+        let d = Desk { snapshot: Some(&snap), ..desk("bob", "pc-2", Some(&bob)) };
+        assert!(visible_with(&i, &d, std::slice::from_ref(&team)));
+        // Messages to everyone and to computer names do not depend on Entra ID.
+        let d = Desk { snapshot: Some(&snap), ..desk("carl", "pc-3", None) };
+        assert!(visible_with(&incident(&[]), &d, &[]));
+        assert!(visible_with(&incident(&["host:PC-*"]), &d, &[]));
     }
 
     #[test]

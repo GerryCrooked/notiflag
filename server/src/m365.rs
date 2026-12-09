@@ -1,4 +1,4 @@
-//! Microsoft 365 service health (`M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET`).
+//! Microsoft 365 service health (`M365_TENANT_ID`, `M365_CLIENT_ID`, certificate or `M365_CLIENT_SECRET`).
 //!
 //! Polls Microsoft Graph (`/admin/serviceAnnouncement/issues`) with an app registration that has
 //! the application permission `ServiceHealth.Read.All`, and feeds every open issue through the
@@ -6,6 +6,7 @@
 //! apply as for any monitoring system. An issue that is resolved – or no longer selected – gets
 //! the all-clear. If Graph cannot be reached nothing is resolved. See integrations/microsoft-365.
 
+use crate::graph::{Credential, Graph};
 use crate::hooks::{self, Event};
 use crate::store::{self, now, Integration, Rule};
 use crate::{admin, env_get, env_num, refresh, Api, App};
@@ -22,7 +23,9 @@ pub const KEY_PREFIX: &str = "m365-";
 pub struct M365Config {
     pub tenant: String,
     pub client_id: String,
+    /// Client secret (older setups); empty = sign in with the certificate in `cert_path`.
     pub secret: String,
+    pub cert_path: String,
     pub integration: String,
     /// Lower-case service names to include; empty = all.
     pub services: Vec<String>,
@@ -56,10 +59,12 @@ pub fn load_config() -> Option<M365Config> {
     if !file.is_empty() {
         secret = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("M365_CLIENT_SECRET_FILE {file}: {e}"));
     }
+    // Without an own app, the Entra ID app registration and its certificate are used.
     let cfg = M365Config {
         tenant,
-        client_id: env_get("M365_CLIENT_ID", "").trim().to_string(),
+        client_id: env_get("M365_CLIENT_ID", &env_get("ENTRA_CLIENT_ID", "")).trim().to_string(),
         secret: secret.trim().to_string(),
+        cert_path: env_get("M365_CERT_PATH", &env_get("ENTRA_CERT_PATH", "")).trim().to_string(),
         integration: env_get("M365_INTEGRATION", "Microsoft 365").trim().to_string(),
         services: list(&env_get("M365_SERVICES", "")),
         classifications: list(&env_get("M365_CLASSIFICATIONS", "incident")),
@@ -68,7 +73,10 @@ pub fn load_config() -> Option<M365Config> {
         login_url: env_get("M365_LOGIN_URL", "https://login.microsoftonline.com").trim_end_matches('/').to_string(),
     };
     assert!(!cfg.client_id.is_empty(), "M365_TENANT_ID is set, but M365_CLIENT_ID is missing");
-    assert!(!cfg.secret.is_empty(), "M365_TENANT_ID is set, but M365_CLIENT_SECRET(_FILE) is missing");
+    assert!(
+        !cfg.secret.is_empty() || !cfg.cert_path.is_empty(),
+        "M365_TENANT_ID is set, but neither M365_CERT_PATH (certificate) nor M365_CLIENT_SECRET(_FILE) is"
+    );
     Some(cfg)
 }
 
@@ -153,56 +161,8 @@ pub fn sync(
     Ok(changed)
 }
 
-struct Token {
-    value: String,
-    expires: i64,
-}
-
-async fn token(client: &reqwest::Client, cfg: &M365Config) -> Result<Token, String> {
-    let url = format!("{}/{}/oauth2/v2.0/token", cfg.login_url, cfg.tenant);
-    let scope = format!("{}/.default", cfg.graph_url);
-    let res = client
-        .post(&url)
-        .form(&[
-            ("grant_type", "client_credentials"),
-            ("client_id", cfg.client_id.as_str()),
-            ("client_secret", cfg.secret.as_str()),
-            ("scope", scope.as_str()),
-        ])
-        .send()
-        .await
-        .map_err(|e| format!("sign-in: {e}"))?;
-    let status = res.status();
-    let body: Value = res.json().await.map_err(|e| format!("sign-in: {status}: {e}"))?;
-    if !status.is_success() {
-        // AADSTS codes in error_description tell admins what is wrong (secret expired, wrong tenant …).
-        let why = body.get("error_description").and_then(Value::as_str).unwrap_or("").lines().next().unwrap_or("");
-        return Err(format!("sign-in failed ({status}): {why}"));
-    }
-    let value = body.get("access_token").and_then(Value::as_str).ok_or("sign-in: no access_token")?.to_string();
-    let lifetime = body.get("expires_in").and_then(Value::as_i64).unwrap_or(3600);
-    Ok(Token { value, expires: now() + lifetime - 120 })
-}
-
-async fn fetch_issues(client: &reqwest::Client, cfg: &M365Config, token: &str) -> Result<Vec<Value>, String> {
-    let mut url =
-        Some(format!("{}/v1.0/admin/serviceAnnouncement/issues?$filter=isResolved%20eq%20false", cfg.graph_url));
-    let mut issues = Vec::new();
-    while let Some(next) = url.take() {
-        let res = client.get(&next).bearer_auth(token).send().await.map_err(|e| format!("Graph: {e}"))?;
-        let status = res.status();
-        let body: Value = res.json().await.map_err(|e| format!("Graph: {status}: {e}"))?;
-        if !status.is_success() {
-            let why = body.pointer("/error/message").and_then(Value::as_str).unwrap_or("");
-            return Err(format!("Graph answered {status}: {why}"));
-        }
-        issues.extend(body.get("value").and_then(Value::as_array).cloned().unwrap_or_default());
-        url = body.get("@odata.nextLink").and_then(Value::as_str).map(str::to_owned);
-        if issues.len() > 5000 {
-            break;
-        }
-    }
-    Ok(issues)
+async fn fetch_issues(graph: &Graph) -> Result<Vec<Value>, String> {
+    graph.list("/v1.0/admin/serviceAnnouncement/issues?$filter=isResolved%20eq%20false", false, 5000).await
 }
 
 fn poll_result(app: &App, cfg: &M365Config, issues: Vec<Value>) -> Result<(), String> {
@@ -235,22 +195,16 @@ fn poll_result(app: &App, cfg: &M365Config, issues: Vec<Value>) -> Result<(), St
 }
 
 pub async fn m365_loop(app: App, cfg: M365Config) {
-    let client = reqwest::Client::builder().timeout(Duration::from_secs(30)).build().expect("http client");
+    let credential = if cfg.secret.is_empty() {
+        Credential::from_file(&cfg.cert_path).unwrap_or_else(|e| panic!("M365_CERT_PATH {e}"))
+    } else {
+        Credential::Secret(cfg.secret.clone())
+    };
+    let graph = Graph::new(&cfg.tenant, &cfg.client_id, credential, &cfg.login_url, &cfg.graph_url);
     info!(integration = %cfg.integration, every = cfg.poll_seconds, "Microsoft 365 service health enabled");
-    let mut cached: Option<Token> = None;
     tokio::time::sleep(Duration::from_secs(5)).await;
     loop {
-        let result = async {
-            if cached.as_ref().is_none_or(|t| t.expires <= now()) {
-                cached = Some(token(&client, &cfg).await?);
-            }
-            let issues = fetch_issues(&client, &cfg, &cached.as_ref().unwrap().value).await;
-            if issues.is_err() {
-                cached = None; // a revoked or expired token is fetched anew next time
-            }
-            poll_result(&app, &cfg, issues?)
-        }
-        .await;
+        let result = async { poll_result(&app, &cfg, fetch_issues(&graph).await?) }.await;
         {
             let mut state = app.m365.lock().unwrap();
             match result {
@@ -295,6 +249,7 @@ mod tests {
             tenant: "t".into(),
             client_id: "c".into(),
             secret: "s".into(),
+            cert_path: String::new(),
             integration: "Microsoft 365".into(),
             services: list(services),
             classifications: list(classes),

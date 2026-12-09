@@ -310,6 +310,8 @@ mod win {
     static UI: OnceLock<Mutex<Ui>> = OnceLock::new();
     /// Connection currently in use, for sending a silent alarm from another thread.
     static CONNECTION: Mutex<Option<Config>> = Mutex::new(None);
+    /// The session's current Entra ID token, for requests outside the poll loop (alarm claims).
+    static IDENTITY: Mutex<Option<String>> = Mutex::new(None);
     /// Hotkey registered for the silent alarm (normalised text from the server), if any.
     static HOTKEY: Mutex<Option<String>> = Mutex::new(None);
     /// Set while the "take care of it" question is open, so a second click does not open another.
@@ -548,6 +550,7 @@ mod win {
                     if let Some(line) = identity.update(state.entra.as_ref().map(|e| e.client_id.as_str())) {
                         log(&line);
                     }
+                    *IDENTITY.lock().unwrap_or_else(|p| p.into_inner()) = identity.current().map(str::to_owned);
                     let long_poll = state.rev.is_some();
                     rev = state.rev;
                     if let Ok(mut pending) = PENDING.get().expect("pending").lock() {
@@ -718,8 +721,13 @@ mod win {
                 return;
             };
             let body = serde_json::json!({"id": id, "user": user, "computer": computer});
+            let token = IDENTITY.lock().unwrap_or_else(|p| p.into_inner()).clone();
             for attempt in 1..=4u32 {
-                match agent.post(&url).bearer_auth(cfg.client_token.trim()).json(&body).send() {
+                let mut request = agent.post(&url).bearer_auth(cfg.client_token.trim()).json(&body);
+                if let Some(token) = token.as_deref() {
+                    request = request.header("X-Notiflag-Identity", token);
+                }
+                match request.send() {
                     Ok(r) if r.status().is_success() => {
                         log(if action == "claim" {
                             "silent alarm: taken care of by this user"
