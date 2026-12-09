@@ -329,5 +329,9 @@
  "unmatched_publish": "按收到的内容发布",
  "until": "直到",
  "username": "用户名",
- "version_unknown": "未知"
+ "version_unknown": "未知",
+ "update_available": "版本 {version} 可用",
+ "update_notes": "发行说明",
+ "installer_version": "服务器上的安装程序",
+ "client_outdated": "早于 {version}：请使用安装程序更新"
 }

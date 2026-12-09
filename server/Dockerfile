@@ -1,4 +1,5 @@
-FROM rust:1-bookworm AS build
+# Base images pinned by digest; Dependabot proposes updates (.github/dependabot.yml).
+FROM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS build
 WORKDIR /src
 COPY Cargo.* ./
 COPY src src
@@ -6,10 +7,17 @@ COPY static static
 COPY locales locales
 RUN cargo build --release --locked
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 # Links the published package to its repository so the workflow token may push it.
 ARG SOURCE_URL=""
-LABEL org.opencontainers.image.source="${SOURCE_URL}"
+ARG VERSION=""
+LABEL org.opencontainers.image.source="${SOURCE_URL}" \
+      org.opencontainers.image.url="https://notiflag.de" \
+      org.opencontainers.image.documentation="https://notiflag.de/en/docs/" \
+      org.opencontainers.image.title="Notiflag server" \
+      org.opencontainers.image.description="Outages and maintenance as a bar on every Windows PC, from your monitoring" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      org.opencontainers.image.version="${VERSION}"
 # Optional: drop PEM CA certificates (*.crt) into server/ca/ to trust an internal LDAP CA.
 COPY ca/ /usr/local/share/ca-certificates/
 RUN apt-get update \

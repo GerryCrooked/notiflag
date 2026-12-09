@@ -329,5 +329,9 @@
  "unmatched_publish": "Publiceren zoals ontvangen",
  "until": "tot",
  "username": "Gebruikersnaam",
- "version_unknown": "onbekend"
+ "version_unknown": "onbekend",
+ "update_available": "Versie {version} beschikbaar",
+ "update_notes": "Release-opmerkingen",
+ "installer_version": "installatieprogramma op de server",
+ "client_outdated": "Ouder dan {version}: bijwerken met het installatieprogramma"
 }

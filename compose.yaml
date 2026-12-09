@@ -1,6 +1,15 @@
+# Notiflag server. Needs .env next to this file (create it with setup.sh).
+# Install and update: https://notiflag.de/en/docs/server-installation/
+#
+#   docker compose pull && docker compose up -d
+#
+# Image: Docker Hub by default; GitHub Container Registry as an alternative:
+#   NOTIFLAG_IMAGE=ghcr.io/gerrycrooked/notiflag
+# Version: the newest 0.8.x by default (updates by "docker compose pull"); pin an exact one
+# in .env, for example NOTIFLAG_VERSION=0.8.1. To build from source, see compose.dev.yaml.
 services:
   notiflag:
-    build: ./server
+    image: ${NOTIFLAG_IMAGE:-docker.io/notiflag/server}:${NOTIFLAG_VERSION:-0.8}
     restart: unless-stopped
     env_file: .env
     ports:
@@ -21,5 +30,7 @@ services:
     cap_drop:
       - ALL
 
+# The data volume is named after this folder: <folder>_status-data. Keep the folder name when
+# you move or reinstall, or the server starts with an empty database.
 volumes:
   status-data:

@@ -329,5 +329,9 @@
  "unmatched_publish": "Publicar tal cual",
  "until": "hasta",
  "username": "Nombre de usuario",
- "version_unknown": "desconocida"
+ "version_unknown": "desconocida",
+ "update_available": "Versión {version} disponible",
+ "update_notes": "Notas de la versión",
+ "installer_version": "instalador en el servidor",
+ "client_outdated": "Anterior a {version}: actualice con el instalador"
 }

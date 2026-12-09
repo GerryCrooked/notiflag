@@ -4,17 +4,20 @@ on:
   pull_request:
   workflow_dispatch:
 # Jobs that compile or run third-party code only get read access. Only "publish" and "release",
-# which build nothing, may write.
+# which build nothing, may write; only "sign" may sign in to Azure. Actions are pinned to commits
+# (Dependabot proposes updates).
 permissions:
   contents: read
 jobs:
   server:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
       - name: Unit tests
         working-directory: server
         run: cargo test --locked
@@ -34,7 +37,7 @@ jobs:
           # The transform this server hands out; the job "transform" installs with it on Windows.
           curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" -o Notiflag.mst \
             'http://127.0.0.1:8080/api/admin/client.mst?server=https://status.example.com'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: transform
           path: Notiflag.mst
@@ -42,21 +45,64 @@ jobs:
           retention-days: 14
       - name: Service-provider connection test
         run: scripts/uplink-test.sh server/target/release/notiflag-server
+      - name: Versions agree (Cargo, installer, compose.yaml, tag)
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          version() { sed -n 's/^version = "\([0-9.]*\)"$/\1/p' "$1" | head -1; }
+          v=$(version server/Cargo.toml)
+          [ -n "$v" ] && [ "$v" = "$(version client/Cargo.toml)" ] || fail "server and client versions differ"
+          grep -q "define Version = \"$v\"" installer/notiflag.wxs || fail "installer/notiflag.wxs default version is not $v"
+          grep -q "NOTIFLAG_VERSION:-${v%.*}}" compose.yaml || fail "compose.yaml does not default to ${v%.*}"
+          case "$GITHUB_REF" in
+            refs/tags/v*) [ "${GITHUB_REF_NAME%%-*}" = "v$v" ] || fail "tag $GITHUB_REF_NAME does not match version $v" ;;
+          esac
+      - name: Install without a checkout (compose.yaml and setup.sh only)
+        run: |
+          d=$(mktemp -d)
+          cp compose.yaml scripts/setup.sh "$d"/
+          (cd / && sh "$d/setup.sh")
+          [ "$(stat -c %a "$d/.env")" = 600 ] || { echo "::error::.env is not private"; exit 1; }
+          grep -Eq '^ADMIN_TOKEN=[0-9a-f]{64}$' "$d/.env" && grep -Eq '^CLIENT_TOKEN=[0-9a-f]{64}$' "$d/.env"
+          before=$(sha256sum "$d/.env")
+          sh "$d/setup.sh"
+          [ "$(sha256sum "$d/.env")" = "$before" ] || { echo "::error::setup.sh changed an existing .env"; exit 1; }
+          (cd "$d" && docker compose config -q && docker compose config --images | tee /dev/stderr | grep -qx 'docker.io/notiflag/server:[0-9]*\.[0-9]*')
+          # An existing override that pins another image, as the docs described up to 0.8.0.
+          printf 'services:\n  notiflag:\n    image: ghcr.io/gerrycrooked/notiflag:latest\n    build: !reset null\n' > "$d/compose.override.yaml"
+          (cd "$d" && docker compose config --images | grep -qx 'ghcr.io/gerrycrooked/notiflag:latest')
+          # In the repository: .env from .env.example, and the build-from-source variant.
+          sh scripts/setup.sh
+          docker compose -f compose.yaml -f compose.dev.yaml config -q
+          rm .env
   client:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          # Installer and executable: <major>.<minor> of the release line, the run number as third part,
+          # so every build installs over the previous one. The update test uses the next release line.
+          base=$(sed -n 's/^version = "\([0-9]*\.[0-9]*\)\.[0-9]*"$/\1/p' client/Cargo.toml | head -1)
+          [ -n "$base" ] || { echo "::error::no version in client/Cargo.toml"; exit 1; }
+          echo "version=$base.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "next=${base%%.*}.$(( ${base#*.} + 1 )).0" >> "$GITHUB_OUTPUT"
       - name: Build Windows client
         working-directory: client
         env:
-          NOTIFLAG_BUILD_VERSION: 0.8.${{ github.run_number }}
+          NOTIFLAG_BUILD_VERSION: ${{ steps.version.outputs.version }}
         run: |
           cargo build --release --locked
           $info = (Get-Item target\release\notiflag-client.exe).VersionInfo
-          $version = '0.8.${{ github.run_number }}'
+          $version = '${{ steps.version.outputs.version }}'
           if ($info.ProductName -ne 'Notiflag' -or $info.ProductVersion -ne $version -or $info.FileVersionRaw -ne "$version.0") {
             Write-Output "::error::version details: $($info.ProductName) | $($info.ProductVersion) | $($info.FileVersionRaw)"
             exit 1
@@ -69,7 +115,7 @@ jobs:
           wix extension add -g WixToolset.Util.wixext/5.0.2
           New-Item -ItemType Directory -Force dist | Out-Null
           wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
-            -d Exe=client/target/release/notiflag-client.exe -d Version=0.8.${{ github.run_number }} -o dist/Notiflag.msi
+            -d Exe=client/target/release/notiflag-client.exe -d Version=${{ steps.version.outputs.version }} -o dist/Notiflag.msi
       - name: Install, check and uninstall the MSI
         shell: pwsh
         run: |
@@ -96,7 +142,8 @@ jobs:
         run: |
           # Windows PowerShell, which Intune and Configuration Manager use.
           function Detect($minimum) { powershell -NoProfile -ExecutionPolicy Bypass -File deploy\detect-notiflag.ps1 -MinimumVersion $minimum }
-          $version = '0.8.${{ github.run_number }}'
+          $version = '${{ steps.version.outputs.version }}'
+          $next = '${{ steps.version.outputs.next }}'
           if (Detect '0.0.0') { throw 'detected although not installed' }
           powershell -NoProfile -ExecutionPolicy Bypass -File deploy\chocolatey\build.ps1 -Msi dist\Notiflag.msi -OutputDirectory dist
           if (-not (Test-Path "dist\notiflag-client.$version.nupkg")) { throw 'package missing or wrong version' }
@@ -108,18 +155,18 @@ jobs:
           if (Detect '99.0.0') { throw 'older version accepted' }
           # An update without parameters keeps the stored values: a second MSI with a higher version.
           wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
-            -d Exe=client/target/release/notiflag-client.exe -d Version=0.9.0 -o update/Notiflag.msi
+            -d Exe=client/target/release/notiflag-client.exe -d Version=$next -o update/Notiflag.msi
           powershell -NoProfile -ExecutionPolicy Bypass -File deploy\chocolatey\build.ps1 -Msi update\Notiflag.msi -OutputDirectory update
           choco upgrade notiflag-client --yes --no-progress --source "$pwd\update"
           if ($LASTEXITCODE -ne 0) { throw 'choco upgrade failed' }
-          if ((Detect '0.9.0') -ne 'Notiflag 0.9.0') { throw 'update not detected' }
+          if ((Detect $next) -ne "Notiflag $next") { throw 'update not detected' }
           $saved = Get-ItemProperty 'HKLM:\Software\Notiflag'
           if ($saved.ServerUrl -ne 'https://status.example.com' -or $saved.ClientToken -ne 'ci-token') { throw 'values lost on update' }
           choco uninstall notiflag-client --yes
           if ($LASTEXITCODE -ne 0) { throw 'choco uninstall failed' }
           if (Test-Path "$env:ProgramFiles\Notiflag") { throw 'files left behind' }
           if (Detect '0.0.0') { throw 'still detected after removal' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notiflag-client-windows-x64
           path: |
@@ -127,7 +174,7 @@ jobs:
             dist/Notiflag.msi
           if-no-files-found: error
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-test
           path: update/Notiflag.msi
@@ -138,7 +185,7 @@ jobs:
     needs: [server, client]
     runs-on: windows-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       - name: Install with the transform, update and remove
         shell: pwsh
         run: |
@@ -207,11 +254,17 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      signed: ${{ steps.state.outputs.signed }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Signing switched on?
+        id: state
+        shell: bash
+        run: echo "signed=${{ vars.ARTIFACT_SIGNING_PROFILE_READY == 'true' }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: notiflag-client-windows-x64
           path: unsigned
@@ -269,7 +322,7 @@ jobs:
           dotnet tool install --global wix --version 5.0.2
           wix extension add -g WixToolset.Util.wixext/5.0.2
           wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
-            -d Exe=exe\notiflag-client.exe -d Version=0.8.${{ github.run_number }} -o out\Notiflag.msi
+            -d Exe=exe\notiflag-client.exe -d Version=${{ needs.client.outputs.version }} -o out\Notiflag.msi
           Copy-Item exe\notiflag-client.exe out\
       - name: Sign the installer
         if: vars.ARTIFACT_SIGNING_PROFILE_READY == 'true'
@@ -314,41 +367,15 @@ jobs:
       - name: Checksums
         shell: pwsh
         run: Get-ChildItem out | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notiflag-client-release
           path: out/
           if-no-files-found: error
           retention-days: 14
-  release:
-    # Version tags: the installer from the job "sign" (signed once switched on) as a public download.
-    if: >-
-      !cancelled() && startsWith(github.ref, 'refs/tags/v')
-      && needs.publish.result == 'success' && needs.sign.result == 'success'
-    needs: [publish, sign]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: notiflag-client-release
-          path: artifact
-      - name: Attach the installer to the GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          mkdir out
-          cp "$(find artifact -name Notiflag.msi)" out/Notiflag.msi
-          (cd out && sha256sum Notiflag.msi > Notiflag.msi.sha256)
-          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" $pre \
-            --verify-tag --generate-notes --title "Notiflag ${GITHUB_REF_NAME#v}" \
-            --notes "Windows client installer, version 0.8.${{ github.run_number }}."
-          gh release upload "$GITHUB_REF_NAME" out/* --clobber
   image:
-    # Server image with the client installer inside. Built and checked here, published by the next job.
+    # Server image with the client installer inside, as an OCI archive with SBOM and build provenance.
+    # Built and checked here, scanned by "scan", published unchanged by "publish".
     # On version tags (and manual runs) it carries the installer from the job "sign".
     if: >-
       !cancelled() && needs.server.result == 'success' && needs.client.result == 'success'
@@ -356,17 +383,23 @@ jobs:
     needs: [server, client, sign]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.sign.result == 'success' && 'notiflag-client-release' || 'notiflag-client-windows-x64' }}
           path: artifact
       - name: Build image
         run: |
           cp "$(find artifact -name Notiflag.msi)" server/dist/Notiflag.msi
-          docker build --build-arg SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}" -t notiflag:ci server
+          version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' server/Cargo.toml | head -1)
+          docker buildx create --use --name notiflag >/dev/null
+          docker buildx build server \
+            --build-arg SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}" --build-arg VERSION="$version" \
+            --sbom=true --provenance=mode=max --output type=oci,dest=image.tar
+          # The same image into Docker for the test below.
+          skopeo copy --quiet oci-archive:image.tar docker-daemon:notiflag:ci
       - name: Check the image serves the client package
         run: |
           docker run -d --name sb -p 8080:8080 --tmpfs /data:uid=10001 \
@@ -374,43 +407,143 @@ jobs:
             -e CLIENT_TOKEN=ci-client-token-0123456789abcdef012345678 notiflag:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1 && break; sleep 1; done
           auth='Authorization: Bearer ci-admin-token-0123456789abcdef0123456789'
-          curl -fsS -H "$auth" http://127.0.0.1:8080/api/admin/deploy | grep -q '"has_msi":true'
+          deploy=$(curl -fsS -H "$auth" http://127.0.0.1:8080/api/admin/deploy)
+          echo "$deploy" | jq -e '.has_msi == true' >/dev/null
+          # The server reads the version from the installer, for the Computers page.
+          [ "$(echo "$deploy" | jq -r .msi_version)" = '${{ needs.client.outputs.version }}' ] \
+            || { echo "::error::installer version read by the server: $(echo "$deploy" | jq -r .msi_version)"; exit 1; }
           curl -fsS -H "$auth" -o setup.zip 'http://127.0.0.1:8080/api/admin/client-package.zip?server=https://status.example.com'
           unzip -t setup.zip
           unzip -p setup.zip install.cmd | grep -q 'SERVERURL=https://status.example.com CLIENTTOKEN=ci-client-token'
           cmp <(unzip -p setup.zip Notiflag.msi) server/dist/Notiflag.msi
           docker logs sb | tail -5
-      - name: Save the checked image
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-        run: docker save notiflag:ci | gzip > image.tar.gz
-      - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+      - name: Push to a local registry, with SBOM and provenance
+        run: |
+          docker run -d -p 5000:5000 --name registry registry:3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:5000/v2/ >/dev/null 2>&1 && break; sleep 1; done
+          skopeo copy --all --quiet --dest-tls-verify=false oci-archive:image.tar docker://127.0.0.1:5000/notiflag:test
+          skopeo inspect --tls-verify=false --raw docker://127.0.0.1:5000/notiflag:test \
+            | jq -e '[.manifests[].annotations["vnd.docker.reference.type"] // empty] | index("attestation-manifest") != null' >/dev/null \
+            || { echo "::error::no SBOM/provenance in the image index"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image
-          path: image.tar.gz
+          path: image.tar
           if-no-files-found: error
           retention-days: 1
+  scan:
+    # Known critical vulnerabilities with an available fix stop the release. A documented exception
+    # goes into .trivyignore. High ones are listed for information. The published image is scanned
+    # again every week (workflow "scan").
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .trivyignore
+            scripts/scan-image.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+      - name: Scan
+        run: scripts/scan-image.sh oci-archive:image.tar
   publish:
-    # Only main and version tags, and only after every test has passed, the Windows ones included.
+    # Only main and version tags, and only after every test and the scan have passed.
     if: >-
       !cancelled() && needs.image.result == 'success' && needs.transform.result == 'success'
+      && needs.scan.result == 'success'
       && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [image, transform]
+    needs: [image, transform, scan]
     runs-on: ubuntu-latest
     permissions:
       packages: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: image
-      - name: Publish to GHCR
+      - name: Tags
+        id: tags
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/main) tags=edge ;;
+            # Release candidates (v0.9.0-rc.1) get their own tag only.
+            refs/tags/v*-*) tags="${GITHUB_REF_NAME#v}" ;;
+            refs/tags/v*) v="${GITHUB_REF_NAME#v}"; tags="$v ${v%.*} latest" ;;
+          esac
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "Tags: $tags"
+      - name: Publish to GitHub Container Registry
         env:
           GH_TOKEN: ${{ github.token }}
+          TAGS: ${{ steps.tags.outputs.tags }}
         run: |
-          gunzip -c image.tar.gz | docker load
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          tag="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_NAME" = main ] && tag=edge
-          docker tag notiflag:ci "$image:$tag" && docker push "$image:$tag"
-          # Release candidates (v0.7.0-rc.1) get their own tag only, never latest.
-          case "$tag" in edge|*-*) ;; *) docker tag notiflag:ci "$image:latest" && docker push "$image:latest" ;; esac
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for tag in $TAGS; do skopeo copy --all --retry-times 3 oci-archive:image.tar "docker://$image:$tag"; done
+      - name: Publish to Docker Hub
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+          TAGS: ${{ steps.tags.outputs.tags }}
+        run: |
+          missing=
+          [ -n "$DOCKERHUB_USERNAME" ] || missing="$missing secret DOCKERHUB_USERNAME,"
+          [ -n "$DOCKERHUB_TOKEN" ] || missing="$missing secret DOCKERHUB_TOKEN,"
+          [ -n "$DOCKERHUB_IMAGE" ] || missing="$missing variable DOCKERHUB_IMAGE,"
+          if [ -n "$missing" ]; then
+            echo "::error::Docker Hub: missing${missing%,} (Settings, Secrets and variables, Actions, repository level)"
+            exit 1
+          fi
+          echo "$DOCKERHUB_TOKEN" | skopeo login docker.io -u "$DOCKERHUB_USERNAME" --password-stdin
+          for tag in $TAGS; do skopeo copy --all --retry-times 3 oci-archive:image.tar "docker://docker.io/$DOCKERHUB_IMAGE:$tag"; done
+  release:
+    # Version tags: the GitHub release with the installer from "sign" (signed once switched on), the
+    # client, compose.yaml and setup.sh for installing without a checkout, and their checksums.
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v')
+      && needs.publish.result == 'success' && needs.sign.result == 'success'
+    needs: [client, sign, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            compose.yaml
+            scripts/setup.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notiflag-client-release
+          path: artifact
+      - name: Create the release and attach the files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CLIENT_VERSION: ${{ needs.client.outputs.version }}
+          SIGNED: ${{ needs.sign.outputs.signed }}
+        run: |
+          mkdir out
+          cp "$(find artifact -name Notiflag.msi)" "$(find artifact -name notiflag-client.exe)" compose.yaml scripts/setup.sh out/
+          (cd out && sha256sum Notiflag.msi notiflag-client.exe compose.yaml setup.sh > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          v="${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          [ "$SIGNED" = true ] && signature="signed by Gerhard Klein" || signature="not signed yet"
+          cat > notes.md <<NOTES
+          **Server:** \`docker.io/notiflag/server:$v\` or \`ghcr.io/gerrycrooked/notiflag:$v\`. New installation with
+          \`compose.yaml\` and \`setup.sh\` from this release, update with \`docker compose pull && docker compose up -d\`:
+          [installation guide](https://notiflag.de/en/docs/server-installation/).
+
+          **Windows client:** \`Notiflag.msi\`, version $CLIENT_VERSION, $signature. Distribution:
+          [software deployment](https://notiflag.de/en/docs/software-deployment/). Checksums: \`SHA256SUMS.txt\`.
+          NOTES
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" $pre \
+            --verify-tag --generate-notes --title "Notiflag $v" --notes-file notes.md
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber

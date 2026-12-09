@@ -1,0 +1,15 @@
+# Proposes updates as pull requests: actions (pinned to commits), the base images of the server
+# image (pinned by digest). Rust crates are updated on purpose by hand (Cargo.lock).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: weekly
