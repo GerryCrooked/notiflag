@@ -96,7 +96,8 @@ Not sent: user names (apart from alarm titles as configured), message texts, dir
 ## License
 
 Customer servers connected to a hub need no license of their own – whatever the number of PCs. The hub needs a hub
-license (`LICENSE_KEY` in the hub). Partner terms on request through [notiflag.de](https://notiflag.de/en/). See
+license (`LICENSE_KEY` in the hub); its own computers and those of all customers count, see
+[How PCs are counted](license.md#how-pcs-are-counted). Partner terms on request through [notiflag.de](https://notiflag.de/en/). See
 [License](license.md).
 
 ## Protocol

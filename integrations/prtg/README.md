@@ -13,6 +13,16 @@ Down (Acknowledged), Warning, Up, sensor messages with quotes and umlauts, wrong
 the HTTP action payload with PRTG's form content type. PRTG itself runs on Windows only and was not part of
 the automated test.
 
+## Official vendor documentation
+
+* [Notification templates](https://www.paessler.com/manuals/prtg/notification_templates) – *Execute Program* and *Execute HTTP Action* in a notification template
+* [Notification triggers](https://www.paessler.com/manuals/prtg/notification_triggers_settings) – state triggers, including *when condition clears*
+* [Custom notifications](https://www.paessler.com/manuals/prtg/custom_notifications) – scripts in the `Notifications\EXE` folder
+
+Paessler publishes the manual for the current PRTG version only.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `PRTG`, policy *Hold for approval*, delay `60`.
@@ -22,6 +32,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 ## 2. Set up PRTG – with the PowerShell script (recommended)
 
 ### 2.1 Install the script on the PRTG core server
+
+Vendor documentation: [Custom notifications](https://www.paessler.com/manuals/prtg/custom_notifications).
 
 1. Copy `notiflag.ps1` to
    `C:\Program Files (x86)\PRTG Network Monitor\Notifications\EXE\notiflag.ps1`
@@ -48,6 +60,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 
 ### 2.2 Notification template
 
+Vendor documentation: [Notification templates](https://www.paessler.com/manuals/prtg/notification_templates).
+
 *Setup → Account Settings → Notification Templates → Add Notification Template*:
 
 1. Template name `Notiflag`. Leave *Notification Summarization* at **Always notify ASAP, never summarize**
@@ -62,6 +76,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 3. *Save*.
 
 ### 2.3 Notification triggers
+
+Vendor documentation: [Notification triggers](https://www.paessler.com/manuals/prtg/notification_triggers_settings).
 
 On the probe, group, device or sensor whose outage users should hear about, tab *Notification Triggers* →
 *Add State Trigger*:

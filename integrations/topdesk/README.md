@@ -13,6 +13,13 @@ versions and languages; the placeholders are inserted with the editor's placehol
 TOPdesk SaaS sends from TOPdesk's cloud: Notiflag must be reachable from the internet over HTTPS with a
 publicly trusted certificate.
 
+## Official vendor documentation
+
+* [Creating actions](https://docs.topdesk.com/en/creating-actions.html) – create an automated action
+* [Action sequences](https://docs.topdesk.com/en/composing-your-action-sequence.html) – HTTP steps, variables and execution rules
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `TOPdesk`, policy **Hold for approval**, delay `0`.
@@ -20,6 +27,8 @@ Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is sho
 Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
 
 ## 2. Set up TOPdesk
+
+Vendor documentation: [Creating actions](https://docs.topdesk.com/en/creating-actions.html), [Action sequences](https://docs.topdesk.com/en/composing-your-action-sequence.html).
 
 *Modules → Supporting files → Action Management* (Dutch: *Actiebeheer*), two automated actions on
 **Incidents**:

@@ -147,6 +147,12 @@ git pull --ff-only && docker compose build --no-cache && docker compose up -d
 Die Datenbank wird beim Start automatisch auf den neuen Stand gebracht. Server und Clients sind unabhängig
 voneinander aktualisierbar; aktualisiere zuerst den Server, dann die Clients (neue MSI über die Softwareverteilung).
 
+**Vor dem Update auf 0.8.0:** Prüfe, ob im Daten-Volume eine `statusbar.sqlite`, aber keine `notiflag.sqlite` liegt (eine
+Installation aus der Zeit, als Notiflag noch Statusbar hieß). Der Server findet diese Datei nicht mehr von selbst und würde
+leer starten. Setze dann vorher `DATABASE_PATH=/data/statusbar.sqlite` in der `.env`. Steht in deiner eigenen
+`compose.override.yaml` noch ein Dienst `statusbar`, benenne ihn in `notiflag` um. Clients vor 0.6 erst auf 0.7.1
+aktualisieren, dann auf 0.8.0.
+
 ## Sichern und Wiederherstellen
 
 Alle Daten – Meldungen, Einstellungen, Logo, eigene Töne – liegen in der Datenbank `/data/notiflag.sqlite` im
@@ -184,32 +190,3 @@ docker compose logs notiflag | grep "monitoring event"  # eingehende Monitoring-
 
 `GET /health` antwortet `ok`, `GET /api/meta` liefert Version und Namen. Den Zustand von Lizenz, Hub-Verbindung
 und Microsoft 365 zeigt die Weboberfläche unter **Einstellungen** (Unterseiten *Allgemein* und *Monitoring*).
-
-## Umstieg von Statusbar (0.5)
-
-Version 0.6 ändert nur Namen; bestehende Installationen laufen weiter:
-
-- **Server:** Eine vorhandene `/data/statusbar.sqlite` wird genutzt, solange es keine `notiflag.sqlite` gibt (oder
-  setze `DATABASE_PATH`). Eine `Statusbar.msi` im Daten-Volume wird weiter angeboten. Der Compose-Dienst heißt
-  jetzt `notiflag`: einmal `docker compose up -d --remove-orphans` ausführen, damit der alte Container `statusbar`
-  verschwindet. `AD_ADMIN_GROUP` hat jetzt den Standard `Notiflag-Admins` (nur wichtig, wenn er nicht gesetzt ist).
-- **Clients:** `Notiflag.msi` über das alte Paket installieren, ohne Parameter: Es ersetzt Statusbar und übernimmt
-  Server und Token aus `HKLM\Software\Statusbar`. `install-client.ps1` entfernt eine alte Skript-Installation.
-  Bis zum Update läuft auf einem Computer der alte Client weiter und spricht wie bisher mit dem neuen Server.
-- **Integrationen:** Die Webhook-API bleibt gleich, bereits eingerichtete Skripte laufen weiter. Die Dateien in
-  `integrations/` heißen neu (`notiflag-notify.sh`, Checkmk `notiflag`, …).
-
-## Umstieg von Version 0.4
-
-Der Server ab 0.5 übernimmt eine bestehende Datenbank beim ersten Start (Meldungen, Branding und Logo; die alten
-Tabellen bleiben mit der Endung `_v04` erhalten) und bedient 0.4-Clients weiter. Zu beachten:
-
-- Der Standardpfad der Datenbank ist jetzt `/data/notiflag.sqlite`; setze `DATABASE_PATH`, um eine bestehende
-  Datei zu behalten.
-- `AD_ADMIN_GROUP` hat keinen organisationsspezifischen Standard mehr – setze ihn ausdrücklich.
-- Die Einstellungen der Leiste sind von `BAR_*`-Variablen in die Weboberfläche gewandert (vorhandene Werte werden
-  einmal als Startwerte gelesen).
-- „Eigene Gruppen“ aus 0.4 werden beim ersten Start zu Benachrichtigungsgruppen.
-- `WEBHOOK_TOKEN` und `/api/webhooks/incidents` funktionieren weiter, wenn die Variable gesetzt ist; neue
-  Einrichtungen nutzen Integrationen.
-- Der Client heißt jetzt `notiflag-client.exe`, seine Konfiguration liegt in `%ProgramData%\Notiflag\client.json`.

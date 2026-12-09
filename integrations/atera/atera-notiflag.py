@@ -2,7 +2,7 @@
 """Notiflag for Atera: polls Atera's open alerts and forwards them to each customer's Notiflag.
 
 Atera has no outgoing webhooks on most plans, so this script runs at the service provider – every two
-minutes from cron, a systemd timer or the Windows task scheduler – with one Atera API key and a list of
+minutes from cron, a systemd timer or the Windows task scheduler – with one Atera API token and a list of
 customers, each with the webhook URL of that customer's Notiflag integration.
 
 * a new open alert of a listed customer opens a message (key atera-<AlertID>)
@@ -13,7 +13,7 @@ customers, each with the webhook URL of that customer's Notiflag integration.
 
 Configuration (JSON):
     {
-      "api_key_file": "/etc/notiflag/atera-api-key",
+      "api_token_file": "/etc/notiflag/atera-api-token",
       "state_file": "/var/lib/notiflag/atera-state.json",
       "severities": ["Critical", "Warning"],
       "customers": {
@@ -31,7 +31,7 @@ import tempfile
 import urllib.error
 import urllib.request
 
-API = "https://app.atera.com/api/v3"
+API = "https://api.atera.com/api/v3"
 SEVERITY = {"critical": "error", "warning": "warning", "information": "info"}
 
 
@@ -51,11 +51,11 @@ def http_json(url, *, headers=None, body=None, timeout=20):
         return json.loads(res.read().decode() or "null")
 
 
-def open_alerts(api, key):
+def open_alerts(api, token):
     """All alerts that are not archived, following Atera's paging."""
     alerts, page = [], 1
     while True:
-        res = http_json(f"{api}/alerts?page={page}&itemsInPage=50", headers={"X-API-KEY": key, "Accept": "application/json"})
+        res = http_json(f"{api}/alerts?page={page}&itemsInPage=50", headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
         items = res.get("items") or []
         alerts += [a for a in items if not a.get("Archived")]
         if page >= int(res.get("totalPages") or 1) or not items or page >= 200:
@@ -103,15 +103,23 @@ def main():
 
     with open(args.config) as f:
         cfg = json.load(f)
-    with open(cfg["api_key_file"]) as f:
-        api_key = f.read().strip()
+    if "api_token_file" not in cfg:
+        print("atera-notiflag: api_token_file is missing in the configuration. Atera's legacy API keys (api_key_file) "
+              "are no longer supported; create an API token, see the README.", file=sys.stderr)
+        return 2
+    with open(cfg["api_token_file"]) as f:
+        token = f.read().strip()
     api = cfg.get("api_url", API).rstrip("/")
     severities = {s.lower() for s in cfg.get("severities", ["Critical"])}
     customers = {str(k).lower(): v for k, v in cfg["customers"].items()}
     state_file = cfg.get("state_file", "/var/lib/notiflag/atera-state.json")
 
     try:
-        alerts = open_alerts(api, api_key)
+        alerts = open_alerts(api, token)
+    except urllib.error.HTTPError as e:
+        hint = " (API token wrong, expired, without Read permission for Alerts, or limited to other IP addresses?)"
+        print(f"atera-notiflag: cannot read alerts from Atera: {e}{hint if e.code in (401, 403) else ''}", file=sys.stderr)
+        return 1
     except (urllib.error.URLError, OSError, ValueError) as e:
         print(f"atera-notiflag: cannot read alerts from Atera: {e}", file=sys.stderr)
         return 1

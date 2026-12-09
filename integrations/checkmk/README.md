@@ -10,6 +10,13 @@ OK/UP again, the message gets its green all-clear and disappears.
 Tested on a Checkmk 2.4 Raw site: service and host problems, recoveries, skipped acknowledgements,
 exit codes for wrong token and unreachable server.
 
+## Official vendor documentation
+
+* [Notification scripts](https://docs.checkmk.com/2.4.0/en/notifications.html#scripts) – own notification scripts: folder, permissions, variables (2.4)
+* [Notification rules](https://docs.checkmk.com/2.4.0/en/notifications.html) – how notification rules work (2.4)
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Checkmk`, policy *Hold for approval*, delay `60`.
@@ -19,6 +26,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 ## 2. Set up Checkmk
 
 ### 2.1 Install the script
+
+Vendor documentation: [Notification scripts](https://docs.checkmk.com/2.4.0/en/notifications.html#scripts).
 
 As the **site user** on the Checkmk server (in a distributed setup: on every site that sends notifications):
 
@@ -32,6 +41,8 @@ No restart is needed. The second line of the file (`# Notiflag`) is the name Che
 notification method.
 
 ### 2.2 Notification rule
+
+Vendor documentation: [Notification rules](https://docs.checkmk.com/2.4.0/en/notifications.html).
 
 *Setup → Events → Notifications → Add notification rule*. In Checkmk 2.3/2.4 this is a guided form; in
 2.0–2.2 a single page with the same sections.

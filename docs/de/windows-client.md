@@ -44,6 +44,8 @@ In der Weboberfläche unter **Computer**:
 - **Paket für diesen Server herunterladen**: ZIP mit der unveränderten `Notiflag.msi` sowie `install.cmd` und
   `uninstall.cmd`, ausgefüllt mit Adresse und Client-Token dieses Servers.
 - **Nur den Installer (Notiflag.msi)**: die MSI allein.
+- **Nur die Transformationsdatei (Notiflag.mst)**: Adresse und Client-Token dieses Servers als fertige MST, zum Beispiel
+  für Gruppenrichtlinien. Sie liegt auch im ZIP. Gibt es ab Version 0.8.0.
 - Darunter stehen die fertigen Befehle für Softwareverteilungen zum Kopieren.
 
 Das veröffentlichte Server-Image enthält die MSI. Bei einem selbst gebauten Server siehe [Client
@@ -51,29 +53,41 @@ bauen](#client-bauen).
 
 ### Gruppenrichtlinie (GPO)
 
-Eine MSI mit Parametern lässt sich per GPO-Softwareinstallation nicht direkt übergeben. Zwei bewährte Wege:
+Die GPO-Softwareinstallation kann einer MSI keine Parameter übergeben. Dafür gibt es die fertige MST:
 
-- **Startskript** (Computerkonfiguration → Richtlinien → Windows-Einstellungen → Skripts → Starten): `install.cmd`
-  aus dem Paket und `Notiflag.msi` auf eine Freigabe legen, die Computerkonten lesen dürfen, und `install.cmd` als
-  Startskript eintragen. Der Computer installiert oder aktualisiert beim Start; ein erneuter Lauf schadet nicht.
-- **Transform (MST)**: Mit Orca eine MST erzeugen, die `SERVERURL` und `CLIENTTOKEN` setzt, und sie in der
-  GPO-Softwareinstallation unter *Änderungen* angeben.
+1. `Notiflag.msi` und `Notiflag.mst` aus dem Paket auf eine Freigabe legen, die Computerkonten lesen dürfen.
+2. In der Gruppenrichtlinie: *Computerkonfiguration → Richtlinien → Softwareeinstellungen → Softwareinstallation → Neu →
+   Paket*. Die MSI über den Netzwerkpfad wählen (`\\server\freigabe\…`) und als Methode **Erweitert** nehmen.
+3. Auf der Registerkarte **Änderungen** die `Notiflag.mst` hinzufügen und **erst dann** mit OK bestätigen. Nachträglich
+   lässt sich keine MST ergänzen.
+4. Der Computer installiert beim nächsten Start.
 
-### Microsoft Intune
+Dieselbe MST passt zu jeder Version der MSI. Nur wenn sich Adresse oder Client-Token ändern, brauchst du eine neue. Sie
+enthält den Client-Token und gehört deshalb nur auf interne Freigaben.
 
-*Apps → Windows → Hinzufügen → Branchenspezifische App (LOB)*, `Notiflag.msi` hochladen und als
-**Befehlszeilenargumente** eintragen:
+**Alternative Startskript** (*Computerkonfiguration → Richtlinien → Windows-Einstellungen → Skripts → Starten*):
+`install.cmd` mit der MSI im selben Ordner eintragen. Der Computer installiert oder aktualisiert beim Start; ein erneuter
+Lauf schadet nicht.
 
-```text
-SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN>
+### Erst installieren, Werte später setzen
+
+Ohne Adresse und Token bricht die MSI ab, damit ein vergessener Parameter auffällt. Mit `UNCONFIGURED=1` installiert sie
+trotzdem (ab Version 0.8.0):
+
+```bat
+msiexec /i Notiflag.msi UNCONFIGURED=1 /qn
 ```
 
-Installationskontext: Gerät. Alternativ als Win32-App (`.intunewin`) mit `install.cmd` als Installationsbefehl.
+Der Client zeigt dann nichts an und wartet. Sobald unter `HKLM\Software\Notiflag` die Zeichenfolgen `ServerUrl` und
+`ClientToken` stehen, etwa per Gruppenrichtlinie (*Einstellungen → Windows-Einstellungen → Registrierung*), verbindet er
+sich innerhalb einer halben Minute.
 
-### Andere Softwareverteilungen
+### Intune, SCCM, Ivanti, Chocolatey und andere
 
-Jede Verteilung, die MSIs still installieren kann (SCCM/MECM, PDQ, baramundi, RMM-Werkzeuge): den
-`msiexec`-Befehl von oben verwenden. Rückgabewert `0` bedeutet erfolgreich.
+Schritt für Schritt: [Softwareverteilung](softwareverteilung.md). Dort stehen auch Erkennung, Rückgabewerte und Updates.
+
+**In Intune** als Win32-App verteilen, nicht als branchenspezifische App (LOB): Dort erlaubt Microsoft nur ein
+Befehlszeilenargument, Notiflag braucht Adresse und Token.
 
 ## Verteilen mit dem Skript
 
@@ -162,7 +176,7 @@ Nur nötig, wenn du den Server selbst baust oder den Client unter eigenem Namen 
 - **GitHub Actions**: jeder Push baut `notiflag-client.exe` und `Notiflag.msi` (Artefakt
   `notiflag-client-windows-x64`).
 - **Linux im Container**: `scripts/build-client.sh` → `dist/notiflag-client.exe`.
-- **Windows**: `cd client && cargo build --release`.
+- **Windows**: `cd client && cargo build --release --locked`.
 
 Die Builds sind nicht signiert. Signiere EXE und MSI mit deinem Code-Signing-Zertifikat, bevor du sie verteilst:
 

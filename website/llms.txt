@@ -33,6 +33,7 @@ The website is bilingual: German pages have no prefix, English pages are under /
 - [Install and run the server](https://notiflag.de/en/docs/server-installation/): Docker, HTTPS, updates, backups
 - [Configure the server](https://notiflag.de/en/docs/configuration/): every .env variable and web UI option
 - [Install and deploy the Windows client](https://notiflag.de/en/docs/windows-client/): MSI, Group Policy, Intune, terminal servers
+- [Software deployment](https://notiflag.de/en/docs/software-deployment/): Intune, Configuration Manager, Ivanti, ManageEngine, PDQ, Chocolatey, RMM tools and others
 - [Send messages](https://notiflag.de/en/docs/messages/): write, schedule, approve and resolve; outage, degraded or notice
 - [Choose recipients and groups](https://notiflag.de/en/docs/recipients/): name patterns, AD groups, OUs, users
 - [Active Directory](https://notiflag.de/en/docs/active-directory/): sign-in with directory accounts and AD targeting

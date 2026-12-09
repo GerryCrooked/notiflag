@@ -43,34 +43,47 @@ In the web UI under **Computers**:
 - **Download the package for this server**: a ZIP with the unchanged `Notiflag.msi` plus `install.cmd` and
   `uninstall.cmd`, filled in with this server's address and client token.
 - **Only the installer (Notiflag.msi)**: the MSI on its own.
+- **Only the transform (Notiflag.mst)**: this server's address and client token as a ready-made MST, for example for Group
+  Policy. It is also in the ZIP. Available from version 0.8.0.
 - Below them are the ready commands for deployment tools to copy.
 
 The released server image contains the MSI. For a self-built server see [Build the client](#build-the-client).
 
 ### Group Policy
 
-Group Policy software installation cannot pass MSI parameters directly. Two proven ways:
+Group Policy software installation cannot pass parameters to an MSI. Use the ready-made MST:
 
-- **Startup script** (Computer Configuration → Policies → Windows Settings → Scripts → Startup): put `install.cmd` from
-  the package and `Notiflag.msi` on a share the computer accounts can read and add `install.cmd` as startup script.
-  The computer installs or updates at start; running it again does no harm.
-- **Transform (MST)**: create an MST with Orca that sets `SERVERURL` and `CLIENTTOKEN`, and add it under
-  *Modifications* in the Group Policy software installation.
+1. Put `Notiflag.msi` and `Notiflag.mst` from the package on a share the computer accounts can read.
+2. In the Group Policy: *Computer Configuration → Policies → Software Settings → Software installation → New → Package*.
+   Select the MSI through its network path (`\\server\share\…`) and choose **Advanced** as method.
+3. On the **Modifications** tab, add `Notiflag.mst` and **only then** confirm with OK. An MST cannot be added later.
+4. The computer installs at its next start.
 
-### Microsoft Intune
+The same MST fits every version of the MSI. You only need a new one if the address or client token changes. It contains the
+client token, so keep it on internal shares.
 
-*Apps → Windows → Add → Line-of-business app*, upload `Notiflag.msi` and enter as **Command-line arguments**:
+**Alternative startup script** (*Computer Configuration → Policies → Windows Settings → Scripts → Startup*): add
+`install.cmd` with the MSI in the same folder. The computer installs or updates at start; running it again does no harm.
 
-```text
-SERVERURL=https://status.example.com CLIENTTOKEN=<CLIENT_TOKEN>
+### Install first, set the values later
+
+Without address and token the MSI stops, so that a forgotten parameter is noticed. With `UNCONFIGURED=1` it installs anyway
+(from version 0.8.0):
+
+```bat
+msiexec /i Notiflag.msi UNCONFIGURED=1 /qn
 ```
 
-Install context: device. Alternatively as a Win32 app (`.intunewin`) with `install.cmd` as install command.
+The client then shows nothing and waits. As soon as the strings `ServerUrl` and `ClientToken` exist under
+`HKLM\Software\Notiflag`, for example from Group Policy (*Preferences → Windows Settings → Registry*), it connects within
+half a minute.
 
-### Other deployment tools
+### Intune, SCCM, Ivanti, Chocolatey and others
 
-Any tool that installs MSIs silently (SCCM/MECM, PDQ, baramundi, RMM tools): use the `msiexec` command above.
-Exit code `0` means success.
+Step by step: [Software deployment](software-deployment.md), including detection, exit codes and updates.
+
+**In Intune**, deploy it as a Win32 app, not as a line-of-business app: Microsoft allows only one command-line argument
+there, and Notiflag needs address and token.
 
 ## Roll out with the script
 
@@ -154,7 +167,7 @@ Only needed if you build the server yourself or ship the client under your own n
 - **GitHub Actions**: every push builds `notiflag-client.exe` and `Notiflag.msi` (artifact
   `notiflag-client-windows-x64`).
 - **Linux, in a container**: `scripts/build-client.sh` → `dist/notiflag-client.exe`.
-- **Windows**: `cd client && cargo build --release`.
+- **Windows**: `cd client && cargo build --release --locked`.
 
 The builds are unsigned. Sign executable and MSI with your code-signing certificate before distribution:
 

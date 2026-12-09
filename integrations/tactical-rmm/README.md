@@ -13,6 +13,13 @@ Tactical RMM's **webhooks** in alert templates do it with a JSON body you paste 
 `scripts/test-integrations.sh` with the variables filled in; the variables follow Tactical RMM's
 documentation (`{{alert.id}}` is the alert's database ID, the same in failure and resolved actions).
 
+## Official vendor documentation
+
+* [Web hooks](https://docs.tacticalrmm.com/functions/webhooks/) – create web hooks and their bodies
+* [Alerting](https://docs.tacticalrmm.com/functions/alerting/) – alert templates, failure and resolved actions
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Tactical RMM`, policy **Hold for approval**, delay `60`.
@@ -25,6 +32,8 @@ alert template per customer (step 2.2).
 ## 2. Set up Tactical RMM
 
 ### 2.1 Two webhooks
+
+Vendor documentation: [Web hooks](https://docs.tacticalrmm.com/functions/webhooks/).
 
 *Settings → Global Settings → Web Hooks → Add*, twice:
 
@@ -50,6 +59,8 @@ The bodies leave out `{{alert.message}}` on purpose: Tactical RMM inserts variab
 check output with a quote or a backslash would break the JSON. Put the words users read into a rule.
 
 ### 2.2 Alert template
+
+Vendor documentation: [Alerting](https://docs.tacticalrmm.com/functions/alerting/).
 
 *Settings → Alerts Manager → Add Alert Template*, e.g. `Notiflag – Example GmbH`:
 

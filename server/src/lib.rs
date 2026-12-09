@@ -12,6 +12,7 @@ mod hooks;
 pub mod i18n;
 pub mod license;
 mod m365;
+mod mst;
 pub mod sound;
 pub mod store;
 mod uplink;
@@ -55,7 +56,6 @@ pub type Api = Result<Json<Value>, HttpError>;
 struct Config {
     admin_token: String,
     client_token: String,
-    legacy_webhook_token: String,
     session_hours: i64,
     retention_days: i64,
     locales_dir: String,
@@ -137,19 +137,9 @@ pub struct Extension {
 fn env_get(key: &str, default: &str) -> String {
     env::var(key).ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| default.to_owned())
 }
-/// DATABASE_PATH, else /data/notiflag.sqlite. A data volume from before the rename to Notiflag
-/// keeps its /data/statusbar.sqlite as long as no notiflag.sqlite exists.
+/// DATABASE_PATH, else /data/notiflag.sqlite.
 fn database_path() -> String {
-    const CURRENT: &str = "/data/notiflag.sqlite";
-    const LEGACY: &str = "/data/statusbar.sqlite";
-    if let Some(path) = env::var("DATABASE_PATH").ok().filter(|v| !v.trim().is_empty()) {
-        return path;
-    }
-    if !std::path::Path::new(CURRENT).exists() && std::path::Path::new(LEGACY).exists() {
-        info!("using the existing database {LEGACY} (from before the rename to Notiflag)");
-        return LEGACY.to_owned();
-    }
-    CURRENT.to_owned()
+    env_get("DATABASE_PATH", "/data/notiflag.sqlite")
 }
 fn env_bool(key: &str, default: bool) -> bool {
     match env::var(key).ok().map(|s| s.trim().to_ascii_lowercase()) {
@@ -785,8 +775,7 @@ async fn delete_logo(State(app): State<App>, headers: HeaderMap) -> Api {
 /// The installer: an explicit CLIENT_MSI, else one placed in the data volume, else the one shipped in the image.
 fn msi_path(cfg: &Config) -> Option<std::path::PathBuf> {
     let candidates: Vec<&str> = if cfg.client_msi.is_empty() {
-        // Statusbar.msi: placed by installations from before the rename to Notiflag.
-        vec!["/data/Notiflag.msi", "/data/Statusbar.msi", "/opt/notiflag/Notiflag.msi"]
+        vec!["/data/Notiflag.msi", "/opt/notiflag/Notiflag.msi"]
     } else {
         vec![cfg.client_msi.as_str()]
     };
@@ -835,13 +824,42 @@ fn install_scripts(server: &str, token: &str) -> (String, String, String) {
     let readme = format!(
         "Client package for {server}\r\n\r\n\
          install.cmd    installs or updates silently (run as administrator or from your deployment tool)\r\n\
-         uninstall.cmd  removes the client\r\n\r\n\
+         uninstall.cmd  removes the client\r\n\
+         Notiflag.mst   the same values as a transform, for Group Policy and tools without MSI parameters\r\n\r\n\
          Deployment tools can call the installer directly:\r\n\
          msiexec /i Notiflag.msi SERVERURL={server} CLIENTTOKEN=<token from install.cmd> /qn\r\n\r\n\
          The client starts at each user's next sign-in. The package contains the client token:\r\n\
          it lets a computer read messages and nothing else. Keep it inside your organisation.\r\n"
     );
     (install, uninstall, readme)
+}
+
+/// The server address for a package, checked together with the token.
+fn package_server<'a>(app: &App, q: &'a PackageQuery) -> Result<&'a str, HttpError> {
+    let server = q.server.trim().trim_end_matches('/');
+    let local = server.starts_with("http://127.0.0.1") || server.starts_with("http://localhost");
+    if !(server.starts_with("https://") || local) || !script_safe(server) {
+        return Err(bad("err_server_url"));
+    }
+    if !script_safe(&app.cfg.client_token) {
+        return Err(bad("err_client_token_chars"));
+    }
+    Ok(server)
+}
+
+fn client_transform(server: &str, token: &str) -> Result<Vec<u8>, HttpError> {
+    mst::properties(&[("SERVERURL", server), ("CLIENTTOKEN", token)]).map_err(internal)
+}
+
+/// Transform with this server's address and token, for Group Policy and tools without MSI parameters.
+async fn client_mst(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Query(q): Query<PackageQuery>,
+) -> Result<Response, HttpError> {
+    admin(&app, &headers)?;
+    let server = package_server(&app, &q)?;
+    Ok(download("application/octet-stream", "Notiflag.mst", client_transform(server, &app.cfg.client_token)?))
 }
 
 /// The unchanged (signed) installer plus scripts filled in for this server, as one ZIP.
@@ -851,18 +869,13 @@ async fn client_package(
     Query(q): Query<PackageQuery>,
 ) -> Result<Response, HttpError> {
     admin(&app, &headers)?;
-    let server = q.server.trim().trim_end_matches('/');
-    let local = server.starts_with("http://127.0.0.1") || server.starts_with("http://localhost");
-    if !(server.starts_with("https://") || local) || !script_safe(server) {
-        return Err(bad("err_server_url"));
-    }
-    if !script_safe(&app.cfg.client_token) {
-        return Err(bad("err_client_token_chars"));
-    }
+    let server = package_server(&app, &q)?;
     let msi = read_msi(&app.cfg)?;
+    let mst = client_transform(server, &app.cfg.client_token)?;
     let (install, uninstall, readme) = install_scripts(server, &app.cfg.client_token);
     let archive = zip::archive(&[
         ("Notiflag.msi", &msi[..]),
+        ("Notiflag.mst", &mst[..]),
         ("install.cmd", install.as_bytes()),
         ("uninstall.cmd", uninstall.as_bytes()),
         ("README.txt", readme.as_bytes()),
@@ -1026,6 +1039,49 @@ async fn create_integration(State(app): State<App>, headers: HeaderMap, Json(for
     Ok(Json(json!({"integration": integration, "token": token})))
 }
 
+/// Fields left out keep their value, so a partial change never widens the recipients to everyone.
+#[derive(Deserialize)]
+struct IntegrationChange {
+    name: Option<String>,
+    unmatched: Option<String>,
+    delay_seconds: Option<i64>,
+    targets: Option<Vec<String>>,
+}
+
+/// Changes an integration without touching its token: the monitoring system keeps its URL.
+async fn update_integration(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(form): Json<IntegrationChange>,
+) -> Api {
+    admin(&app, &headers)?;
+    let targets = form.targets.map(|t| check_targets(&app, &t)).transpose()?;
+    let db = app.db.lock().unwrap();
+    let mut integration = store::integrations(&db)
+        .map_err(internal)?
+        .into_iter()
+        .find(|i| i.id == id)
+        .ok_or_else(|| (StatusCode::NOT_FOUND, i18n::en("err_not_found")))?;
+    if let Some(name) = form.name {
+        integration.name = clean(&name, 60);
+    }
+    if let Some(unmatched) = form.unmatched {
+        integration.unmatched = unmatched;
+    }
+    if let Some(delay) = form.delay_seconds {
+        integration.delay_seconds = delay.clamp(0, 3600);
+    }
+    if let Some(targets) = targets {
+        integration.targets = targets;
+    }
+    if integration.name.is_empty() || !["draft", "publish", "ignore"].contains(&integration.unmatched.as_str()) {
+        return Err(bad("err_integration"));
+    }
+    store::update_integration(&db, &integration).map_err(internal)?;
+    Ok(Json(json!({"integration": integration})))
+}
+
 async fn delete_integration(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
     admin(&app, &headers)?;
     let n = { store::delete_integration(&app.db.lock().unwrap(), &id) }.map_err(internal)?;
@@ -1120,36 +1176,6 @@ async fn hook_path(State(app): State<App>, Path(token): Path<String>, body: Byte
     run_hook(&app, &token, &body)
 }
 
-/// Pre-0.5 webhook (`WEBHOOK_TOKEN`): creates a plain incident, cannot resolve.
-#[derive(Deserialize)]
-struct LegacyIncident {
-    title: String,
-    #[serde(default)]
-    message: String,
-    severity: Option<String>,
-    target_type: Option<String>,
-    target_dn: Option<String>,
-}
-async fn legacy_webhook(State(app): State<App>, headers: HeaderMap, Json(old): Json<LegacyIncident>) -> Api {
-    if !same(bearer(&headers), &app.cfg.legacy_webhook_token) {
-        return Err((StatusCode::UNAUTHORIZED, "Bearer token required".into()));
-    }
-    let targets = match (old.target_type.as_deref().unwrap_or("all"), old.target_dn) {
-        ("all", _) => vec![],
-        (kind @ ("group" | "ou" | "user"), Some(dn)) => vec![format!("{kind}:{dn}")],
-        _ => return Err(bad("Unsupported target")),
-    };
-    let form = NewIncident {
-        title: old.title,
-        message: old.message,
-        severity: old.severity,
-        targets,
-        starts_at: None,
-        ends_at: None,
-    };
-    create(&app, form, "webhook", "api")
-}
-
 // ---- startup ---------------------------------------------------------------------------
 
 fn load_config() -> Config {
@@ -1168,7 +1194,6 @@ fn load_config() -> Config {
     let cfg = Config {
         admin_token: env_get("ADMIN_TOKEN", ""),
         client_token: env_get("CLIENT_TOKEN", ""),
-        legacy_webhook_token: env_get("WEBHOOK_TOKEN", ""),
         session_hours: env_num("ADMIN_SESSION_HOURS", 8i64).clamp(1, 24),
         retention_days: env_num("RETENTION_DAYS", 90i64).clamp(1, 3650),
         locales_dir: env_get("LOCALES_DIR", "/data/locales"),
@@ -1211,51 +1236,16 @@ fn load_config() -> Config {
     cfg
 }
 
-/// Stored settings win; anything not stored yet (first start, or display values after an
-/// upgrade from a pre-0.5 database) falls back to the old BAR_* variables, then to defaults.
+/// Stored settings win; anything not stored yet falls back to the defaults.
 fn initial_settings(conn: &Connection) -> Settings {
-    let d = Settings::default();
-    let fallback = Settings {
-        position: env_get("BAR_POSITION", &d.position).to_ascii_lowercase(),
-        all_monitors: env_bool("BAR_ALL_MONITORS", d.all_monitors),
-        height_px: env_num("BAR_HEIGHT_PX", d.height_px),
-        initial_height_px: env_num("BAR_INITIAL_HEIGHT_PX", d.initial_height_px),
-        initial_seconds: env_num("BAR_INITIAL_SECONDS", d.initial_seconds),
-        resolved_seconds: env_num("RESOLVED_DISPLAY_SECONDS", d.resolved_seconds),
-        ..d
-    };
+    let fallback = Settings::default();
     let mut merged = json!(fallback);
     if let (Some(target), Ok(Some(Value::Object(stored)))) = (merged.as_object_mut(), store::load_settings_raw(conn)) {
-        // Pre-release builds stored a boolean instead of the mode.
-        if stored.get("rdp_windowed") == Some(&Value::Bool(true)) && !stored.contains_key("rdp_mode") {
-            target.insert("rdp_mode".into(), json!("windowed"));
-        }
         for (key, value) in stored {
             target.insert(key, value);
         }
     }
-    let mut s: Settings = serde_json::from_value(merged).unwrap_or(fallback);
-    forget_english_defaults(&mut s);
-    s
-}
-
-/// Up to 0.7 the standard texts were stored in English. Unchanged ones are emptied, so they
-/// follow the server language from now on; own texts stay.
-fn forget_english_defaults(s: &mut Settings) {
-    for (value, old) in [
-        (&mut s.subtitle, "Service status notifications"),
-        (&mut s.label_error, "Outage"),
-        (&mut s.label_warning, "Degraded"),
-        (&mut s.label_info, "Notice"),
-        (&mut s.label_resolved, "Resolved"),
-        (&mut s.label_alarm, "Silent alarm"),
-        (&mut s.alarm_title, "Silent alarm from {user} at {computer}"),
-        (&mut s.alarm_message, "Please check on them now."),
-    ] {
-        if value.trim() == old {
-            value.clear();
-        }
-    }
+    serde_json::from_value(merged).unwrap_or(fallback)
 }
 
 async fn directory_loop(app: App, adc: ad::AdConfig) {
@@ -1340,11 +1330,7 @@ pub async fn run(ext: Option<Extension>) {
     if let Some(e) = ext.as_ref().filter(|e| !e.schema.is_empty()) {
         conn.execute_batch(e.schema).expect("extension schema");
     }
-    let mut settings = sanitize(initial_settings(&conn)).unwrap_or_default();
-    // The untouched default name from before the rename to Notiflag; a name someone chose stays.
-    if settings.name == "Statusbar" {
-        settings.name = store::Settings::default().name;
-    }
+    let settings = sanitize(initial_settings(&conn)).unwrap_or_default();
     store::save_settings(&conn, &settings).expect("store settings");
     let live = store::live_incidents(&conn, settings.resolved_seconds).expect("load incidents");
     let teams = store::teams(&conn).expect("load notification groups");
@@ -1418,18 +1404,16 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/teams/{id}", put(update_team).delete(delete_team))
         .route("/api/admin/deploy", get(deploy))
         .route("/api/admin/client.msi", get(client_msi))
+        .route("/api/admin/client.mst", get(client_mst))
         .route("/api/admin/client-package.zip", get(client_package))
         .route("/api/admin/integrations", get(list_integrations).post(create_integration))
-        .route("/api/admin/integrations/{id}", delete(delete_integration))
+        .route("/api/admin/integrations/{id}", put(update_integration).delete(delete_integration))
         .route("/api/admin/rules", post(create_rule))
         .route("/api/admin/rules/{id}", delete(delete_rule))
         .route("/api/admin/uplink", get(uplink::uplink_status))
         .route("/api/admin/license", get(license::license_status))
         .route("/api/admin/m365", get(m365::m365_status))
         .route("/api/admin/computers", get(computers));
-    if !app.cfg.legacy_webhook_token.is_empty() {
-        router = router.route("/api/webhooks/incidents", post(legacy_webhook));
-    }
     if let Some(add_routes) = app.ext.as_ref().map(|e| e.routes) {
         router = add_routes(router);
     }

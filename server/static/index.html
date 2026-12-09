@@ -440,7 +440,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         </div>
       </div>
       <div class="panel">
-        <h2 data-i18n="add_integration">Add integration</h2>
+        <h2 id="gHeading" data-i18n="add_integration">Add integration</h2>
         <form id="integrationForm">
           <label for="gName" data-i18n="name">Name</label><input id="gName" maxlength="60" placeholder="Zabbix" required>
           <label for="gUnmatched" data-i18n="unmatched">Alerts without a matching rule</label>
@@ -453,7 +453,8 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
           <p class="hint" data-i18n="delay_hint">Short blips that recover within this time never reach a screen.</p>
           <label data-i18n="default_recipients">Default recipients</label>
           <div id="gTargets"></div>
-          <button class="btn" data-i18n="create">Create</button>
+          <button class="btn" id="gSave" data-i18n="create">Create</button>
+          <button type="button" class="btn ghost" id="gCancel" data-i18n="cancel" hidden>Cancel</button>
           <div class="msg" id="integrationMsg" role="status"></div>
         </form>
       </div>
@@ -511,6 +512,8 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <a class="btn" id="dPackage" href="#" download data-i18n="download_package">Download the package for this server</a>
         <p class="hint" data-i18n="package_hint">A ZIP with the installer and install.cmd / uninstall.cmd, already filled in with this server and its client token.</p>
         <p class="hint"><a href="/api/admin/client.msi" download data-i18n="download_msi">Only the installer (Notiflag.msi)</a></p>
+        <p class="hint"><a id="dMst" href="#" download data-i18n="download_mst">Only the transform for this server (Notiflag.mst)</a><br>
+          <span data-i18n="mst_hint">For Group Policy and tools that cannot pass parameters to an MSI. Contains address and client token.</span></p>
       </div>
       <p class="hint" id="dNoMsi" data-i18n="no_msi" hidden>This server has no installer. Release images include it; for a self-built server, build Notiflag.msi (see docs/CLIENT.md) and place it at /data/Notiflag.msi.</p>
       <label data-i18n="install_cmd">Command for deployment tools: install or update, silently</label>

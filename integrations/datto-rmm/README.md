@@ -14,6 +14,12 @@ Tested by sending both payloads, with the Datto RMM variables filled in, to a th
 (`scripts/test-integrations.sh` does the same). **Not tested in a Datto RMM account.** The settings below
 follow the Datto RMM help on webhooks.
 
+## Official vendor documentation
+
+* [Monitor webhooks](https://rmm.datto.com/help/en/Content/3NEWUI/Monitors/Webhooks.htm) – webhook response of a monitor, resolved payload, variables
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Datto RMM`, policy *Hold for approval*, delay `60` (`0` while testing).
@@ -23,6 +29,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 Datto RMM sends from the internet: Notiflag must be reachable over HTTPS with a publicly trusted certificate.
 
 ## 2. Set up Datto RMM
+
+Vendor documentation: [Monitor webhooks](https://rmm.datto.com/help/en/Content/3NEWUI/Monitors/Webhooks.htm).
 
 Configure the webhook **on the monitors users should hear about**, not as a global webhook – a global
 webhook would send every alert of every device.

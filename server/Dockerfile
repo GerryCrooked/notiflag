@@ -4,7 +4,7 @@ COPY Cargo.* ./
 COPY src src
 COPY static static
 COPY locales locales
-RUN cargo build --release
+RUN cargo build --release --locked
 
 FROM debian:bookworm-slim
 # Links the published package to its repository so the workflow token may push it.

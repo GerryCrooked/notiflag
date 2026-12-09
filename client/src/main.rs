@@ -59,36 +59,17 @@ mod win {
     };
 
     /// Folder / window name. Resellers can rebrand at build time:
-    /// `NOTIFLAG_APP_NAME=Acme cargo build --release` (`STATUSBAR_APP_NAME` from before the rename still works).
+    /// `NOTIFLAG_APP_NAME=Acme cargo build --release`.
     const APP: &str = match option_env!("NOTIFLAG_APP_NAME") {
         Some(name) => name,
-        None => match option_env!("STATUSBAR_APP_NAME") {
-            Some(name) => name,
-            None => "Notiflag",
-        },
+        None => "Notiflag",
     };
 
-    /// Name before the rename to Notiflag. A Notiflag client still reads its configuration
-    /// (HKLM\Software\Statusbar, %ProgramData%\Statusbar\client.json) when its own is missing.
-    const LEGACY_APP: &str = "Statusbar";
-
-    /// Build version (0.5.<build> from CI), falling back to the crate version for local builds.
+    /// Build version from CI, falling back to the crate version for local builds.
     const VERSION: &str = match option_env!("NOTIFLAG_BUILD_VERSION") {
         Some(v) => v,
-        None => match option_env!("STATUSBAR_BUILD_VERSION") {
-            Some(v) => v,
-            None => env!("CARGO_PKG_VERSION"),
-        },
+        None => env!("CARGO_PKG_VERSION"),
     };
-
-    /// The names whose configuration this client accepts: its own, then the one from before the rename.
-    fn app_names() -> &'static [&'static str] {
-        if APP == "Notiflag" {
-            &["Notiflag", LEGACY_APP]
-        } else {
-            &[APP]
-        }
-    }
 
     const UPDATE_MESSAGE: u32 = WM_APP + 12;
     const APPBAR_MESSAGE: u32 = WM_APP + 13;
@@ -375,18 +356,14 @@ mod win {
 
     fn config_path() -> PathBuf {
         let base = env::var_os("PROGRAMDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\ProgramData"));
-        app_names()
-            .iter()
-            .map(|app| base.join(app).join("client.json"))
-            .find(|path| path.exists())
+        Some(base.join(APP).join("client.json"))
+            .filter(|path| path.exists())
             .unwrap_or_else(|| env::current_exe().unwrap_or_default().with_file_name("client.json"))
     }
 
     /// Server and token from HKLM\Software\<APP>, written by the MSI installer.
     fn registry_config() -> Option<(String, String)> {
-        app_names()
-            .iter()
-            .find_map(|app| Some((registry_value(app, "ServerUrl")?, registry_value(app, "ClientToken")?)))
+        Some((registry_value(APP, "ServerUrl")?, registry_value(APP, "ClientToken")?))
     }
 
     /// One machine-wide value under HKLM\Software\<app>.
@@ -447,6 +424,22 @@ mod win {
             return None;
         }
         Some(cfg)
+    }
+
+    /// The MSI may be installed without server and token (UNCONFIGURED=1) and get them later, for example from
+    /// Group Policy. Looks for changes every 30 seconds and logs a problem only once.
+    fn wait_for_config() -> Config {
+        let sources = || (registry_config(), fs::read_to_string(config_path()).ok());
+        loop {
+            let seen = sources();
+            if let Some(cfg) = load_config() {
+                return cfg;
+            }
+            log("no usable configuration yet, waiting for server and token");
+            while sources() == seen {
+                thread::sleep(Duration::from_secs(30));
+            }
+        }
     }
 
     // ---- network ---------------------------------------------------------------
@@ -1551,19 +1544,17 @@ mod win {
 
     pub fn main() {
         unsafe {
-            // One instance per session, also against a client from before the rename (it holds Local\StatusbarClient).
-            for app in app_names() {
-                let name = wide(&format!("Local\\{app}Client"));
-                let mutex = CreateMutexW(null(), 0, name.as_ptr());
-                if mutex.is_null() || GetLastError() == 183 {
-                    return;
-                }
+            // One instance per session.
+            let name = wide(&format!("Local\\{APP}Client"));
+            let mutex = CreateMutexW(null(), 0, name.as_ptr());
+            if mutex.is_null() || GetLastError() == 183 {
+                return;
             }
             // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
             SetProcessDpiAwarenessContext(-4);
         }
         log(&format!("{APP} client {VERSION} starting"));
-        let Some(cfg) = load_config() else { return };
+        let cfg = wait_for_config();
         let _ = PENDING.set(Mutex::new(None));
         unsafe {
             let class = wide(APP);

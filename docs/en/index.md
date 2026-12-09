@@ -79,7 +79,3 @@ systems) or from an admin with one click.
 | write and understand messages | [Messages](messages.md) |
 | connect your monitoring | [Connect your monitoring](monitoring.md) |
 | review security and privacy | [Security and privacy](security-and-privacy.md) |
-
-> **About the name:** Notiflag used to be called *Notiflag*. Technical names still carry the old name, for example
-> `notiflag-client.exe`, `Notiflag.msi`, `%ProgramData%\Notiflag` and the repository
-> [GerryCrooked/notiflag](https://github.com/GerryCrooked/notiflag). This documentation uses them as they are.

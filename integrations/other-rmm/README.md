@@ -16,7 +16,19 @@ in this folder's siblings.
 **Not tested in these products** – both ways reuse parts tested elsewhere in this repository
 (the Power Automate flow's payload, `notiflag.ps1`, `notiflag-notify.sh`).
 
+## Official vendor documentation
+
+* [Kaseya VSA 9: alerts](https://help.vsa9.kaseya.com/help/Content/VSA/4239.htm) – alert e-mails in VSA 9
+* [N-sight: server alerts](https://documentation.n-able.com/remote-management/userguide/Content/selectemailsforspecificchecksorwhereaserverisoverdue.htm) – outage and recovery alerts per check
+* [N-sight: mail templates](https://documentation.n-able.com/remote-management/userguide/Content/setupthemailtemplates.htm) – subject and text of alert e-mails
+
+**Gap:** the ConnectWise documentation (`docs.connectwise.com`) redirects to a login. In ConnectWise Automate the alert templates are under *System → Configuration → Dashboard → Management → Alert Templates*. No page is linked for ConnectWise RMM and Kaseya VSA 10.
+
+Links checked: December 8, 2026.
+
 ## A. Alert e-mails (works with every RMM, also when the device is offline)
+
+Vendor documentation: [Kaseya VSA 9: alerts](https://help.vsa9.kaseya.com/help/Content/VSA/4239.htm), [N-sight: server alerts](https://documentation.n-able.com/remote-management/userguide/Content/selectemailsforspecificchecksorwhereaserverisoverdue.htm), [N-sight: mail templates](https://documentation.n-able.com/remote-management/userguide/Content/setupthemailtemplates.htm).
 
 Every RMM can e-mail its alerts, including "back to normal". Send them to a shared mailbox and let a flow
 turn them into messages:

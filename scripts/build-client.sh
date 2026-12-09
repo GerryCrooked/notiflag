@@ -8,6 +8,6 @@ BUILDER="${BUILDER:-messense/cargo-xwin:latest}"
 mkdir -p dist
 docker run --rm -v "$PWD/client:/io" -w /io \
   -e NOTIFLAG_APP_NAME="${NOTIFLAG_APP_NAME:-Notiflag}" \
-  "$BUILDER" cargo xwin build --release --target x86_64-pc-windows-msvc
+  "$BUILDER" cargo xwin build --release --locked --target x86_64-pc-windows-msvc
 cp client/target/x86_64-pc-windows-msvc/release/notiflag-client.exe dist/
 sha256sum dist/notiflag-client.exe

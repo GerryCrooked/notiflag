@@ -253,65 +253,12 @@ CREATE TABLE IF NOT EXISTS rules(
   severity TEXT NOT NULL, targets TEXT NOT NULL, created_at INTEGER NOT NULL);
 ";
 
-/// Moves a pre-0.5 database aside (tables keep their data under a `_v04` suffix)
-/// and copies branding plus incidents into the new layout.
-const MIGRATE_V04: &str = "
-ALTER TABLE incidents RENAME TO incidents_v04;
-ALTER TABLE branding RENAME TO branding_v04;
-";
-const MIGRATE_V04_COPY: &str = "
-INSERT OR IGNORE INTO incidents(id,title,message,severity,targets,status,source,ext_key,created_at,starts_at,ends_at,resolved_at)
-SELECT id, title, message, severity,
-  CASE target_type
-    WHEN 'all' THEN '[]'
-    WHEN 'custom' THEN COALESCE(
-      (SELECT json_group_array('group:' || ad_group_dn) FROM custom_group_members WHERE group_id = target_dn
-        HAVING COUNT(*) > 0), '[\"group:unknown\"]')
-    ELSE json_array(target_type || ':' || target_dn)
-  END,
-  status, 'manual', NULL,
-  COALESCE(CAST(strftime('%s', created_at) AS INTEGER), CAST(strftime('%s','now') AS INTEGER)),
-  COALESCE(CAST(strftime('%s', created_at) AS INTEGER), CAST(strftime('%s','now') AS INTEGER)),
-  NULL,
-  CASE WHEN status = 'resolved'
-    THEN COALESCE(CAST(strftime('%s', resolved_at) AS INTEGER), CAST(strftime('%s','now') AS INTEGER)) END
-FROM incidents_v04;
-";
-
 pub fn open(path: &str) -> DbResult<Connection> {
     let mut conn = Connection::open(path)?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
-    let legacy: i64 =
-        conn.query_row("SELECT COUNT(*) FROM pragma_table_info('incidents') WHERE name='target_dn'", [], |r| r.get(0))?;
     let tx = conn.transaction()?;
-    if legacy > 0 {
-        tx.execute_batch(MIGRATE_V04)?;
-        tx.execute_batch(SCHEMA)?;
-        tx.execute_batch(MIGRATE_V04_COPY)?;
-        let old = tx
-            .query_row("SELECT name,subtitle,color,language,logo,logo_mime FROM branding_v04 WHERE id=1", [], |r| {
-                Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, String>(2)?,
-                    r.get::<_, String>(3)?,
-                    r.get::<_, Option<Vec<u8>>>(4)?,
-                    r.get::<_, Option<String>>(5)?,
-                ))
-            })
-            .optional()?;
-        if let Some((name, subtitle, color, language, logo, mime)) = old {
-            // Branding only; display values are completed from defaults at startup.
-            let partial = serde_json::json!({"name": name, "subtitle": subtitle, "color": color, "language": language});
-            tx.execute("INSERT OR REPLACE INTO kv(key,value) VALUES('settings',?1)", [partial.to_string()])?;
-            if let (Some(logo), Some(mime)) = (logo, mime) {
-                set_logo(&tx, Some((logo.as_slice(), mime.as_str())))?;
-            }
-        }
-    } else {
-        tx.execute_batch(SCHEMA)?;
-    }
-    // Columns added after the first 0.5 databases were created.
+    tx.execute_batch(SCHEMA)?;
+    // Columns added to existing databases after their tables were created.
     for (table, column, definition) in [
         ("incidents", "created_by", "TEXT NOT NULL DEFAULT ''"),
         ("incidents", "approved_by", "TEXT"),
@@ -326,23 +273,6 @@ pub fn open(path: &str) -> DbResult<Connection> {
         if present == 0 {
             tx.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"))?;
         }
-    }
-    // Custom groups from 0.4 become notification groups, once.
-    let legacy_groups: i64 = tx.query_row(
-        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='custom_group_members'",
-        [],
-        |r| r.get(0),
-    )?;
-    let imported = tx.query_row("SELECT 1 FROM kv WHERE key='teams_imported'", [], |_| Ok(())).optional()?.is_some();
-    if legacy_groups > 0 && !imported {
-        tx.execute_batch(
-            "INSERT OR IGNORE INTO teams(id,name,targets,created_at)
-             SELECT g.id, g.name,
-               (SELECT json_group_array('group:' || m.ad_group_dn) FROM custom_group_members m WHERE m.group_id=g.id),
-               CAST(strftime('%s','now') AS INTEGER)
-             FROM custom_groups g;
-             INSERT OR REPLACE INTO kv(key,value) VALUES('teams_imported','1');",
-        )?;
     }
     tx.commit()?;
     Ok(conn)
@@ -704,6 +634,13 @@ pub fn insert_integration(conn: &Connection, i: &Integration, token_hash: &str) 
         params![i.id, i.name, token_hash, i.unmatched, i.delay_seconds, to_json(&i.targets), i.created_at],
     )?;
     Ok(())
+}
+/// Changes name, handling, delay and recipients; the token and the event counter stay.
+pub fn update_integration(conn: &Connection, i: &Integration) -> DbResult<usize> {
+    conn.execute(
+        "UPDATE integrations SET name=?1, unmatched=?2, delay_seconds=?3, targets=?4 WHERE id=?5",
+        params![i.name, i.unmatched, i.delay_seconds, to_json(&i.targets), i.id],
+    )
 }
 pub fn delete_integration(conn: &Connection, id: &str) -> DbResult<usize> {
     conn.execute("DELETE FROM integrations WHERE id=?1", [id])

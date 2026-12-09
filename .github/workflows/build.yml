@@ -3,21 +3,24 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+# Jobs that compile or run third-party code only get read access. Only "publish" and "release",
+# which build nothing, may write.
 permissions:
   contents: read
-  packages: write
 jobs:
   server:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Unit tests
         working-directory: server
-        run: cargo test
+        run: cargo test --locked
       - name: Build
         working-directory: server
-        run: cargo build --release
+        run: cargo build --release --locked
       - name: End-to-end smoke test
         env:
           ADMIN_TOKEN: ci-admin-token-0123456789abcdef0123456789
@@ -28,18 +31,36 @@ jobs:
           server/target/release/notiflag-server &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1 && break; sleep 1; done
           scripts/smoke-test.sh
+          # The transform this server hands out; the job "transform" installs with it on Windows.
+          curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" -o Notiflag.mst \
+            'http://127.0.0.1:8080/api/admin/client.mst?server=https://status.example.com'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transform
+          path: Notiflag.mst
+          if-no-files-found: error
+          retention-days: 14
       - name: Service-provider connection test
         run: scripts/uplink-test.sh server/target/release/notiflag-server
   client:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Build Windows client
         working-directory: client
         env:
-          NOTIFLAG_BUILD_VERSION: 0.7.${{ github.run_number }}
-        run: cargo build --release
+          NOTIFLAG_BUILD_VERSION: 0.8.${{ github.run_number }}
+        run: |
+          cargo build --release --locked
+          $info = (Get-Item target\release\notiflag-client.exe).VersionInfo
+          $version = '0.8.${{ github.run_number }}'
+          if ($info.ProductName -ne 'Notiflag' -or $info.ProductVersion -ne $version -or $info.FileVersionRaw -ne "$version.0") {
+            Write-Output "::error::version details: $($info.ProductName) | $($info.ProductVersion) | $($info.FileVersionRaw)"
+            exit 1
+          }
       - name: Build MSI
         shell: pwsh
         run: |
@@ -48,7 +69,7 @@ jobs:
           wix extension add -g WixToolset.Util.wixext/5.0.2
           New-Item -ItemType Directory -Force dist | Out-Null
           wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
-            -d Exe=client/target/release/notiflag-client.exe -d Version=0.7.${{ github.run_number }} -o dist/Notiflag.msi
+            -d Exe=client/target/release/notiflag-client.exe -d Version=0.8.${{ github.run_number }} -o dist/Notiflag.msi
       - name: Install, check and uninstall the MSI
         shell: pwsh
         run: |
@@ -70,20 +91,34 @@ jobs:
           $remove = Start-Process msiexec -Wait -PassThru -ArgumentList '/x dist\Notiflag.msi /qn'
           if ($remove.ExitCode -ne 0) { throw 'uninstall failed' }
           if (Test-Path "$env:ProgramFiles\Notiflag") { throw 'files left behind' }
-          # A computer from before the rename to Notiflag: the package takes server and token over without
-          # parameters and removes the old autostart entry.
-          New-Item -Force 'HKLM:\Software\Statusbar' | Out-Null
-          New-ItemProperty -Force 'HKLM:\Software\Statusbar' -Name ServerUrl -Value 'https://legacy.example.com' | Out-Null
-          New-ItemProperty -Force 'HKLM:\Software\Statusbar' -Name ClientToken -Value 'ci-legacy-token' | Out-Null
-          New-ItemProperty -Force 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Statusbar -Value '"C:\old\statusbar-client.exe"' | Out-Null
-          $migrate = Start-Process msiexec -Wait -PassThru -ArgumentList '/i dist\Notiflag.msi /qn /l*v migrate.log'
-          if ($migrate.ExitCode -ne 0) { Get-Content migrate.log -Tail 60; exit 1 }
+      - name: Chocolatey package and detection script
+        shell: pwsh
+        run: |
+          # Windows PowerShell, which Intune and Configuration Manager use.
+          function Detect($minimum) { powershell -NoProfile -ExecutionPolicy Bypass -File deploy\detect-notiflag.ps1 -MinimumVersion $minimum }
+          $version = '0.8.${{ github.run_number }}'
+          if (Detect '0.0.0') { throw 'detected although not installed' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy\chocolatey\build.ps1 -Msi dist\Notiflag.msi -OutputDirectory dist
+          if (-not (Test-Path "dist\notiflag-client.$version.nupkg")) { throw 'package missing or wrong version' }
+          choco install notiflag-client --yes --no-progress --source "$pwd\dist" --params "'/ServerUrl:https://status.example.com /ClientToken:ci-token'"
+          if ($LASTEXITCODE -ne 0) { throw 'choco install failed' }
           $saved = Get-ItemProperty 'HKLM:\Software\Notiflag'
-          if ($saved.ServerUrl -ne 'https://legacy.example.com' -or $saved.ClientToken -ne 'ci-legacy-token') { Get-Content migrate.log -Tail 80; throw 'old settings not taken over' }
-          if ((Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run').Statusbar) { throw 'old autostart entry left' }
-          $remove = Start-Process msiexec -Wait -PassThru -ArgumentList '/x dist\Notiflag.msi /qn'
-          if ($remove.ExitCode -ne 0) { throw 'uninstall after migration failed' }
-          Remove-Item -Recurse -Force 'HKLM:\Software\Statusbar'
+          if ($saved.ServerUrl -ne 'https://status.example.com' -or $saved.ClientToken -ne 'ci-token') { throw 'parameters not passed on' }
+          if ((Detect $version) -ne "Notiflag $version") { throw 'installed version not detected' }
+          if (Detect '99.0.0') { throw 'older version accepted' }
+          # An update without parameters keeps the stored values: a second MSI with a higher version.
+          wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
+            -d Exe=client/target/release/notiflag-client.exe -d Version=0.9.0 -o update/Notiflag.msi
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy\chocolatey\build.ps1 -Msi update\Notiflag.msi -OutputDirectory update
+          choco upgrade notiflag-client --yes --no-progress --source "$pwd\update"
+          if ($LASTEXITCODE -ne 0) { throw 'choco upgrade failed' }
+          if ((Detect '0.9.0') -ne 'Notiflag 0.9.0') { throw 'update not detected' }
+          $saved = Get-ItemProperty 'HKLM:\Software\Notiflag'
+          if ($saved.ServerUrl -ne 'https://status.example.com' -or $saved.ClientToken -ne 'ci-token') { throw 'values lost on update' }
+          choco uninstall notiflag-client --yes
+          if ($LASTEXITCODE -ne 0) { throw 'choco uninstall failed' }
+          if (Test-Path "$env:ProgramFiles\Notiflag") { throw 'files left behind' }
+          if (Detect '0.0.0') { throw 'still detected after removal' }
       - uses: actions/upload-artifact@v4
         with:
           name: notiflag-client-windows-x64
@@ -92,12 +127,105 @@ jobs:
             dist/Notiflag.msi
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-test
+          path: update/Notiflag.msi
+          if-no-files-found: error
+          retention-days: 1
+  transform:
+    # The transform from the running server, applied by the real Windows Installer.
+    needs: [server, client]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Install with the transform, update and remove
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem notiflag-client-windows-x64 -Recurse -Filter Notiflag.msi).FullName
+          $mst = "$pwd\transform\Notiflag.mst"
+          function Msi($arguments) {
+            $p = Start-Process msiexec -Wait -PassThru -ArgumentList "$arguments /qn /norestart /l*v $pwd\msi.log"
+            $p.ExitCode
+          }
+          function Fail($text) {
+            $log = (Select-String -Path msi.log -Pattern 'transform|error|1603|1624' | Select-Object -Last 12 | ForEach-Object Line) -join ' | '
+            Write-Output "::error::$text $log"
+            exit 1
+          }
+          function Check($text) {
+            $saved = Get-ItemProperty 'HKLM:\Software\Notiflag' -ErrorAction SilentlyContinue
+            if ($saved.ServerUrl -ne 'https://status.example.com' -or $saved.ClientToken -ne 'ci-client-token-0123456789abcdef012345678') { Fail $text }
+          }
+          $code = Msi "/i $msi TRANSFORMS=$mst"
+          if ($code -ne 0) { Fail "install with transform: $code" }
+          Check 'values of the transform not written'
+          # The same transform fits a newer installer.
+          $code = Msi "/i $pwd\update-test\Notiflag.msi TRANSFORMS=$mst"
+          if ($code -ne 0) { Fail "update with transform: $code" }
+          Check 'values lost on update'
+          $code = Msi "/x $pwd\update-test\Notiflag.msi"
+          if ($code -ne 0) { Fail "uninstall: $code" }
+          if (Test-Path "$env:ProgramFiles\Notiflag") { Fail 'files left behind' }
+      - name: Without values only with UNCONFIGURED=1, then the client waits for them
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem notiflag-client-windows-x64 -Recurse -Filter Notiflag.msi).FullName
+          function Msi($arguments) { (Start-Process msiexec -Wait -PassThru -ArgumentList "$arguments /qn /norestart").ExitCode }
+          function Fail($text) { Write-Output "::error::$text"; exit 1 }
+          $code = Msi "/i $msi"
+          if ($code -ne 1603) { Fail "installed without values: $code" }
+          $code = Msi "/i $msi UNCONFIGURED=1 NOSTART=1"
+          if ($code -ne 0) { Fail "UNCONFIGURED=1: $code" }
+          $log = "$env:LOCALAPPDATA\Notiflag\client.log"
+          Remove-Item $log -ErrorAction SilentlyContinue
+          $client = Start-Process "$env:ProgramFiles\Notiflag\notiflag-client.exe" -PassThru
+          Start-Sleep -Seconds 5
+          if ($client.HasExited) { Fail 'client ended without configuration' }
+          if (-not (Select-String -Path $log -Pattern 'waiting for server and token' -Quiet)) { Fail "log: $(Get-Content $log -Raw)" }
+          Set-ItemProperty 'HKLM:\Software\Notiflag' -Name ServerUrl -Value 'https://localhost:1'
+          Set-ItemProperty 'HKLM:\Software\Notiflag' -Name ClientToken -Value 'ci-token'
+          $found = $false
+          foreach ($i in 1..20) {
+            Start-Sleep -Seconds 3
+            if (Select-String -Path $log -Pattern 'server unreachable' -Quiet) { $found = $true; break }
+          }
+          if (-not $found) { Fail "values not picked up, log: $(Get-Content $log -Raw)" }
+          $code = Msi "/x $msi"
+          if ($code -ne 0) { Fail "uninstall: $code" }
+  release:
+    # Version tags: the installer as a public download, unchanged from the build above.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: notiflag-client-windows-x64
+          path: artifact
+      - name: Attach the installer to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir out
+          cp "$(find artifact -name Notiflag.msi)" out/Notiflag.msi
+          (cd out && sha256sum Notiflag.msi > Notiflag.msi.sha256)
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" $pre \
+            --verify-tag --generate-notes --title "Notiflag ${GITHUB_REF_NAME#v}" \
+            --notes "Windows client installer, version 0.8.${{ github.run_number }}."
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber
   image:
-    # Server image with the client installer inside. Published for main and for version tags.
+    # Server image with the client installer inside. Built and checked here, published by the next job.
     needs: [server, client]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: notiflag-client-windows-x64
@@ -119,11 +247,34 @@ jobs:
           unzip -p setup.zip install.cmd | grep -q 'SERVERURL=https://status.example.com CLIENTTOKEN=ci-client-token'
           cmp <(unzip -p setup.zip Notiflag.msi) server/dist/Notiflag.msi
           docker logs sb | tail -5
-      - name: Publish to GHCR
+      - name: Save the checked image
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        run: docker save notiflag:ci | gzip > image.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: image
+          path: image.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    # Only main and version tags, and only after every test has passed, the Windows ones included.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: [image, transform]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+      - name: Publish to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gunzip -c image.tar.gz | docker load
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           tag="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_NAME" = main ] && tag=edge
           docker tag notiflag:ci "$image:$tag" && docker push "$image:$tag"
           # Release candidates (v0.7.0-rc.1) get their own tag only, never latest.

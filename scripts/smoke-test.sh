@@ -51,6 +51,15 @@ refuse "drafts are not shown" "$(client)" "smoke-db9"
 expect "recovery cancels the draft" "$(hook '{"status":"UP","host":"smoke-db9"}')" "cancelled"
 expect "alertmanager payload" "$(hook '{"alerts":[{"status":"firing","fingerprint":"smoke1","labels":{"alertname":"SmokeAlert","instance":"smoke-mail02","job":"node"}}]}')" "created"
 expect "alertmanager resolve" "$(hook '{"alerts":[{"status":"resolved","fingerprint":"smoke1","labels":{"alertname":"SmokeAlert"}}]}')" "resolved"
+change() { admin -X PUT "$BASE/api/admin/integrations/$integration" -d "$1"; }
+change '{"unmatched":"publish","targets":["host:PC-QA-*"]}' >/dev/null
+expect "changed integration keeps its token" "$(hook '{"status":"DOWN","host":"smoke-edit"}')" "created"
+expect "changed recipients get the message" "$(client PC-QA-03)" "smoke-edit"
+refuse "others do not get it" "$(client PC-HR-01)" "smoke-edit"
+expect "renaming keeps the recipients" "$(change '{"name":"smoke-renamed"}')" '"targets":\["host:PC-QA-\*"\]'
+expect "recovery still matches after renaming" "$(hook '{"status":"UP","host":"smoke-edit"}')" "resolved"
+expect "invalid change is refused" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -X PUT "$BASE/api/admin/integrations/$integration" -d '{"name":" "}')" "400"
+expect "changing an unknown integration is refused" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -X PUT "$BASE/api/admin/integrations/nope" -d '{}')" "404"
 expect "unknown token is rejected" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/hooks/sb_0000000000000000000000000000" -d '{}')" "401"
 
 sleep 3

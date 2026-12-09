@@ -8,7 +8,7 @@ appears on that customer's desktops. When Atera resolves (archives) the alert, t
 all-clear and disappears.
 
 Atera has outgoing webhooks only on its top plan, so this integration **polls Atera's API**: a small
-script runs at the service provider every two minutes, reads the open alerts with one API key and sends
+script runs at the service provider every two minutes, reads the open alerts with one API token and sends
 each customer's alerts to that customer's Notiflag.
 
 | File | Purpose |
@@ -25,6 +25,14 @@ cron (every 2 min) ─► atera-notiflag.py ─GET /api/v3/alerts─► Atera
                          └  alert archived or gone ─────────► the same Notiflag (all-clear)
 ```
 
+## Official vendor documentation
+
+* [Using the Atera API](https://support.atera.com/hc/en-us/articles/219083397-Using-the-Atera-API) – API tokens and available data
+
+**Atera is retiring its legacy API keys:** according to the page above, new ones can no longer be created since November 10, 2026, and existing ones stop working on **January 26, 2027**. The bundled script uses the new API tokens. If you still run an older copy with a legacy key, see [Switch from a legacy key](#switch-from-a-legacy-key). **Gap:** the API reference (`app.atera.com/apidocs`) is behind a login.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in each customer's Notiflag
 
 *Monitoring → Add integration*, name `Atera`, policy **Hold for approval**, delay `0` (the script already
@@ -32,9 +40,18 @@ runs every two minutes).
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
 Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
 
-## 2. Atera API key
+## 2. Atera API token
 
-Atera: *Admin → Data management → API* → copy the **API key**. It can read all customers – keep it on the
+Vendor documentation: [Using the Atera API](https://support.atera.com/hc/en-us/articles/219083397-Using-the-Atera-API).
+
+Atera: *Admin → Data management → API → New token*:
+
+* **Permissions:** *Custom access*, only **Read** for **Alerts**
+* **IP restriction:** the public address of the host that runs the script, if it is fixed
+* **Expiration:** at most one year. Put the renewal in your calendar: with an expired token no new alerts
+  arrive and messages that are already open are not resolved.
+
+Copy the token right away, Atera shows it only once. It can read the alerts of all customers – keep it on the
 service provider's side only, never on a customer server.
 
 ## 3. Install the poller
@@ -44,10 +61,10 @@ On a Linux host of the service provider:
 ```bash
 install -m 755 atera-notiflag.py /usr/local/bin/atera-notiflag.py
 install -d -m 700 /etc/notiflag /var/lib/notiflag
-printf '%s\n' '<API key>' > /etc/notiflag/atera-api-key && chmod 600 /etc/notiflag/atera-api-key
+printf '%s\n' '<API_TOKEN>' > /etc/notiflag/atera-api-token && chmod 600 /etc/notiflag/atera-api-token
 cat > /etc/notiflag/atera.json <<'EOF'
 {
-  "api_key_file": "/etc/notiflag/atera-api-key",
+  "api_token_file": "/etc/notiflag/atera-api-token",
   "state_file": "/var/lib/notiflag/atera-state.json",
   "severities": ["Critical"],
   "customers": {
@@ -74,7 +91,15 @@ scheduler, every 2 minutes.
 | `customers` | Atera customer **name** or **ID** → webhook URL of that customer's Notiflag. Customers not listed are ignored. |
 | `severities` | which Atera severities become messages: `Critical`, `Warning`, `Information` (default `Critical`) |
 | `state_file` | remembers which alerts were sent, so the all-clear goes to the right Notiflag |
-| `api_url` | only for testing (default `https://app.atera.com/api/v3`) |
+| `api_url` | only for testing (default `https://api.atera.com/api/v3`) |
+
+### Switch from a legacy key
+
+1. Create an API token (step 2) and save it as `/etc/notiflag/atera-api-token`.
+2. Replace `atera-notiflag.py` with the current version.
+3. In `atera.json`, replace `api_key_file` with `"api_token_file": "/etc/notiflag/atera-api-token"`. Remove `api_url`
+   if it points to `app.atera.com`.
+4. Check with `--dry-run`, then delete the old key file. Keep the state file, so open messages still get their all-clear.
 
 ## 4. How Atera maps to Notiflag
 
@@ -103,7 +128,8 @@ Run it by hand with `-v`: it prints each sent event and Notiflag's answer.
 
 | Output | Fix |
 |---|---|
-| `cannot read alerts from Atera: HTTP Error 401` | API key wrong or regenerated. |
+| `cannot read alerts from Atera: HTTP Error 401` or `403` | API token wrong, expired, without *Read* for *Alerts*, or limited to other IP addresses. |
+| `api_token_file is missing` | Configuration from before the API tokens, see [Switch from a legacy key](#switch-from-a-legacy-key). |
 | `… not delivered: HTTP Error 401` | Webhook URL of that customer incomplete or integration deleted. |
 | Nothing is sent | Customer name differs from Atera (use the ID), or the severity is not in `severities`. `--dry-run` shows the selection. |
 | Messages never resolve | The state file is not writable, or a different state file is used per run. |

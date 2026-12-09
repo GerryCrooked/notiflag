@@ -8,3 +8,4 @@ client.json
 server/dist/*
 !server/dist/.gitkeep
 server/ca/*.crt
+*.nupkg

@@ -71,6 +71,7 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | `POST /api/hooks/{token}` (oder `/api/hooks` mit Bearer-Token oder `?token=`) | Problem oder Erholung melden – Format unter [Monitoring anbinden](monitoring.md#allgemeines-format) |
 | `GET /api/admin/integrations` | Integrationen und Regeln |
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – Antwort enthält einmalig `token` |
+| `PUT /api/admin/integrations/{id}` | Dieselben Felder ändern; weggelassene behalten ihren Wert, der Token bleibt |
 | `DELETE /api/admin/integrations/{id}` | Integration löschen |
 | `POST /api/admin/rules` | `{"pattern","title","message","severity","targets"}` (`severity` leer = wie gemeldet) |
 | `DELETE /api/admin/rules/{id}` | Regel löschen |
@@ -92,7 +93,8 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 |---|---|
 | `GET /api/admin/computers` | Computer mit Client: Name, letzter Benutzer, Client-Version, letzter Kontakt |
 | `GET /api/admin/client.msi` | Der Installer |
-| `GET /api/admin/client-package.zip` | ZIP mit Installer, `install.cmd`, `uninstall.cmd` für diesen Server |
+| `GET /api/admin/client.mst?server=https://…` | Transformationsdatei mit Adresse und Client-Token |
+| `GET /api/admin/client-package.zip?server=https://…` | ZIP mit Installer, `install.cmd`, `uninstall.cmd` und `Notiflag.mst` für diesen Server |
 | `GET /api/admin/license` | Zustand der Lizenz |
 | `GET /api/admin/uplink` | Zustand der Hub-Verbindung |
 | `GET /health` | `ok`, wenn der Server läuft |

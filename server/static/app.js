@@ -365,6 +365,23 @@ const toUnix = (value) => (value ? Math.floor(new Date(value).getTime() / 1000) 
 
 // ---- monitoring ------------------------------------------------------------------
 
+let editingIntegration = null;
+
+function editIntegration(g) {
+  editingIntegration = g.id;
+  $('gName').value = g.name; $('gUnmatched').value = g.unmatched; $('gDelay').value = g.delay_seconds;
+  pickers.integration.set(g.targets);
+  $('gHeading').textContent = t('edit', 'Edit') + ': ' + g.name;
+  $('gSave').textContent = t('save', 'Save'); $('gCancel').hidden = false;
+  say('integrationMsg', ''); $('gName').focus();
+}
+
+function resetIntegrationForm() {
+  editingIntegration = null; $('integrationForm').reset(); pickers.integration.clear(); say('integrationMsg', '');
+  $('gHeading').textContent = t('add_integration', 'Add integration');
+  $('gSave').textContent = t('create', 'Create'); $('gCancel').hidden = true;
+}
+
 async function loadMonitoring() {
   let data, m365 = null;
   try { data = await api('GET', '/api/admin/integrations'); } catch (e) { return alertError(e); }
@@ -378,18 +395,21 @@ async function loadMonitoring() {
   };
   const del = (path, id) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
     if (!confirm(t('confirm_delete', 'Delete?'))) return;
-    try { await api('DELETE', path + id); } catch (e) { alertError(e); }
+    try { await api('DELETE', path + id); if (id === editingIntegration) resetIntegrationForm(); } catch (e) { alertError(e); }
     loadMonitoring();
   } }, t('delete', 'Delete'));
   $('integrations').replaceChildren(...(data.integrations.length ? data.integrations.map((g) =>
     h('div', { class: 'item' },
       h('div', { class: 'body' }, h('strong', {}, g.name),
         h('div', { class: 'meta' }, [t('unmatched_' + g.unmatched, g.unmatched),
+          t('to', 'to') + ' ' + (g.targets.length ? g.targets.map(targetLabel).join(', ') : everyone()),
           g.delay_seconds ? g.delay_seconds + ' s ' + t('delay_short', 'delay') : null,
           g.last_seen ? t('last_seen', 'last event') + ' ' + when(g.last_seen) + ' (' + g.events + ')' : t('never_seen', 'no events yet'),
           m365Line(g),
         ].filter(Boolean).map((p) => (typeof p === 'string' ? h('span', {}, p) : p)))),
-      h('div', { class: 'acts' }, del('/api/admin/integrations/', g.id))))
+      h('div', { class: 'acts' },
+        h('button', { type: 'button', class: 'btn small ghost', onclick: () => editIntegration(g) }, t('edit', 'Edit')),
+        del('/api/admin/integrations/', g.id))))
     : [h('div', { class: 'empty' }, t('no_integrations', 'No integration yet.'))]));
   $('rules').replaceChildren(...(data.rules.length ? data.rules.map((r) =>
     h('div', { class: 'item ' + (r.severity || '') },
@@ -437,6 +457,7 @@ async function loadDeploy() {
   $('dMsi').hidden = !d.has_msi;
   $('dNoMsi').hidden = d.has_msi;
   $('dPackage').href = '/api/admin/client-package.zip?server=' + encodeURIComponent(location.origin);
+  $('dMst').href = '/api/admin/client.mst?server=' + encodeURIComponent(location.origin);
   $('dInstall').textContent = 'msiexec /i Notiflag.msi SERVERURL=' + location.origin + ' CLIENTTOKEN=' + d.client_token + ' /qn';
   $('dUninstall').textContent = 'msiexec /x Notiflag.msi /qn';
   $('dScript').textContent = ".\\install-client.ps1 -ExePath .\\notiflag-client.exe -ServerUrl " + location.origin + " -Token '" + d.client_token + "'";
@@ -607,14 +628,16 @@ async function loadLicense() {
   let l;
   try { l = await api('GET', '/api/admin/license'); } catch { return; }
   const day = (ts) => new Date(ts * 1000).toLocaleDateString(meta.language || undefined);
-  const v = { n: l.computers, free: l.free_limit, max: l.max_computers, licensee: l.licensee || '',
+  // Several installations with one key: the portal's sum counts for the limit.
+  const shared = l.computers_total && l.computers_total > l.computers;
+  const v = { n: l.computers, total: l.computers_total, free: l.free_limit, max: l.max_computers, licensee: l.licensee || '',
     until: l.good_until ? day(l.good_until) : '', since: l.last_ok ? day(l.last_ok) : '',
     state: t('license_state_' + l.state, l.state) };
   const notes = {
     unlicensed: l.kind === 'hub'
       ? t('license_note_hub', 'A hub needs a hub license. Enter it as LICENSE_KEY.')
       : t('license_note_unlicensed', '{n} computers use Notiflag. Up to {free} it is free; for more, please enter a license as LICENSE_KEY.'),
-    over_limit: t('license_note_over', 'The license covers {max} computers, {n} are connected.'),
+    over_limit: fill(t('license_note_over', 'The license covers {max} computers, {n} are connected.'), shared ? { ...v, n: l.computers_total } : v),
     invalid: t('license_note_invalid', 'The license key does not work: {state}.'),
     stale: t('license_note_stale', 'The license portal has not been reachable since {since}, so the license could not be confirmed.'),
     unverified: t('license_note_unverified', 'The license portal cannot be reached, the license has not been confirmed yet.'),
@@ -629,6 +652,7 @@ async function loadLicense() {
   else if (l.state === 'valid') {
     const parts = [fill(t('license_valid', 'Licensed to {licensee}'), v)];
     parts.push(l.max_computers ? fill(t('license_max', '{n} of {max} computers'), v) : fill(t('license_unlimited', '{n} computers, no limit'), v));
+    if (shared) parts.push(fill(t('license_total', '{total} on all installations with this license'), v));
     if (l.valid_until) parts.push(t('license_until', 'valid until') + ' ' + day(l.valid_until));
     if (l.free) parts.push(t('license_free', 'free of charge'));
     if (l.last_ok) parts.push(t('license_checked', 'checked') + ' ' + when(l.last_ok));
@@ -831,16 +855,24 @@ document.addEventListener('DOMContentLoaded', () => {
   $('integrationForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      const made = await api('POST', '/api/admin/integrations', { name: $('gName').value, unmatched: $('gUnmatched').value,
-        delay_seconds: Number($('gDelay').value) || 0, targets: pickers.integration.get() });
+      const body = { name: $('gName').value, unmatched: $('gUnmatched').value,
+        delay_seconds: Number($('gDelay').value) || 0, targets: pickers.integration.get() };
+      if (editingIntegration) {
+        await api('PUT', '/api/admin/integrations/' + editingIntegration, body);
+        resetIntegrationForm(); say('integrationMsg', t('saved', 'Saved.'), true);
+        return loadMonitoring();
+      }
+      const made = await api('POST', '/api/admin/integrations', body);
       const url = location.origin + '/api/hooks/' + made.token;
       $('tokenUrl').textContent = url;
       $('tokenCurl').textContent = "curl -X POST '" + url + "' -H 'Content-Type: application/json' \\\n  -d '{\"status\":\"problem\",\"host\":\"mail01\",\"service\":\"SMTP\",\"message\":\"test\"}'";
       $('tokenBox').hidden = false;
-      ev.target.reset(); pickers.integration.clear(); say('integrationMsg', '');
+      resetIntegrationForm();
       loadMonitoring();
     } catch (e) { say('integrationMsg', e.message); }
   });
+
+  $('gCancel').addEventListener('click', resetIntegrationForm);
 
   $('ruleForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -879,7 +911,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ---- add-on API -------------------------------------------------------------------------
-// An add-on served as /ext.js calls Notiflag.extend({...}) (Statusbar.extend still works for older add-ons):
+// An add-on served as /ext.js calls Notiflag.extend({...}):
 //   tab:   { id, label, render(section), load(), every }   adds a page to the navigation
 //   kinds: [{ kind, label, options(), placeholder, labelFor(value) }]   extra recipient kinds
 //   incidentMeta(incident): [text, ...]   extra details under a message
@@ -904,5 +936,4 @@ window.Notiflag = {
     for (const p of Object.values(pickers)) p.refresh();
   },
 };
-window.Statusbar = window.Notiflag;
 

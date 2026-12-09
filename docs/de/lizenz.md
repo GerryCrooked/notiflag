@@ -26,6 +26,19 @@ Gezählt werden die Computer, die sich in den letzten 30 Tagen mit dem Client be
 **Computer** zeigt sie mit Namen, letztem Benutzer, Client-Version und letztem Kontakt. Ein Terminalserver zählt als
 ein Computer.
 
+**Am Hub** zählen die eigenen Computer des Hubs plus die Computer aller Kunden, die sich in den letzten 30 Tagen
+gemeldet haben. Verglichen wird nicht nach Namen, denn zwei Kunden können je einen `PC01` haben. Zieht ein Computer
+vom Hub zu einem Kundenserver um (oder von einem Kunden zum anderen), zählt er deshalb bis zu 30 Tage doppelt; danach
+fällt der alte Eintrag von selbst weg.
+
+**Mehrere Server, ein Schlüssel:** Läuft derselbe Schlüssel auf mehreren Servern (z. B. je Standort), zählen die
+Computer aller dieser Server zusammen. Die Lizenzseite zeigt dann zusätzlich die Summe.
+
+**Mehr Computer als lizenziert:** Ein kurzer Ausreißer (Umzug, neue Hardware) ist kein Problem. Liegt die Summe an
+mindestens 7 der letzten 30 Tage über der gekauften Menge, wird das Abo automatisch auf den an diesen Tagen
+erreichten Stand erhöht – zum Staffelpreis der neuen Menge, anteilig für den Rest der Laufzeit. Rückwirkend wird
+nichts berechnet. Der Schlüssel bleibt derselbe.
+
 ## Lizenzschlüssel eintragen
 
 Nach dem Kauf kommt der Schlüssel (`SBL-…`) per E-Mail. In die `.env` des Servers:

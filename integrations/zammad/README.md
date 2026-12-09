@@ -14,6 +14,15 @@ Zammad does it with two **webhooks** and two **triggers**; nothing to install.
 Tested with Zammad 7.2: ticket created with the tag, closed, including a title with quotes and a
 backslash (Zammad escapes inserted values correctly).
 
+## Official vendor documentation
+
+* [Add webhooks](https://admin-docs.zammad.org/en/latest/manage/webhook/add.html) – create a webhook, custom payload
+* [Trigger](https://admin-docs.zammad.org/en/latest/manage/trigger.html) – conditions and actions of triggers
+
+The links go to the current version.
+
+Links checked: December 8, 2026.
+
 ## 1. Create the integration in Notiflag
 
 *Monitoring → Add integration*, name `Zammad`, policy **Hold for approval** (IT checks the wording before
@@ -25,6 +34,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 ## 2. Set up Zammad
 
 ### 2.1 Two webhooks
+
+Vendor documentation: [Add webhooks](https://admin-docs.zammad.org/en/latest/manage/webhook/add.html).
 
 *Settings (gear) → Manage → Webhook → New Webhook*, twice:
 
@@ -58,6 +69,8 @@ Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integrat
 ```
 
 ### 2.2 Two triggers
+
+Vendor documentation: [Trigger](https://admin-docs.zammad.org/en/latest/manage/trigger.html).
 
 *Manage → Trigger → New Trigger*, twice:
 
