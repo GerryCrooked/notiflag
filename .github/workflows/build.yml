@@ -193,17 +193,146 @@ jobs:
           if (-not $found) { Fail "values not picked up, log: $(Get-Content $log -Raw)" }
           $code = Msi "/x $msi"
           if ($code -ne 0) { Fail "uninstall: $code" }
+  sign:
+    # Version tags and manual runs: sign the client and the installer with Azure Artifact Signing.
+    # Only this job uses the environment "release", to which the Azure sign-in (OIDC, no secret) is
+    # bound. Order: sign the executable, build the installer around it, sign the installer.
+    # While the environment variable ARTIFACT_SIGNING_PROFILE_READY is not "true", the tested
+    # unsigned installer from the job "client" is handed on unchanged, with a warning.
+    # Actions here are pinned to commits: this job can sign in the name of the company.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: client
+    runs-on: windows-2025
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: notiflag-client-windows-x64
+          path: unsigned
+      - name: Unsigned, signing not switched on yet
+        if: vars.ARTIFACT_SIGNING_PROFILE_READY != 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Get-ChildItem unsigned -Recurse -Include notiflag-client.exe, Notiflag.msi | Copy-Item -Destination out
+          Write-Output "::warning::Client and installer are NOT signed: the variable ARTIFACT_SIGNING_PROFILE_READY in the environment release is not true."
+      - name: Prepare the executable for signing
+        if: vars.ARTIFACT_SIGNING_PROFILE_READY == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force exe, out | Out-Null
+          Copy-Item (Get-ChildItem unsigned -Recurse -Filter notiflag-client.exe).FullName exe\
+      - name: Azure sign-in (OIDC)
+        if: vars.ARTIFACT_SIGNING_PROFILE_READY == 'true'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the executable
+        if: vars.ARTIFACT_SIGNING_PROFILE_READY == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\exe
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Notiflag
+          description-url: https://notiflag.de
+          # Only the Azure CLI sign-in from the step above, so nothing else is tried.
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+      - name: Build the installer around the signed executable
+        if: vars.ARTIFACT_SIGNING_PROFILE_READY == 'true'
+        shell: pwsh
+        run: |
+          $s = Get-AuthenticodeSignature exe\notiflag-client.exe
+          if ($s.Status -ne 'Valid') { Write-Output "::error::executable: $($s.Status) $($s.StatusMessage)"; exit 1 }
+          # Same WiX and the same version as in the job "client".
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.Util.wixext/5.0.2
+          wix build installer/notiflag.wxs -arch x64 -ext WixToolset.Util.wixext `
+            -d Exe=exe\notiflag-client.exe -d Version=0.8.${{ github.run_number }} -o out\Notiflag.msi
+          Copy-Item exe\notiflag-client.exe out\
+      - name: Sign the installer
+        if: vars.ARTIFACT_SIGNING_PROFILE_READY == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\out
+          files-folder-filter: msi
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Notiflag
+          description-url: https://notiflag.de
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+      - name: Check the signatures, install, check, uninstall
+        if: vars.ARTIFACT_SIGNING_PROFILE_READY == 'true'
+        shell: pwsh
+        run: |
+          function Check($path) {
+            $s = Get-AuthenticodeSignature $path
+            Write-Output "$(Split-Path $path -Leaf): $($s.Status), $($s.SignerCertificate.Subject), timestamp: $($null -ne $s.TimeStamperCertificate)"
+            if ($s.Status -ne 'Valid' -or -not $s.TimeStamperCertificate) { Write-Output "::error::$path is not validly signed with a timestamp"; exit 1 }
+          }
+          Check out\notiflag-client.exe
+          Check out\Notiflag.msi
+          $p = Start-Process msiexec -Wait -PassThru -ArgumentList '/i out\Notiflag.msi SERVERURL=https://status.example.com CLIENTTOKEN=ci-token NOSTART=1 /qn /l*v install.log'
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; exit 1 }
+          if ((Get-ItemProperty 'HKLM:\Software\Notiflag').ServerUrl -ne 'https://status.example.com') { throw 'settings not written' }
+          Check "$env:ProgramFiles\Notiflag\notiflag-client.exe"
+          $p = Start-Process msiexec -Wait -PassThru -ArgumentList '/x out\Notiflag.msi /qn'
+          if ($p.ExitCode -ne 0) { throw 'uninstall failed' }
+      - name: Checksums
+        shell: pwsh
+        run: Get-ChildItem out | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: notiflag-client-release
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
   release:
-    # Version tags: the installer as a public download, unchanged from the build above.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: publish
+    # Version tags: the installer from the job "sign" (signed once switched on) as a public download.
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v')
+      && needs.publish.result == 'success' && needs.sign.result == 'success'
+    needs: [publish, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: notiflag-client-windows-x64
+          name: notiflag-client-release
           path: artifact
       - name: Attach the installer to the GitHub release
         env:
@@ -220,7 +349,11 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" out/* --clobber
   image:
     # Server image with the client installer inside. Built and checked here, published by the next job.
-    needs: [server, client]
+    # On version tags (and manual runs) it carries the installer from the job "sign".
+    if: >-
+      !cancelled() && needs.server.result == 'success' && needs.client.result == 'success'
+      && (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    needs: [server, client, sign]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -228,7 +361,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: notiflag-client-windows-x64
+          name: ${{ needs.sign.result == 'success' && 'notiflag-client-release' || 'notiflag-client-windows-x64' }}
           path: artifact
       - name: Build image
         run: |
@@ -259,7 +392,9 @@ jobs:
           retention-days: 1
   publish:
     # Only main and version tags, and only after every test has passed, the Windows ones included.
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      !cancelled() && needs.image.result == 'success' && needs.transform.result == 'success'
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: [image, transform]
     runs-on: ubuntu-latest
     permissions:
