@@ -435,6 +435,8 @@ jobs:
     # Known critical vulnerabilities with an available fix stop the release. A documented exception
     # goes into .trivyignore. High ones are listed for information. The published image is scanned
     # again every week (workflow "scan").
+    # Explicit condition: "sign" is skipped outside tags, and a skipped job further up would skip this one.
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
     needs: image
     runs-on: ubuntu-latest
     steps:
