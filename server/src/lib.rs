@@ -15,6 +15,7 @@ mod m365;
 mod mst;
 pub mod sound;
 pub mod store;
+mod update;
 mod uplink;
 mod zip;
 
@@ -67,6 +68,8 @@ struct Config {
     license: Option<license::LicenseConfig>,
     /// Microsoft 365 service health (`M365_TENANT_ID` …).
     m365: Option<m365::M365Config>,
+    /// Ask GitHub for new releases every this many hours (`UPDATE_CHECK`, `UPDATE_CHECK_HOURS`).
+    update_check: Option<u64>,
 }
 
 struct Session {
@@ -89,6 +92,9 @@ pub struct Inner {
     uplink: Mutex<uplink::UplinkState>,
     license: Mutex<license::LicenseState>,
     m365: Mutex<m365::M365State>,
+    update: Mutex<update::UpdateState>,
+    /// Version of the installer on offer, by file and modification time (read once per change).
+    msi_version: Mutex<Option<(std::path::PathBuf, std::time::SystemTime, Option<String>)>>,
     /// Signalled when something the hub report covers changes here (a hub message approved,
     /// discarded or resolved, settings, groups), so the report goes out at once instead of
     /// after the running long-poll.
@@ -105,12 +111,20 @@ impl Inner {
     fn m365_cfg(&self) -> Option<&m365::M365Config> {
         self.cfg.m365.as_ref()
     }
+    /// Add-ons have their own releases, so the check for Notiflag releases is off for them.
+    fn update_check_enabled(&self) -> bool {
+        self.cfg.update_check.is_some() && self.ext.is_none()
+    }
 }
 
 /// Hooks for add-ons (for example a service-provider hub) built on this server.
 pub struct Extension {
     /// Shown in /api/meta.
     pub name: &'static str,
+    /// Product name and version shown in the web UI instead of the core's, e.g. "Notiflag Hub"
+    /// and `env!("CARGO_PKG_VERSION")` of the add-on. The core version is shown next to it.
+    pub product: &'static str,
+    pub version: &'static str,
     /// Extra recipient kinds (`kind:value`) accepted for messages. They never match this
     /// server's own desktops; the extension decides where they go.
     pub target_kinds: &'static [&'static str],
@@ -343,6 +357,7 @@ async fn meta(State(app): State<App>) -> Api {
         "has_logo": has_logo, "languages": languages,
         "uplink": app.cfg.uplink.is_some(),
         "extension": app.ext.as_ref().map(|e| e.name), "script": app.ext.as_ref().is_some_and(|e| !e.script.is_empty()),
+        "product": app.ext.as_ref().map(|e| e.product), "product_version": app.ext.as_ref().map(|e| e.version),
     })))
 }
 
@@ -782,6 +797,21 @@ fn msi_path(cfg: &Config) -> Option<std::path::PathBuf> {
     candidates.into_iter().map(std::path::PathBuf::from).find(|p| p.is_file())
 }
 
+/// ProductVersion of the installer on offer, read again only when the file changes.
+fn msi_version(app: &App) -> Option<String> {
+    let path = msi_path(&app.cfg)?;
+    let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok()?;
+    let mut cache = app.msi_version.lock().unwrap();
+    if let Some((p, m, v)) = cache.as_ref() {
+        if *p == path && *m == modified {
+            return v.clone();
+        }
+    }
+    let version = std::fs::read(&path).ok().and_then(|data| mst::product_version(&data));
+    *cache = Some((path, modified, version.clone()));
+    version
+}
+
 fn read_msi(cfg: &Config) -> Result<Vec<u8>, HttpError> {
     let missing = || (StatusCode::NOT_FOUND, i18n::en("err_no_msi"));
     std::fs::read(msi_path(cfg).ok_or_else(missing)?).map_err(|_| missing())
@@ -796,7 +826,9 @@ fn download(content_type: &'static str, filename: &'static str, data: Vec<u8>) -
 /// What an admin needs to roll out clients: the shared client token and whether an installer is on hand.
 async fn deploy(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
-    Ok(Json(json!({"client_token": app.cfg.client_token, "has_msi": msi_path(&app.cfg).is_some()})))
+    Ok(Json(json!({
+        "client_token": app.cfg.client_token, "has_msi": msi_path(&app.cfg).is_some(), "msi_version": msi_version(&app),
+    })))
 }
 
 async fn client_msi(State(app): State<App>, headers: HeaderMap) -> Result<Response, HttpError> {
@@ -918,7 +950,9 @@ async fn computers(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
     let t = now();
     let list = { store::computers(&app.db.lock().unwrap(), t - uplink::ACTIVE_WINDOW) }.map_err(internal)?;
-    Ok(Json(json!({"computers": list, "now": t, "server_version": env!("CARGO_PKG_VERSION")})))
+    Ok(Json(json!({
+        "computers": list, "now": t, "server_version": env!("CARGO_PKG_VERSION"), "msi_version": msi_version(&app),
+    })))
 }
 
 // ---- notification groups (admin) -----------------------------------------------------------
@@ -1204,6 +1238,7 @@ fn load_config() -> Config {
             license::LicenseConfig { key, url: env_get("LICENSE_URL", license::DEFAULT_URL).trim().to_string() }
         }),
         m365: m365::load_config(),
+        update_check: env_bool("UPDATE_CHECK", true).then(|| env_num("UPDATE_CHECK_HOURS", 6u64).clamp(1, 168)),
     };
     let (hub_url, hub_token) = (env_get("HUB_URL", ""), env_get("HUB_TOKEN", ""));
     let cfg = if hub_url.is_empty() && hub_token.is_empty() {
@@ -1349,6 +1384,8 @@ pub async fn run(ext: Option<Extension>) {
         uplink: Mutex::new(uplink::UplinkState::default()),
         license: Mutex::new(license::LicenseState::default()),
         m365: Mutex::new(m365::M365State::default()),
+        update: Mutex::new(update::UpdateState::default()),
+        msi_version: Mutex::new(None),
         uplink_wake: Notify::new(),
         teams: RwLock::new(teams),
         sounds: RwLock::new(HashMap::new()),
@@ -1366,6 +1403,9 @@ pub async fn run(ext: Option<Extension>) {
     }
     if let Some(m) = app.cfg.m365.clone() {
         tokio::spawn(m365::m365_loop(app.clone(), m));
+    }
+    if let (true, Some(hours)) = (app.update_check_enabled(), app.cfg.update_check) {
+        tokio::spawn(update::update_loop(app.clone(), hours));
     }
 
     let mut router = Router::new()
@@ -1413,6 +1453,7 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/uplink", get(uplink::uplink_status))
         .route("/api/admin/license", get(license::license_status))
         .route("/api/admin/m365", get(m365::m365_status))
+        .route("/api/admin/update", get(update::update_status))
         .route("/api/admin/computers", get(computers));
     if let Some(add_routes) = app.ext.as_ref().map(|e| e.routes) {
         router = add_routes(router);

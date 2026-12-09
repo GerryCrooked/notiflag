@@ -23,13 +23,14 @@ Du brauchst:
 ## 1. Server starten
 
 ```bash
-git clone https://github.com/GerryCrooked/notiflag.git notiflag
-cd notiflag
-scripts/setup.sh                 # legt .env mit zwei zufälligen Tokens an
-docker compose up -d --build
+mkdir notiflag && cd notiflag
+base=https://github.com/GerryCrooked/notiflag/releases/latest/download
+curl -fsSL -O "$base/compose.yaml" -O "$base/setup.sh"
+sh setup.sh                      # legt .env mit zwei zufälligen Tokens an
+docker compose up -d
 ```
 
-`scripts/setup.sh` schreibt zwei Geheimnisse in `.env`:
+`setup.sh` schreibt zwei Geheimnisse in `.env`:
 
 | Token | Wofür |
 |---|---|

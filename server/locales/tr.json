@@ -329,5 +329,9 @@
  "unmatched_publish": "Geldiği gibi yayınla",
  "until": "bitiş:",
  "username": "Kullanıcı adı",
- "version_unknown": "bilinmiyor"
+ "version_unknown": "bilinmiyor",
+ "update_available": "{version} sürümü mevcut",
+ "update_notes": "Sürüm notları",
+ "installer_version": "sunucudaki yükleyici",
+ "client_outdated": "{version} sürümünden eski: yükleyici ile güncelleyin"
 }

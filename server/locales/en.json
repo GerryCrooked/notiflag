@@ -333,5 +333,9 @@
  "unmatched_publish": "Publish as received",
  "until": "until",
  "username": "Username",
- "version_unknown": "unknown"
+ "version_unknown": "unknown",
+ "update_available": "Version {version} available",
+ "update_notes": "Release notes",
+ "installer_version": "installer on the server",
+ "client_outdated": "Older than {version}: update with the installer"
 }

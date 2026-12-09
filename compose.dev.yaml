@@ -1,0 +1,10 @@
+# Build the server from this checkout instead of pulling the published image:
+#
+#   docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+#
+# A server built like this has no Windows installer inside; put Notiflag.msi into the data
+# volume as /data/Notiflag.msi (or set CLIENT_MSI) to offer it on the Computers page.
+services:
+  notiflag:
+    image: notiflag-server:dev
+    build: ./server

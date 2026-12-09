@@ -329,5 +329,9 @@
  "unmatched_publish": "Publier tel quel",
  "until": "jusqu’au",
  "username": "Nom d’utilisateur",
- "version_unknown": "inconnue"
+ "version_unknown": "inconnue",
+ "update_available": "Version {version} disponible",
+ "update_notes": "Notes de version",
+ "installer_version": "programme d’installation sur le serveur",
+ "client_outdated": "Antérieure à {version} : mettre à jour avec le programme d’installation"
 }

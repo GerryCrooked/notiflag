@@ -22,13 +22,14 @@ You need:
 ## 1. Start the server
 
 ```bash
-git clone https://github.com/GerryCrooked/notiflag.git notiflag
-cd notiflag
-scripts/setup.sh                 # creates .env with two random tokens
-docker compose up -d --build
+mkdir notiflag && cd notiflag
+base=https://github.com/GerryCrooked/notiflag/releases/latest/download
+curl -fsSL -O "$base/compose.yaml" -O "$base/setup.sh"
+sh setup.sh                      # creates .env with two random tokens
+docker compose up -d
 ```
 
-`scripts/setup.sh` writes two secrets to `.env`:
+`setup.sh` writes two secrets to `.env`:
 
 | Token | Used for |
 |---|---|

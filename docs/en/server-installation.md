@@ -24,43 +24,53 @@ nothing else.
 
 ## Installation
 
-There are two ways. Both use `compose.yaml` from the repository and a volume `status-data` for the data.
-
-### Option A: Released image (recommended)
-
-The released image contains the server and the Windows installer `Notiflag.msi`.
+No checkout and no build needed: `compose.yaml` and `setup.sh` from the
+[latest release](https://github.com/GerryCrooked/notiflag/releases/latest) are enough. The image contains the server and
+the Windows installer `Notiflag.msi`.
 
 ```bash
-git clone https://github.com/GerryCrooked/notiflag.git notiflag && cd notiflag
-scripts/setup.sh                       # creates .env with random tokens
+mkdir notiflag && cd notiflag
+base=https://github.com/GerryCrooked/notiflag/releases/latest/download
+curl -fsSL -O "$base/compose.yaml" -O "$base/setup.sh" -O "$base/SHA256SUMS.txt"
+sha256sum --ignore-missing -c SHA256SUMS.txt   # compose.yaml: OK, setup.sh: OK
+sh setup.sh                                    # creates .env with random tokens, readable by you only
+docker compose up -d
 ```
 
-Create `compose.override.yaml` next to it so Compose pulls the image instead of building:
+`setup.sh` never overwrites an existing `.env`. Keep the folder name: the data volume is called
+`<folder>_status-data`, here `notiflag_status-data`. In another folder, Compose would start with an empty one.
 
-```yaml
-services:
-  notiflag:
-    image: ghcr.io/gerrycrooked/notiflag:latest   # or a fixed version: :<version>
-    build: !reset null
-```
+### Image and version
 
-```bash
-docker compose pull && docker compose up -d
-```
+| In `.env` | Default | Meaning |
+|---|---|---|
+| `NOTIFLAG_IMAGE` | `docker.io/notiflag/server` | Alternative: `ghcr.io/gerrycrooked/notiflag` (GitHub Container Registry, same image) |
+| `NOTIFLAG_VERSION` | the release line of `compose.yaml`, e.g. `0.8` | `0.8` = newest 0.8.x, updated by `docker compose pull`; `0.8.1` = exactly this version |
 
-Tags: `latest` = latest release, `<version>` = a specific release, `edge` = current development state (not for
-production).
+Tags: `0.8.1` = exactly this release, `0.8` = newest of the release line, `latest` = newest release, `edge` = current
+development state (GitHub Container Registry only, not for production). Every release image carries an SBOM and build
+provenance and is checked for known vulnerabilities before it is published.
 
-### Option B: Build from source
+### Build from source
 
 ```bash
 git clone https://github.com/GerryCrooked/notiflag.git notiflag && cd notiflag
 scripts/setup.sh
-docker compose up -d --build
+docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 
 A self-built server contains no Windows installer. Put `Notiflag.msi` at `/data/Notiflag.msi` in the volume (or
 set `CLIENT_MSI`) so the **Computers** page offers the package – see [Windows client](windows-client.md#build-the-client).
+
+### Installed from a checkout before 0.8.1
+
+Up to 0.8.0, the installation started with `git clone`. Such installations keep working:
+
+- **With a `compose.override.yaml` that sets `image:`** (the recommended way so far): nothing changes, your override
+  still decides the image. You may delete the checkout, keep `.env`, `compose.override.yaml` and the folder, and put
+  `compose.yaml` from the release next to them.
+- **Built from source** (`docker compose up -d --build`): after `git pull`, `compose.yaml` pulls the published image
+  instead. To keep building yourself, use `compose.dev.yaml` as shown above.
 
 ### First start
 
@@ -128,20 +138,23 @@ internal, expose only `/api/hooks/` to the outside.
 
 ## Updating
 
-**Released image:**
-
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-**From source:**
-
-```bash
-git pull --ff-only && docker compose build --no-cache && docker compose up -d
-```
+With the default `NOTIFLAG_VERSION`, this brings the newest version of the release line (for example every 0.8.x). For
+a new release line (0.9), read the [release notes](https://github.com/GerryCrooked/notiflag/releases) first, then set
+`NOTIFLAG_VERSION=0.9` in `.env` or take `compose.yaml` from the new release. With an exact version in `.env`, change
+the number. **From source:** `git pull --ff-only && docker compose -f compose.yaml -f compose.dev.yaml up -d --build`.
 
 The database is migrated automatically at start. Server and clients can be updated independently; update the
-server first, then the clients (new MSI through your deployment tool).
+server first, then the clients (new MSI through your deployment tool). The **Computers** page marks clients older than
+the installer of the server.
+
+**Update notice:** when a newer release is out, the web UI shows signed-in admins "Version … available" above the
+version number, with a link to this section and to the release notes. Nothing is installed automatically. The server
+asks GitHub for the newest release every 6 hours; GitHub sees the server's address, nothing else is sent. Without
+internet access or by policy: `UPDATE_CHECK=no` in `.env`.
 
 **Before updating to 0.8.0:** check whether the data volume contains `statusbar.sqlite` but no `notiflag.sqlite` (an
 installation from when Notiflag was called Statusbar). The server no longer finds that file on its own and would start

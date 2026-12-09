@@ -43,6 +43,12 @@ nav button:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offse
 .login-brand::before{width:30px;height:25px}
 .foot button{all:unset;cursor:pointer;opacity:.8;text-decoration:underline;text-underline-offset:3px}
 .foot button:hover{opacity:1}
+/* newer release available: quiet, just above the version */
+.update{margin-top:auto;padding:8px;border-radius:8px;background:rgb(255 255 255/.1);font-size:.82rem;line-height:1.4}
+.update:not([hidden])+.foot{margin-top:8px}
+.update a{color:inherit;text-underline-offset:3px}
+.update a:first-child{display:block;font-weight:600}
+.update a+a{opacity:.8}
 
 main{flex:1;min-width:0;padding:28px clamp(16px,3vw,40px) 64px;max-width:1240px}
 h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
@@ -184,6 +190,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     <button data-tab="deploy" data-i18n="tab_deploy">Computers</button>
     <button data-tab="settings" data-i18n="tab_settings">Settings</button>
   </nav>
+  <div class="update" id="update" role="status" hidden><a id="updateGuide" target="_blank" rel="noopener noreferrer"></a><a id="updateNotes" target="_blank" rel="noopener noreferrer" data-i18n="update_notes">Release notes</a></div>
   <div class="foot"><button id="logout" data-i18n="sign_out">Sign out</button><small id="version"></small></div>
 </aside>
 <main>

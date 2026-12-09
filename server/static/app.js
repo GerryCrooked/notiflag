@@ -434,18 +434,23 @@ async function loadComputers() {
   let d;
   try { d = await api('GET', '/api/admin/computers'); } catch (e) { return alertError(e); }
   const latest = d.computers.reduce((best, c) => (newer(c.version, best) ? c.version : best), '');
+  // Clients older than the installer this server hands out are marked; without one, older than the newest client.
+  const reference = d.msi_version || latest;
   const connected = d.computers.filter((c) => d.now - c.last_seen < 90).length;
   $('cCount').textContent = d.computers.length + ' ' + t('computers_30d', 'computers in the last 30 days') + ' \u00b7 '
-    + connected + ' ' + t('connected_now', 'connected right now') + (latest ? ' \u00b7 ' + t('newest_client', 'newest client') + ' ' + latest : '');
+    + connected + ' ' + t('connected_now', 'connected right now')
+    + (d.msi_version ? ' \u00b7 ' + t('installer_version', 'installer on the server') + ' ' + d.msi_version
+      : latest ? ' \u00b7 ' + t('newest_client', 'newest client') + ' ' + latest : '');
   const filter = $('cFilter').value.trim().toLowerCase();
   const shown = d.computers.filter((c) => !filter || (c.computer + ' ' + c.user + ' ' + c.version).toLowerCase().includes(filter));
   $('computers').replaceChildren(...(shown.length ? shown.slice(0, 500).map((c) => {
     const online = d.now - c.last_seen < 90;
-    const outdated = c.version && latest && newer(latest, c.version);
+    const outdated = c.version && reference && newer(reference, c.version);
     return h('tr', {},
       h('td', {}, h('span', { class: 'dot ' + (online ? 'on' : '') }), c.computer.toUpperCase()),
       h('td', {}, c.user || '\u2013'),
-      h('td', { class: outdated ? 'old' : '' }, c.version || t('version_unknown', 'unknown')),
+      h('td', { class: outdated ? 'old' : '', title: outdated ? fill(t('client_outdated', 'Older than {version}: update with the installer'), { version: reference }) : '' },
+        c.version || t('version_unknown', 'unknown')),
       h('td', {}, online ? t('connected', 'connected') : when(c.last_seen)));
   }) : [h('tr', {}, h('td', { colspan: '4', class: 'empty' }, t('no_computers', 'No computer has connected yet.')))]));
 }
@@ -734,7 +739,10 @@ function applyBrand() {
   document.title = meta.name;
   $('brandName').textContent = meta.name;
   $('brandSub').textContent = meta.subtitle;
-  $('version').textContent = 'Notiflag v' + meta.version;
+  // An add-on (the hub) shows its own product and version; the core version is in the tooltip.
+  $('version').textContent = meta.product ? meta.product + ' v' + meta.product_version : 'Notiflag v' + meta.version;
+  $('version').title = meta.product ? 'Notiflag Core ' + meta.version : '';
+  drawUpdate();
   document.documentElement.style.setProperty('--brand', meta.color);
   document.documentElement.lang = meta.language;
   $('logo').hidden = !meta.has_logo;
@@ -781,9 +789,27 @@ function showTab(name) {
   if (added) { added.load(); if (added.every) timer = setInterval(added.load, added.every * 1000); }
 }
 
+// A newer release of Notiflag (the server asks GitHub; nothing is installed automatically).
+let update = null;
+async function loadUpdate() {
+  try { update = await api('GET', '/api/admin/update'); } catch { update = null; }
+  drawUpdate();
+}
+function drawUpdate() {
+  const shown = !!(update && update.available && update.release_url);
+  $('update').hidden = !shown;
+  if (!shown) return;
+  const guide = meta.language === 'de' ? 'https://notiflag.de/doku/server-installation/#aktualisieren'
+    : 'https://notiflag.de/en/docs/server-installation/#updating';
+  $('updateGuide').textContent = fill(t('update_available', 'Version {version} available'), { version: update.available });
+  $('updateGuide').href = guide;
+  $('updateNotes').href = update.release_url;
+}
+
 async function enter() {
   $('login').hidden = true;
   $('side').hidden = false;
+  loadUpdate();
   try { directory = await api('GET', '/api/admin/targets'); } catch (e) { /* host targets still work */ }
   for (const p of Object.values(pickers)) p.refresh();
   await loadSettings();

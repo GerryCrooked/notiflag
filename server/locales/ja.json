@@ -329,5 +329,9 @@
  "unmatched_publish": "受信したまま公開",
  "until": "期限",
  "username": "ユーザー名",
- "version_unknown": "不明"
+ "version_unknown": "不明",
+ "update_available": "バージョン {version} が利用可能",
+ "update_notes": "リリースノート",
+ "installer_version": "サーバー上のインストーラー",
+ "client_outdated": "{version} より古いバージョン: インストーラーで更新してください"
 }

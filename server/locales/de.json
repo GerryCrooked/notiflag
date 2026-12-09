@@ -333,5 +333,9 @@
  "unmatched_publish": "Unverändert veröffentlichen",
  "until": "bis",
  "username": "Benutzername",
- "version_unknown": "unbekannt"
+ "version_unknown": "unbekannt",
+ "update_available": "Version {version} verfügbar",
+ "update_notes": "Versionshinweise",
+ "installer_version": "Installer auf dem Server",
+ "client_outdated": "Älter als {version}: mit dem Installer aktualisieren"
 }
