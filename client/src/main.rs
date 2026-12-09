@@ -12,6 +12,9 @@ fn main() {
 }
 
 #[cfg(windows)]
+mod entra;
+
+#[cfg(windows)]
 fn main() {
     win::main()
 }
@@ -265,6 +268,14 @@ mod win {
         display: Display,
         #[serde(default)]
         alarm: Option<Alarm>,
+        /// Present when the server targets Entra ID recipients: its app registration.
+        #[serde(default)]
+        entra: Option<EntraInfo>,
+    }
+
+    #[derive(Deserialize)]
+    struct EntraInfo {
+        client_id: String,
     }
 
     #[derive(Clone, Copy)]
@@ -328,6 +339,29 @@ mod win {
     }
     fn bottom() -> HWND {
         1isize as HWND
+    }
+
+    // ---- Entra ID test ----------------------------------------------------------
+
+    /// Writes the report to %LOCALAPPDATA%\<APP>\entra-test.txt and shows it.
+    fn entra_test(client_id: &str) {
+        let report = if client_id.len() == 36 && client_id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+            format!(
+                "{APP} client {VERSION}, user {}\n{}",
+                env::var("USERNAME").unwrap_or_default(),
+                crate::entra::test_report(client_id)
+            )
+        } else {
+            "Usage: notiflag-client.exe --entra-test <Application (client) ID>".to_string()
+        };
+        if let Some(base) = env::var_os("LOCALAPPDATA") {
+            let dir = PathBuf::from(base).join(APP);
+            let _ = fs::create_dir_all(&dir);
+            let _ = fs::write(dir.join("entra-test.txt"), &report);
+        }
+        let text = wide(&report);
+        let title = wide(&format!("{APP} – Entra ID test"));
+        unsafe { MessageBoxW(null_mut(), text.as_ptr(), title.as_ptr(), MB_SETFOREGROUND) };
     }
 
     // ---- logging ---------------------------------------------------------------
@@ -465,6 +499,7 @@ mod win {
         };
         let mut rev: Option<u64> = None;
         let mut failures: u64 = 0;
+        let mut identity = crate::entra::Identity::default();
         *CONNECTION.lock().unwrap_or_else(|p| p.into_inner()) = Some(cfg.clone());
         loop {
             // A reinstall with a new server or token takes effect without restarting the client.
@@ -484,6 +519,7 @@ mod win {
                             incidents: Vec::new(),
                             display: Display::default(),
                             alarm: None,
+                            entra: None,
                         });
                     }
                 }
@@ -493,6 +529,10 @@ mod win {
                 ("computer", computer.as_str()),
                 ("version", VERSION),
             ]);
+            if let Some(token) = identity.current() {
+                // Proof of the Entra ID account, checked by the server; never logged.
+                request = request.header("X-Notiflag-Identity", token);
+            }
             if let Some(current) = rev {
                 // Long-poll: the server answers as soon as something changes.
                 request = request.query(&[("rev", current.to_string()), ("wait", "25".to_string())]);
@@ -505,6 +545,9 @@ mod win {
                     }
                     failures = 0;
                     fetch_sounds(&agent, &cfg, &state.display.sounds);
+                    if let Some(line) = identity.update(state.entra.as_ref().map(|e| e.client_id.as_str())) {
+                        log(&line);
+                    }
                     let long_poll = state.rev.is_some();
                     rev = state.rev;
                     if let Ok(mut pending) = PENDING.get().expect("pending").lock() {
@@ -521,7 +564,7 @@ mod win {
                 Err(e) => {
                     // Offline: keep showing the last known state; never invent an all-clear.
                     failures += 1;
-                    if failures == 1 || failures % 30 == 0 {
+                    if failures == 1 || failures.is_multiple_of(30) {
                         log(&format!("server unreachable ({failures}x): {e}"));
                     }
                     rev = None;
@@ -678,7 +721,11 @@ mod win {
             for attempt in 1..=4u32 {
                 match agent.post(&url).bearer_auth(cfg.client_token.trim()).json(&body).send() {
                     Ok(r) if r.status().is_success() => {
-                        log(if action == "claim" { "silent alarm: taken care of by this user" } else { "silent alarm: all-clear sent" });
+                        log(if action == "claim" {
+                            "silent alarm: taken care of by this user"
+                        } else {
+                            "silent alarm: all-clear sent"
+                        });
                         return;
                     }
                     Ok(r) if r.status().is_client_error() => {
@@ -1073,7 +1120,8 @@ mod win {
                 continue;
             }
             let mut r: RECT = zeroed();
-            if GetWindowRect(hwnd, &mut r) != 0 && at.x >= r.left && at.x < r.right && at.y >= r.top && at.y < r.bottom {
+            if GetWindowRect(hwnd, &mut r) != 0 && at.x >= r.left && at.x < r.right && at.y >= r.top && at.y < r.bottom
+            {
                 return hwnd;
             }
         }
@@ -1543,6 +1591,12 @@ mod win {
     }
 
     pub fn main() {
+        // Diagnostics for the admin: which Entra identity this session would send.
+        let args: Vec<String> = env::args().collect();
+        if args.get(1).map(String::as_str) == Some("--entra-test") {
+            entra_test(args.get(2).map(String::as_str).unwrap_or(""));
+            return;
+        }
         unsafe {
             // One instance per session.
             let name = wide(&format!("Local\\{APP}Client"));

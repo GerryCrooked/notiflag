@@ -8,8 +8,16 @@ license = "AGPL-3.0-or-later"
 windows-sys = { version = "0.61.2", features = [
   "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Shell", "Win32_System_LibraryLoader", "Win32_System_WindowsProgramming",
-  "Win32_UI_HiDpi", "Win32_Security",
+  "Win32_UI_HiDpi", "Win32_Security", "Win32_NetworkManagement_NetManagement",
+  "Win32_Security_Cryptography",
 ] }
+# Windows Runtime: Web Account Manager, for the Entra ID sign-in of the session without a prompt.
+windows = { version = "0.101", features = [
+  "Security_Authentication_Web_Core", "Security_Credentials", "Foundation_Collections",
+  "Win32_System_WinRT",
+] }
+windows-future = "0.101"
+base64 = "0.22"
 # native-tls = Windows SChannel: trusts the machine certificate store (internal CAs
 # work without extra files) and keeps the executable small.
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "native-tls"] }
