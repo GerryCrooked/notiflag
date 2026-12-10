@@ -1,0 +1,75 @@
+---
+id: entra-id
+title: Entra ID / Microsoft 365
+seo_title: Connect Notiflag to Entra ID – Docs
+description: Create the app registration for Entra ID, which permissions Notiflag gets and why, and test the Windows clients' sign-in without a prompt.
+lang: en
+slug: entra-id
+order: 19
+---
+
+# Entra ID / Microsoft 365
+
+For customers without on-premises AD (cloud-only) and for hybrid environments: messages go to Entra groups, single
+Entra users and Entra device groups, just as with [Active Directory](active-directory.md) to AD groups.
+
+Notiflag needs an **app registration in the customer's tenant** for this. Every customer has their own; there is no
+shared app of the vendor. The server's private key stays on the server.
+
+## Which permissions and why
+
+| Permission | Type | What for |
+|---|---|---|
+| `GroupMember.Read.All` | application, read-only | Read the members of the groups used as recipients (nested ones too) |
+| `User.Read.All` | application, read-only | Match the session's user, also for hybrid accounts (`onPremisesSecurityIdentifier`) |
+| `Device.Read.All` | application, read-only | Match devices in device groups to their device IDs |
+| `notiflag.client` | delegated, own API | The Windows client proves to the server who is signed in |
+| `openid`, `profile`, `offline_access`, `User.Read` | delegated, Microsoft Graph | Sign-in without a prompt: Windows asks for these basics with every token. The client reads no data with them. |
+
+None of them can write. The script grants admin consent for all of them, for all users of the tenant; otherwise every
+user would get a prompt. With `-ServiceHealth`, `ServiceHealth.Read.All` is added and the
+[Microsoft 365 service health check](monitoring.md) uses this app too.
+
+## Create the app
+
+As **Global Administrator** or **Privileged Role Administrator**, in a normal PowerShell window (no elevated shell
+needed):
+
+```powershell
+# once: both modules are needed
+Install-Module Microsoft.Graph.Applications, Microsoft.Graph.Identity.SignIns -Scope CurrentUser
+
+Unblock-File .\New-NotiflagEntraApp.ps1
+.\New-NotiflagEntraApp.ps1 -TenantId <tenant ID> -CertificatePath .\entra-cert.cer
+```
+
+- The script is in the repository at `scripts/New-NotiflagEntraApp.ps1`.
+- `-CertificatePath` is the **public** certificate that `scripts/setup-entra.sh` creates on the server. Without it,
+  upload it later in the portal under *Certificates & secrets*.
+- At the end the script prints the values for `.env` and a test command.
+- Under the execution policy `RemoteSigned`, `Unblock-File` is enough. `Set-ExecutionPolicy -Scope Process Bypass`
+  does not help where a group policy sets the policy.
+
+### Complete an existing app
+
+If a run stops halfway, or a newer version of the script sets up more, the same call with `-ClientId` completes the
+existing app:
+
+```powershell
+.\New-NotiflagEntraApp.ps1 -TenantId <tenant ID> -ClientId <application ID>
+```
+
+Every step checks first and only adds what is missing; nothing is removed. The script never creates a second app with
+the same name.
+
+## Test the clients' sign-in
+
+On a PC joined to Entra (`dsregcmd /status`: `AzureAdJoined : YES` and `AzureAdPrt : YES`), as a normal user:
+
+```
+notiflag-client.exe --entra-test <application ID>
+```
+
+The client shows a report and writes it to `%LOCALAPPDATA%\Notiflag\entra-test.txt`. It holds IDs only, no token.
+Devices that are only registered (*WorkplaceJoined*) have no Primary Refresh Token; sign-in without a prompt does not
+work there.

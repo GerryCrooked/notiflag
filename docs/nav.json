@@ -145,6 +145,14 @@
         "title": "Softwareverteilung",
         "description": "Den Notiflag-Client mit Intune, Configuration Manager, Ivanti, ManageEngine, PDQ, Chocolatey oder baramundi verteilen, aktualisieren und entfernen.",
         "path": "de/softwareverteilung.md"
+      },
+      {
+        "id": "entra-id",
+        "order": 19,
+        "slug": "entra-id",
+        "title": "Entra ID / Microsoft 365",
+        "description": "App-Registrierung für Entra ID anlegen, welche Rechte Notiflag bekommt und warum, und die Anmeldung der Windows-Clients ohne Rückfrage testen.",
+        "path": "de/entra-id.md"
       }
     ],
     "en": [
@@ -291,6 +299,14 @@
         "title": "Software deployment",
         "description": "Deploy, update and remove the Notiflag client with Intune, Configuration Manager, Ivanti, ManageEngine, PDQ, Chocolatey or baramundi.",
         "path": "en/software-deployment.md"
+      },
+      {
+        "id": "entra-id",
+        "order": 19,
+        "slug": "entra-id",
+        "title": "Entra ID / Microsoft 365",
+        "description": "Create the app registration for Entra ID, which permissions Notiflag gets and why, and test the Windows clients' sign-in without a prompt.",
+        "path": "en/entra-id.md"
       }
     ]
   }

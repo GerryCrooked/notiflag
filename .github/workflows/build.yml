@@ -107,6 +107,27 @@ jobs:
             Write-Output "::error::version details: $($info.ProductName) | $($info.ProductVersion) | $($info.FileVersionRaw)"
             exit 1
           }
+      - name: Client needs no Visual C++ runtime
+        shell: pwsh
+        run: |
+          # client/.cargo/config.toml links the C runtime statically; a fresh Windows has no VCRUNTIME140.dll.
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          if (-not $dumpbin) { throw 'dumpbin not found' }
+          $imports = & $dumpbin /nologo /dependents client\target\release\notiflag-client.exe
+          $imports
+          $runtime = $imports | Select-String -Pattern 'vcruntime|msvcp|api-ms-win-crt|ucrtbase'
+          if ($runtime) { throw "client depends on the C runtime: $($runtime -join ', ')" }
+      - name: PowerShell scripts parse
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($file in Get-ChildItem scripts, deploy -Recurse -Filter *.ps1) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { Write-Output "::error file=$($file.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
+          }
+          if ($bad) { exit 1 }
       - name: Build MSI
         shell: pwsh
         run: |
