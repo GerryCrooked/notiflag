@@ -78,7 +78,7 @@ pub fn load_config() -> Option<EntraConfig> {
         sync_minutes: env_num("ENTRA_SYNC_MINUTES", 15u64).clamp(5, 1440),
         login_url: env_get("ENTRA_LOGIN_URL", "https://login.microsoftonline.com").trim_end_matches('/').to_string(),
         graph_url: env_get("ENTRA_GRAPH_URL", "https://graph.microsoft.com").trim_end_matches('/').to_string(),
-        cert_path: env_get("ENTRA_CERT_PATH", "/run/secrets/entra.pem"),
+        cert_path: cert_path(),
     };
     if !is_guid(&cfg.tenant) {
         stop("ENTRA_TENANT_ID must be the tenant ID (a GUID), not a domain name");
@@ -87,6 +87,10 @@ pub fn load_config() -> Option<EntraConfig> {
         stop("ENTRA_CLIENT_ID must be the Application (client) ID");
     }
     Some(cfg)
+}
+
+pub fn cert_path() -> String {
+    env_get("ENTRA_CERT_PATH", "/run/secrets/entra.pem")
 }
 
 /// Stops the start over a configuration error: one clear line and exit code 1, no panic and no
@@ -562,6 +566,54 @@ pub async fn test(State(app): State<App>, headers: HeaderMap) -> Api {
 pub struct SearchQuery {
     kind: String,
     q: String,
+}
+
+#[derive(Deserialize)]
+pub struct MembersQuery {
+    target: String,
+}
+
+/// GET /api/admin/entra/members?target=entra-group:<id>: whom a recipient reaches, to find out
+/// why somebody does not get a message. Names are read from Graph for this answer only and never
+/// stored; `computers` are the desktops that proved this account at their last contact.
+pub async fn members(State(app): State<App>, headers: HeaderMap, Query(q): Query<MembersQuery>) -> Api {
+    admin(&app, &headers)?;
+    let graph = graph(&app)?;
+    let (kind, id) = q.target.split_once(':').ok_or_else(|| bad("err_target_format"))?;
+    let id = id.trim().to_ascii_lowercase();
+    if !KINDS.contains(&kind) {
+        return Err(bad("err_target_kind"));
+    }
+    if !is_guid(&id) {
+        return Err(bad("err_target_value"));
+    }
+    const FIELDS: &str = "$select=id,displayName,userPrincipalName";
+    let gateway = |e: String| (axum::http::StatusCode::BAD_GATEWAY, e);
+    // The first 999 are enough to look somebody up; `more` says that there are others.
+    let (users, more) = if kind == "entra-user" {
+        (vec![graph.get(&format!("/v1.0/users/{id}?{FIELDS}"), false).await.map_err(gateway)?], false)
+    } else {
+        let path = format!("/v1.0/groups/{id}/transitiveMembers/microsoft.graph.user?{FIELDS}&$top=999");
+        let page = graph.get(&path, true).await.map_err(gateway)?;
+        let users = page.get("value").and_then(Value::as_array).cloned().unwrap_or_default();
+        (users, page.get("@odata.nextLink").is_some())
+    };
+    let seen = store::computers(&app.db.lock().unwrap(), now() - crate::uplink::ACTIVE_WINDOW).map_err(internal)?;
+    let mut computers: HashMap<String, Vec<String>> = HashMap::new();
+    for c in seen.into_iter().filter(|c| c.entra) {
+        computers.entry(c.entra_oid).or_default().push(c.computer.to_uppercase());
+    }
+    let mut list: Vec<Value> = users
+        .iter()
+        .map(|u| {
+            let s = |k: &str| u.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+            let oid = s("id").to_ascii_lowercase();
+            let at = computers.get(&oid).cloned().unwrap_or_default();
+            json!({"id": oid, "name": s("displayName"), "upn": s("userPrincipalName"), "computers": at})
+        })
+        .collect();
+    list.sort_by_key(|u| u["name"].as_str().unwrap_or("").to_lowercase());
+    Ok(Json(json!({"target": format!("{kind}:{id}"), "members": list, "more": more})))
 }
 
 /// Percent-encodes a query value.

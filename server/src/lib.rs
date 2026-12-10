@@ -175,7 +175,24 @@ fn env_bool(key: &str, default: bool) -> bool {
         Some(v) if v.is_empty() => default,
         Some(v) if ["true", "yes", "1", "on"].contains(&v.as_str()) => true,
         Some(v) if ["false", "no", "0", "off"].contains(&v.as_str()) => false,
-        Some(v) => panic!("Invalid boolean for {key}: {v} (use yes/no)"),
+        Some(v) => entra::stop(&format!("{key}={v} is not valid (use yes or no)")),
+    }
+}
+/// `HUB_URL` and `HUB_TOKEN`: both or neither. `None` without a hub.
+fn hub_config(url: &str, token: &str) -> Result<Option<(String, String)>, &'static str> {
+    let (url, token) = (url.trim().trim_end_matches('/'), token.trim());
+    let local = url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost");
+    match (url.is_empty(), token.is_empty()) {
+        (true, true) => Ok(None),
+        (false, true) => {
+            Err("HUB_URL is set, but HUB_TOKEN is empty: set both (your service provider gives you the two lines) or neither")
+        }
+        (true, false) => {
+            Err("HUB_TOKEN is set, but HUB_URL is empty: set both (your service provider gives you the two lines) or neither")
+        }
+        _ if !(url.starts_with("https://") || local) => Err("HUB_URL must be an https:// address"),
+        _ if token.len() < 20 => Err("HUB_TOKEN is too short: copy the complete token from your service provider"),
+        _ => Ok(Some((url.to_string(), token.to_string()))),
     }
 }
 fn env_num<T: std::str::FromStr>(key: &str, default: T) -> T {
@@ -621,6 +638,8 @@ fn check_targets(app: &App, targets: &[String]) -> Result<Vec<String>, HttpError
                 app.entra_wake.notify_one();
                 continue;
             }
+            // Not supported on purpose, see "No device groups" in docs/en/entra-id.md.
+            "entra-device-group" => return Err(bad("err_entra_device_group")),
             kind if app.ext.as_ref().is_some_and(|e| e.target_kinds.contains(&kind)) => {}
             _ => return Err(bad("err_target_kind")),
         }
@@ -1284,7 +1303,7 @@ fn load_config() -> Config {
         locales_dir: env_get("LOCALES_DIR", "/data/locales"),
         client_msi: env_get("CLIENT_MSI", ""),
         ad,
-        uplink: None,
+        uplink: hub_config(&env_get("HUB_URL", ""), &env_get("HUB_TOKEN", "")).unwrap_or_else(|e| entra::stop(e)),
         license: Some(env_get("LICENSE_KEY", "").trim().to_ascii_uppercase()).filter(|k| !k.is_empty()).map(|key| {
             license::LicenseConfig { key, url: env_get("LICENSE_URL", license::DEFAULT_URL).trim().to_string() }
         }),
@@ -1292,24 +1311,13 @@ fn load_config() -> Config {
         entra: entra::load_config(),
         update_check: env_bool("UPDATE_CHECK", true).then(|| env_num("UPDATE_CHECK_HOURS", 6u64).clamp(1, 168)),
     };
-    let (hub_url, hub_token) = (env_get("HUB_URL", ""), env_get("HUB_TOKEN", ""));
-    let cfg = if hub_url.is_empty() && hub_token.is_empty() {
-        cfg
-    } else {
-        let url = hub_url.trim().trim_end_matches('/').to_string();
-        let local = url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost");
-        if !(url.starts_with("https://") || local) || hub_token.trim().len() < 20 {
-            panic!("HUB_URL must be an https:// address and HUB_TOKEN the token from your service provider");
-        }
-        Config { uplink: Some((url, hub_token.trim().to_string())), ..cfg }
-    };
     for (name, secret) in [("ADMIN_TOKEN", &cfg.admin_token), ("CLIENT_TOKEN", &cfg.client_token)] {
         if secret.len() < 32 || secret.contains("CHANGE_ME") {
-            panic!("Set a random {name} of at least 32 characters (openssl rand -hex 32)");
+            entra::stop(&format!("set a random {name} of at least 32 characters (openssl rand -hex 32)"));
         }
     }
     if cfg.admin_token == cfg.client_token {
-        panic!("ADMIN_TOKEN and CLIENT_TOKEN must differ");
+        entra::stop("ADMIN_TOKEN and CLIENT_TOKEN must differ");
     }
     if let Some(adc) = &cfg.ad {
         if adc.url.is_empty()
@@ -1317,7 +1325,7 @@ fn load_config() -> Config {
             || adc.bind_password.is_empty()
             || adc.bind_password.contains("CHANGE_ME")
         {
-            panic!("AD_ENABLED=yes needs AD_URL, AD_BIND_DN, AD_BIND_PASSWORD and AD_BASE_DN");
+            entra::stop("AD_ENABLED=yes needs AD_URL, AD_BIND_DN, AD_BIND_PASSWORD and AD_BASE_DN");
         }
     }
     cfg
@@ -1523,6 +1531,7 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/entra", get(entra::status))
         .route("/api/admin/entra/test", post(entra::test))
         .route("/api/admin/entra/search", get(entra::search))
+        .route("/api/admin/entra/members", get(entra::members))
         .route("/api/admin/update", get(update::update_status))
         .route("/api/admin/computers", get(computers));
     if let Some(add_routes) = app.ext.as_ref().map(|e| e.routes) {
@@ -1593,6 +1602,7 @@ mod tests {
         let p = ad::Person {
             dn: "CN=Anna,OU=Finance,DC=example,DC=local".into(),
             groups: ["cn=finance,dc=example,dc=local".to_string()].into_iter().collect(),
+            ..Default::default()
         };
         let group = incident(&["group:CN=Finance,DC=example,DC=local"]);
         assert!(visible(&group, "anna", "pc", Some(&p)));
@@ -1631,6 +1641,7 @@ mod tests {
         let p = ad::Person {
             dn: "CN=Bob,DC=example,DC=local".into(),
             groups: ["cn=finance,dc=example,dc=local".to_string()].into_iter().collect(),
+            ..Default::default()
         };
         assert!(visible_with(&i, &desk("bob", "laptop-7", Some(&p)), std::slice::from_ref(&finance)));
         assert!(!visible_with(&incident(&["team:Unknown"]), &desk("anna", "pc-fin-03", None), &[finance]));
@@ -1658,6 +1669,7 @@ mod tests {
         let bob = ad::Person {
             dn: "CN=Bob,DC=example,DC=local".into(),
             groups: ["cn=sales,dc=example,dc=local".to_string()].into_iter().collect(),
+            ..Default::default()
         };
         let d = Desk { snapshot: Some(&snap), ..desk("bob", "pc-2", Some(&bob)) };
         assert!(visible_with(&i, &d, std::slice::from_ref(&team)));
@@ -1665,6 +1677,18 @@ mod tests {
         let d = Desk { snapshot: Some(&snap), ..desk("carl", "pc-3", None) };
         assert!(visible_with(&incident(&[]), &d, &[]));
         assert!(visible_with(&incident(&["host:PC-*"]), &d, &[]));
+    }
+
+    #[test]
+    fn hub_needs_address_and_token() {
+        let token = "sbh_0123456789abcdef0123";
+        assert_eq!(hub_config("", " "), Ok(None));
+        let set = Some(("https://hub.example.com".to_string(), token.to_string()));
+        assert_eq!(hub_config("https://hub.example.com/ ", token), Ok(set));
+        assert!(hub_config("https://hub.example.com", "").unwrap_err().contains("HUB_TOKEN is empty"));
+        assert!(hub_config("", token).unwrap_err().contains("HUB_URL is empty"));
+        assert!(hub_config("http://hub.example.com", token).unwrap_err().contains("https://"));
+        assert!(hub_config("https://hub.example.com", "short").unwrap_err().contains("too short"));
     }
 
     #[test]

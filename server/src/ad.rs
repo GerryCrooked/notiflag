@@ -9,7 +9,10 @@ use std::time::Duration;
 #[derive(Clone, Default, Debug)]
 pub struct Person {
     pub dn: String,
+    /// Direct and nested memberships (lower case), for recipients.
     pub groups: HashSet<String>,
+    /// Direct memberships only (lower case): the admin group lets only its direct members in.
+    pub direct: HashSet<String>,
 }
 
 #[derive(Clone, Default, Debug)]
@@ -58,7 +61,7 @@ pub fn check_password(cfg: &AdConfig, dn: &str, password: &str) -> Result<(), St
 /// Admin group membership is matched on the complete CN, never as a substring.
 pub fn is_admin(person: &Person, group: &str) -> bool {
     let expected = format!("cn={},", group.to_lowercase());
-    person.groups.iter().any(|dn| dn.starts_with(&expected))
+    person.direct.iter().any(|dn| dn.starts_with(&expected))
 }
 
 fn collect_ous(dn: &str, ous: &mut HashSet<String>) {
@@ -121,7 +124,8 @@ pub fn sync(cfg: &AdConfig) -> Result<Directory, String> {
         let all = nested(&member_of, &parents);
         let lowered: HashSet<String> = all.iter().map(|g| g.to_lowercase()).collect();
         groups.extend(all);
-        users.insert(name.to_lowercase(), Person { dn: entry.dn, groups: lowered });
+        let direct = member_of.iter().map(|g| g.to_lowercase()).collect();
+        users.insert(name.to_lowercase(), Person { dn: entry.dn, groups: lowered, direct });
     }
     ldap.unbind().ok();
     let mut groups: Vec<_> = groups.into_iter().collect();
@@ -147,9 +151,12 @@ mod tests {
     #[test]
     fn admin_group_is_exact_cn() {
         let mut p = Person::default();
-        p.groups.insert("cn=admins2,ou=groups,dc=example,dc=org".into());
+        p.direct.insert("cn=admins2,ou=groups,dc=example,dc=org".into());
         assert!(!is_admin(&p, "Admins"));
+        // Only nested in the admin group: gets its messages, but may not sign in.
         p.groups.insert("cn=admins,ou=groups,dc=example,dc=org".into());
+        assert!(!is_admin(&p, "Admins"));
+        p.direct.insert("cn=admins,ou=groups,dc=example,dc=org".into());
         assert!(is_admin(&p, "Admins"));
     }
 }

@@ -78,9 +78,17 @@ function targetLabel(target) {
   if (kind === 'host') {
     return /[*?]/.test(value) ? t('kind_host_pattern', 'Computer pattern') + ': ' + value : t('kind_computer', 'Computer') + ': ' + value.toUpperCase();
   }
-  const short = kind === 'group' || kind === 'ou' ? value.split(',')[0].replace(/^(cn|ou)=/i, '') : value;
-  return t('kind_' + kind, kind) + ': ' + short;
+  const short = kind === 'group' || kind === 'ou' ? value.split(',')[0].replace(/^(cn|ou)=/i, '')
+    : isEntra(kind) ? entraName(target) || value : value;
+  return t('kind_' + kind.replace('-', '_'), kind) + ': ' + short;
 }
+
+// Entra ID recipients are stored by object ID. Names come from /api/admin/targets for recipients in
+// use, and from the search for those just picked.
+const isEntra = (kind) => kind === 'entra-group' || kind === 'entra-user';
+const entraFound = {};
+const entraName = (target) => entraFound[target] || (((directory.entra || {}).names || {})[target] || {}).name;
+const GUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 // members: true for editing a notification group (plain recipients only, no nested groups).
 function picker(host, members) {
@@ -91,26 +99,61 @@ function picker(host, members) {
   const list = h('datalist', { id: host.id + 'List' });
   const plus = h('button', { type: 'button', class: 'btn ghost small', onclick: () => add() }, '+');
   // "Computer": tick connected computers (several at once); "Computer pattern": free text such as PC-FIN-*.
+  // "Entra group" and "Entra user": tick results of a search in the tenant.
+  const picking = () => kind.value === 'computer' || isEntra(kind.value);
   const filter = h('input', { type: 'search', placeholder: t('filter', 'Filter') });
   const checks = h('div', { class: 'checklist' });
   const picks = h('div', { class: 'picks', hidden: '' }, filter, checks);
-  const drawChecks = () => {
+  const note = (text) => checks.replaceChildren(h('div', { class: 'empty' }, text));
+  const checkRow = (target, name, detail) => {
+    const box = h('input', { type: 'checkbox' });
+    box.checked = state.some((x) => x.toLowerCase() === target.toLowerCase());
+    box.addEventListener('change', () => {
+      const at = state.findIndex((x) => x.toLowerCase() === target.toLowerCase());
+      if (box.checked && at < 0) state.push(target);
+      if (!box.checked && at >= 0) state.splice(at, 1);
+      draw();
+    });
+    return h('label', { class: 'check' }, box, h('span', {}, name, detail ? h('small', { class: 'hint' }, ' ' + detail) : null));
+  };
+  // Results of the last Entra search, so ticking one redraws the list without asking again.
+  let found = { key: '', rows: [] };
+  let searching = null;
+  const drawFound = () => {
+    if (found.rows.length) checks.replaceChildren(...found.rows.map((r) => checkRow(r.target, r.name, r.detail)));
+    else note(t('no_match', 'No match.'));
+  };
+  const searchEntra = (wait) => {
+    const q = filter.value.trim(), type = kind.value, key = type + ':' + q;
+    clearTimeout(searching);
+    if (q.length < 2) return note(t('entra_search_hint', 'Type at least 2 characters of the name.'));
+    if (found.key === key) return drawFound();
+    searching = setTimeout(async () => {
+      let rows, problem;
+      if (GUID.test(q)) rows = [{ target: type + ':' + q.toLowerCase(), name: q.toLowerCase(), detail: 'ID' }];
+      else {
+        try {
+          const d = await api('GET', '/api/admin/entra/search?kind=' + type.slice(6) + '&q=' + encodeURIComponent(q));
+          rows = d.results.map((r) => ({ target: type + ':' + r.id.toLowerCase(), name: r.name || r.id, detail: r.detail }));
+          for (const r of rows) entraFound[r.target] = r.name;
+        } catch (e) { problem = e.message; }
+      }
+      // Meanwhile something else was typed or chosen: that search draws the list.
+      if (key !== kind.value + ':' + filter.value.trim()) return;
+      if (problem) return note(problem);
+      found = { key, rows };
+      drawFound();
+    }, wait ? 300 : 0);
+  };
+  const drawChecks = (typed) => {
+    if (isEntra(kind.value)) return searchEntra(typed);
     const q = filter.value.trim().toLowerCase();
     const names = (directory.computers || []).filter((n) => !q || n.toLowerCase().includes(q));
-    checks.replaceChildren(...(names.length ? names.slice(0, 1000).map((n) => {
-      const target = 'host:' + n;
-      const box = h('input', { type: 'checkbox' });
-      box.checked = state.some((x) => x.toLowerCase() === target.toLowerCase());
-      box.addEventListener('change', () => {
-        const at = state.findIndex((x) => x.toLowerCase() === target.toLowerCase());
-        if (box.checked && at < 0) state.push(target);
-        if (!box.checked && at >= 0) state.splice(at, 1);
-        draw();
-      });
-      return h('label', { class: 'check' }, box, h('span', {}, n));
-    }) : [h('div', { class: 'empty' }, (directory.computers || []).length ? t('no_match', 'No match.') : t('no_computers', 'No computer has connected yet.'))]));
+    if (names.length) checks.replaceChildren(...names.slice(0, 1000).map((n) => checkRow('host:' + n, n)));
+    else note((directory.computers || []).length ? t('no_match', 'No match.') : t('no_computers', 'No computer has connected yet.'));
   };
-  filter.addEventListener('input', drawChecks);
+  filter.addEventListener('input', () => drawChecks(true));
+  filter.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
   const draw = () => {
     chips.replaceChildren(...(state.length
       ? state.map((target, i) => h('span', { class: 'chip', title: target }, targetLabel(target),
@@ -121,15 +164,20 @@ function picker(host, members) {
   const options = () => {
     const kinds = [['computer', t('kind_computer', 'Computer')], ['host', t('kind_host_pattern', 'Computer pattern')]];
     if (directory.directory) kinds.push(['group', t('kind_group', 'Group')], ['ou', t('kind_ou', 'OU')], ['user', t('kind_user', 'User')]);
+    if (directory.entra) kinds.push(['entra-group', t('kind_entra_group', 'Entra group')], ['entra-user', t('kind_entra_user', 'Entra user')]);
     if (!members && (directory.teams || []).length) kinds.push(['team', t('kind_team', 'Notification group')]);
     if (!members) for (const k of ext.kinds) kinds.push([k.kind, k.label]);
     kind.replaceChildren(...kinds.map(([v, label]) => h('option', { value: v }, label)));
     fill();
   };
   const fill = () => {
-    const pick = kind.value === 'computer';
+    const pick = picking();
     picks.hidden = !pick; value.hidden = pick; plus.hidden = pick;
-    if (pick) { filter.value = ''; drawChecks(); }
+    if (pick) {
+      filter.value = '';
+      filter.placeholder = isEntra(kind.value) ? t('entra_search', 'Search in Entra ID') : t('filter', 'Filter');
+      drawChecks();
+    }
     const added = extKind(kind.value);
     const source = added ? added.options() : { group: directory.groups, ou: directory.ous, user: directory.users,
       team: directory.teams }[kind.value] || [];
@@ -138,7 +186,7 @@ function picker(host, members) {
   };
   const add = () => {
     const v = value.value.trim();
-    if (!v || kind.value === 'computer') return;
+    if (!v || picking()) return;
     const target = kind.value + ':' + v;
     if (!state.includes(target)) state.push(target);
     value.value = '';
@@ -150,8 +198,16 @@ function picker(host, members) {
     h('div', { class: 'row' }, kind, value, plus),
     list, picks, chips);
   options(); draw();
-  // A value typed but not yet added with + counts as added, so nothing goes to everyone by accident.
-  return { get: () => { add(); return state.slice(); }, clear: () => { state.length = 0; draw(); },
+  // Nothing goes to everyone by accident: a value typed but not yet added with + counts as added,
+  // and a search without a tick is asked about instead of meaning "no recipients".
+  const get = () => {
+    add();
+    if (!state.length && picking() && filter.value.trim()) {
+      throw new Error(t('recipient_not_picked', 'Tick a recipient in the list or clear the search field.'));
+    }
+    return state.slice();
+  };
+  return { get, clear: () => { state.length = 0; filter.value = ''; draw(); },
     set: (list) => { state.length = 0; state.push(...list); draw(); }, refresh: () => { options(); draw(); } };
 }
 
@@ -440,7 +496,17 @@ async function loadComputers() {
   $('cCount').textContent = d.computers.length + ' ' + t('computers_30d', 'computers in the last 30 days') + ' \u00b7 '
     + connected + ' ' + t('connected_now', 'connected right now')
     + (d.msi_version ? ' \u00b7 ' + t('installer_version', 'installer on the server') + ' ' + d.msi_version
-      : latest ? ' \u00b7 ' + t('newest_client', 'newest client') + ' ' + latest : '');
+      : latest ? ' \u00b7 ' + t('newest_client', 'newest client') + ' ' + latest : '')
+    + (d.entra_min_version ? ' \u00b7 ' + fill(t('entra_count', '{n} with a verified Entra ID account'),
+      { n: d.computers.filter((c) => c.entra).length }) : '');
+  // What counts is the proven account, not the version: the version only explains why there is none.
+  const entraNote = (c) => {
+    if (!d.entra_min_version) return null;
+    const text = c.entra ? t('entra_verified', 'Entra ID verified')
+      : newer(d.entra_min_version, c.version) ? fill(t('entra_client_old', 'client too old for Entra ID (needs {version})'), { version: d.entra_min_version })
+      : t('entra_unverified', 'no Entra ID sign-in');
+    return h('small', { class: 'hint' }, ' \u00b7 ' + text);
+  };
   const filter = $('cFilter').value.trim().toLowerCase();
   const shown = d.computers.filter((c) => !filter || (c.computer + ' ' + c.user + ' ' + c.version).toLowerCase().includes(filter));
   $('computers').replaceChildren(...(shown.length ? shown.slice(0, 500).map((c) => {
@@ -448,7 +514,7 @@ async function loadComputers() {
     const outdated = c.version && reference && newer(reference, c.version);
     return h('tr', {},
       h('td', {}, h('span', { class: 'dot ' + (online ? 'on' : '') }), c.computer.toUpperCase()),
-      h('td', {}, c.user || '\u2013'),
+      h('td', {}, c.user || '\u2013', entraNote(c)),
       h('td', { class: outdated ? 'old' : '', title: outdated ? fill(t('client_outdated', 'Older than {version}: update with the installer'), { version: reference }) : '' },
         c.version || t('version_unknown', 'unknown')),
       h('td', {}, online ? t('connected', 'connected') : when(c.last_seen)));
@@ -587,8 +653,56 @@ async function loadSettings() {
         : t('hub_connecting', 'Connecting to your service provider…');
     } catch { /* status is informational */ }
   }
+  loadEntra();
   loadLicense();
   drawPreview();
+}
+
+// ---- Entra ID: sync state, recipients in use, connection test ------------------------------
+
+async function loadEntra() {
+  let d;
+  try { d = await api('GET', '/api/admin/entra'); } catch { return; /* status is informational */ }
+  $('sEntraBox').hidden = !d.enabled;
+  if (!d.enabled) return;
+  const count = d.targets.length;
+  $('sEntraStatus').textContent = d.last_sync
+    ? fill(d.stale ? t('entra_stale', 'Out of date: last complete sync {when}. Messages use the members known then.')
+      : t('entra_ok', 'Synced {when}, {count} recipients in use.'), { when: when(d.last_sync), count })
+    : t('entra_waiting', 'Not synced yet.');
+  $('sEntraStatus').style.color = d.last_error || d.stale ? 'var(--red)' : '';
+  $('sEntraTable').hidden = !count;
+  $('sEntraTargets').replaceChildren(...d.targets.map((x) => h('tr', {},
+    h('td', { title: x.target, style: 'white-space:normal' }, targetLabel(x.target),
+      x.error ? h('div', { class: 'msg bad', style: 'margin:0' }, x.error) : null),
+    h('td', {}, fill(t('entra_n_members', '{n} member(s)'), { n: x.members })),
+    h('td', {}, h('button', { type: 'button', class: 'btn small ghost', onclick: () => showEntraMembers(x.target) }, t('entra_members', 'Members'))))));
+}
+
+async function showEntraMembers(target) {
+  const box = $('sEntraMembers');
+  try {
+    const d = await api('GET', '/api/admin/entra/members?target=' + encodeURIComponent(target));
+    box.replaceChildren(h('strong', {}, targetLabel(target)),
+      d.members.length ? h('div', { class: 'table' }, h('table', {}, h('tbody', {}, d.members.map((m) => h('tr', {},
+        h('td', { title: m.id }, m.name || m.id), h('td', {}, m.upn),
+        h('td', {}, m.computers.length ? m.computers.join(', ') : t('entra_no_desktop', 'no computer verified')))))))
+        : h('p', { class: 'hint' }, t('entra_members_none', 'This group has no users.')),
+      d.more ? h('p', { class: 'hint' }, fill(t('entra_members_more', 'Only the first {n} are listed.'), { n: d.members.length })) : '');
+  } catch (e) { box.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+}
+
+async function testEntra() {
+  const button = $('sEntraTest');
+  button.disabled = true; say('sEntraMsg', '');
+  try {
+    const d = await api('POST', '/api/admin/entra/test');
+    const failed = (d.checks || []).filter((c) => !c.ok).map((c) => c.permission + ': ' + c.error);
+    if (d.ok) say('sEntraMsg', t('entra_test_ok', 'Sign-in and permissions are fine.'), true);
+    else say('sEntraMsg', d.sign_in || failed.join(' · '));
+  } catch (e) { say('sEntraMsg', e.message); }
+  button.disabled = false;
+  loadEntra();
 }
 
 // ---- sounds ------------------------------------------------------------------------
@@ -673,8 +787,11 @@ async function saveSettings(ev) {
   const msg = (ev.submitter && ev.submitter.dataset.msg) || 'settingsMsg';
   for (const other of ['brandingMsg', 'settingsMsg', 'alarmMsg', 'soundsMsg']) if (other !== msg) say(other, '');
   const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked,
-    alarm_enabled: $('sAlarmEnabled').checked, alarm_double_press: $('sAlarmDouble').checked, alarm_targets: pickers.alarm.get(),
-    alarm_fallback_targets: pickers.alarmFallback.get(), alarm_escalation: readAlarmSteps() };
+    alarm_enabled: $('sAlarmEnabled').checked, alarm_double_press: $('sAlarmDouble').checked };
+  try {
+    Object.assign(next, { alarm_targets: pickers.alarm.get(), alarm_fallback_targets: pickers.alarmFallback.get(),
+      alarm_escalation: readAlarmSteps() });
+  } catch (e) { return say(msg, e.message); }
   for (const [id, key] of Object.entries(FIELDS)) next[key] = $(id).type === 'number' ? Number($(id).value) : $(id).value;
   for (const kind of soundInfo.kinds || []) next['sound_' + kind] = $('sound-' + kind).value;
   try {
@@ -917,8 +1034,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('teamForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const body = { name: $('tName').value, targets: pickers.team.get() };
     try {
+      const body = { name: $('tName').value, targets: pickers.team.get() };
       if (editingTeam) await api('PUT', '/api/admin/teams/' + editingTeam, body);
       else await api('POST', '/api/admin/teams', body);
       resetTeamForm(); say('teamMsg', t('saved', 'Saved.'), true);
@@ -926,6 +1043,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) { say('teamMsg', e.status === 409 ? t('team_exists', 'A notification group with this name exists.') : e.message); }
   });
   $('teamCancel').addEventListener('click', resetTeamForm);
+  $('sEntraTest').addEventListener('click', testEntra);
   $('cFilter').addEventListener('input', loadComputers);
   $('settingsForm').addEventListener('submit', saveSettings);
   $('langUpload').addEventListener('click', uploadLanguage);

@@ -104,11 +104,12 @@ impl std::fmt::Debug for Graph {
     }
 }
 
-/// The first line of Graph's or the sign-in's error text.
+/// Graph's or the sign-in's error text on one line, complete: the AADSTS code and, at its end, the
+/// trace and correlation ID are what Microsoft's support asks for.
 fn why(body: &Value) -> String {
     let text =
         body.pointer("/error/message").or_else(|| body.get("error_description")).and_then(Value::as_str).unwrap_or("");
-    text.lines().next().unwrap_or("").chars().take(300).collect()
+    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(2000).collect()
 }
 
 impl Graph {
@@ -248,6 +249,16 @@ pub mod tests {
             format!("{key}-----BEGIN CERTIFICATE-----\nTm90IGEgcmVhbCBjZXJ0aWZpY2F0ZQ==\n-----END CERTIFICATE-----\n")
         })
         .clone()
+    }
+
+    #[test]
+    fn sign_in_errors_stay_complete() {
+        let long = "Review the documentation. ".repeat(20);
+        let text = format!("AADSTS700027: not registered. {long}\r\nTrace ID: t-1\r\nCorrelation ID: c-1");
+        let shown = why(&json!({"error": "invalid_client", "error_description": text}));
+        assert!(shown.starts_with("AADSTS700027: ") && shown.ends_with("Trace ID: t-1 Correlation ID: c-1"), "{shown}");
+        assert_eq!(why(&json!({"error": {"message": "Insufficient privileges"}})), "Insufficient privileges");
+        assert_eq!(why(&json!({})), "");
     }
 
     #[test]

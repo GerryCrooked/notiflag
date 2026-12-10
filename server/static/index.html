@@ -290,6 +290,14 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         </select>
         <p class="hint" id="sHubStatus"></p>
       </div>
+      <div id="sEntraBox" hidden>
+        <label>Entra ID</label>
+        <p class="hint" id="sEntraStatus"></p>
+        <div class="table" id="sEntraTable" hidden style="max-height:260px"><table><tbody id="sEntraTargets"></tbody></table></div>
+        <div id="sEntraMembers" style="margin-top:10px"></div>
+        <button type="button" class="btn ghost small" id="sEntraTest" data-i18n="entra_test" style="margin-top:10px">Test connection</button>
+        <div class="msg" id="sEntraMsg" role="status"></div>
+      </div>
       <label data-i18n="license">License</label>
       <p class="hint" id="sLicense"></p>
       <button class="btn" data-i18n="save" data-msg="brandingMsg" style="margin-top:16px">Save</button>

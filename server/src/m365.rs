@@ -6,10 +6,11 @@
 //! apply as for any monitoring system. An issue that is resolved – or no longer selected – gets
 //! the all-clear. If Graph cannot be reached nothing is resolved. See integrations/microsoft-365.
 
+use crate::entra::{self, stop};
 use crate::graph::{Credential, Graph};
 use crate::hooks::{self, Event};
 use crate::store::{self, now, Integration, Rule};
-use crate::{admin, env_get, env_num, refresh, Api, App};
+use crate::{admin, env_bool, env_get, env_num, refresh, Api, App};
 use axum::{extract::State, http::HeaderMap, Json};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -57,14 +58,16 @@ pub fn load_config() -> Option<M365Config> {
     let mut secret = env_get("M365_CLIENT_SECRET", "");
     let file = env_get("M365_CLIENT_SECRET_FILE", "");
     if !file.is_empty() {
-        secret = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("M365_CLIENT_SECRET_FILE {file}: {e}"));
+        secret =
+            std::fs::read_to_string(&file).unwrap_or_else(|e| stop(&format!("M365_CLIENT_SECRET_FILE {file}: {e}")));
     }
+    let entra_cert = if env_bool("ENTRA_ENABLED", false) { entra::cert_path() } else { String::new() };
     // Without an own app, the Entra ID app registration and its certificate are used.
     let cfg = M365Config {
         tenant,
         client_id: env_get("M365_CLIENT_ID", &env_get("ENTRA_CLIENT_ID", "")).trim().to_string(),
         secret: secret.trim().to_string(),
-        cert_path: env_get("M365_CERT_PATH", &env_get("ENTRA_CERT_PATH", "")).trim().to_string(),
+        cert_path: env_get("M365_CERT_PATH", &entra_cert).trim().to_string(),
         integration: env_get("M365_INTEGRATION", "Microsoft 365").trim().to_string(),
         services: list(&env_get("M365_SERVICES", "")),
         classifications: list(&env_get("M365_CLASSIFICATIONS", "incident")),
@@ -72,11 +75,12 @@ pub fn load_config() -> Option<M365Config> {
         graph_url: env_get("M365_GRAPH_URL", "https://graph.microsoft.com").trim_end_matches('/').to_string(),
         login_url: env_get("M365_LOGIN_URL", "https://login.microsoftonline.com").trim_end_matches('/').to_string(),
     };
-    assert!(!cfg.client_id.is_empty(), "M365_TENANT_ID is set, but M365_CLIENT_ID is missing");
-    assert!(
-        !cfg.secret.is_empty() || !cfg.cert_path.is_empty(),
-        "M365_TENANT_ID is set, but neither M365_CERT_PATH (certificate) nor M365_CLIENT_SECRET(_FILE) is"
-    );
+    if cfg.client_id.is_empty() {
+        stop("M365_TENANT_ID is set, but M365_CLIENT_ID is missing");
+    }
+    if cfg.secret.is_empty() && cfg.cert_path.is_empty() {
+        stop("M365_TENANT_ID is set, but neither M365_CERT_PATH (certificate) nor M365_CLIENT_SECRET(_FILE) is");
+    }
     Some(cfg)
 }
 

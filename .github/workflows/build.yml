@@ -45,6 +45,10 @@ jobs:
           retention-days: 14
       - name: Service-provider connection test
         run: scripts/uplink-test.sh server/target/release/notiflag-server
+      - name: Entra ID test (stand-in for sign-in and Graph)
+        run: scripts/entra-test.sh server/target/release/notiflag-server
+      - name: Web UI scripts parse
+        run: node --check server/static/app.js
       - name: Versions agree (Cargo, installer, compose.yaml, tag)
         run: |
           fail() { echo "::error::$1"; exit 1; }
