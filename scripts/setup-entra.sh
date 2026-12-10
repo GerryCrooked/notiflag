@@ -43,19 +43,31 @@ thumb=$(openssl x509 -in "$tmp/cert.pem" -noout -fingerprint -sha1 | sed 's/.*=/
 until=$(openssl x509 -in "$tmp/cert.pem" -noout -enddate | sed 's/.*=//')
 
 mount='      - ./entra/entra.pem:/run/secrets/entra.pem:ro'
-if [ ! -e compose.override.yaml ]; then
-  cat > compose.override.yaml <<YAML
-# Entra ID: the server's key, read-only (created by setup-entra.sh).
+yaml="# Entra ID: the server's key, read-only (created by setup-entra.sh).
 services:
   notiflag:
     volumes:
-$mount
-YAML
-  chmod 644 compose.override.yaml
-  override="compose.override.yaml created with the mount."
-else
-  override="compose.override.yaml exists: add under services: notiflag: volumes:
 $mount"
+if [ ! -e compose.override.yaml ]; then
+  # Loaded by "docker compose" on its own, as long as no -f is given.
+  printf '%s\n' "$yaml" > compose.override.yaml
+  chmod 644 compose.override.yaml
+  override="compose.override.yaml created with the mount. Check: docker compose config | grep entra.pem"
+else
+  # Never edit an existing override; it may pin another image (an :edge image has no Entra code
+  # of this checkout) or reset the build.
+  printf '%s\n' "$yaml" > compose.entra.yaml
+  chmod 644 compose.entra.yaml
+  override="compose.override.yaml exists, so the mount went into compose.entra.yaml. Either copy the line
+     $mount
+   into compose.override.yaml under services: notiflag: volumes:, or start with all files named, e.g.
+     docker compose -f compose.yaml -f compose.override.yaml -f compose.entra.yaml up -d
+   Check before starting (same -f list): docker compose ... config | grep entra.pem"
+  if grep -q '^[[:space:]]*image:' compose.override.yaml; then
+    override="$override
+   Note: compose.override.yaml sets its own image. To run this checkout's code, leave it out of the -f list
+   or the server runs without the Entra code."
+  fi
 fi
 
 cat <<EOF

@@ -85,6 +85,17 @@ ENTRA_CLIENT_ID=<application ID>
 # optional: ENTRA_SYNC_MINUTES=15 (5–1440), ENTRA_CERT_PATH=/run/secrets/entra.pem
 ```
 
+If a `compose.override.yaml` exists already, the script leaves it alone and writes the mount into its own
+`compose.entra.yaml`. Then name all files when starting (`docker compose -f compose.yaml -f compose.override.yaml -f
+compose.entra.yaml up -d`) or copy the line into the existing file. If the override file sets its own image, that image
+runs instead of the one you want. Check before starting, with the same `-f` options:
+
+```sh
+docker compose config | grep entra.pem
+```
+
+If the file is missing in the container, the server stops at start with a message about `ENTRA_CERT_PATH`.
+
 There is no client secret for Entra, only the certificate.
 
 ## How the client proves who is signed in

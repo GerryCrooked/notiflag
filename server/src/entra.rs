@@ -80,13 +80,37 @@ pub fn load_config() -> Option<EntraConfig> {
         graph_url: env_get("ENTRA_GRAPH_URL", "https://graph.microsoft.com").trim_end_matches('/').to_string(),
         cert_path: env_get("ENTRA_CERT_PATH", "/run/secrets/entra.pem"),
     };
-    assert!(is_guid(&cfg.tenant), "ENTRA_TENANT_ID must be the tenant ID (a GUID), not a domain name");
-    assert!(is_guid(&cfg.client_id), "ENTRA_CLIENT_ID must be the Application (client) ID");
+    if !is_guid(&cfg.tenant) {
+        stop("ENTRA_TENANT_ID must be the tenant ID (a GUID), not a domain name");
+    }
+    if !is_guid(&cfg.client_id) {
+        stop("ENTRA_CLIENT_ID must be the Application (client) ID");
+    }
     Some(cfg)
 }
 
+/// Stops the start over a configuration error: one clear line and exit code 1, no panic and no
+/// backtrace (the container then restarts with the same message until the cause is fixed).
+pub fn stop(message: &str) -> ! {
+    // stderr, not tracing: this may happen before logging is set up.
+    eprintln!("notiflag-server: {message}");
+    std::process::exit(1)
+}
+
+/// Reads the server's key and certificate, or stops the start with a hint where to look.
+pub fn credential_or_stop(variable: &str, path: &str) -> Credential {
+    Credential::from_file(path).unwrap_or_else(|e| {
+        let hint = if std::path::Path::new(path).exists() {
+            "the file must hold the private key (BEGIN PRIVATE KEY) and the certificate, readable for uid 10001"
+        } else {
+            "is the key mounted? Check with: docker compose config | grep entra.pem (setup-entra.sh prints the mount line)"
+        };
+        stop(&format!("{variable} {e} – {hint}"))
+    })
+}
+
 pub fn connect(cfg: &EntraConfig) -> Graph {
-    let credential = Credential::from_file(&cfg.cert_path).unwrap_or_else(|e| panic!("ENTRA_CERT_PATH {e}"));
+    let credential = credential_or_stop("ENTRA_CERT_PATH", &cfg.cert_path);
     Graph::new(&cfg.tenant, &cfg.client_id, credential, &cfg.login_url, &cfg.graph_url)
 }
 

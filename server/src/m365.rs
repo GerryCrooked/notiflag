@@ -196,7 +196,7 @@ fn poll_result(app: &App, cfg: &M365Config, issues: Vec<Value>) -> Result<(), St
 
 pub async fn m365_loop(app: App, cfg: M365Config) {
     let credential = if cfg.secret.is_empty() {
-        Credential::from_file(&cfg.cert_path).unwrap_or_else(|e| panic!("M365_CERT_PATH {e}"))
+        crate::entra::credential_or_stop("M365_CERT_PATH", &cfg.cert_path)
     } else {
         Credential::Secret(cfg.secret.clone())
     };
