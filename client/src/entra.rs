@@ -6,7 +6,10 @@
 //! written anywhere. Nothing is shown to the user: if a silent request fails, the client simply
 //! runs without an Entra identity.
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::{
+    engine::general_purpose::{STANDARD_NO_PAD, URL_SAFE_NO_PAD},
+    Engine,
+};
 use std::ptr::null_mut;
 use windows::{
     core::HSTRING,
@@ -24,6 +27,17 @@ pub fn scope(client_id: &str) -> String {
     format!("{client_id}/.default")
 }
 
+/// Asks the Entra plugin of WAM for v2.0 behaviour (scopes, not a v1 `resource`), as MSAL does.
+/// Without it the plugin answers in its old v1 mode and the access token is not the JWT the
+/// server verifies.
+const COMPAT: (&str, &str) = ("wam_compat", "2.0");
+
+/// A token and what the response said about it (names and lengths only, never values).
+struct Reply {
+    token: String,
+    notes: Vec<String>,
+}
+
 fn init_thread() {
     // Multi-threaded apartment for this worker thread; "already initialised" is fine.
     unsafe {
@@ -32,7 +46,7 @@ fn init_thread() {
 }
 
 /// Requests a token silently. `extra` are request properties such as `resource`.
-fn request(client_id: &str, scope: &str, extra: &[(&str, &str)]) -> Result<String, String> {
+fn request(client_id: &str, scope: &str, extra: &[(&str, &str)]) -> Result<Reply, String> {
     init_thread();
     let provider = WebAuthenticationCoreManager::FindAccountProviderWithAuthorityAsync(
         &HSTRING::from(PROVIDER),
@@ -55,7 +69,36 @@ fn request(client_id: &str, scope: &str, extra: &[(&str, &str)]) -> Result<Strin
     if status == WebTokenRequestStatus::Success {
         let data = result.ResponseData().map_err(|e| e.to_string())?;
         let first = data.GetAt(0).map_err(|e| e.to_string())?;
-        return first.Token().map(|t| t.to_string_lossy()).map_err(|e| e.to_string());
+        let token = first.Token().map(|t| t.to_string_lossy()).map_err(|e| e.to_string())?;
+        let mut notes = vec![format!("responses {}", data.Size().unwrap_or(0))];
+        // Names of the response properties and the length of each value; values may hold tokens.
+        if let Ok(props) = first.Properties() {
+            let mut names = Vec::new();
+            if let Ok(it) = props.First() {
+                while it.HasCurrent().unwrap_or(false) {
+                    if let Ok(kv) = it.Current() {
+                        let key = kv.Key().map(|k| k.to_string_lossy()).unwrap_or_default();
+                        let len = kv.Value().map(|v| v.len()).unwrap_or(0);
+                        names.push(format!("{key} ({len})"));
+                    }
+                    if !it.MoveNext().unwrap_or(false) {
+                        break;
+                    }
+                }
+            }
+            names.sort();
+            notes.push(format!("response properties: {}", names.join(", ")));
+        }
+        if let Ok(account) = first.WebAccount() {
+            let provider = account.WebAccountProvider().and_then(|p| p.Id()).map(|i| i.to_string_lossy());
+            notes.push(format!(
+                "account: id {} chars, user {}, provider {}",
+                account.Id().map(|i| i.len()).unwrap_or(0),
+                account.UserName().map(|u| u.to_string_lossy()).unwrap_or_else(|_| "?".into()),
+                provider.unwrap_or_else(|_| "?".into())
+            ));
+        }
+        return Ok(Reply { token, notes });
     }
     let detail = result
         .ResponseError()
@@ -84,13 +127,41 @@ fn status_name(s: WebTokenRequestStatus) -> &'static str {
 
 /// The token for the server, or why there is none.
 pub fn token(client_id: &str) -> Result<String, String> {
-    request(client_id, &scope(client_id), &[])
+    request(client_id, &scope(client_id), &[COMPAT]).map(|r| r.token)
+}
+
+/// One part of a JWT: base64url as specified, standard base64 tolerated; padding optional.
+fn decode_part(part: &str) -> Result<Vec<u8>, String> {
+    let part = part.trim_end_matches('=');
+    URL_SAFE_NO_PAD.decode(part).or_else(|_| STANDARD_NO_PAD.decode(part)).map_err(|e| format!("base64: {e}"))
+}
+
+/// The JSON of one part of a token, or why it cannot be read.
+fn json_part(token: &str, index: usize) -> Result<serde_json::Value, String> {
+    let part = token.split('.').nth(index).ok_or_else(|| format!("no part {}", index + 1))?;
+    serde_json::from_slice(&decode_part(part)?).map_err(|e| format!("JSON: {e}"))
 }
 
 /// Claims of a token, without checking anything (for the test report and expiry only).
 pub fn claims(token: &str) -> Option<serde_json::Value> {
-    let payload = token.split('.').nth(1)?;
-    serde_json::from_slice(&URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')).ok()?).ok()
+    json_part(token, 1).ok()
+}
+
+/// Shape of a token for the test report: lengths and header fields, never the token itself.
+fn shape(token: &str) -> String {
+    let parts: Vec<usize> = token.split('.').map(str::len).collect();
+    let header = match json_part(token, 0) {
+        Ok(h) => {
+            let f = |k: &str| h.get(k).and_then(|v| v.as_str()).unwrap_or("–").to_string();
+            format!("header alg {} typ {} enc {} kid {}", f("alg"), f("typ"), f("enc"), f("kid"))
+        }
+        Err(e) => format!("header unreadable ({e})"),
+    };
+    let payload = match json_part(token, 1) {
+        Ok(_) => "payload readable".to_string(),
+        Err(e) => format!("payload unreadable ({e})"),
+    };
+    format!("length {}, {} parts {:?}, {header}, {payload}", token.len(), parts.len(), parts)
 }
 
 /// Join state of the computer as Windows reports it: (join type, device ID, tenant ID).
@@ -126,23 +197,25 @@ pub fn test_report(client_id: &str) -> String {
         None => out.push("Join: not joined to Entra ID (NetGetAadJoinInformation)".into()),
     }
     let api = format!("api://{client_id}");
+    let tenant = join_info().map(|(_, _, t)| t).unwrap_or_default();
+    let authority = format!("https://login.microsoftonline.com/{tenant}");
     type Variant<'a> = (&'a str, String, Vec<(&'a str, &'a str)>);
     let variants: [Variant; 5] = [
-        ("A <client-id>/.default", scope(client_id), vec![]),
-        ("B api://<client-id>/notiflag.client", format!("{api}/notiflag.client"), vec![]),
-        ("C api://<client-id>/.default", format!("{api}/.default"), vec![]),
-        ("D like A + openid profile", format!("{} openid profile", scope(client_id)), vec![]),
-        ("E resource = api://<client-id> (v1)", String::new(), vec![("resource", api.as_str())]),
+        ("A <client-id>/.default, wam_compat 2.0 (what the client uses)", scope(client_id), vec![COMPAT]),
+        ("B api://<client-id>/notiflag.client, wam_compat 2.0", format!("{api}/notiflag.client"), vec![COMPAT]),
+        ("C api://<client-id>/.default, wam_compat 2.0", format!("{api}/.default"), vec![COMPAT]),
+        ("D like A + authority of the tenant", scope(client_id), vec![COMPAT, ("authority", authority.as_str())]),
+        ("E <client-id>/.default without wam_compat (comparison only)", scope(client_id), vec![]),
     ];
     for (name, scope, extra) in variants {
         match request(client_id, &scope, &extra) {
-            Ok(token) => {
-                let c = claims(&token).unwrap_or_default();
+            Ok(reply) => {
+                let c = claims(&reply.token).unwrap_or_default();
                 let pick = |k: &str| c.get(k).map(|v| v.to_string()).unwrap_or_else(|| "–".into());
                 let mut names: Vec<&String> = c.as_object().map(|o| o.keys().collect()).unwrap_or_default();
                 names.sort();
                 out.push(format!(
-                    "{name}: OK\n  ver {} aud {} tid {} oid {} deviceid {} azp/appid {}/{}\n  claims: {}",
+                    "{name}: OK\n  ver {} aud {} tid {} oid {} deviceid {} azp/appid {}/{} scp {}\n  claims: {}\n  token: {}\n  {}",
                     pick("ver"),
                     pick("aud"),
                     pick("tid"),
@@ -150,7 +223,10 @@ pub fn test_report(client_id: &str) -> String {
                     pick("deviceid"),
                     pick("azp"),
                     pick("appid"),
-                    names.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")
+                    pick("scp"),
+                    names.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "),
+                    shape(&reply.token),
+                    reply.notes.join("\n  ")
                 ));
             }
             Err(e) => out.push(format!("{name}: failed: {e}")),
