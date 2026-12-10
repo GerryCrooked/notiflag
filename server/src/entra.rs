@@ -1,4 +1,4 @@
-//! Microsoft Entra ID recipients: `entra-group:<id>`, `entra-user:<id>`, `entra-device-group:<id>`.
+//! Microsoft Entra ID recipients: `entra-group:<id>` and `entra-user:<id>`.
 //!
 //! Who sits at a desktop is not taken from the client's word: the client sends a token it got
 //! from Windows for the signed-in Entra account (Web Account Manager, no prompt), and the server
@@ -7,6 +7,10 @@
 //! registration (read-only, certificate). Only groups used as recipients are read, again every
 //! few minutes, and kept in the database so a message never waits for Graph: if Graph is
 //! unreachable, the last known members are used and the web UI warns.
+//!
+//! There are no device groups: the token Windows issues to the client carries no device ID
+//! (`deviceid` is a restricted claim, not available as an optional claim), and a device ID the
+//! client merely reports would let any computer join any device group.
 
 use crate::graph::{Credential, Graph};
 use crate::store::now;
@@ -26,7 +30,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 use tracing::{info, warn};
 
-pub const KINDS: [&str; 3] = ["entra-group", "entra-user", "entra-device-group"];
+pub const KINDS: [&str; 2] = ["entra-group", "entra-user"];
 /// Delegated scope of the app registration; only tokens for it are accepted from clients.
 pub const CLIENT_SCOPE: &str = "notiflag.client";
 /// Unused recipients keep their members this long, then they are deleted (data minimisation).
@@ -92,7 +96,6 @@ pub fn connect(cfg: &EntraConfig) -> Graph {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Verified {
     pub oid: String,
-    pub device_id: Option<String>,
 }
 
 fn b64(part: &str) -> Result<Vec<u8>, &'static str> {
@@ -173,8 +176,7 @@ pub fn verify(token: &str, keys: &Keys, cfg: &EntraConfig, at: i64) -> Result<(V
     if !is_guid(&oid) {
         return Err(Invalid("no oid"));
     }
-    let device_id = Some(s("deviceid")).filter(|d| is_guid(d));
-    Ok((Verified { oid, device_id }, exp))
+    Ok((Verified { oid }, exp))
 }
 
 #[derive(Default)]
@@ -277,7 +279,7 @@ async fn fetch_keys(cfg: &EntraConfig) -> Result<Keys, String> {
 
 // ---- members of the recipients ----------------------------------------------------------------
 
-/// Members per recipient: user object IDs for groups, device IDs for device groups.
+/// Members per recipient: user object IDs.
 #[derive(Default, Clone, Debug)]
 pub struct Snapshot {
     pub members: HashMap<String, HashSet<String>>,
@@ -295,11 +297,7 @@ pub fn matches(target: &str, who: Option<&Verified>, snap: &Snapshot) -> Option<
     let id = id.trim().to_ascii_lowercase();
     Some(match kind {
         "entra-user" => who.oid == id,
-        "entra-group" => snap.members.get(&format!("entra-group:{id}")).is_some_and(|m| m.contains(&who.oid)),
-        _ => who
-            .device_id
-            .as_ref()
-            .is_some_and(|d| snap.members.get(&format!("entra-device-group:{id}")).is_some_and(|m| m.contains(d))),
+        _ => snap.members.get(&format!("entra-group:{id}")).is_some_and(|m| m.contains(&who.oid)),
     })
 }
 
@@ -386,21 +384,15 @@ async fn read(graph: &Graph, target: &str) -> Result<(String, HashSet<String>), 
             );
             Ok((name, HashSet::from([id.to_string()])))
         }
-        "entra-group" | "entra-device-group" => {
+        "entra-group" => {
             let g = graph.get(&format!("/v1.0/groups/{id}?$select=id,displayName"), false).await?;
             let name = g.get("displayName").and_then(Value::as_str).unwrap_or("").to_string();
-            let (cast, field) = if kind == "entra-group" {
-                ("microsoft.graph.user", "id")
-            } else {
-                ("microsoft.graph.device", "deviceId")
-            };
-            let path = format!("/v1.0/groups/{id}/transitiveMembers/{cast}?$select=id,deviceId&$top=999");
-            let path = if kind == "entra-group" { path.replace(",deviceId", "") } else { path };
+            let path = format!("/v1.0/groups/{id}/transitiveMembers/microsoft.graph.user?$select=id&$top=999");
             let members = graph
                 .list(&path, true, LIMIT)
                 .await?
                 .iter()
-                .filter_map(|m| m.get(field).and_then(Value::as_str).map(str::to_ascii_lowercase))
+                .filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_ascii_lowercase))
                 .collect();
             Ok((name, members))
         }
@@ -529,11 +521,9 @@ pub async fn test(State(app): State<App>, headers: HeaderMap) -> Api {
     }
     let mut checks = Vec::new();
     let mut ok = true;
-    for (permission, path) in [
-        ("GroupMember.Read.All", "/v1.0/groups?$top=1&$select=id"),
-        ("User.Read.All", "/v1.0/users?$top=1&$select=id"),
-        ("Device.Read.All", "/v1.0/devices?$top=1&$select=id"),
-    ] {
+    for (permission, path) in
+        [("GroupMember.Read.All", "/v1.0/groups?$top=1&$select=id"), ("User.Read.All", "/v1.0/users?$top=1&$select=id")]
+    {
         let result = graph.get(path, false).await;
         ok &= result.is_ok();
         checks.push(json!({"permission": permission, "ok": result.is_ok(), "error": result.err()}));
@@ -650,16 +640,15 @@ mod tests {
 
     fn good() -> Value {
         json!({"iss": format!("https://login.microsoftonline.com/{TENANT}/v2.0"), "tid": TENANT, "aud": CLIENT,
-               "azp": CLIENT, "scp": "notiflag.client", "oid": OID, "deviceid": "D0D0D0D0-0000-0000-0000-000000000000",
+               "azp": CLIENT, "scp": "notiflag.client", "oid": OID,
                "nbf": 1000, "exp": 5000, "ver": "2.0"})
     }
 
     #[test]
-    fn a_valid_token_gives_user_and_device() {
+    fn a_valid_token_gives_the_user() {
         let (token, keys) = sign(good(), "k1");
         let (v, exp) = verify(&token, &keys, &cfg(), 2000).unwrap();
         assert_eq!(v.oid, OID);
-        assert_eq!(v.device_id.as_deref(), Some("d0d0d0d0-0000-0000-0000-000000000000"));
         assert_eq!(exp, 5000);
     }
 
@@ -707,7 +696,7 @@ mod tests {
 
     /// The claims a WAM token of an Entra-joined Windows 11 had in the test (10.12.2026), with
     /// tenant authority and wam_compat 2.0: no deviceid. With scp User.Read, as `.default` for
-    /// the app itself gave, it is refused; with notiflag.client it gives the user and no device.
+    /// the app itself gave, it is refused; with notiflag.client it gives the user.
     #[test]
     fn a_wam_token_as_seen_in_the_field() {
         let mut c = json!({"aio": "x", "aud": CLIENT, "azp": CLIENT, "azpacr": "0", "exp": 5000, "iat": 1000,
@@ -720,7 +709,6 @@ mod tests {
         let (token, keys) = sign(c, "k1");
         let (v, _) = verify(&token, &keys, &cfg(), 2000).unwrap();
         assert_eq!(v.oid, OID);
-        assert_eq!(v.device_id, None);
     }
 
     #[test]
@@ -737,17 +725,14 @@ mod tests {
     #[test]
     fn recipients_match_only_checked_identities() {
         let g = "12345678-0000-0000-0000-00000000000a";
-        let d = "12345678-0000-0000-0000-00000000000b";
         let mut snap = Snapshot::default();
         snap.members.insert(format!("entra-group:{g}"), HashSet::from([OID.to_string()]));
-        snap.members.insert(format!("entra-device-group:{d}"), HashSet::from(["dev1".to_string()]));
-        let me = Verified { oid: OID.into(), device_id: Some("dev1".into()) };
+        let me = Verified { oid: OID.into() };
         assert_eq!(matches(&format!("entra-group:{}", g.to_uppercase()), Some(&me), &snap), Some(true));
         assert_eq!(matches(&format!("entra-user:{OID}"), Some(&me), &snap), Some(true));
-        assert_eq!(matches(&format!("entra-device-group:{d}"), Some(&me), &snap), Some(true));
         assert_eq!(matches(&format!("entra-group:{g}"), None, &snap), Some(false));
-        let no_device = Verified { device_id: None, ..me.clone() };
-        assert_eq!(matches(&format!("entra-device-group:{d}"), Some(&no_device), &snap), Some(false));
+        // Device groups are no recipient kind (the token carries no device ID).
+        assert_eq!(matches("entra-device-group:12345678-0000-0000-0000-00000000000b", Some(&me), &snap), None);
         assert_eq!(matches("host:PC-*", Some(&me), &snap), None);
     }
 
@@ -776,15 +761,12 @@ mod tests {
             )
             .route(
                 "/v1.0/groups/{id}/transitiveMembers/{cast}",
-                get(move |Path((_, cast)): Path<(String, String)>| {
+                get(move |Path((_, _cast)): Path<(String, String)>| {
                     let next = next.clone();
                     async move {
                         if !THROTTLED.swap(true, Ordering::SeqCst) {
                             return (StatusCode::TOO_MANY_REQUESTS, [("retry-after", "1")], "slow down")
                                 .into_response();
-                        }
-                        if cast == "microsoft.graph.device" {
-                            return axum::Json(json!({"value": [{"id": "x", "deviceId": "DEV-1"}]})).into_response();
                         }
                         axum::Json(json!({"value": [{"id": "U1"}, {"id": "u2"}], "@odata.nextLink": next}))
                             .into_response()
@@ -806,8 +788,6 @@ mod tests {
         let mut m: Vec<_> = members.into_iter().collect();
         m.sort();
         assert_eq!(m, ["u1", "u2", "u3"]);
-        let (_, devices) = read(&graph, &format!("entra-device-group:{g}")).await.unwrap();
-        assert_eq!(devices, HashSet::from(["dev-1".to_string()]));
         // A nextLink to another host is never followed (the token would go there).
         assert!(graph.get("https://evil.example/v1.0/x", false).await.is_err());
     }

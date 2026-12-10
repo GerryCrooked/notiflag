@@ -611,10 +611,8 @@ fn check_targets(app: &App, targets: &[String]) -> Result<Vec<String>, HttpError
             "group" | "ou" | "user" => return Err(bad("err_directory_off")),
             "team" if app.teams.read().unwrap().iter().any(|t| t.name.eq_ignore_ascii_case(value)) => {}
             "team" => return Err(bad("err_unknown_team")),
-            "entra-group" | "entra-user" | "entra-device-group" if app.cfg.entra.is_none() => {
-                return Err(bad("err_entra_off"))
-            }
-            "entra-group" | "entra-user" | "entra-device-group" => {
+            "entra-group" | "entra-user" if app.cfg.entra.is_none() => return Err(bad("err_entra_off")),
+            "entra-group" | "entra-user" => {
                 if !entra::is_guid(value) {
                     return Err(bad("err_target_value"));
                 }
@@ -1371,8 +1369,7 @@ async fn housekeeping_loop(app: App) {
                 user,
                 version,
                 seen: at,
-                entra_oid: who.as_ref().map(|w| w.oid.clone()).unwrap_or_default(),
-                entra_device: who.and_then(|w| w.device_id).unwrap_or_default(),
+                entra_oid: who.map(|w| w.oid).unwrap_or_default(),
             })
             .collect();
         let result = {
@@ -1650,7 +1647,7 @@ mod tests {
             targets: vec![format!("entra-group:{sales}"), "group:CN=Sales,DC=example,DC=local".into()],
         };
         let i = incident(&["team:Sales"]);
-        let anna = entra::Verified { oid: "oid-anna".into(), device_id: None };
+        let anna = entra::Verified { oid: "oid-anna".into() };
         // Cloud-only user with a checked identity.
         let d = Desk { entra: Some(&anna), snapshot: Some(&snap), ..desk("anna", "pc-1", None) };
         assert!(visible_with(&i, &d, std::slice::from_ref(&team)));

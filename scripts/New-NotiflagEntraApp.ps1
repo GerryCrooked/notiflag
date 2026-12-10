@@ -1,6 +1,6 @@
 # Creates the app registration for Notiflag in YOUR Microsoft Entra tenant:
-# - for the server: read-only application access to groups, users and devices
-#   (GroupMember.Read.All, User.Read.All, Device.Read.All);
+# - for the server: read-only application access to groups and users
+#   (GroupMember.Read.All, User.Read.All);
 # - for the Windows clients: sign-in without a prompt. The app offers the scope notiflag.client, and
 #   the clients may sign the user in through Microsoft Graph with openid, profile, offline_access and
 #   User.Read. Windows asks for these sign-in basics with every token; the client reads no data with
@@ -34,7 +34,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $graphAppId = '00000003-0000-0000-c000-000000000000'
 $clientScope = 'notiflag.client'
-$permissions = @('GroupMember.Read.All', 'User.Read.All', 'Device.Read.All')
+# Device.Read.All is no longer needed (Notiflag has no device groups). Apps created by an earlier
+# version keep it; remove it under API permissions if you like, this script never removes anything.
+$permissions = @('GroupMember.Read.All', 'User.Read.All')
 if ($ServiceHealth) { $permissions += 'ServiceHealth.Read.All' }
 # Delegated, for the clients' sign-in: Web Account Manager always adds openid, profile and offline_access.
 $signIn = @('openid', 'profile', 'offline_access', 'User.Read')

@@ -11,7 +11,7 @@ order: 19
 # Entra ID / Microsoft 365
 
 For customers without on-premises AD (cloud-only) and for hybrid environments: messages go to Entra groups, single
-Entra users and Entra device groups, just as with [Active Directory](active-directory.md) to AD groups.
+Entra users, just as with [Active Directory](active-directory.md) to AD groups.
 
 Notiflag needs an **app registration in the customer's tenant** for this. Every customer has their own; there is no
 shared app of the vendor. The server's private key stays on the server.
@@ -22,7 +22,6 @@ shared app of the vendor. The server's private key stays on the server.
 |---|---|---|
 | `GroupMember.Read.All` | application, read-only | Read the members of the groups used as recipients (nested ones too) |
 | `User.Read.All` | application, read-only | Match the session's user, also for hybrid accounts (`onPremisesSecurityIdentifier`) |
-| `Device.Read.All` | application, read-only | Match devices in device groups to their device IDs |
 | `notiflag.client` | delegated, own API | The Windows client proves to the server who is signed in |
 | `openid`, `profile`, `offline_access`, `User.Read` | delegated, Microsoft Graph | Sign-in without a prompt: Windows asks for these basics with every token. The client reads no data with them. |
 
@@ -62,15 +61,50 @@ existing app:
 Every step checks first and only adds what is missing; nothing is removed. The script never creates a second app with
 the same name.
 
-## Device groups
+## Set up the server
 
-`entra-device-group:` needs a device ID **signed by Microsoft** in the client's token. The token Windows issues for the
-app itself has had no `deviceid` claim so far (tested with Windows 11, Entra-joined, December 2026), and Microsoft
-lists `deviceid` as a restricted claim that cannot be requested as an optional claim.
+On the Notiflag server, in the folder with `compose.yaml`, as root:
 
-So device groups currently match **no** client. The server deliberately does not accept a device ID the client merely
-reports: otherwise any computer could put itself into any device group. To address devices, use user groups and
-computers by name (`host:`).
+```sh
+sh scripts/setup-entra.sh      # in the repository; next to compose.yaml: sh setup-entra.sh
+```
+
+The script creates `entra/entra.pem` (private key and certificate, readable for the container only) and
+`entra/entra.cer` (public certificate) and mounts the PEM file read-only at `/run/secrets/entra.pem`. `entra.cer`
+goes to the Windows PC for `-CertificatePath`. Then in `.env`:
+
+```sh
+ENTRA_ENABLED=yes
+ENTRA_TENANT_ID=<tenant ID>
+ENTRA_CLIENT_ID=<application ID>
+# optional: ENTRA_SYNC_MINUTES=15 (5–1440), ENTRA_CERT_PATH=/run/secrets/entra.pem
+```
+
+There is no client secret for Entra, only the certificate.
+
+## How the client proves who is signed in
+
+Through the Web Account Manager of Windows, the client gets a token for the signed-in account **without a prompt**:
+scope `api://<application ID>/notiflag.client`, in the computer's tenant (from its Entra join), in v2.0 mode. The token
+stays in memory and goes to the server in the header `X-Notiflag-Identity`. The server checks signature, issuer,
+tenant, audience, issuing app and scope; only then do `entra-*` recipients match. A computer without a valid token
+still gets every other message.
+
+The client needs nothing extra for this, not even the Visual C++ runtime.
+
+## No device groups
+
+Entra device groups (Intune groups, for example) are **not** possible as recipients. The server would need a device ID
+signed by Microsoft. The token Windows issues to the client holds none (`deviceid` is a restricted claim at Microsoft
+and cannot be requested as an optional claim; tested with Windows 11, Entra-joined, December 2026). The server
+deliberately does not accept a device ID the client merely reports: otherwise any computer could put itself into any
+device group.
+
+Instead:
+
+- **User groups**: the people working on the devices are usually in a group already ("Sales" rather than "Sales
+  laptops"). Dynamic user groups follow departments or sites automatically.
+- **Computers by name**: `host:NB-SALES-*`, if device names follow a pattern (Autopilot naming template).
 
 ## Test the clients' sign-in
 
@@ -81,5 +115,6 @@ notiflag-client.exe --entra-test <application ID>
 ```
 
 The client shows a report and writes it to `%LOCALAPPDATA%\Notiflag\entra-test.txt`. It holds IDs only, no token.
+The first line says whether the server would accept the token (`Result: YES`).
 Devices that are only registered (*WorkplaceJoined*) have no Primary Refresh Token; sign-in without a prompt does not
 work there.

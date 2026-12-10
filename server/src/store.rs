@@ -271,7 +271,6 @@ pub fn open(path: &str) -> DbResult<Connection> {
         ("clients", "version", "TEXT NOT NULL DEFAULT ''"),
         ("incidents", "alarm", "TEXT"),
         ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
-        ("clients", "entra_device", "TEXT NOT NULL DEFAULT ''"),
     ] {
         let present: i64 =
             tx.query_row("SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2", params![table, column], |r| {
@@ -545,19 +544,18 @@ pub struct SeenClient {
     pub seen: i64,
     /// Checked Entra ID identity at this contact; empty without one.
     pub entra_oid: String,
-    pub entra_device: String,
 }
 
 pub fn record_clients(conn: &Connection, entries: &[SeenClient]) -> DbResult<()> {
     let mut st = conn.prepare(
-        "INSERT INTO clients(computer,user,version,last_seen,entra_oid,entra_device) VALUES (?1,?2,?3,?4,?5,?6)
+        "INSERT INTO clients(computer,user,version,last_seen,entra_oid) VALUES (?1,?2,?3,?4,?5)
          ON CONFLICT(computer) DO UPDATE SET user=excluded.user,
            version=CASE WHEN excluded.version='' THEN version ELSE excluded.version END,
            last_seen=MAX(last_seen, excluded.last_seen),
-           entra_oid=excluded.entra_oid, entra_device=excluded.entra_device",
+           entra_oid=excluded.entra_oid",
     )?;
     for c in entries {
-        st.execute(params![c.computer, c.user, c.version, c.seen, c.entra_oid, c.entra_device])?;
+        st.execute(params![c.computer, c.user, c.version, c.seen, c.entra_oid])?;
     }
     Ok(())
 }
@@ -572,8 +570,6 @@ pub struct Computer {
     pub entra: bool,
     #[serde(skip)]
     pub entra_oid: String,
-    #[serde(skip)]
-    pub entra_device: String,
 }
 
 /// Whether this computer (lower case) has contacted the server since `since`.
@@ -588,7 +584,7 @@ pub fn client_seen_since(conn: &Connection, computer: &str, since: i64) -> DbRes
 /// Computers seen since `since`, most recent first.
 pub fn computers(conn: &Connection, since: i64) -> DbResult<Vec<Computer>> {
     let mut st = conn.prepare(
-        "SELECT computer,user,version,last_seen,entra_oid,entra_device FROM clients
+        "SELECT computer,user,version,last_seen,entra_oid FROM clients
          WHERE last_seen>=?1 ORDER BY last_seen DESC LIMIT 5000",
     )?;
     let rows = st.query_map([since], |r| {
@@ -600,7 +596,6 @@ pub fn computers(conn: &Connection, since: i64) -> DbResult<Vec<Computer>> {
             last_seen: r.get(3)?,
             entra: !entra_oid.is_empty(),
             entra_oid,
-            entra_device: r.get(5)?,
         })
     })?;
     rows.collect()

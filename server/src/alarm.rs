@@ -584,10 +584,7 @@ pub fn check_reach(app: &App) {
                 online.iter().any(|c| {
                     let user = c.user.rsplit('\\').next().unwrap_or("").to_lowercase();
                     // The identity this desktop proved at its last contact.
-                    let who = (!c.entra_oid.is_empty()).then(|| crate::entra::Verified {
-                        oid: c.entra_oid.clone(),
-                        device_id: Some(c.entra_device.clone()).filter(|d| !d.is_empty()),
-                    });
+                    let who = (!c.entra_oid.is_empty()).then(|| crate::entra::Verified { oid: c.entra_oid.clone() });
                     let desk = crate::Desk {
                         user: &user,
                         computer: &c.computer,

@@ -205,55 +205,93 @@ pub fn join_info() -> Option<(u32, String, String)> {
     }
 }
 
+/// The checks of the server (`server/src/entra.rs`) without the signature, for the test report.
+fn server_check(c: &serde_json::Value, client_id: &str, tenant: &str) -> Result<(), &'static str> {
+    let s = |k: &str| c.get(k).and_then(|v| v.as_str()).unwrap_or("").to_ascii_lowercase();
+    let (client_id, tenant) = (client_id.to_ascii_lowercase(), tenant.to_ascii_lowercase());
+    let iss = s("iss");
+    if iss != format!("https://login.microsoftonline.com/{tenant}/v2.0")
+        && iss != format!("https://sts.windows.net/{tenant}/")
+    {
+        return Err("issuer is not this tenant");
+    }
+    if s("tid") != tenant {
+        return Err("other tenant");
+    }
+    if s("aud") != client_id && s("aud") != format!("api://{client_id}") {
+        return Err("token is for another app");
+    }
+    if (if c.get("azp").is_some() { s("azp") } else { s("appid") }) != client_id {
+        return Err("token was issued to another client");
+    }
+    if !s("scp").split(' ').any(|x| x == "notiflag.client") {
+        return Err("scope notiflag.client missing");
+    }
+    if s("oid").len() != 36 {
+        return Err("no oid");
+    }
+    Ok(())
+}
+
 /// `notiflag-client.exe --entra-test <client-id>`: what this session would send, for the admin.
-/// Lists claim names and the identifying values only, never the token itself.
+/// The first line says whether the server would accept it. Lists claim names and identifying
+/// values only, never the token itself.
 pub fn test_report(client_id: &str) -> String {
-    let mut out = Vec::new();
-    match join_info() {
-        Some((kind, device, tenant)) => out.push(format!("Join: type {kind}, device ID {device}, tenant {tenant}")),
-        None => out.push("Join: not joined to Entra ID (NetGetAadJoinInformation)".into()),
-    }
-    let tenant = join_info().map(|(_, _, t)| t).unwrap_or_default();
-    if tenant.is_empty() {
-        out.push("No tenant: the token is requested only on computers joined to Entra ID.".into());
-        return out.join("\n");
-    }
+    let Some((kind, device, tenant)) = join_info().filter(|(_, _, t)| !t.is_empty()) else {
+        return "Result: NO – this computer is not joined to Entra ID (NetGetAadJoinInformation), \
+                so the client sends no Entra identity."
+            .into();
+    };
+    let join = format!("Join: type {kind}, device ID {device}, tenant {tenant}");
+    let scope = scope(client_id);
+    let (verdict, detail) = match request(client_id, &scope, &tenant) {
+        Ok(reply) => {
+            let c = claims(&reply.token).unwrap_or_default();
+            let pick = |k: &str| c.get(k).map(|v| v.to_string()).unwrap_or_else(|| "–".into());
+            let mut names: Vec<&String> = c.as_object().map(|o| o.keys().collect()).unwrap_or_default();
+            names.sort();
+            let verdict = match server_check(&c, client_id, &tenant) {
+                Ok(()) => format!("Result: YES – the server would accept this token (user {})", pick("oid")),
+                Err(why) => format!("Result: NO – the server would refuse this token: {why}"),
+            };
+            let detail = format!(
+                "Token ({scope}, tenant authority, wam_compat 2.0):\n  ver {} aud {} iss {}\n  scp {} azp/appid {}/{} oid {}\n  wamcompat_scopes {}\n  claims: {}\n  token: {}\n  {}",
+                pick("ver"),
+                pick("aud"),
+                pick("iss"),
+                pick("scp"),
+                pick("azp"),
+                pick("appid"),
+                pick("oid"),
+                if reply.scopes.is_empty() { "–" } else { reply.scopes.as_str() },
+                names.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "),
+                shape(&reply.token),
+                reply.notes.join("\n  ")
+            );
+            (verdict, detail)
+        }
+        Err(e) => (format!("Result: NO – no token: {e}"), format!("Token ({scope}): failed")),
+    };
+    let mut out = vec![verdict, join, detail, "Comparison (not used by the client):".to_string()];
     let api = format!("api://{client_id}");
-    // All with the tenant as authority and wam_compat 2.0, as the client always asks.
-    let variants: [(&str, String); 4] = [
-        ("A api://<client-id>/notiflag.client (what the client uses)", scope(client_id)),
-        ("B api://<client-id>/.default", format!("{api}/.default")),
-        ("C <client-id>/notiflag.client", format!("{client_id}/notiflag.client")),
-        ("D <client-id>/.default (comparison: gave scp User.Read)", format!("{client_id}/.default")),
-    ];
-    for (name, scope) in variants {
-        match request(client_id, &scope, &tenant) {
+    for (name, scope) in [
+        ("api://<client-id>/.default", format!("{api}/.default")),
+        ("<client-id>/notiflag.client", format!("{client_id}/notiflag.client")),
+        ("<client-id>/.default", format!("{client_id}/.default")),
+    ] {
+        let line = match request(client_id, &scope, &tenant) {
             Ok(reply) => {
                 let c = claims(&reply.token).unwrap_or_default();
-                let pick = |k: &str| c.get(k).map(|v| v.to_string()).unwrap_or_else(|| "–".into());
-                let mut names: Vec<&String> = c.as_object().map(|o| o.keys().collect()).unwrap_or_default();
-                names.sort();
-                let fits =
-                    c.get("scp").and_then(|v| v.as_str()).is_some_and(|s| s.split(' ').any(|x| x == "notiflag.client"));
-                out.push(format!(
-                    "{name}: OK{}\n  ver {} aud {} iss {}\n  scp {} azp/appid {}/{} oid {} deviceid {}\n  wamcompat_scopes {}\n  claims: {}\n  token: {}\n  {}",
-                    if fits { " – scp notiflag.client, the server accepts this" } else { " – no scp notiflag.client, the server refuses this" },
-                    pick("ver"),
-                    pick("aud"),
-                    pick("iss"),
-                    pick("scp"),
-                    pick("azp"),
-                    pick("appid"),
-                    pick("oid"),
-                    pick("deviceid"),
-                    if reply.scopes.is_empty() { "–" } else { reply.scopes.as_str() },
-                    names.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "),
-                    shape(&reply.token),
-                    reply.notes.join("\n  ")
-                ));
+                match server_check(&c, client_id, &tenant) {
+                    Ok(()) => "token, server would accept".to_string(),
+                    Err(why) => format!("token, server would refuse: {why}"),
+                }
             }
-            Err(e) => out.push(format!("{name}: failed: {e}")),
-        }
+            Err(e) => {
+                format!("failed: {}", e.split(" Trace ID").next().unwrap_or(&e).chars().take(160).collect::<String>())
+            }
+        };
+        out.push(format!("  {name}: {line}"));
     }
     out.join("\n")
 }

@@ -11,7 +11,7 @@ order: 19
 # Entra ID / Microsoft 365
 
 Für Kunden ohne lokales AD (Cloud-only) und für Hybrid-Umgebungen: Meldungen gehen an Entra-Gruppen, einzelne
-Entra-Benutzer und Entra-Gerätegruppen, so wie mit [Active Directory](active-directory.md) an AD-Gruppen.
+Entra-Benutzer, so wie mit [Active Directory](active-directory.md) an AD-Gruppen.
 
 Dafür braucht Notiflag eine **App-Registrierung im Tenant des Kunden**. Jeder Kunde hat seine eigene; es gibt keine
 gemeinsame App des Herstellers. Der private Schlüssel des Servers bleibt auf dem Server.
@@ -22,7 +22,6 @@ gemeinsame App des Herstellers. Der private Schlüssel des Servers bleibt auf de
 |---|---|---|
 | `GroupMember.Read.All` | Anwendung, nur lesend | Mitglieder der Gruppen lesen, die als Empfänger verwendet werden (auch verschachtelt) |
 | `User.Read.All` | Anwendung, nur lesend | Benutzer der Sitzung zuordnen, auch bei Hybrid-Konten (`onPremisesSecurityIdentifier`) |
-| `Device.Read.All` | Anwendung, nur lesend | Geräte in Gerätegruppen ihren Geräte-IDs zuordnen |
 | `notiflag.client` | delegiert, eigene API | Der Windows-Client weist dem Server nach, wer angemeldet ist |
 | `openid`, `profile`, `offline_access`, `User.Read` | delegiert, Microsoft Graph | Anmeldung ohne Rückfrage: Windows fordert diese Grundrechte bei jedem Token mit an. Der Client liest damit keine Daten. |
 
@@ -62,15 +61,50 @@ Bricht ein Lauf ab, oder bringt eine neuere Version des Skripts weitere Einstell
 Jeder Schritt prüft zuerst und ergänzt nur, was fehlt; entfernt wird nichts. Eine zweite App mit demselben Namen legt
 das Skript nicht an.
 
-## Gerätegruppen
+## Server einrichten
 
-`entra-device-group:` braucht eine **von Microsoft signierte** Geräte-ID im Token des Clients. Im Token, das Windows
-für die eigene App ausstellt, fehlt die Claim `deviceid` bisher (getestet mit Windows 11, Entra-joined, Dezember 2026),
-und Microsoft führt `deviceid` als eingeschränkte Claim, die sich nicht als optionale Claim anfordern lässt.
+Auf dem Notiflag-Server, im Ordner mit `compose.yaml`, als root:
 
-Deshalb treffen Gerätegruppen derzeit **keinen** Client. Eine Geräte-ID, die der Client nur selbst meldet, nimmt der
-Server bewusst nicht an: Sonst könnte sich jeder Rechner in jede Gerätegruppe einreihen. Für gezielte Meldungen an
-Geräte bleiben Benutzergruppen und Computer nach Namen (`host:`).
+```sh
+sh scripts/setup-entra.sh      # im Repository; neben compose.yaml: sh setup-entra.sh
+```
+
+Das Skript legt `entra/entra.pem` (privater Schlüssel und Zertifikat, nur für den Container lesbar) und
+`entra/entra.cer` (öffentliches Zertifikat) an und bindet die PEM-Datei schreibgeschützt nach
+`/run/secrets/entra.pem` ein. `entra.cer` kommt auf den Windows-PC für `-CertificatePath`. Dann in der `.env`:
+
+```sh
+ENTRA_ENABLED=yes
+ENTRA_TENANT_ID=<Mandanten-ID>
+ENTRA_CLIENT_ID=<Anwendungs-ID>
+# optional: ENTRA_SYNC_MINUTES=15 (5–1440), ENTRA_CERT_PATH=/run/secrets/entra.pem
+```
+
+Ein Client-Secret gibt es für Entra nicht, nur das Zertifikat.
+
+## Wie der Client sich ausweist
+
+Der Windows-Client holt über den Web Account Manager von Windows **ohne Rückfrage** ein Token für das angemeldete
+Konto: Scope `api://<Anwendungs-ID>/notiflag.client`, im Tenant des Rechners (aus der Entra-Einbindung), im
+v2.0-Modus. Das Token liegt nur im Speicher und geht im Header `X-Notiflag-Identity` an den Server. Der Server prüft
+Signatur, Aussteller, Tenant, Zielgruppe, ausstellende App und Scope; erst dann treffen `entra-*`-Empfänger. Ein Rechner
+ohne gültiges Token bekommt weiter alle anderen Meldungen.
+
+Der Client braucht dafür nichts zusätzlich, auch nicht die Visual-C++-Laufzeit.
+
+## Keine Gerätegruppen
+
+Entra-Gerätegruppen (z. B. Intune-Gruppen) sind als Empfänger **nicht** möglich. Dafür bräuchte der Server eine von
+Microsoft signierte Geräte-ID. Das Token, das Windows dem Client ausstellt, enthält keine (`deviceid` ist bei Microsoft
+eine eingeschränkte Claim und lässt sich nicht als optionale Claim anfordern; getestet mit Windows 11, Entra-joined,
+Dezember 2026). Eine Geräte-ID, die der Client nur selbst meldet, nimmt der Server bewusst nicht an: Sonst könnte sich
+jeder Rechner in jede Gerätegruppe einreihen.
+
+Stattdessen:
+
+- **Benutzergruppen**: Wer an den Geräten arbeitet, steht meist schon in einer Gruppe (z. B. „Vertrieb“ statt
+  „Laptops Vertrieb“). Dynamische Benutzergruppen bilden Abteilungen oder Standorte automatisch ab.
+- **Computer nach Namen**: `host:NB-VERTRIEB-*`, wenn die Gerätenamen einem Schema folgen (Autopilot-Namensvorlage).
 
 ## Anmeldung der Clients testen
 
@@ -82,5 +116,5 @@ notiflag-client.exe --entra-test <Anwendungs-ID>
 ```
 
 Der Client zeigt einen Bericht und schreibt ihn nach `%LOCALAPPDATA%\Notiflag\entra-test.txt`. Er enthält nur IDs,
-kein Token. Nur registrierte Geräte (*WorkplaceJoined*) haben kein Primary Refresh Token, dort klappt die Anmeldung
+kein Token. Die erste Zeile sagt, ob der Server das Token annehmen würde (`Result: YES`). Nur registrierte Geräte (*WorkplaceJoined*) haben kein Primary Refresh Token, dort klappt die Anmeldung
 ohne Rückfrage nicht.
