@@ -1,7 +1,7 @@
 # Creates the app registration for Notiflag in YOUR Microsoft Entra tenant: read-only access to
 # groups, users and devices for the server, and sign-in without a prompt for the Windows clients.
 #
-#   Install-Module Microsoft.Graph.Applications -Scope CurrentUser   # once
+#   Install-Module Microsoft.Graph.Applications, Microsoft.Graph.Identity.SignIns -Scope CurrentUser   # once
 #   .\New-NotiflagEntraApp.ps1 -TenantId <tenant ID> -CertificatePath .\entra-cert.cer
 #
 # Run it as Global Administrator or Privileged Role Administrator (it grants admin consent).
@@ -22,9 +22,22 @@ $clientScope = 'notiflag.client'
 $permissions = @('GroupMember.Read.All', 'User.Read.All', 'Device.Read.All')
 if ($ServiceHealth) { $permissions += 'ServiceHealth.Read.All' }
 
-Import-Module Microsoft.Graph.Applications
+# Check every module before touching the tenant, so a missing one cannot leave a half-created app.
+# New-MgOauth2PermissionGrant (admin consent for the client scope) lives in Identity.SignIns.
+$modules = @('Microsoft.Graph.Applications', 'Microsoft.Graph.Identity.SignIns')
+$missing = @($modules | Where-Object { -not (Get-Module -ListAvailable $_) })
+if ($missing) {
+  throw "Missing PowerShell module(s): $($missing -join ', '). Install with: Install-Module $($missing -join ', ') -Scope CurrentUser"
+}
+Import-Module $modules
 Connect-MgGraph -TenantId $TenantId -NoWelcome -Scopes @(
   'Application.ReadWrite.All', 'AppRoleAssignment.ReadWrite.All', 'DelegatedPermissionGrant.ReadWrite.All')
+
+# Never create a second app with the same name.
+$existing = @(Get-MgApplication -Filter "displayName eq '$($DisplayName -replace "'", "''")'")
+if ($existing) {
+  throw "An app named '$DisplayName' already exists (client ID $($existing.AppId -join ', ')). Nothing was changed. Delete it under App registrations first, or pass a different -DisplayName."
+}
 
 $graph = Get-MgServicePrincipal -Filter "appId eq '$graphAppId'"
 # Look up the permission IDs by name rather than trusting hard-coded GUIDs.
