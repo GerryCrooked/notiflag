@@ -45,6 +45,10 @@ jobs:
           retention-days: 14
       - name: Service-provider connection test
         run: scripts/uplink-test.sh server/target/release/notiflag-server
+      - name: Entra ID test (stand-in for sign-in and Graph)
+        run: scripts/entra-test.sh server/target/release/notiflag-server
+      - name: Web UI scripts parse
+        run: node --check server/static/app.js
       - name: Versions agree (Cargo, installer, compose.yaml, tag)
         run: |
           fail() { echo "::error::$1"; exit 1; }
@@ -107,6 +111,27 @@ jobs:
             Write-Output "::error::version details: $($info.ProductName) | $($info.ProductVersion) | $($info.FileVersionRaw)"
             exit 1
           }
+      - name: Client needs no Visual C++ runtime
+        shell: pwsh
+        run: |
+          # client/.cargo/config.toml links the C runtime statically; a fresh Windows has no VCRUNTIME140.dll.
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          if (-not $dumpbin) { throw 'dumpbin not found' }
+          $imports = & $dumpbin /nologo /dependents client\target\release\notiflag-client.exe
+          $imports
+          $runtime = $imports | Select-String -Pattern 'vcruntime|msvcp|api-ms-win-crt|ucrtbase'
+          if ($runtime) { throw "client depends on the C runtime: $($runtime -join ', ')" }
+      - name: PowerShell scripts parse
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($file in Get-ChildItem scripts, deploy -Recurse -Filter *.ps1) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { Write-Output "::error file=$($file.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
+          }
+          if ($bad) { exit 1 }
       - name: Build MSI
         shell: pwsh
         run: |
@@ -520,6 +545,8 @@ jobs:
           sparse-checkout: |
             compose.yaml
             scripts/setup.sh
+            scripts/setup-entra.sh
+            scripts/New-NotiflagEntraApp.ps1
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -533,8 +560,9 @@ jobs:
           SIGNED: ${{ needs.sign.outputs.signed }}
         run: |
           mkdir out
-          cp "$(find artifact -name Notiflag.msi)" "$(find artifact -name notiflag-client.exe)" compose.yaml scripts/setup.sh out/
-          (cd out && sha256sum Notiflag.msi notiflag-client.exe compose.yaml setup.sh > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          cp "$(find artifact -name Notiflag.msi)" "$(find artifact -name notiflag-client.exe)" compose.yaml scripts/setup.sh \
+            scripts/setup-entra.sh scripts/New-NotiflagEntraApp.ps1 out/
+          (cd out && sha256sum Notiflag.msi notiflag-client.exe compose.yaml setup.sh setup-entra.sh New-NotiflagEntraApp.ps1 > SHA256SUMS.txt && cat SHA256SUMS.txt)
           v="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
           [ "$SIGNED" = true ] && signature="signed by Gerhard Klein" || signature="not signed yet"

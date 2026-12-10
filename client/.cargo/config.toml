@@ -1,0 +1,4 @@
+# Link the C runtime statically, so the client runs on a fresh Windows without the
+# Visual C++ Redistributable (VCRUNTIME140.dll). CI checks the imports of the built exe.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

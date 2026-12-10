@@ -45,8 +45,9 @@ No. Without AD you sign in with the `ADMIN_TOKEN` and send messages to everyone 
 groups, OUs and users are added.
 
 **Does it work with Entra ID (Azure AD) without on-premises AD?**
-Sign-in and recipients by group currently need an LDAP-capable directory. Without one, messages to everyone, to
-computers and to notification groups made of computers work.
+Yes, from version 0.9.0: messages go to Entra groups and Entra users, on PCs joined to Entra. See [Entra ID](entra-id.md).
+Without on-premises AD, admins sign in with the `ADMIN_TOKEN`; signing in to the web UI with an Entra account is not
+available yet.
 
 **Can I schedule messages?**
 Yes: *Show from* and *Resolve automatically at* on every message, e.g. for maintenance windows.

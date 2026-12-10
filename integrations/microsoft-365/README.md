@@ -67,6 +67,10 @@ You need a Global Administrator or Privileged Role Administrator for the consent
    24 months → *Add*. Copy the **Value** right away (not the *Secret ID*); it is shown only once.
    Put a reminder in your calendar before it expires.
 
+> **Already using [Entra ID recipients](../../docs/en/entra-id.md)?** Skip the secret: run `New-NotiflagEntraApp.ps1` with
+> `-ClientId` and `-ServiceHealth`, then set only `M365_TENANT_ID`. App and certificate are shared. For an own app with a
+> certificate set `M365_CERT_PATH` instead of `M365_CLIENT_SECRET`.
+
 ## 3. Configure the server
 
 In `.env` next to `compose.yaml`:

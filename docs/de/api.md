@@ -47,7 +47,7 @@ curl -X POST https://status.example.com/api/admin/incidents \
 | `title` | ja | Höchstens 120 Zeichen |
 | `message` | | Höchstens 1500 Zeichen |
 | `severity` | | `error` (Standard), `warning`, `info` |
-| `targets` | | Leer = alle. Sonst bis zu 50 Einträge `art:wert`: `host:<Muster>`, `team:<Benachrichtigungsgruppe>`, mit Active Directory `group:<DN>`, `ou:<DN>`, `user:<Anmeldename>` |
+| `targets` | | Leer = alle. Sonst bis zu 50 Einträge `art:wert`: `host:<Muster>`, `team:<Benachrichtigungsgruppe>`, mit Active Directory `group:<DN>`, `ou:<DN>`, `user:<Anmeldename>`, mit Entra ID `entra-group:<Objekt-ID>`, `entra-user:<Objekt-ID>` |
 | `starts_at` | | Unix-Sekunden; erst ab dann anzeigen |
 | `ends_at` | | Unix-Sekunden; dann automatisch entwarnen |
 
@@ -87,11 +87,22 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen |
 | `GET /api/admin/targets` | Vorschläge für Empfänger: Computer, Gruppen, OUs, Benutzer, Benachrichtigungsgruppen |
 
+## Entra ID
+
+Nur mit `ENTRA_ENABLED=yes`, siehe [Entra ID](entra-id.md).
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/admin/entra` | Konfiguration, letzter Abgleich (`last_sync`, `stale`, `last_error`) und verwendete Empfänger mit Mitgliederzahl und Fehler |
+| `POST /api/admin/entra/test` | Meldet sich an und probiert jedes Recht einmal. `ok`, sonst `sign_in` oder `checks[].error` mit dem vollständigen Fehlertext von Microsoft |
+| `GET /api/admin/entra/search?kind=group\|user&q=…` | Bis zu 25 Treffer mit Objekt-ID und Name, ab 2 Zeichen |
+| `GET /api/admin/entra/members?target=entra-group:<ID>` | Wen ein Empfänger erreicht: Name, Anmeldename und die Computer, an denen das Konto zuletzt geprüft wurde (höchstens 999, `more` = es gibt weitere). Namen werden dafür live gelesen und nicht gespeichert |
+
 ## Computer, Verteilung, Zustand
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /api/admin/computers` | Computer mit Client: Name, letzter Benutzer, Client-Version, letzter Kontakt |
+| `GET /api/admin/computers` | Computer mit Client: Name, letzter Benutzer, Client-Version, letzter Kontakt, `entra` = Entra-Konto geprüft |
 | `GET /api/admin/client.msi` | Der Installer |
 | `GET /api/admin/client.mst?server=https://…` | Transformationsdatei mit Adresse und Client-Token |
 | `GET /api/admin/client-package.zip?server=https://…` | ZIP mit Installer, `install.cmd`, `uninstall.cmd` und `Notiflag.mst` für diesen Server |

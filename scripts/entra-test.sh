@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# End-to-end check of Entra ID recipients against scripts/fake-entra.py (no tenant needed):
+# sign-in, search, groups (also nested), checked identities, members, and the start-up errors.
+#   scripts/entra-test.sh server/target/release/notiflag-server
+set -euo pipefail
+BIN="${1:?path to the notiflag-server binary}"
+here="$(cd "$(dirname "$0")" && pwd)"
+work=$(mktemp -d)
+cleanup() { kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"; }
+trap cleanup EXIT
+
+FAKE=http://127.0.0.1:18090
+INST=http://127.0.0.1:18091
+IA=entra-admin-token-0123456789abcdef012345
+IC=entra-client-token-0123456789abcdef01234
+TENANT=11111111-2222-3333-4444-555555555555
+APP=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee
+ANNA=00000000-0000-0000-0000-00000000000a
+BOB=00000000-0000-0000-0000-00000000000b
+INNER=00000000-0000-0000-0000-000000000001
+OUTER=00000000-0000-0000-0000-000000000002
+EMPTY=00000000-0000-0000-0000-000000000003
+
+up() { for _ in $(seq 1 30); do curl -fsS "$1" >/dev/null 2>&1 && return 0; sleep 1; done; echo "FAIL $1 did not start"; exit 1; }
+inst() { curl -fsS -H "Authorization: Bearer $IA" -H 'Content-Type: application/json' "$@"; }
+# Answer text and status, also for refused calls.
+try() { curl -sS -w ' [%{http_code}]' -H "Authorization: Bearer $IA" -H 'Content-Type: application/json' "$@"; }
+logs() { echo "--- server log"; tail -n 20 "$work/server.log"; }
+expect() { if printf '%s' "$2" | grep -q -- "$3"; then echo "ok   $1"; else echo "FAIL $1"; echo "     got: $2"; logs; exit 1; fi; }
+refuse() { if printf '%s' "$2" | grep -q -- "$3"; then echo "FAIL $1"; echo "     got: $2"; logs; exit 1; else echo "ok   $1"; fi; }
+eventually() {
+  local out=""
+  for _ in $(seq 1 "$1"); do
+    out=$(eval "$3" 2>&1 || true)
+    if printf '%s' "$out" | grep -q -- "$4"; then echo "ok   $2"; return 0; fi
+    sleep 1
+  done
+  echo "FAIL $2"; echo "     got: $out"; logs; exit 1
+}
+send() { inst -X POST "$INST/api/admin/incidents" -d "{\"title\":\"$1\",\"targets\":[\"$2\"]}" >/dev/null; }
+
+# ---- keys: one for the server's sign-in, one as the tenant's signing key ----
+b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+key() { openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$1" 2>/dev/null; }
+key "$work/server.key"
+openssl req -new -x509 -key "$work/server.key" -days 2 -subj /CN=test -out "$work/server.crt" 2>/dev/null
+cat "$work/server.key" "$work/server.crt" > "$work/entra.pem"
+key "$work/tenant.key"
+key "$work/other.key"
+n=$(openssl rsa -in "$work/tenant.key" -noout -modulus | sed 's/^Modulus=//' \
+  | python3 -Ic 'import sys; sys.stdout.buffer.write(bytes.fromhex(sys.stdin.read().strip()))' | b64url)
+printf '{"keys":[{"kty":"RSA","use":"sig","kid":"k1","n":"%s","e":"AQAB"}]}' "$n" > "$work/jwks.json"
+cat > "$work/tenant.json" <<JSON
+{"tenant":"$TENANT","client_id":"$APP",
+ "users":[{"id":"$ANNA","displayName":"Anna Example","userPrincipalName":"anna@example.com"},
+          {"id":"$BOB","displayName":"Bob Example","userPrincipalName":"bob@example.com"}],
+ "groups":[{"id":"$INNER","displayName":"Sales","members":["$ANNA"]},
+           {"id":"$OUTER","displayName":"Sales worldwide","members":["$INNER"]},
+           {"id":"$EMPTY","displayName":"Nobody","members":[]}]}
+JSON
+# token <oid> [signing key] [tenant]: what Windows would hand to the client.
+token() {
+  local t; t=$(date +%s)
+  local head body
+  head=$(printf '{"alg":"RS256","typ":"JWT","kid":"k1"}' | b64url)
+  body=$(printf '{"aud":"%s","iss":"%s/%s/v2.0","tid":"%s","azp":"%s","scp":"notiflag.client","oid":"%s","nbf":%d,"exp":%d}' \
+    "$APP" "$FAKE" "${3:-$TENANT}" "${3:-$TENANT}" "$APP" "$1" $((t - 60)) $((t + 3600)) | b64url)
+  printf '%s.%s.%s' "$head" "$body" \
+    "$(printf '%s.%s' "$head" "$body" | openssl dgst -sha256 -sign "$work/${2:-tenant.key}" -binary | b64url)"
+}
+# desktop <user> <computer> [token]
+desktop() {
+  curl -fsS -H "Authorization: Bearer $IC" ${3:+-H "X-Notiflag-Identity: $3"} \
+    "$INST/api/client/state?user=$1&computer=$2&version=9.9.9"
+}
+
+# ---- configuration errors: one clear line and exit code 1, no panic ----
+start_error() {
+  local name="$1" want="$2" out code=0; shift 2
+  out=$(env ADMIN_TOKEN=$IA CLIENT_TOKEN=$IC DATABASE_PATH="$work/never.sqlite" LISTEN_ADDR=127.0.0.1:18092 "$@" \
+    timeout 10 "$BIN" 2>&1) || code=$?
+  expect "$name" "$out [exit $code]" "$want.*\[exit 1\]"
+  refuse "$name: no panic" "$out" "panicked"
+}
+start_error "HUB_URL without HUB_TOKEN stops the start" "HUB_TOKEN is empty" HUB_URL=https://hub.example.com
+start_error "HUB_TOKEN without HUB_URL stops the start" "HUB_URL is empty" HUB_TOKEN=sbh_0123456789abcdef0123
+start_error "a domain name as tenant stops the start" "must be the tenant ID" ENTRA_ENABLED=yes ENTRA_TENANT_ID=example.com
+start_error "a missing key stops the start" "is the key mounted" ENTRA_ENABLED=yes ENTRA_TENANT_ID=$TENANT \
+  ENTRA_CLIENT_ID=$APP ENTRA_CERT_PATH="$work/none.pem"
+
+# ---- without Entra ID ----
+start() {
+  env ADMIN_TOKEN=$IA CLIENT_TOKEN=$IC DATABASE_PATH="$work/server.sqlite" LISTEN_ADDR=127.0.0.1:18091 UPDATE_CHECK=no "$@" \
+    "$BIN" >>"$work/server.log" 2>&1 &
+  server=$!
+  up "$INST/health"
+}
+start ENTRA_ENABLED=no
+expect "off: status says so" "$(inst "$INST/api/admin/entra")" '"enabled":false'
+expect "off: Entra recipients are refused" \
+  "$(try -X POST "$INST/api/admin/incidents" -d "{\"title\":\"x\",\"targets\":[\"entra-group:$INNER\"]}")" 'ENTRA_ENABLED=yes \[400\]'
+refuse "off: desktops are not asked for an identity" "$(desktop anna PC-1)" '"client_id"'
+kill $server; wait $server 2>/dev/null || true
+
+# ---- with Entra ID ----
+python3 -I "$here/fake-entra.py" --port 18090 --dir "$work" &
+up "$FAKE/$TENANT/discovery/v2.0/keys"
+start ENTRA_ENABLED=yes ENTRA_TENANT_ID=$TENANT ENTRA_CLIENT_ID=$APP ENTRA_CERT_PATH="$work/entra.pem" \
+  ENTRA_LOGIN_URL=$FAKE ENTRA_GRAPH_URL=$FAKE
+
+expect "status needs the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/entra")" 401
+expect "members need the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/entra/members?target=entra-group:$INNER")" 401
+expect "sign-in and permissions are tested" "$(inst -X POST "$INST/api/admin/entra/test")" '"ok":true'
+expect "groups are found by name" "$(inst "$INST/api/admin/entra/search?kind=group&q=world")" "\"id\":\"$OUTER\""
+expect "users are found by name" "$(inst "$INST/api/admin/entra/search?kind=user&q=anna")" '"detail":"anna@example.com"'
+expect "one letter is not searched" "$(inst "$INST/api/admin/entra/search?kind=group&q=s")" '"results":\[\]'
+expect "the web UI offers Entra recipients" "$(inst "$INST/api/admin/targets")" '"entra":{'
+
+A=$(token "$ANNA"); B=$(token "$BOB")
+expect "desktops are told the app" "$(desktop anna PC-ANNA "$A")" "\"client_id\":\"$APP\""
+desktop bob PC-BOB "$B" >/dev/null
+
+send "For Sales" "entra-group:$INNER"
+eventually 15 "a group reaches its member" 'desktop anna PC-ANNA "$A"' "For Sales"
+refuse "others do not get it" "$(desktop bob PC-BOB "$B")" "For Sales"
+refuse "the user name alone is not enough" "$(desktop anna PC-ANNA)" "For Sales"
+refuse "a token signed with another key is not accepted" "$(desktop anna PC-ANNA "$(token "$ANNA" other.key)")" "For Sales"
+refuse "a token of another tenant is not accepted" \
+  "$(desktop anna PC-ANNA "$(token "$ANNA" tenant.key 99999999-2222-3333-4444-555555555555)")" "For Sales"
+send "For Sales worldwide" "entra-group:$OUTER"
+eventually 15 "a nested group reaches its member" 'desktop anna PC-ANNA "$A"' "For Sales worldwide"
+send "For nobody" "entra-group:$EMPTY"
+send "For Bob" "entra-user:$BOB"
+expect "a user is reached" "$(desktop bob PC-BOB "$B")" "For Bob"
+refuse "other users are not" "$(desktop anna PC-ANNA "$A")" "For Bob"
+
+# Notification groups and integrations take Entra recipients as well.
+inst -X POST "$INST/api/admin/teams" -d "{\"name\":\"Field\",\"targets\":[\"entra-group:$INNER\",\"host:PC-X\"]}" >/dev/null
+send "For the field" "team:Field"
+expect "a notification group with an Entra group works" "$(desktop anna PC-ANNA "$A")" "For the field"
+made=$(inst -X POST "$INST/api/admin/integrations" \
+  -d "{\"name\":\"mon\",\"unmatched\":\"publish\",\"targets\":[\"entra-group:$INNER\"]}")
+curl -fsS -X POST "$INST/api/hooks/$(printf '%s' "$made" | jq -r .token)" -H 'Content-Type: application/json' \
+  -d '{"status":"DOWN","host":"crm01"}' >/dev/null
+expect "an integration reaches an Entra group" "$(desktop anna PC-ANNA "$A")" "crm01"
+refuse "and nobody else" "$(desktop bob PC-BOB "$B")" "crm01"
+
+wrong() { try -X POST "$INST/api/admin/incidents" -d "{\"title\":\"x\",\"targets\":[\"$1\"]}"; }
+expect "device groups are refused with a reason" "$(wrong "entra-device-group:$INNER")" 'device groups are not supported.*\[400\]'
+expect "an unknown kind lists every kind" "$(wrong "nonsense:x")" 'entra-group, entra-user.*\[400\]'
+expect "a name instead of an ID is refused" "$(wrong "entra-group:Sales")" '\[400\]'
+
+eventually 15 "status shows the recipients with their members" "inst $INST/api/admin/entra" '"name":"Sales worldwide"'
+refuse "without errors" "$(inst "$INST/api/admin/entra" | jq -c '[.targets[].error]')" '"'
+sleep 3   # desktops are written to the database every two seconds
+members=$(inst "$INST/api/admin/entra/members?target=entra-group:$OUTER")
+expect "members are listed with their names" "$members" '"name":"Anna Example"'
+expect "and the computer they were verified on" "$members" '"computers":\["PC-ANNA"\]'
+expect "members of something else are refused" "$(try "$INST/api/admin/entra/members?target=host:PC-1")" '\[400\]'
+refuse "names of members are not stored" "$(cat "$work"/server.sqlite* | tr -cd "[:print:]")" "anna@example.com"
+expect "the computer list shows the verified account" \
+  "$(inst "$INST/api/admin/computers" | jq -c '.computers[]|select(.computer=="pc-anna")|.entra')" true
+
+# ---- Entra ID not reachable for the app: complete error, last known members stay ----
+kill $server; wait $server 2>/dev/null || true
+printf 'AADSTS700027: The certificate is not registered. %s\r\nTrace ID: trace-1\r\nCorrelation ID: corr-1' \
+  "$(printf 'Review the documentation. %.0s' $(seq 1 20))" > "$work/deny"
+start ENTRA_ENABLED=yes ENTRA_TENANT_ID=$TENANT ENTRA_CLIENT_ID=$APP ENTRA_CERT_PATH="$work/entra.pem" \
+  ENTRA_LOGIN_URL=$FAKE ENTRA_GRAPH_URL=$FAKE
+failed=$(inst -X POST "$INST/api/admin/entra/test")
+expect "a failed sign-in shows the code" "$failed" 'AADSTS700027'
+expect "and the trace and correlation ID" "$failed" 'Trace ID: trace-1 Correlation ID: corr-1'
+expect "the last known members still get messages" "$(desktop anna PC-ANNA "$A")" "For Sales worldwide"
+echo "All Entra ID checks passed."

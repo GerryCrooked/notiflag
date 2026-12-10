@@ -78,6 +78,16 @@ pub struct Report {
     pub accepts: String,
     /// What happened here to the hub's messages, so the hub can show it per customer.
     pub states: Vec<ReportState>,
+    /// Only when Entra ID recipients are on: whether the sync is current. Never members or names.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entra: Option<ReportEntra>,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(default)]
+pub struct ReportEntra {
+    pub last_sync: Option<i64>,
+    pub stale: bool,
 }
 
 /// State of one hub message on the customer instance.
@@ -184,7 +194,22 @@ fn report(app: &App) -> Report {
             Some(ReportState { id, state: state.into(), by, at })
         })
         .collect();
-    Report { version: env!("CARGO_PKG_VERSION").into(), name, clients, incidents, teams, computers, accepts, states }
+    let entra = app
+        .cfg
+        .entra
+        .as_ref()
+        .map(|_| ReportEntra { last_sync: app.entra.read().unwrap().last_sync, stale: crate::entra::stale(app) });
+    Report {
+        version: env!("CARGO_PKG_VERSION").into(),
+        name,
+        clients,
+        incidents,
+        teams,
+        computers,
+        accepts,
+        states,
+        entra,
+    }
 }
 
 /// Ends the silent alarms the provider asked to end. Only alarms, whatever the setting for hub
@@ -343,7 +368,7 @@ pub async fn uplink_loop(app: App, url: String, token: String) {
             }
             Err(problem) => {
                 failures += 1;
-                if failures == 1 || failures % 30 == 0 {
+                if failures == 1 || failures.is_multiple_of(30) {
                     warn!("hub unreachable ({failures}x): {problem}");
                 }
                 app.uplink.lock().unwrap().last_error = Some(problem);

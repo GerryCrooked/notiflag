@@ -17,8 +17,8 @@ dich mit dem `ADMIN_TOKEN` an und adressierst alle oder Computer nach Namen.
 ## Was Notiflag liest
 
 Alle `AD_SYNC_SECONDS` (Standard 300) liest der Server mit einem Lese-Konto die Benutzer unter `AD_BASE_DN`, die
-`AD_USER_FILTER` erfüllen (Standard: aktive Benutzerkonten), jeweils `sAMAccountName` und `memberOf`. Daraus
-entstehen die Listen für die Empfängerauswahl. Notiflag schreibt nie ins Verzeichnis.
+`AD_USER_FILTER` erfüllen (Standard: aktive Benutzerkonten), jeweils `sAMAccountName` und `memberOf`, dazu die Gruppen
+mit ihrem `memberOf` für verschachtelte Mitgliedschaften. Daraus entstehen die Listen für die Empfängerauswahl. Notiflag schreibt nie ins Verzeichnis.
 
 Meldet ein Client den angemeldeten Benutzer `anna`, prüft der Server Gruppen und OU von `anna` und zeigt die
 passenden Meldungen.
@@ -42,7 +42,8 @@ passenden Meldungen.
 4. `docker compose up -d`, dann mit einem Konto aus der Admin-Gruppe anmelden (Benutzername ohne Domäne oder als
    `DOMÄNE\name`).
 
-`AD_ADMIN_GROUP` ist der Name (CN) der Gruppe; nur direkte Mitglieder dürfen sich anmelden. Die Mitgliedschaft wird
+`AD_ADMIN_GROUP` ist der Name (CN) der Gruppe; nur **direkte** Mitglieder dürfen sich anmelden, auch
+wenn Empfänger-Gruppen verschachtelt zählen. Die Mitgliedschaft wird
 bei jeder Anfrage erneut geprüft – wer aus der Gruppe fliegt, verliert den Zugang mit dem nächsten Abgleich.
 
 ## Verschlüsselung und Zertifikate
@@ -81,7 +82,8 @@ docker compose logs notiflag | grep -i -E "ldap|directory"
 
 ## Grenzen
 
-- Verschachtelte Gruppen werden nicht aufgelöst – nur direkte Mitglieder zählen.
+- Verschachtelte Gruppen zählen seit 0.9.0 bei Empfängern mit, sofern die Gruppen unter `AD_BASE_DN` liegen. Primäre
+  Gruppen (meist *Domänen-Benutzer*) stehen nicht in `memberOf` und zählen nicht.
 - Ein Benutzer muss vom Filter erfasst sein, sonst gelten für ihn nur Meldungen an alle und an Computer.
 - Der Client meldet den Benutzernamen selbst; das ist eine Anzeige-Steuerung, keine Zugriffskontrolle (siehe
   [Sicherheit und Datenschutz](sicherheit-und-datenschutz.md)).

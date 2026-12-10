@@ -7,14 +7,14 @@
 
   Build (Windows, WiX 5):
     wix build installer\notiflag.wxs -arch x64 -ext WixToolset.Util.wixext ^
-      -d Exe=client\target\release\notiflag-client.exe -d Version=0.8.1 -o dist\Notiflag.msi
+      -d Exe=client\target\release\notiflag-client.exe -d Version=0.9.0 -o dist\Notiflag.msi
 
   Rebranding: pass -d Name=Acme -d Manufacturer="Acme Ltd" (Name must equal the client's
   NOTIFLAG_APP_NAME) and replace the UpgradeCode below with your own GUID.
 -->
 <?ifndef Name?><?define Name = "Notiflag"?><?endif?>
 <?ifndef Manufacturer?><?define Manufacturer = "Notiflag"?><?endif?>
-<?ifndef Version?><?define Version = "0.8.1"?><?endif?>
+<?ifndef Version?><?define Version = "0.9.0"?><?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Package Name="$(var.Name)" Manufacturer="$(var.Manufacturer)" Version="$(var.Version)"
            UpgradeCode="F2AB1717-0FB6-469F-B034-2B30660AD560" Scope="perMachine" Compressed="yes">

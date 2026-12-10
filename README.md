@@ -19,8 +19,8 @@ automatically, or from a person with one click.
   recoveries resolve it.
 * **Speaks human.** Rules turn `mail01/SMTP CRITICAL` into "E-mail is disrupted. We are working on it."
   Everything without a rule waits for a one-click approval, and short blips are filtered by a delay.
-* **Targeted.** Everyone, computers by name pattern (`PC-ACCOUNTING-*`), or – with Active Directory – groups,
-  OUs and users. Notification groups bundle these under one name, such as *Finance team*.
+* **Targeted.** Everyone, computers by name pattern (`PC-ACCOUNTING-*`), or – with Active Directory or
+  Entra ID – groups and users, nested groups included. Notification groups bundle these under one name, such as *Finance team*.
 * **Traceable.** Every message records who published, approved and resolved it.
 * **Unobtrusive.** A real desktop toolbar: maximised windows move out of the way instead of being covered.
   Multi-monitor and high-DPI aware.
@@ -101,8 +101,9 @@ Server environment (`.env`):
 | `HTTP_PORT`, `BIND_ADDRESS` | Published port of the container (default `127.0.0.1:8080`) |
 | `RETENTION_DAYS` | How long resolved messages are kept (default 90) |
 | `AD_ENABLED` and `AD_*` | Optional Active Directory sign-in and targeting, see `.env.example` |
+| `ENTRA_ENABLED` and `ENTRA_*` | Optional recipients from Microsoft Entra ID, see [Entra ID](docs/en/entra-id.md) |
 | `LOCALES_DIR` | Folder with extra UI languages as `<code>.json` (default `/data/locales`) |
-| `HUB_URL`, `HUB_TOKEN` | Connect this server to a service provider's hub |
+| `HUB_URL`, `HUB_TOKEN` | Connect this server to a service provider's hub (always both) |
 | `LICENSE_KEY` | License key (`SBL-…`), needed beyond 10 computers without a hub, see [License key](#license-key) |
 | `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` and `M365_*` | Optional Microsoft 365 service health, see [integrations/microsoft-365](integrations/microsoft-365/README.md) |
 | `CLIENT_MSI` | Installer offered on the *Computers* page (default: `/data/Notiflag.msi`, else the one shipped in the image) |

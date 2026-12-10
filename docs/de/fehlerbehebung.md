@@ -51,8 +51,17 @@ Lösung unter [Monitoring anbinden → Fehlersuche](monitoring.md#fehlersuche).
 | Log: `certificate verify failed` | Der Container vertraut der CA des Domain Controllers nicht – siehe [Active Directory → Zertifikate](active-directory.md#verschlüsselung-und-zertifikate) |
 | Log: `AD_URL must use ldap:// (StartTLS) or ldaps://` | Schema in `AD_URL` korrigieren |
 | Anmeldung mit Verzeichniskonto schlägt fehl | Konto nicht direktes Mitglied von `AD_ADMIN_GROUP` (Name der Gruppe, nicht DN), vom `AD_USER_FILTER` nicht erfasst, oder falsches Kennwort |
-| Gruppen-Meldungen erreichen einen Benutzer nicht | Nur direkte Mitgliedschaften zählen; der Abgleich läuft alle `AD_SYNC_SECONDS` |
+| Gruppen-Meldungen erreichen einen Benutzer nicht | Verschachtelte Gruppen zählen nur, wenn sie unter `AD_BASE_DN` liegen; der Abgleich läuft alle `AD_SYNC_SECONDS` |
 | Empfängerauswahl zeigt keine Gruppen | `AD_ENABLED=yes` fehlt oder der Abgleich schlägt fehl (Log) |
+
+## Entra ID
+
+| Symptom | Ursache und Lösung |
+|---|---|
+| Server startet nicht, Log: `ENTRA_CERT_PATH … is the key mounted?` | Die Schlüsseldatei fehlt im Container: `docker compose config \| grep entra.pem` |
+| *Verbindung testen* zeigt `AADSTS…` | Siehe [Entra ID → Server einrichten](entra-id.md#server-einrichten) |
+| **Computer** zeigt *keine Entra-Anmeldung* | PC nicht in Entra eingebunden oder ohne Primary Refresh Token (`dsregcmd /status`). Auf dem PC [testen](entra-id.md#anmeldung-der-clients-testen) |
+| Gruppen-Meldung erreicht jemanden nicht | **Einstellungen → Allgemein → Entra ID → Mitglieder**: Gehört das Konto dazu, und ist ein Computer dafür geprüft? |
 
 ## Lizenz und Hub
 
@@ -60,6 +69,7 @@ Lösung unter [Monitoring anbinden → Fehlersuche](monitoring.md#fehlersuche).
 |---|---|
 | *Das Lizenzportal ist seit … nicht erreichbar* | Ausgehendes HTTPS zu `licensestatusbar.it-klein.com` erlauben. Die Lizenz gilt 14 Tage ab der letzten Bestätigung weiter |
 | *gilt für die andere Art (Server/Hub)* | Hub-Schlüssel in einem Server oder umgekehrt |
+| Server startet nicht, Log: `HUB_TOKEN is empty` oder `HUB_URL is empty` | Beide Zeilen des Dienstleisters in `.env` eintragen oder beide leeren |
 | *Keine Verbindung zum Dienstleister* | `HUB_URL` falsch, `HUB_TOKEN` widerrufen (Kunde im Hub gelöscht) oder ausgehendes HTTPS gesperrt |
 | Meldungen des Dienstleisters erscheinen nicht | *Meldungen deines Dienstleisters* steht auf *Zur Freigabe vorhalten* oder *Nicht annehmen* |
 

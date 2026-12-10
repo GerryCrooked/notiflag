@@ -392,10 +392,20 @@ pub async fn claim_from_desktop(State(app): State<App>, headers: HeaderMap, Json
         return Err(bad("user and computer required"));
     }
     let lower = user.to_lowercase();
+    let who_entra =
+        crate::entra::identity(&app, headers.get("x-notiflag-identity").and_then(|v| v.to_str().ok())).await;
     let visible = app.live.read().unwrap().iter().any(|i| {
         i.id == form.id && !hidden_for(i, &computer) && {
             let person = app.directory.read().unwrap().users.get(&lower).cloned();
-            crate::visible_with(i, &lower, &computer, person.as_ref(), &app.teams.read().unwrap())
+            let snapshot = app.entra.read().unwrap();
+            let desk = crate::Desk {
+                user: &lower,
+                computer: &computer,
+                person: person.as_ref(),
+                entra: who_entra.as_ref(),
+                snapshot: Some(&snapshot),
+            };
+            crate::visible_with(i, &desk, &app.teams.read().unwrap())
         }
     });
     if !visible {
@@ -566,14 +576,23 @@ pub fn check_reach(app: &App) {
         }
         let online = store::computers(&db, now() - ONLINE_SECONDS).unwrap_or_default();
         let dir = app.directory.read().unwrap();
+        let snapshot = app.entra.read().unwrap();
         for i in open {
             let state = i.alarm.clone().unwrap_or_default();
             let reaches = |targets: &[String]| {
                 let probe = Incident { targets: targets.to_vec(), ..i.clone() };
                 online.iter().any(|c| {
                     let user = c.user.rsplit('\\').next().unwrap_or("").to_lowercase();
-                    !hidden_for(&probe, &c.computer)
-                        && crate::visible_with(&probe, &user, &c.computer, dir.users.get(&user), &teams)
+                    // The identity this desktop proved at its last contact.
+                    let who = (!c.entra_oid.is_empty()).then(|| crate::entra::Verified { oid: c.entra_oid.clone() });
+                    let desk = crate::Desk {
+                        user: &user,
+                        computer: &c.computer,
+                        person: dir.users.get(&user),
+                        entra: who.as_ref(),
+                        snapshot: Some(&snapshot),
+                    };
+                    !hidden_for(&probe, &c.computer) && crate::visible_with(&probe, &desk, &teams)
                 })
             };
             let t = now();

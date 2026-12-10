@@ -17,8 +17,8 @@ everyone or computers by name.
 ## What Notiflag reads
 
 Every `AD_SYNC_SECONDS` (default 300) the server reads, with a read-only account, the users below `AD_BASE_DN` that
-match `AD_USER_FILTER` (default: enabled user accounts), each with `sAMAccountName` and `memberOf`. The recipient
-picker lists are built from that. Notiflag never writes to the directory.
+match `AD_USER_FILTER` (default: enabled user accounts), each with `sAMAccountName` and `memberOf`, plus the
+groups with their `memberOf` for nested memberships. The recipient picker lists are built from that. Notiflag never writes to the directory.
 
 When a client reports the signed-in user `anna`, the server checks anna's groups and OU and shows the matching
 messages.
@@ -42,7 +42,8 @@ messages.
 4. `docker compose up -d`, then sign in with an account from the admin group (user name without domain, or as
    `DOMAIN\name`).
 
-`AD_ADMIN_GROUP` is the group's name (CN); only direct members may sign in. Membership is checked again on every
+`AD_ADMIN_GROUP` is the group's name (CN); only **direct** members may sign in, even though nested groups
+count for recipients. Membership is checked again on every
 request – whoever leaves the group loses access with the next sync.
 
 ## Encryption and certificates
@@ -81,7 +82,8 @@ docker compose logs notiflag | grep -i -E "ldap|directory"
 
 ## Limits
 
-- Nested groups are not expanded – only direct members count.
+- Nested groups count for recipients since 0.9.0, as long as the groups are below `AD_BASE_DN`. Primary groups (usually
+  *Domain Users*) are not in `memberOf` and do not count.
 - A user must be covered by the filter; otherwise only messages to everyone and to computers apply to them.
 - The client reports the user name itself; this controls what is displayed, it is not access control (see [Security
   and privacy](security-and-privacy.md)).

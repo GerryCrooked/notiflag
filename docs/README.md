@@ -10,6 +10,7 @@
 | Messages | [Meldungen](de/meldungen.md) | [Messages](en/messages.md) |
 | Recipients | [Empfänger](de/empfaenger.md) | [Recipients](en/recipients.md) |
 | Directory | [Active Directory](de/active-directory.md) | [Active Directory](en/active-directory.md) |
+| Entra ID | [Entra ID / Microsoft 365](de/entra-id.md) | [Entra ID / Microsoft 365](en/entra-id.md) |
 | Silent alarm | [Stiller Alarm](de/stiller-alarm.md) | [Silent alarm](en/silent-alarm.md) |
 | Appearance | [Darstellung und Töne](de/darstellung.md) | [Appearance and sounds](en/appearance.md) |
 | Monitoring | [Monitoring anbinden](de/monitoring.md) | [Connect your monitoring](en/monitoring.md) |

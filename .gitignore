@@ -9,3 +9,6 @@ server/dist/*
 !server/dist/.gitkeep
 server/ca/*.crt
 *.nupkg
+# Entra ID key and certificate made by scripts/setup-entra.sh; the key never goes into git.
+entra/
+compose.entra.yaml
