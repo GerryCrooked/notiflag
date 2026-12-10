@@ -348,11 +348,10 @@ mod win {
     /// Writes the report to %LOCALAPPDATA%\<APP>\entra-test.txt and shows it.
     fn entra_test(client_id: &str) {
         let report = if client_id.len() == 36 && client_id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-            format!(
-                "{APP} client {VERSION}, user {}\n{}",
-                env::var("USERNAME").unwrap_or_default(),
-                crate::entra::test_report(client_id)
-            )
+            // The verdict first, so it is the first thing seen in the window and in a support ticket.
+            let report = crate::entra::test_report(client_id);
+            let (result, rest) = report.split_once('\n').unwrap_or((&report, ""));
+            format!("{result}\n{APP} client {VERSION}, user {}\n{rest}", env::var("USERNAME").unwrap_or_default())
         } else {
             "Usage: notiflag-client.exe --entra-test <Application (client) ID>".to_string()
         };

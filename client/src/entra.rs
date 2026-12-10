@@ -287,9 +287,8 @@ pub fn test_report(client_id: &str) -> String {
                     Err(why) => format!("token, server would refuse: {why}"),
                 }
             }
-            Err(e) => {
-                format!("failed: {}", e.split(" Trace ID").next().unwrap_or(&e).chars().take(160).collect::<String>())
-            }
+            // In full: AADSTS code, trace and correlation ID are what Microsoft support asks for.
+            Err(e) => format!("failed: {e}"),
         };
         out.push(format!("  {name}: {line}"));
     }

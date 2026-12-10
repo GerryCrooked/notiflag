@@ -25,7 +25,12 @@ gemeinsame App des Herstellers. Der private Schlüssel des Servers bleibt auf de
 | `notiflag.client` | delegiert, eigene API | Der Windows-Client weist dem Server nach, wer angemeldet ist |
 | `openid`, `profile`, `offline_access`, `User.Read` | delegiert, Microsoft Graph | Anmeldung ohne Rückfrage: Windows fordert diese Grundrechte bei jedem Token mit an. Der Client liest damit keine Daten. |
 
-Nichts davon ist schreibend. Für alle Rechte erteilt das Skript den Admin-Consent für alle Benutzer des Tenants, sonst
+Nichts davon ist schreibend.
+
+Apps, die mit einer Version des Skripts vor Dezember 2026 angelegt wurden, haben zusätzlich `Device.Read.All`
+(Anwendung). Notiflag braucht es nicht mehr. Das Skript entfernt nie etwas; von Hand: Entra Admin Center →
+*App-Registrierungen* → Notiflag → *API-Berechtigungen* → bei `Device.Read.All` *…* → *Berechtigung entfernen*, und
+das Widerrufen der Administratorzustimmung für dieses Recht bestätigen, falls gefragt. Für alle Rechte erteilt das Skript den Admin-Consent für alle Benutzer des Tenants, sonst
 käme bei jedem Benutzer eine Rückfrage. Mit `-ServiceHealth` kommt `ServiceHealth.Read.All` dazu, dann nutzt auch die
 [Microsoft-365-Störungsabfrage](monitoring.md) diese App.
 

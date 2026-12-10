@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 pub const KINDS: [&str; 2] = ["entra-group", "entra-user"];
 /// Delegated scope of the app registration; only tokens for it are accepted from clients.
@@ -248,6 +248,8 @@ pub async fn identity(app: &App, token: Option<&str>) -> Option<Verified> {
 }
 
 fn remember(ids: &mut Identities, hash: [u8; 32], v: Verified, exp: i64, t: i64) {
+    // Once per token (about hourly per desktop), so only at debug level: RUST_LOG=info,notiflag_core=debug
+    debug!("Entra ID: identity accepted for {} until {exp}", v.oid);
     if ids.checked.len() > 20_000 {
         ids.checked.retain(|_, (_, e)| *e + 60 >= t);
     }

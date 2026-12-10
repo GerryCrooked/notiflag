@@ -25,7 +25,12 @@ shared app of the vendor. The server's private key stays on the server.
 | `notiflag.client` | delegated, own API | The Windows client proves to the server who is signed in |
 | `openid`, `profile`, `offline_access`, `User.Read` | delegated, Microsoft Graph | Sign-in without a prompt: Windows asks for these basics with every token. The client reads no data with them. |
 
-None of them can write. The script grants admin consent for all of them, for all users of the tenant; otherwise every
+None of them can write.
+
+Apps created with a version of the script before December 2026 also have `Device.Read.All` (application). Notiflag
+no longer needs it. The script never removes anything; by hand: Entra admin center → *App registrations* → Notiflag →
+*API permissions* → *…* next to `Device.Read.All` → *Remove permission*, and confirm revoking the admin consent for it
+if asked. The script grants admin consent for all of them, for all users of the tenant; otherwise every
 user would get a prompt. With `-ServiceHealth`, `ServiceHealth.Read.All` is added and the
 [Microsoft 365 service health check](monitoring.md) uses this app too.
 
