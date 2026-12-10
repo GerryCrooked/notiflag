@@ -20,21 +20,30 @@ use windows_sys::Win32::NetworkManagement::NetManagement::{
 };
 
 const PROVIDER: &str = "https://login.microsoft.com";
+/// Only to find the account provider; each request then names the tenant (see `COMPAT`).
 const AUTHORITY: &str = "organizations";
 
-/// How the token is requested: the scopes for the server's app registration.
+/// The scope the token is requested for: the app's own scope by name. `<client-id>/.default`
+/// does not work here: for an app asking for itself, Entra answers with the Graph scopes
+/// (scp User.Read), which the server refuses.
 pub fn scope(client_id: &str) -> String {
-    format!("{client_id}/.default")
+    format!("api://{client_id}/notiflag.client")
 }
 
-/// Asks the Entra plugin of WAM for v2.0 behaviour (scopes, not a v1 `resource`), as MSAL does.
-/// Without it the plugin answers in its old v1 mode and the access token is not the JWT the
-/// server verifies.
+/// Every request asks the Entra plugin of WAM for v2.0 behaviour, as MSAL does; without it the
+/// plugin answers in its old v1 mode with an empty token. And every request names the tenant of
+/// the computer: the app is single-tenant, so `organizations`/common fails with AADSTS50194.
 const COMPAT: (&str, &str) = ("wam_compat", "2.0");
 
-/// A token and what the response said about it (names and lengths only, never values).
+fn authority(tenant: &str) -> String {
+    format!("https://login.microsoftonline.com/{tenant}")
+}
+
+/// A token and what the response said about it (for the test report; never the token itself).
 struct Reply {
     token: String,
+    /// `wamcompat_scopes`: the scopes the token was issued for.
+    scopes: String,
     notes: Vec<String>,
 }
 
@@ -45,9 +54,11 @@ fn init_thread() {
     }
 }
 
-/// Requests a token silently. `extra` are request properties such as `resource`.
-fn request(client_id: &str, scope: &str, extra: &[(&str, &str)]) -> Result<Reply, String> {
+/// Requests a token silently, in the tenant `tenant`.
+fn request(client_id: &str, scope: &str, tenant: &str) -> Result<Reply, String> {
     init_thread();
+    let authority = authority(tenant);
+    let extra = [COMPAT, ("authority", authority.as_str())];
     let provider = WebAuthenticationCoreManager::FindAccountProviderWithAuthorityAsync(
         &HSTRING::from(PROVIDER),
         &HSTRING::from(AUTHORITY),
@@ -56,11 +67,9 @@ fn request(client_id: &str, scope: &str, extra: &[(&str, &str)]) -> Result<Reply
     .map_err(|e| format!("no Entra ID account provider: {e}"))?;
     let req = WebTokenRequest::Create(&provider, &HSTRING::from(scope), &HSTRING::from(client_id))
         .map_err(|e| format!("request: {e}"))?;
-    if !extra.is_empty() {
-        let props = req.Properties().map_err(|e| format!("request: {e}"))?;
-        for (key, value) in extra {
-            props.Insert(&HSTRING::from(*key), &HSTRING::from(*value)).map_err(|e| format!("request: {e}"))?;
-        }
+    let props = req.Properties().map_err(|e| format!("request: {e}"))?;
+    for (key, value) in extra {
+        props.Insert(&HSTRING::from(key), &HSTRING::from(value)).map_err(|e| format!("request: {e}"))?;
     }
     let result = WebAuthenticationCoreManager::GetTokenSilentlyAsync(&req)
         .and_then(|op| op.join())
@@ -71,6 +80,7 @@ fn request(client_id: &str, scope: &str, extra: &[(&str, &str)]) -> Result<Reply
         let first = data.GetAt(0).map_err(|e| e.to_string())?;
         let token = first.Token().map(|t| t.to_string_lossy()).map_err(|e| e.to_string())?;
         let mut notes = vec![format!("responses {}", data.Size().unwrap_or(0))];
+        let mut scopes = String::new();
         // Names of the response properties and the length of each value; values may hold tokens.
         if let Ok(props) = first.Properties() {
             let mut names = Vec::new();
@@ -79,6 +89,9 @@ fn request(client_id: &str, scope: &str, extra: &[(&str, &str)]) -> Result<Reply
                     if let Ok(kv) = it.Current() {
                         let key = kv.Key().map(|k| k.to_string_lossy()).unwrap_or_default();
                         let len = kv.Value().map(|v| v.len()).unwrap_or(0);
+                        if key == "wamcompat_scopes" {
+                            scopes = kv.Value().map(|v| v.to_string_lossy()).unwrap_or_default();
+                        }
                         names.push(format!("{key} ({len})"));
                     }
                     if !it.MoveNext().unwrap_or(false) {
@@ -98,7 +111,7 @@ fn request(client_id: &str, scope: &str, extra: &[(&str, &str)]) -> Result<Reply
                 provider.unwrap_or_else(|_| "?".into())
             ));
         }
-        return Ok(Reply { token, notes });
+        return Ok(Reply { token, scopes, notes });
     }
     let detail = result
         .ResponseError()
@@ -127,7 +140,11 @@ fn status_name(s: WebTokenRequestStatus) -> &'static str {
 
 /// The token for the server, or why there is none.
 pub fn token(client_id: &str) -> Result<String, String> {
-    request(client_id, &scope(client_id), &[COMPAT]).map(|r| r.token)
+    let (_, _, tenant) = join_info().ok_or("not joined to Entra ID")?;
+    if tenant.is_empty() {
+        return Err("no tenant in the join information".into());
+    }
+    request(client_id, &scope(client_id), &tenant).map(|r| r.token)
 }
 
 /// One part of a JWT: base64url as specified, standard base64 tolerated; padding optional.
@@ -196,34 +213,40 @@ pub fn test_report(client_id: &str) -> String {
         Some((kind, device, tenant)) => out.push(format!("Join: type {kind}, device ID {device}, tenant {tenant}")),
         None => out.push("Join: not joined to Entra ID (NetGetAadJoinInformation)".into()),
     }
-    let api = format!("api://{client_id}");
     let tenant = join_info().map(|(_, _, t)| t).unwrap_or_default();
-    let authority = format!("https://login.microsoftonline.com/{tenant}");
-    type Variant<'a> = (&'a str, String, Vec<(&'a str, &'a str)>);
-    let variants: [Variant; 5] = [
-        ("A <client-id>/.default, wam_compat 2.0 (what the client uses)", scope(client_id), vec![COMPAT]),
-        ("B api://<client-id>/notiflag.client, wam_compat 2.0", format!("{api}/notiflag.client"), vec![COMPAT]),
-        ("C api://<client-id>/.default, wam_compat 2.0", format!("{api}/.default"), vec![COMPAT]),
-        ("D like A + authority of the tenant", scope(client_id), vec![COMPAT, ("authority", authority.as_str())]),
-        ("E <client-id>/.default without wam_compat (comparison only)", scope(client_id), vec![]),
+    if tenant.is_empty() {
+        out.push("No tenant: the token is requested only on computers joined to Entra ID.".into());
+        return out.join("\n");
+    }
+    let api = format!("api://{client_id}");
+    // All with the tenant as authority and wam_compat 2.0, as the client always asks.
+    let variants: [(&str, String); 4] = [
+        ("A api://<client-id>/notiflag.client (what the client uses)", scope(client_id)),
+        ("B api://<client-id>/.default", format!("{api}/.default")),
+        ("C <client-id>/notiflag.client", format!("{client_id}/notiflag.client")),
+        ("D <client-id>/.default (comparison: gave scp User.Read)", format!("{client_id}/.default")),
     ];
-    for (name, scope, extra) in variants {
-        match request(client_id, &scope, &extra) {
+    for (name, scope) in variants {
+        match request(client_id, &scope, &tenant) {
             Ok(reply) => {
                 let c = claims(&reply.token).unwrap_or_default();
                 let pick = |k: &str| c.get(k).map(|v| v.to_string()).unwrap_or_else(|| "–".into());
                 let mut names: Vec<&String> = c.as_object().map(|o| o.keys().collect()).unwrap_or_default();
                 names.sort();
+                let fits =
+                    c.get("scp").and_then(|v| v.as_str()).is_some_and(|s| s.split(' ').any(|x| x == "notiflag.client"));
                 out.push(format!(
-                    "{name}: OK\n  ver {} aud {} tid {} oid {} deviceid {} azp/appid {}/{} scp {}\n  claims: {}\n  token: {}\n  {}",
+                    "{name}: OK{}\n  ver {} aud {} iss {}\n  scp {} azp/appid {}/{} oid {} deviceid {}\n  wamcompat_scopes {}\n  claims: {}\n  token: {}\n  {}",
+                    if fits { " – scp notiflag.client, the server accepts this" } else { " – no scp notiflag.client, the server refuses this" },
                     pick("ver"),
                     pick("aud"),
-                    pick("tid"),
-                    pick("oid"),
-                    pick("deviceid"),
+                    pick("iss"),
+                    pick("scp"),
                     pick("azp"),
                     pick("appid"),
-                    pick("scp"),
+                    pick("oid"),
+                    pick("deviceid"),
+                    if reply.scopes.is_empty() { "–" } else { reply.scopes.as_str() },
                     names.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "),
                     shape(&reply.token),
                     reply.notes.join("\n  ")

@@ -705,6 +705,24 @@ mod tests {
         assert!(matches!(verify(&none, &keys, &cfg(), 2000), Err(Rejected::Invalid(_))));
     }
 
+    /// The claims a WAM token of an Entra-joined Windows 11 had in the test (10.12.2026), with
+    /// tenant authority and wam_compat 2.0: no deviceid. With scp User.Read, as `.default` for
+    /// the app itself gave, it is refused; with notiflag.client it gives the user and no device.
+    #[test]
+    fn a_wam_token_as_seen_in_the_field() {
+        let mut c = json!({"aio": "x", "aud": CLIENT, "azp": CLIENT, "azpacr": "0", "exp": 5000, "iat": 1000,
+            "iss": format!("https://login.microsoftonline.com/{TENANT}/v2.0"), "name": "Test", "nbf": 1000,
+            "oid": OID, "preferred_username": "test@example.com", "rh": "x", "scp": "User.Read", "sid": "x",
+            "sub": "x", "tid": TENANT, "uti": "x", "ver": "2.0", "xms_ftd": "x"});
+        let (token, keys) = sign(c.clone(), "k1");
+        assert_eq!(verify(&token, &keys, &cfg(), 2000), Err(Rejected::Invalid("scope notiflag.client missing")));
+        c["scp"] = json!("notiflag.client");
+        let (token, keys) = sign(c, "k1");
+        let (v, _) = verify(&token, &keys, &cfg(), 2000).unwrap();
+        assert_eq!(v.oid, OID);
+        assert_eq!(v.device_id, None);
+    }
+
     #[test]
     fn v1_tokens_with_api_uri_are_accepted() {
         let mut c = good();

@@ -62,6 +62,16 @@ existing app:
 Every step checks first and only adds what is missing; nothing is removed. The script never creates a second app with
 the same name.
 
+## Device groups
+
+`entra-device-group:` needs a device ID **signed by Microsoft** in the client's token. The token Windows issues for the
+app itself has had no `deviceid` claim so far (tested with Windows 11, Entra-joined, December 2026), and Microsoft
+lists `deviceid` as a restricted claim that cannot be requested as an optional claim.
+
+So device groups currently match **no** client. The server deliberately does not accept a device ID the client merely
+reports: otherwise any computer could put itself into any device group. To address devices, use user groups and
+computers by name (`host:`).
+
 ## Test the clients' sign-in
 
 On a PC joined to Entra (`dsregcmd /status`: `AzureAdJoined : YES` and `AzureAdPrt : YES`), as a normal user:

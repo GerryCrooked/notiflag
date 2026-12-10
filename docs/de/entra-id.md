@@ -62,6 +62,16 @@ Bricht ein Lauf ab, oder bringt eine neuere Version des Skripts weitere Einstell
 Jeder Schritt prüft zuerst und ergänzt nur, was fehlt; entfernt wird nichts. Eine zweite App mit demselben Namen legt
 das Skript nicht an.
 
+## Gerätegruppen
+
+`entra-device-group:` braucht eine **von Microsoft signierte** Geräte-ID im Token des Clients. Im Token, das Windows
+für die eigene App ausstellt, fehlt die Claim `deviceid` bisher (getestet mit Windows 11, Entra-joined, Dezember 2026),
+und Microsoft führt `deviceid` als eingeschränkte Claim, die sich nicht als optionale Claim anfordern lässt.
+
+Deshalb treffen Gerätegruppen derzeit **keinen** Client. Eine Geräte-ID, die der Client nur selbst meldet, nimmt der
+Server bewusst nicht an: Sonst könnte sich jeder Rechner in jede Gerätegruppe einreihen. Für gezielte Meldungen an
+Geräte bleiben Benutzergruppen und Computer nach Namen (`host:`).
+
 ## Anmeldung der Clients testen
 
 Auf einem PC, der in Entra eingebunden ist (`dsregcmd /status`: `AzureAdJoined : YES` und `AzureAdPrt : YES`), als
