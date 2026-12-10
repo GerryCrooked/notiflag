@@ -37,6 +37,7 @@ The website is bilingual: German pages have no prefix, English pages are under /
 - [Send messages](https://notiflag.de/en/docs/messages/): write, schedule, approve and resolve; outage, degraded or notice
 - [Choose recipients and groups](https://notiflag.de/en/docs/recipients/): name patterns, AD groups, OUs, users
 - [Active Directory](https://notiflag.de/en/docs/active-directory/): sign-in with directory accounts and AD targeting
+- [Entra ID](https://notiflag.de/en/docs/entra-id/): recipients by Entra group and user, app registration, permissions
 - [Customize the status bar](https://notiflag.de/en/docs/appearance/): name, colour, logo, language, position, sounds
 - [Silent alarm](https://notiflag.de/en/docs/silent-alarm/): call for help quietly with a hotkey
 - [Service provider hub](https://notiflag.de/en/docs/service-provider-hub/): serve many customer servers centrally
@@ -52,6 +53,7 @@ The website is bilingual: German pages have no prefix, English pages are under /
 - [Meldungen senden](https://notiflag.de/doku/meldungen/)
 - [Empfänger und Gruppen](https://notiflag.de/doku/empfaenger/)
 - [Active Directory](https://notiflag.de/doku/active-directory/)
+- [Entra ID / Microsoft 365](https://notiflag.de/doku/entra-id/)
 - [Statusleiste anpassen](https://notiflag.de/doku/darstellung/)
 - [Stiller Alarm](https://notiflag.de/doku/stiller-alarm/)
 - [Dienstleister-Hub](https://notiflag.de/doku/dienstleister-hub/)

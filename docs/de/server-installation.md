@@ -19,7 +19,7 @@ davor und sonst nichts.
 | Betriebssystem | Linux mit Docker Engine und Docker Compose (Plugin `docker compose`) |
 | Größe | Eine kleine VM reicht; die Datenbank wächst mit der Zahl der Meldungen, nicht der PCs |
 | Netz eingehend | HTTPS (443) vom Reverse-Proxy: von allen Windows-PCs und von den Monitoring-Systemen, die Meldungen schicken |
-| Netz ausgehend | nur wenn genutzt: Lizenzportal `licensestatusbar.it-klein.com` (mit `LICENSE_KEY`), der Hub deines Dienstleisters (`HUB_URL`), Microsoft Graph (Microsoft 365), dein Domain Controller (Active Directory) |
+| Netz ausgehend | nur wenn genutzt: Lizenzportal `licensestatusbar.it-klein.com` (mit `LICENSE_KEY`), der Hub deines Dienstleisters (`HUB_URL`), Microsoft (`login.microsoftonline.com`, `graph.microsoft.com` für Entra ID und Microsoft 365), dein Domain Controller (Active Directory) |
 | Zertifikat | Ein Zertifikat, dem die Windows-PCs vertrauen (öffentlich oder aus deiner internen CA) |
 
 ## Installation
@@ -45,9 +45,9 @@ docker compose up -d
 | In `.env` | Standard | Bedeutung |
 |---|---|---|
 | `NOTIFLAG_IMAGE` | `docker.io/notiflag/server` | Alternative: `ghcr.io/gerrycrooked/notiflag` (GitHub Container Registry, dasselbe Image) |
-| `NOTIFLAG_VERSION` | die Release-Linie der `compose.yaml`, z. B. `0.8` | `0.8` = neueste 0.8.x, aktualisiert per `docker compose pull`; `0.8.1` = genau diese Version |
+| `NOTIFLAG_VERSION` | die Release-Linie der `compose.yaml`, z. B. `0.9` | `0.9` = neueste 0.9.x, aktualisiert per `docker compose pull`; `0.9.0` = genau diese Version |
 
-Tags: `0.8.1` = genau dieses Release, `0.8` = neueste Version der Release-Linie, `latest` = neuestes Release, `edge` =
+Tags: `0.9.0` = genau dieses Release, `0.9` = neueste Version der Release-Linie, `latest` = neuestes Release, `edge` =
 aktueller Entwicklungsstand (nur GitHub Container Registry, nicht für den Betrieb). Jedes Release-Image hat eine SBOM
 und einen Herkunftsnachweis (Provenance) und wird vor der Veröffentlichung auf bekannte Schwachstellen geprüft.
 
@@ -84,6 +84,10 @@ curl http://127.0.0.1:8080/health
 Anmelden unter `http://127.0.0.1:8080` mit dem `ADMIN_TOKEN` aus `.env` (oder mit einem Konto aus Active
 Directory, siehe [Active Directory](active-directory.md)). Alle Einstellungen in `.env` erklärt
 [Konfiguration](konfiguration.md).
+
+Von einem anderen PC aus klappt die Anmeldung nur über **HTTPS**: Das Sitzungs-Cookie ist `Secure`, über
+`http://<server>:8080` verwirft es der Browser, und du landest sofort wieder auf der Anmeldeseite. Richte zuerst den
+Reverse-Proxy ein oder nimm einen SSH-Tunnel auf `127.0.0.1`.
 
 Der Container läuft mit schreibgeschütztem Dateisystem, ohne Capabilities und mit `no-new-privileges`; nur
 `/data` ist beschreibbar.
@@ -145,8 +149,8 @@ Weboberfläche intern halten willst, gib nach außen nur `/api/hooks/` frei.
 docker compose pull && docker compose up -d
 ```
 
-Mit dem Standard für `NOTIFLAG_VERSION` kommt so die neueste Version der Release-Linie (zum Beispiel jede 0.8.x). Für
-eine neue Release-Linie (0.9) lies zuerst die [Versionshinweise](https://github.com/GerryCrooked/notiflag/releases) und
+Mit dem Standard für `NOTIFLAG_VERSION` kommt so die neueste Version der Release-Linie (zum Beispiel jede 0.9.x). Für
+eine neue Release-Linie lies zuerst die [Versionshinweise](https://github.com/GerryCrooked/notiflag/releases) und
 setze dann `NOTIFLAG_VERSION=0.9` in `.env` oder nimm die `compose.yaml` aus dem neuen Release. Steht eine genaue Version
 in `.env`, ändere die Nummer. **Aus dem Quellcode:**
 `git pull --ff-only && docker compose -f compose.yaml -f compose.dev.yaml up -d --build`.
@@ -159,6 +163,14 @@ Die Seite **Computer** markiert Clients, die älter sind als der Installer des S
 „Version … verfügbar“, mit Link zu diesem Abschnitt und zu den Versionshinweisen. Installiert wird nichts automatisch.
 Der Server fragt dafür alle 6 Stunden bei GitHub das neueste Release ab; GitHub sieht die Adresse des Servers, sonst
 wird nichts übertragen. Ohne Internetzugang oder wenn Vorgaben es verlangen: `UPDATE_CHECK=no` in `.env`.
+
+**Vor dem Update auf 0.9.0:**
+
+- **Verschachtelte AD-Gruppen zählen jetzt mit.** Eine Meldung an eine AD-Gruppe erreicht auch Benutzer, die nur über eine
+  Untergruppe dazugehören. Prüfe Empfänger, Regeln und Benachrichtigungsgruppen mit AD-Gruppen. Die Anmeldung an der
+  Weboberfläche bleibt direkten Mitgliedern von `AD_ADMIN_GROUP` vorbehalten.
+- **Konfigurationsfehler** beenden den Start mit einer klaren Zeile im Log. `HUB_URL` und `HUB_TOKEN` nur zusammen setzen.
+- Für Entra-Empfänger Server **und** Clients auf 0.9.0 bringen, siehe [Entra ID](entra-id.md).
 
 **Vor dem Update auf 0.8.0:** Prüfe, ob im Daten-Volume eine `statusbar.sqlite`, aber keine `notiflag.sqlite` liegt (eine
 Installation aus der Zeit, als Notiflag noch Statusbar hieß). Der Server findet diese Datei nicht mehr von selbst und würde

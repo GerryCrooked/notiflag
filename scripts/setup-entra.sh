@@ -52,7 +52,7 @@ if [ ! -e compose.override.yaml ]; then
   # Loaded by "docker compose" on its own, as long as no -f is given.
   printf '%s\n' "$yaml" > compose.override.yaml
   chmod 644 compose.override.yaml
-  override="compose.override.yaml created with the mount. Check: docker compose config | grep entra.pem"
+  override="compose.override.yaml created with the mount. Check: docker compose config | grep -E 'entra.pem|image:'"
 else
   # Never edit an existing override; it may pin another image (an :edge image has no Entra code
   # of this checkout) or reset the build.
@@ -62,7 +62,7 @@ else
      $mount
    into compose.override.yaml under services: notiflag: volumes:, or start with all files named, e.g.
      docker compose -f compose.yaml -f compose.override.yaml -f compose.entra.yaml up -d
-   Check before starting (same -f list): docker compose ... config | grep entra.pem"
+   Check before starting (same -f list): docker compose ... config | grep -E 'entra.pem|image:'"
   if grep -q '^[[:space:]]*image:' compose.override.yaml; then
     override="$override
    Note: compose.override.yaml sets its own image. To run this checkout's code, leave it out of the -f list

@@ -20,18 +20,23 @@ mindestens einer der gewählten Empfänger passt.
 | **Computer** | `PC-EMPFANG-01` | genau diesen Computer; Auswahl aus den Computern, die sich in den letzten 30 Tagen gemeldet haben | – |
 | **Computer-Muster** | `PC-BUCH-*`, `TS0?` | Computernamen; `*` = beliebig viele Zeichen, `?` = genau eins, Groß-/Kleinschreibung egal | – |
 | **Benachrichtigungsgruppe** | *Buchhaltung* | alles, was die Gruppe enthält | – |
-| **Gruppe** | `CN=Buchhaltung,OU=Gruppen,DC=example,DC=local` | direkte Mitglieder der AD-Gruppe | Active Directory |
+| **Gruppe** | `CN=Buchhaltung,OU=Gruppen,DC=example,DC=local` | Mitglieder der AD-Gruppe, auch über verschachtelte Gruppen | Active Directory |
 | **OU** | `OU=Standort Ulm,DC=example,DC=local` | Benutzer in dieser OU und darunter | Active Directory |
 | **Benutzer** | `anna` | genau dieser Anmeldename (`sAMAccountName`) | Active Directory |
+| **Entra-Gruppe** | *Vertrieb* | Mitglieder der Entra-Gruppe, auch über verschachtelte Gruppen | Entra ID |
+| **Entra-Benutzer** | *Anna Beispiel* | genau dieses Entra-Konto | Entra ID |
 
 Im Formular wählst du die Art und tippst den Anfang des Namens; Notiflag schlägt passende Computer, Gruppen, OUs,
-Benutzer und Benachrichtigungsgruppen vor. Höchstens 50 Empfänger pro Meldung.
+Benutzer und Benachrichtigungsgruppen vor. Bei Entra tippst du mindestens zwei Zeichen des Namens und hakst die
+Treffer an; gespeichert wird die Objekt-ID, Umbenennen in Entra schadet also nicht. Höchstens 50 Empfänger pro Meldung.
 
 **Gut zu wissen:**
 
 - Computer-Muster vergleichen den **Computernamen**, den der Client meldet – auf einem Terminalserver ist das der
   Name des Terminalservers.
-- AD-Gruppen zählen nur **direkte** Mitglieder; verschachtelte Gruppen werden nicht aufgelöst.
+- Verschachtelte Gruppen zählen mit, bei AD seit Version 0.9.0.
+- Entra-Empfänger treffen nur Computer mit **geprüftem** Entra-Konto: Client ab 0.9.0 auf einem in Entra eingebundenen
+  PC (siehe [Entra ID](entra-id.md)). Entra-Gerätegruppen gehen [nicht](entra-id.md#keine-gerätegruppen).
 - Benutzer, Gruppen und OUs funktionieren nur, wenn der angemeldete Windows-Benutzer im Verzeichnis gefunden wird
   (siehe [Active Directory](active-directory.md)).
 

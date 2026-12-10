@@ -47,7 +47,7 @@ curl -X POST https://status.example.com/api/admin/incidents \
 | `title` | yes | At most 120 characters |
 | `message` | | At most 1500 characters |
 | `severity` | | `error` (default), `warning`, `info` |
-| `targets` | | Empty = everyone. Otherwise up to 50 entries `kind:value`: `host:<pattern>`, `team:<notification group>`, with Active Directory `group:<DN>`, `ou:<DN>`, `user:<sign-in name>` |
+| `targets` | | Empty = everyone. Otherwise up to 50 entries `kind:value`: `host:<pattern>`, `team:<notification group>`, with Active Directory `group:<DN>`, `ou:<DN>`, `user:<sign-in name>`, with Entra ID `entra-group:<object ID>`, `entra-user:<object ID>` |
 | `starts_at` | | Unix seconds; show only from then |
 | `ends_at` | | Unix seconds; resolve automatically then |
 
@@ -87,11 +87,22 @@ A message in the answer and in the list:
 | `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups |
 | `GET /api/admin/targets` | Recipient suggestions: computers, groups, OUs, users, notification groups |
 
+## Entra ID
+
+Only with `ENTRA_ENABLED=yes`, see [Entra ID](entra-id.md).
+
+| Call | Effect |
+|---|---|
+| `GET /api/admin/entra` | Configuration, last sync (`last_sync`, `stale`, `last_error`) and the recipients in use with member count and error |
+| `POST /api/admin/entra/test` | Signs in and tries each permission once. `ok`, otherwise `sign_in` or `checks[].error` with Microsoft's complete error text |
+| `GET /api/admin/entra/search?kind=group\|user&q=…` | Up to 25 results with object ID and name, from 2 characters |
+| `GET /api/admin/entra/members?target=entra-group:<ID>` | Whom a recipient reaches: name, sign-in name and the computers on which the account was last verified (at most 999, `more` = there are others). Names are read live for this and not stored |
+
 ## Computers, deployment, status
 
 | Call | Effect |
 |---|---|
-| `GET /api/admin/computers` | Computers with the client: name, last user, client version, last contact |
+| `GET /api/admin/computers` | Computers with the client: name, last user, client version, last contact, `entra` = Entra account verified |
 | `GET /api/admin/client.msi` | The installer |
 | `GET /api/admin/client.mst?server=https://…` | Transform with address and client token |
 | `GET /api/admin/client-package.zip?server=https://…` | ZIP with installer, `install.cmd`, `uninstall.cmd` and `Notiflag.mst` for this server |

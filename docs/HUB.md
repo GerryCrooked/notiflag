@@ -50,4 +50,7 @@ Answer:
   whatever the customer chose for messages from the provider. Servers before this version ignore the field.
 * `401` means the token is not (or no longer) valid.
 
+The report contains `"entra": { "last_sync": 1794830000, "stale": false }` only when the customer uses Entra ID recipients
+(from 0.9.0). It never contains groups, members or IDs.
+
 `scripts/fake-hub.py` is a minimal implementation used by the tests.

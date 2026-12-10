@@ -37,7 +37,7 @@ RUST_LOG=info
 ADMIN_TOKEN=$admin
 CLIENT_TOKEN=$client
 
-# Optional: pin an exact version instead of the newest 0.8.x
+# Optional: pin an exact version instead of the newest 0.9.x
 # NOTIFLAG_VERSION=0.9.0
 # Optional: GitHub Container Registry instead of Docker Hub
 # NOTIFLAG_IMAGE=ghcr.io/gerrycrooked/notiflag

@@ -59,6 +59,8 @@ HUB_URL=https://hub.example-dienstleister.de
 HUB_TOKEN=sbh_…
 ```
 
+Immer beide Zeilen setzen. Fehlt eine, startet der Server nicht und sagt im Log, welche.
+
 ```bash
 docker compose up -d
 ```
@@ -83,7 +85,12 @@ wartende Meldung kann er verwerfen; sie kommt nicht wieder. Jede Meldung vom Hub
 gekennzeichnet.
 
 Der Dienstleister kann alle beim Kunden oder eine seiner **Benachrichtigungsgruppen** ansprechen. Wer in einer
-Gruppe ist, entscheidet der Kunde; der Hub kennt nur den Namen.
+Gruppe ist, entscheidet der Kunde; der Hub kennt nur den Namen. Die Gruppe darf auch Entra-Gruppen enthalten: Der
+Kunde legt sie einmal an, der Dienstleister spricht sie als `Kunde/Gruppe` an, ohne Zugriff auf den Tenant des Kunden.
+
+Für seine eigenen Arbeitsplätze verbindet der Dienstleister den Hub wie jeden Server mit [Entra ID](entra-id.md), mit
+seinem eigenen Tenant. Dann stehen auch im Hub Entra-Gruppen und -Benutzer für Meldungen, Regeln und Integrationen zur
+Wahl.
 
 ## Was an den Hub geht
 
@@ -93,6 +100,7 @@ Gruppe ist, entscheidet der Kunde; der Hub kennt nur den Namen.
 - Namen der Benachrichtigungsgruppen
 - die Einstellung für Meldungen des Dienstleisters und pro Meldung des Dienstleisters ihr Zustand beim Kunden mit
   dem Namen des lokalen Admins, der freigegeben, entwarnt oder verworfen hat
+- mit Entra ID nur, wann der letzte Abgleich war und ob er veraltet ist – keine Gruppen, Mitglieder oder IDs
 - bei einem stillen Alarm zusätzlich Kennung und Uhrzeit; sein Titel enthält meist Benutzer- und Computernamen
 
 Nicht gesendet: Benutzernamen (außer in Alarmtiteln wie eingestellt), Meldungstexte, Verzeichnisdaten,

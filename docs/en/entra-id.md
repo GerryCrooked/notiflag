@@ -10,8 +10,8 @@ order: 19
 
 # Entra ID / Microsoft 365
 
-For customers without on-premises AD (cloud-only) and for hybrid environments: messages go to Entra groups, single
-Entra users, just as with [Active Directory](active-directory.md) to AD groups.
+For customers without on-premises AD (cloud-only) and for hybrid environments: messages go to Entra groups and single
+Entra users, just as with [Active Directory](active-directory.md) to AD groups. From version 0.9.0, server and client.
 
 Notiflag needs an **app registration in the customer's tenant** for this. Every customer has their own; there is no
 shared app of the vendor. The server's private key stays on the server.
@@ -21,7 +21,7 @@ shared app of the vendor. The server's private key stays on the server.
 | Permission | Type | What for |
 |---|---|---|
 | `GroupMember.Read.All` | application, read-only | Read the members of the groups used as recipients (nested ones too) |
-| `User.Read.All` | application, read-only | Match the session's user, also for hybrid accounts (`onPremisesSecurityIdentifier`) |
+| `User.Read.All` | application, read-only | Search users as recipients, show the names of users and group members |
 | `notiflag.client` | delegated, own API | The Windows client proves to the server who is signed in |
 | `openid`, `profile`, `offline_access`, `User.Read` | delegated, Microsoft Graph | Sign-in without a prompt: Windows asks for these basics with every token. The client reads no data with them. |
 
@@ -47,7 +47,8 @@ Unblock-File .\New-NotiflagEntraApp.ps1
 .\New-NotiflagEntraApp.ps1 -TenantId <tenant ID> -CertificatePath .\entra-cert.cer
 ```
 
-- The script is in the repository at `scripts/New-NotiflagEntraApp.ps1`.
+- The script is in the repository at `scripts/New-NotiflagEntraApp.ps1` and attached to every
+  [release](https://github.com/GerryCrooked/notiflag/releases/latest), as is `setup-entra.sh`.
 - `-CertificatePath` is the **public** certificate that `scripts/setup-entra.sh` creates on the server. Without it,
   upload it later in the portal under *Certificates & secrets*.
 - At the end the script prints the values for `.env` and a test command.
@@ -91,12 +92,43 @@ compose.entra.yaml up -d`) or copy the line into the existing file. If the overr
 runs instead of the one you want. Check before starting, with the same `-f` options:
 
 ```sh
-docker compose config | grep entra.pem
+docker compose config | grep -E 'entra.pem|image:'
 ```
+
+The output must show the mount **and** the image you want (0.9.0 or later).
 
 If the file is missing in the container, the server stops at start with a message about `ENTRA_CERT_PATH`.
 
 There is no client secret for Entra, only the certificate.
+
+After `docker compose up -d`, use **Settings → General → Entra ID → Test connection** in the web UI. An error is shown with
+Microsoft's complete text including the `AADSTS` code. The most common ones:
+
+| Message | Cause |
+|---|---|
+| `AADSTS700027` | `entra.cer` is not uploaded to the app yet, or it is another one |
+| `AADSTS700016` | `ENTRA_CLIENT_ID` does not belong to this tenant |
+| `Insufficient privileges` | The admin consent is missing |
+
+## Prepare the clients
+
+- Client 0.9.0 or later on PCs joined to Entra (*Entra-joined*; *hybrid joined* should work the same way but is not tested yet).
+- `SERVERURL` must start with **`https://`** and Windows must trust the certificate, for example
+  `msiexec /i Notiflag.msi SERVERURL=https://status.example.com CLIENTTOKEN=… /qn`. The only exceptions are
+  `http://127.0.0.1` and `http://localhost`. The server itself speaks HTTP and belongs behind a
+  [reverse proxy](server-installation.md#https-reverse-proxy).
+- The **Computers** page shows *Entra ID verified*, *no Entra ID sign-in* or *client too old* per PC.
+
+## Choose recipients
+
+Wherever recipients are set – message, rule, integration, notification group, silent alarm – there are the kinds **Entra
+group** and **Entra user**: type at least two characters of the name and tick the results.
+
+- The server reads the members of groups in use right away and then every `ENTRA_SYNC_MINUTES`, through nested groups as
+  well. It does not read other groups.
+- If Microsoft cannot be reached, the last known members stay valid; the settings then say *Out of date*.
+- Somebody does not get a message: **Settings → General → Entra ID → Members** shows whom a group reaches and on which
+  computer the account was last verified.
 
 ## How the client proves who is signed in
 

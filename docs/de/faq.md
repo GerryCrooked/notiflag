@@ -46,8 +46,9 @@ Nein. Ohne AD meldest du dich mit dem `ADMIN_TOKEN` an und schickst Meldungen an
 Mit AD kommen Gruppen, OUs und Benutzer dazu.
 
 **Funktioniert es mit Entra ID (Azure AD) ohne lokales AD?**
-Die Anmeldung und Empfänger nach Gruppe brauchen derzeit ein LDAP-fähiges Verzeichnis. Ohne das funktionieren
-Meldungen an alle, an Computer und an Benachrichtigungsgruppen aus Computern.
+Ja, ab Version 0.9.0: Meldungen gehen an Entra-Gruppen und Entra-Benutzer, auf PCs, die in Entra eingebunden sind. Siehe
+[Entra ID](entra-id.md). Admins melden sich ohne lokales AD mit dem `ADMIN_TOKEN` an; eine Anmeldung an der Weboberfläche
+mit dem Entra-Konto gibt es noch nicht.
 
 **Kann ich Meldungen planen?**
 Ja: *Anzeigen ab* und *Automatisch entwarnen um* bei jeder Meldung, z. B. für Wartungsfenster.

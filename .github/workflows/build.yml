@@ -545,6 +545,8 @@ jobs:
           sparse-checkout: |
             compose.yaml
             scripts/setup.sh
+            scripts/setup-entra.sh
+            scripts/New-NotiflagEntraApp.ps1
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -558,8 +560,9 @@ jobs:
           SIGNED: ${{ needs.sign.outputs.signed }}
         run: |
           mkdir out
-          cp "$(find artifact -name Notiflag.msi)" "$(find artifact -name notiflag-client.exe)" compose.yaml scripts/setup.sh out/
-          (cd out && sha256sum Notiflag.msi notiflag-client.exe compose.yaml setup.sh > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          cp "$(find artifact -name Notiflag.msi)" "$(find artifact -name notiflag-client.exe)" compose.yaml scripts/setup.sh \
+            scripts/setup-entra.sh scripts/New-NotiflagEntraApp.ps1 out/
+          (cd out && sha256sum Notiflag.msi notiflag-client.exe compose.yaml setup.sh setup-entra.sh New-NotiflagEntraApp.ps1 > SHA256SUMS.txt && cat SHA256SUMS.txt)
           v="${GITHUB_REF_NAME#v}"
           case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
           [ "$SIGNED" = true ] && signature="signed by Gerhard Klein" || signature="not signed yet"

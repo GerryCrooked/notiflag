@@ -12,7 +12,7 @@ order: 4
 
 Notiflag hat zwei Orte für Einstellungen:
 
-- **`.env`** neben `compose.yaml`: Geheimnisse, Netz, Verzeichnisdienst, Lizenz, Hub, Microsoft 365. Änderungen
+- **`.env`** neben `compose.yaml`: Geheimnisse, Netz, Verzeichnisdienst, Entra ID, Lizenz, Hub, Microsoft 365. Änderungen
   gelten nach `docker compose up -d`.
 - **Weboberfläche → Einstellungen**: alles, was die Anwender sehen und hören. Änderungen gelten sofort auf allen
   Clients.
@@ -35,7 +35,7 @@ Notiflag hat zwei Orte für Einstellungen:
 | `ADMIN_SESSION_HOURS` | `8` | Wie lange eine Anmeldung an der Weboberfläche gilt |
 | `UPDATE_CHECK` | `yes` | `no` = nicht bei GitHub nach neuen Releases fragen; die Weboberfläche zeigt dann keinen Update-Hinweis. Siehe [Aktualisieren](server-installation.md#aktualisieren) |
 | `UPDATE_CHECK_HOURS` | `6` | Abstand dieser Abfrage (1 bis 168) |
-| `NOTIFLAG_VERSION`, `NOTIFLAG_IMAGE` | `0.8`, `docker.io/notiflag/server` | Liest Docker Compose, nicht der Server: Version und Image. Siehe [Image und Version](server-installation.md#image-und-version) |
+| `NOTIFLAG_VERSION`, `NOTIFLAG_IMAGE` | `0.9`, `docker.io/notiflag/server` | Liest Docker Compose, nicht der Server: Version und Image. Siehe [Image und Version](server-installation.md#image-und-version) |
 
 Ein Wechsel von `CLIENT_TOKEN` trennt alle Clients, bis sie den neuen Token haben (MSI mit `CLIENTTOKEN=<neu>`
 neu verteilen).
@@ -55,11 +55,23 @@ neu verteilen).
 
 Details und Zertifikate: [Active Directory](active-directory.md).
 
+### Entra ID
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `ENTRA_ENABLED` | `no` | `yes` = Empfänger nach Entra-Gruppe und Entra-Benutzer |
+| `ENTRA_TENANT_ID` | – | Mandanten-ID (eine GUID, kein Domänenname) |
+| `ENTRA_CLIENT_ID` | – | Anwendungs-ID der App-Registrierung im eigenen Tenant |
+| `ENTRA_CERT_PATH` | `/run/secrets/entra.pem` | Privater Schlüssel und Zertifikat im Container; legt `setup-entra.sh` an |
+| `ENTRA_SYNC_MINUTES` | `15` | Abstand, in dem die Mitglieder der verwendeten Gruppen neu gelesen werden (5 bis 1440) |
+
+Einrichtung Schritt für Schritt: [Entra ID](entra-id.md).
+
 ### Lizenz, Hub, Microsoft 365
 
 | Variable | Bedeutung |
 |---|---|
 | `LICENSE_KEY` | Lizenzschlüssel (`SBL-…`), nötig ab 11 PCs ohne Hub. Siehe [Lizenz](lizenz.md) |
 | `LICENSE_URL` | Anderes Lizenzportal (nur für Tests) |
-| `HUB_URL`, `HUB_TOKEN` | Verbindung zum Hub deines IT-Dienstleisters. Siehe [Für IT-Dienstleister](dienstleister-hub.md) |
-| `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` oder `M365_CLIENT_SECRET_FILE` | Microsoft 365 Service Health (in Entwicklung). Weitere `M365_*`: [Anleitung](https://github.com/GerryCrooked/notiflag/blob/main/integrations/microsoft-365/README.md) |
+| `HUB_URL`, `HUB_TOKEN` | Verbindung zum Hub deines IT-Dienstleisters. Immer beide setzen oder keine, sonst startet der Server nicht. Siehe [Für IT-Dienstleister](dienstleister-hub.md) |
+| `M365_TENANT_ID`, `M365_CLIENT_ID`, dazu `M365_CERT_PATH` (Zertifikat) oder `M365_CLIENT_SECRET` bzw. `M365_CLIENT_SECRET_FILE` | Microsoft 365 Service Health (in Entwicklung). Mit `ENTRA_ENABLED=yes` genügt `M365_TENANT_ID`: App und Zertifikat werden mitgenutzt. Weitere `M365_*`: [Anleitung](https://github.com/GerryCrooked/notiflag/blob/main/integrations/microsoft-365/README.md) |

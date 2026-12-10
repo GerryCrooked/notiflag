@@ -17,10 +17,11 @@ telemetry.
 | Topic | How |
 |---|---|
 | **Transport** | The server speaks HTTP behind a TLS reverse proxy and by default listens on `127.0.0.1` only. The client refuses servers without HTTPS (except `localhost`). |
-| **Web UI sign-in** | With `ADMIN_TOKEN` or a directory account from `AD_ADMIN_GROUP`. Session cookie `Secure`, `HttpOnly`, `SameSite=Strict`, valid for `ADMIN_SESSION_HOURS`. Failed sign-ins are delayed; there is no account lockout. |
+| **Web UI sign-in** | With `ADMIN_TOKEN` or a directory account from `AD_ADMIN_GROUP`. Session cookie `Secure`, `HttpOnly`, `SameSite=Strict`, valid for `ADMIN_SESSION_HOURS`. Because of `Secure`, a sign-in only lasts over HTTPS (exception in most browsers: `http://127.0.0.1` and `http://localhost`). Failed sign-ins are delayed; there is no account lockout. |
 | **Tokens** | `ADMIN_TOKEN` (everything) and `CLIENT_TOKEN` (read messages, raise the silent alarm) live in `.env`: random, at least 32 characters, different. Integration tokens are shown once and stored as SHA-256 hashes only; an integration token can only open and resolve its own messages. |
 | **Shared client token** | All desktops use the same `CLIENT_TOKEN`, readable by local users. The client states its own user and computer name. Recipients therefore control **who is shown** a message, not who **could** read it. No confidential content in messages. |
-| **Directory** | LDAP with StartTLS or LDAPS and certificate verification, read-only account, direct group memberships only. |
+| **Directory** | LDAP with StartTLS or LDAPS and certificate verification, read-only account. Nested groups count for recipients, not for admin sign-in. |
+| **Entra ID** | Your own app registration in your tenant, read-only permissions, sign-in with a certificate instead of a password; the private key stays on the server. The server does not take the client's word for who sits at a PC but checks a token signed by Microsoft. See [Entra ID](entra-id.md). |
 | **Container** | Read-only file system, no capabilities, `no-new-privileges`; only `/data` is writable. |
 | **Desktop client** | Runs per user session without admin rights. It only creates and positions its own windows (the one exception: the explicitly experimental Remote Desktop option). Sign executable and MSI before distribution. |
 | **Sounds** | Only admins upload WAV files (up to 1 MB, checked for a RIFF/WAVE header). Values other than the offered Windows sound names are dropped. |
@@ -44,18 +45,26 @@ Everything is in one SQLite file on your server:
 | Computers | Computer name, last signed-in user, client version, last contact | shown and counted for 30 days; one record per computer is kept (currently without automatic deletion) |
 | Settings | Branding, bar, sounds, silent alarm, notification groups, integrations (token as hash), rules | until changed |
 | Directory | User names, groups, OUs from AD | in memory only, re-read regularly |
+| Entra recipients (only with `ENTRA_ENABLED=yes`) | Name and object ID of the groups and users used as recipients (for users also the sign-in name), plus the object IDs of group members without names | while in use, then 24 hours |
+| Entra account at the computer (only with `ENTRA_ENABLED=yes`) | Object ID of the last verified account per computer; the token itself is never stored | like *Computers* |
 
 **Personal data** are mainly user names (last user per computer, admins in the history, who raised a silent alarm)
 and computer names that point to a person. The usual legal basis is the legitimate interest in running IT; for the
 silent alarm, inform the users and, where applicable, involve the works council and data protection officer.
+
+**For your record of processing activities and data processing agreement:** Entra ID adds the object IDs of group members
+and of the signed-in account. If a service provider runs the server for you, list them among the types of data in your
+agreement. The data is fetched between your server and your own Microsoft tenant; the vendor of Notiflag receives none
+of it.
 
 ## What data leaves the server
 
 | To | Only if | What |
 |---|---|---|
 | License portal | `LICENSE_KEY` set | Key, random installation id, version, name, number of computers – see [License](license.md#what-is-sent-to-the-license-portal) |
-| Service provider's hub | `HUB_URL` set | Version, name, computer list, titles of active messages, group names – see [For IT service providers](service-provider-hub.md#what-is-sent-to-the-hub) |
+| Service provider's hub | `HUB_URL` set | Version, name, computer list, titles of active messages, group names, with Entra ID also the time of the last sync – see [For IT service providers](service-provider-hub.md#what-is-sent-to-the-hub) |
 | Microsoft Graph | `M365_*` set | Reads your tenant's service health issues; nothing is sent to Microsoft apart from the sign-in |
+| Microsoft Entra ID and Graph | `ENTRA_ENABLED=yes` | Sign-in with a certificate; search for groups and users with the text you type, reading the members of groups in use. Messages are not transferred |
 | Domain controller | `AD_ENABLED=yes` | Read-only LDAP queries |
 | GitHub (`api.github.com`) | `UPDATE_CHECK` not `no` (on by default) | Every 6 hours a request for the newest release, for the update notice. Nothing about your installation is sent; GitHub sees the server's address |
 

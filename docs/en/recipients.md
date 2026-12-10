@@ -20,18 +20,23 @@ chosen recipients matches sees it.
 | **Computer** | `PC-RECEPTION-01` | exactly this computer; picked from the computers seen in the last 30 days | – |
 | **Computer pattern** | `PC-ACC-*`, `TS0?` | computer names; `*` = any number of characters, `?` = exactly one, case-insensitive | – |
 | **Notification group** | *Accounting* | everything the group contains | – |
-| **Group** | `CN=Accounting,OU=Groups,DC=example,DC=local` | direct members of the AD group | Active Directory |
+| **Group** | `CN=Accounting,OU=Groups,DC=example,DC=local` | members of the AD group, through nested groups as well | Active Directory |
 | **OU** | `OU=Site Ulm,DC=example,DC=local` | users in this OU and below | Active Directory |
 | **User** | `anna` | exactly this sign-in name (`sAMAccountName`) | Active Directory |
+| **Entra group** | *Sales* | members of the Entra group, through nested groups as well | Entra ID |
+| **Entra user** | *Anna Example* | exactly this Entra account | Entra ID |
 
 In the form you choose the kind and type the start of the name; Notiflag suggests matching computers, groups, OUs,
-users and notification groups. At most 50 recipients per message.
+users and notification groups. For Entra, type at least two characters of the name and tick the results; the object ID
+is stored, so renaming in Entra does no harm. At most 50 recipients per message.
 
 **Good to know:**
 
 - Computer patterns compare the **computer name** the client reports – on a terminal server that is the name of the
   terminal server.
-- AD groups count **direct** members only; nested groups are not expanded.
+- Nested groups count, for AD since version 0.9.0.
+- Entra recipients only match computers with a **verified** Entra account: client 0.9.0 or later on an Entra-joined PC
+  (see [Entra ID](entra-id.md)). Entra device groups are [not possible](entra-id.md#no-device-groups).
 - Users, groups and OUs only work if the signed-in Windows user is found in the directory (see [Active
   Directory](active-directory.md)).
 

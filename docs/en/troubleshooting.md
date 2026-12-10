@@ -51,8 +51,17 @@ with their fixes in [Connect your monitoring → Troubleshooting](monitoring.md#
 | Log: `certificate verify failed` | The container does not trust the domain controller's CA – see [Active Directory → certificates](active-directory.md#encryption-and-certificates) |
 | Log: `AD_URL must use ldap:// (StartTLS) or ldaps://` | Fix the scheme in `AD_URL` |
 | Sign-in with a directory account fails | Account not a direct member of `AD_ADMIN_GROUP` (the group's name, not its DN), not covered by `AD_USER_FILTER`, or wrong password |
-| Group messages do not reach a user | Only direct memberships count; the sync runs every `AD_SYNC_SECONDS` |
+| Group messages do not reach a user | Nested groups only count if they are below `AD_BASE_DN`; the sync runs every `AD_SYNC_SECONDS` |
 | Recipient picker shows no groups | `AD_ENABLED=yes` missing or the sync fails (log) |
+
+## Entra ID
+
+| Symptom | Cause and fix |
+|---|---|
+| Server does not start, log: `ENTRA_CERT_PATH … is the key mounted?` | The key file is missing in the container: `docker compose config \| grep entra.pem` |
+| *Test connection* shows `AADSTS…` | See [Entra ID → set up the server](entra-id.md#set-up-the-server) |
+| **Computers** says *no Entra ID sign-in* | PC not joined to Entra or without a primary refresh token (`dsregcmd /status`). [Test](entra-id.md#test-the-clients-sign-in) on the PC |
+| A group message does not reach somebody | **Settings → General → Entra ID → Members**: is the account in it, and is a computer verified for it? |
 
 ## License and hub
 
@@ -60,6 +69,7 @@ with their fixes in [Connect your monitoring → Troubleshooting](monitoring.md#
 |---|---|
 | *The license portal has not been reachable since …* | Allow outbound HTTPS to `licensestatusbar.it-klein.com`. The license stays valid for 14 days from the last confirmation |
 | *meant for the other kind (server/hub)* | A hub key in a server, or the other way round |
+| Server does not start, log: `HUB_TOKEN is empty` or `HUB_URL is empty` | Put both lines from your provider into `.env`, or empty both |
 | *Not connected to the service provider* | `HUB_URL` wrong, `HUB_TOKEN` revoked (customer deleted in the hub) or outbound HTTPS blocked |
 | Messages from the service provider do not appear | *Messages from your service provider* is set to *Hold for approval* or *Do not accept* |
 

@@ -19,7 +19,7 @@ nothing else.
 | Operating system | Linux with Docker Engine and Docker Compose (plugin `docker compose`) |
 | Size | A small VM is enough; the database grows with the number of messages, not of PCs |
 | Inbound | HTTPS (443) at the reverse proxy: from all Windows PCs and from the monitoring systems that send messages |
-| Outbound | only when used: license portal `licensestatusbar.it-klein.com` (with `LICENSE_KEY`), your service provider's hub (`HUB_URL`), Microsoft Graph (Microsoft 365), your domain controller (Active Directory) |
+| Outbound | only when used: license portal `licensestatusbar.it-klein.com` (with `LICENSE_KEY`), your service provider's hub (`HUB_URL`), Microsoft (`login.microsoftonline.com`, `graph.microsoft.com` for Entra ID and Microsoft 365), your domain controller (Active Directory) |
 | Certificate | One the Windows PCs trust (public, or from your internal CA) |
 
 ## Installation
@@ -45,9 +45,9 @@ docker compose up -d
 | In `.env` | Default | Meaning |
 |---|---|---|
 | `NOTIFLAG_IMAGE` | `docker.io/notiflag/server` | Alternative: `ghcr.io/gerrycrooked/notiflag` (GitHub Container Registry, same image) |
-| `NOTIFLAG_VERSION` | the release line of `compose.yaml`, e.g. `0.8` | `0.8` = newest 0.8.x, updated by `docker compose pull`; `0.8.1` = exactly this version |
+| `NOTIFLAG_VERSION` | the release line of `compose.yaml`, e.g. `0.9` | `0.9` = newest 0.9.x, updated by `docker compose pull`; `0.9.0` = exactly this version |
 
-Tags: `0.8.1` = exactly this release, `0.8` = newest of the release line, `latest` = newest release, `edge` = current
+Tags: `0.9.0` = exactly this release, `0.9` = newest of the release line, `latest` = newest release, `edge` = current
 development state (GitHub Container Registry only, not for production). Every release image carries an SBOM and build
 provenance and is checked for known vulnerabilities before it is published.
 
@@ -82,6 +82,9 @@ curl http://127.0.0.1:8080/health
 
 Sign in at `http://127.0.0.1:8080` with the `ADMIN_TOKEN` from `.env` (or with a directory account, see [Active
 Directory](active-directory.md)). Every setting in `.env` is explained in [Configuration](configuration.md).
+
+From another PC, signing in only works over **HTTPS**: the session cookie is `Secure`, so over `http://<server>:8080` the
+browser drops it and you are back at the sign-in page. Set up the reverse proxy first, or use an SSH tunnel to `127.0.0.1`.
 
 The container runs with a read-only file system, no capabilities and `no-new-privileges`; only `/data` is writable.
 
@@ -142,9 +145,9 @@ internal, expose only `/api/hooks/` to the outside.
 docker compose pull && docker compose up -d
 ```
 
-With the default `NOTIFLAG_VERSION`, this brings the newest version of the release line (for example every 0.8.x). For
-a new release line (0.9), read the [release notes](https://github.com/GerryCrooked/notiflag/releases) first, then set
-`NOTIFLAG_VERSION=0.9` in `.env` or take `compose.yaml` from the new release. With an exact version in `.env`, change
+With the default `NOTIFLAG_VERSION`, this brings the newest version of the release line (for example every 0.9.x). For
+a new release line, read the [release notes](https://github.com/GerryCrooked/notiflag/releases) first, then set
+`NOTIFLAG_VERSION` in `.env` or take `compose.yaml` from the new release. With an exact version in `.env`, change
 the number. **From source:** `git pull --ff-only && docker compose -f compose.yaml -f compose.dev.yaml up -d --build`.
 
 The database is migrated automatically at start. Server and clients can be updated independently; update the
@@ -155,6 +158,14 @@ the installer of the server.
 version number, with a link to this section and to the release notes. Nothing is installed automatically. The server
 asks GitHub for the newest release every 6 hours; GitHub sees the server's address, nothing else is sent. Without
 internet access or by policy: `UPDATE_CHECK=no` in `.env`.
+
+**Before updating to 0.9.0:**
+
+- **Nested AD groups now count.** A message to an AD group also reaches users who belong to it only through a subgroup.
+  Check recipients, rules and notification groups that use AD groups. Signing in to the web UI stays limited to direct
+  members of `AD_ADMIN_GROUP`.
+- **Configuration errors** stop the start with one clear line in the log. Set `HUB_URL` and `HUB_TOKEN` only together.
+- For Entra recipients bring server **and** clients to 0.9.0, see [Entra ID](entra-id.md).
 
 **Before updating to 0.8.0:** check whether the data volume contains `statusbar.sqlite` but no `notiflag.sqlite` (an
 installation from when Notiflag was called Statusbar). The server no longer finds that file on its own and would start

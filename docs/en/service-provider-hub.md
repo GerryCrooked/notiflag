@@ -60,6 +60,8 @@ HUB_TOKEN=sbh_…
 docker compose up -d
 ```
 
+Always set both lines. If one is missing, the server does not start and the log says which.
+
 *Settings* at the customer shows whether the connection is up and when the hub was last reached; the hub lists the
 customer as *Online*. The customer server must reach `https://<hub>/api/hub/sync`.
 
@@ -79,7 +81,11 @@ A local admin can resolve a hub message at any time; it then stays resolved at t
 discarded; it does not come back. Every hub message is marked as published by the service provider.
 
 The provider can address everyone at the customer or one of the customer's **notification groups**. Who belongs to a
-group is decided by the customer; the hub only knows its name.
+group is decided by the customer; the hub only knows its name. The group may contain Entra groups: the customer creates it
+once, the provider addresses it as `Customer/Group`, without access to the customer's tenant.
+
+For its own desktops, the provider connects the hub to [Entra ID](entra-id.md) like any server, with its own tenant. Entra
+groups and users can then be chosen in the hub too, for messages, rules and integrations.
 
 ## What is sent to the hub
 
@@ -89,6 +95,7 @@ group is decided by the customer; the hub only knows its name.
 - names of the notification groups
 - the setting for messages from the provider and, for each of the provider's messages, its state at the customer with
   the name of the local admin who approved, resolved or discarded it
+- with Entra ID only when the last sync was and whether it is out of date – no groups, members or IDs
 - for a silent alarm also its id and time; its title usually contains user and computer name
 
 Not sent: user names (apart from alarm titles as configured), message texts, directory data, settings, tokens.
