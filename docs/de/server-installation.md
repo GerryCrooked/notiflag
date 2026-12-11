@@ -169,6 +169,9 @@ Benachrichtigungsgruppen, die du freigibst. Die vorhandenen bleiben beim Update 
 *Einstellungen → Gruppen*. Neue sind nicht freigegeben. Im Hub selbst braucht jede neue Meldung, Regel und Integration
 einen gewählten Empfänger.
 
+Beim Rückschritt von 0.10 auf 0.9 gehen die [Regeln des stillen Alarms](stiller-alarm.md#regeln-andere-empfänger-je-nach-auslöser)
+verloren, sobald dort Einstellungen gespeichert werden; es gelten die Standard-Einstellungen. Sichere vorher die Datenbank.
+
 **Vor dem Update auf 0.9.0:**
 
 - **Verschachtelte AD-Gruppen zählen jetzt mit.** Eine Meldung an eine AD-Gruppe erreicht auch Benutzer, die nur über eine

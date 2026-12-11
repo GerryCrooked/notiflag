@@ -163,6 +163,9 @@ internet access or by policy: `UPDATE_CHECK=no` in `.env`.
 notification groups you share. Existing ones stay shared by the update; check them afterwards under *Settings → Groups*.
 New ones are not shared. In the hub itself, every new message, rule and integration needs a chosen recipient.
 
+When going back from 0.10 to 0.9, the [rules of the silent alarm](silent-alarm.md#rules-other-recipients-depending-on-who-raises-it)
+are lost as soon as settings are saved there; the standard settings apply. Back up the database first.
+
 **Before updating to 0.9.0:**
 
 - **Nested AD groups now count.** A message to an AD group also reaches users who belong to it only through a subgroup.

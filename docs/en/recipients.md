@@ -53,7 +53,8 @@ Why groups?
 - Membership is maintained in one place; rules and integrations stay unchanged.
 - With a [hub](service-provider-hub.md) your service provider sees only the **names** of the groups you
   [share](service-provider-hub.md#share-groups-with-the-provider) and can address them – who is in them is your decision.
-- The [silent alarm](silent-alarm.md) typically goes to a group such as *Reception and facilities*.
+- The [silent alarm](silent-alarm.md) typically goes to a group such as *Reception and facilities*;
+  while it uses the group, the group cannot be deleted.
 
 ## Where recipients are set
 

@@ -66,6 +66,40 @@ Auslösen) und Empfängern – *zusätzlich an diese Empfänger* oder *an alle C
 Sobald jemand **Ich kümmere mich** bestätigt, endet die Eskalation. Erreichte Stufen stehen unter
 **Meldungen → Aktiv** beim Alarm.
 
+### Regeln: andere Empfänger je nach Auslöser
+
+Ab Version 0.10.0. Unter **Einstellungen → Stiller Alarm → Regeln für den stillen Alarm** legst du fest, dass ein Alarm
+je nach auslösender Person an andere Empfänger geht – zum Beispiel aus der Personalabteilung nur an die
+Geschäftsleitung.
+
+| Feld | Bedeutung |
+|---|---|
+| *Wer den Alarm auslöst* | Entra-Gruppen und -Benutzer, AD-Gruppen, OUs, Benutzer, Benachrichtigungsgruppen, Computer oder Computer-Muster. Es reicht, wenn **eines** davon passt |
+| *Empfänger* | Wer den Alarm sieht. Leer = alle |
+| *Eskalation*, *Wenn keiner der Empfänger online ist* | *Wie in den Standard-Einstellungen* oder eigene Werte für diese Regel |
+| *Titel*, *Meldung* | Leer = Texte der Standard-Einstellungen |
+
+- Es gilt die **erste passende** eingeschaltete Regel von oben nach unten; die Reihenfolge änderst du mit ↑ und ↓. Passt
+  keine, gelten die Standard-Einstellungen. Höchstens 50 Regeln.
+- **Empfohlen: Benutzergruppen.** Computernamen helfen auf Terminalservern nicht, dort meldet der Client den Namen des
+  Servers.
+- Ein offener Alarm behält die Empfänger, Eskalation und Ersatzempfänger, mit denen er ausgelöst wurde – auch wenn du die
+  Regel danach änderst oder löschst. Wer zu einer Gruppe gehört, wird dagegen laufend neu bestimmt.
+- Unter **Meldungen** steht bei jedem Alarm, welche Regel gegriffen hat.
+- Tastenkombination, Sperrzeit, Grenzen und „Ich kümmere mich“ gelten für alle Alarme gleich.
+- Eine Benachrichtigungsgruppe, die der stille Alarm oder eine Regel verwendet, lässt sich nicht löschen. Beim Umbenennen
+  ziehen die Regeln mit.
+- **Entra-Gruppen als Auslöser** brauchen ein geprüftes Entra-Konto. Clients ab 0.10.0 schicken es beim Auslösen mit; bei
+  älteren zählt das zuletzt geprüfte Konto desselben Benutzers an diesem Computer. Lässt es sich nicht prüfen, passt die
+  Regel nicht und die nächste passende oder der Standard gilt: Der Alarm geht **immer** raus.
+
+> **Vertrauliche Alarme:** Auch mit Regel kann ein Alarm an **alle** Computer gehen – wenn nach „Ich kümmere mich“ fünf
+> Minuten lang keine Entwarnung kommt, und bei der Einstellung *An alle Computer senden*, wenn keiner der Empfänger
+> online ist. Letzteres ist der Standard; wähle für solche Regeln eigene Ersatzempfänger oder *Nirgends sonst hin senden*.
+
+**Welche Regel greift?** Computer und Benutzer eintragen und **Prüfen**: Notiflag zeigt Regel, Empfänger, Eskalation und
+Ersatzempfänger, ohne etwas zu senden. Ohne Benutzer zählt, wer zuletzt an dem Computer angemeldet war.
+
 Zusätzlich lassen sich unter *Töne* ein eigener Ton und unter *Bezeichnungen vor dem Titel* ein eigenes Etikett für
 den stillen Alarm festlegen.
 
@@ -109,7 +143,8 @@ Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der 
 Probealarm vom selben Computer wird bei einem echten Alarm beendet; Sperrzeit und Grenze zählen Probealarme nicht).
 Unter **Einstellungen → Stiller Alarm → Probealarme**:
 
-- **Probealarm auslösen**: als käme er von einem gewählten Computer (der Client muss dort laufen).
+- **Probealarm auslösen**: als käme er von einem gewählten Computer (der Client muss dort laufen). Für die
+  [Regeln](#regeln-andere-empfänger-je-nach-auslöser) zählt, wer dort zuletzt angemeldet war – nicht du.
 - **Übung: Probemodus für 60 Minuten**: Jeder Alarm über die Tastenkombination ist in dieser Zeit ein Probealarm –
   zum Üben mit der echten Tastenkombination. **Probemodus beenden** schaltet vorher zurück.
 
@@ -137,10 +172,14 @@ Beispiel: schon von einem anderen Programm belegt, oder das Zeichen fehlt im Tas
 
 - **Remotedesktop im Vollbild:** Tasten gehen an die Remotesitzung. Ist der Client auf dem Terminalserver
   installiert, löst er dort aus – mit dem Namen des Terminalservers als Computer.
-- **Terminalserver:** „Nichts anzeigen am auslösenden Computer“ gilt für alle Sitzungen auf diesem Server.
+- **Terminalserver:** Sind mehrere Benutzer gleichzeitig an einem Computer angemeldet, bleibt der Alarm nur bei der
+  auslösenden Person unsichtbar, und zwar auf allen ihren Geräten. Kollegen auf demselben Server sehen ihn, wenn sie
+  Empfänger sind. Bis 0.9 sah ihn niemand auf diesem Server.
+- **Sammelkonten:** Arbeiten auf einem Terminalserver mehrere Personen mit demselben Benutzernamen, sind sie für Notiflag
+  eine Person und sehen die Alarme der anderen nicht. Gib dort jedem ein eigenes Konto.
 - **Ältere Clients** zeigen Alarme in der Farbe einer Störung und lassen sie mit anderen Meldungen wechseln.
 - **Dienstleister mit Hub:** Der Dienstleister sieht aktive Alarme mit Titel, Kennung und Uhrzeit und kann sie
-  beenden – unabhängig von der Einstellung für seine Meldungen.
+  beenden – unabhängig von der Einstellung für seine Meldungen. Regeln und ihre Empfänger sieht er nicht.
 
 ## Datenschutz und Nachweise
 

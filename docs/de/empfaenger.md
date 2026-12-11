@@ -54,7 +54,8 @@ Warum Gruppen?
 - Mit einem [Hub](dienstleister-hub.md) sieht dein Dienstleister nur die **Namen** der Gruppen, die du für ihn
   [freigibst](dienstleister-hub.md#gruppen-für-den-dienstleister-freigeben), und kann sie ansprechen – wer drin ist,
   entscheidest du.
-- Der [stille Alarm](stiller-alarm.md) geht typischerweise an eine Gruppe wie *Empfang und Haustechnik*.
+- Der [stille Alarm](stiller-alarm.md) geht typischerweise an eine Gruppe wie *Empfang und Haustechnik*;
+  solange er sie verwendet, lässt sie sich nicht löschen.
 
 ## Wo Empfänger gesetzt werden
 
