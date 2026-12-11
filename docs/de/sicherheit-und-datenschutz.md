@@ -43,6 +43,7 @@ Alles liegt in einer SQLite-Datei auf deinem Server:
 |---|---|---|
 | Meldungen | Titel, Text, Dringlichkeit, Empfänger, Zeiten, wer angelegt/freigegeben/entwarnt hat (Benutzername, `api`, Integration, Dienstleister, `alarm:<benutzer>@<computer>`) | entwarnt: `RETENTION_DAYS` (Standard 90) Tage |
 | Computer | Computername, zuletzt angemeldeter Benutzer, Client-Version, letzter Kontakt | angezeigt und gezählt 30 Tage; ein Eintrag je Computer bleibt gespeichert (derzeit ohne automatische Löschung) |
+| Sitzungen | Computername, Benutzer, letzter Kontakt, mit Entra ID auch die Objekt-ID des geprüften Kontos; nötig für den stillen Alarm auf Terminalservern | etwa 10 Minuten nach dem letzten Kontakt |
 | Einstellungen | Branding, Leiste, Töne, stiller Alarm, Benachrichtigungsgruppen, Integrationen (Token als Hash), Regeln | bis zur Änderung |
 | Verzeichnis | Benutzernamen, Gruppen, OUs aus dem AD | nur im Arbeitsspeicher, regelmäßig neu gelesen |
 | Entra-Empfänger (nur mit `ENTRA_ENABLED=yes`) | Name und Objekt-ID der als Empfänger verwendeten Gruppen und Benutzer (bei Benutzern auch der Anmeldename), dazu die Objekt-IDs der Gruppenmitglieder ohne Namen | solange verwendet, danach 24 Stunden |

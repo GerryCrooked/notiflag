@@ -43,6 +43,7 @@ Everything is in one SQLite file on your server:
 |---|---|---|
 | Messages | Title, text, severity, recipients, times, who created/approved/resolved (user name, `api`, integration, service provider, `alarm:<user>@<computer>`) | resolved: `RETENTION_DAYS` (default 90) days |
 | Computers | Computer name, last signed-in user, client version, last contact | shown and counted for 30 days; one record per computer is kept (currently without automatic deletion) |
+| Sessions | Computer name, user, last contact, with Entra ID also the object ID of the verified account; needed for the silent alarm on terminal servers | about 10 minutes after the last contact |
 | Settings | Branding, bar, sounds, silent alarm, notification groups, integrations (token as hash), rules | until changed |
 | Directory | User names, groups, OUs from AD | in memory only, re-read regularly |
 | Entra recipients (only with `ENTRA_ENABLED=yes`) | Name and object ID of the groups and users used as recipients (for users also the sign-in name), plus the object IDs of group members without names | while in use, then 24 hours |

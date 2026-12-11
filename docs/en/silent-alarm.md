@@ -65,6 +65,38 @@ care of it*, **+ Add step** adds up to ten steps, each with minutes (from when i
 As soon as someone confirms **I'll take care of it**, escalation stops. Steps reached are listed with the alarm
 under **Messages → Active**.
 
+### Rules: other recipients depending on who raises it
+
+From version 0.10.0. Under **Settings → Silent alarm → Rules for the silent alarm** you decide that an alarm goes to other
+recipients depending on who raises it – for example from the HR department only to management.
+
+| Field | Meaning |
+|---|---|
+| *Who raises the alarm* | Entra groups and users, AD groups, OUs, users, notification groups, computers or computer patterns. **One** match is enough |
+| *Recipients* | Who sees the alarm. Empty = everyone |
+| *Escalation*, *If none of the recipients is online* | *As in the standard settings* or own values for this rule |
+| *Title*, *Message* | Empty = texts of the standard settings |
+
+- The **first** switched-on rule that fits applies, from top to bottom; change the order with ↑ and ↓. Without a match, the
+  standard settings apply. At most 50 rules.
+- **Recommended: user groups.** Computer names do not help on terminal servers, because the client reports the name of the
+  server there.
+- An open alarm keeps the recipients, escalation and fallback it was raised with, even if you change or delete the rule
+  afterwards. Who belongs to a group, however, is always determined anew.
+- **Messages** shows for every alarm which rule applied.
+- Key combination, cooldown, limits and "I'll take care of it" are the same for all alarms.
+- A notification group used by the silent alarm or one of its rules cannot be deleted. Rules follow when it is renamed.
+- **Entra groups as source** need a verified Entra account. Clients from 0.10.0 send it when raising the alarm; for older
+  ones the account last verified for the same user at that computer counts. If it cannot be verified, the rule does not fit
+  and the next one that does, or the standard, applies: the alarm **always** goes out.
+
+> **Confidential alarms:** with a rule, too, an alarm can go to **every** computer – when no all-clear follows within five
+> minutes of "I'll take care of it", and with the setting *Send it to every computer* when none of the recipients is
+> online. The latter is the default; for such rules choose own fallback recipients or *Send it nowhere else*.
+
+**Which rule applies?** Enter computer and user and press **Check**: Notiflag shows the rule, recipients, escalation and
+fallback without sending anything. Without a user, the one seen last at the computer counts.
+
 Under *Sounds* you can also choose a sound, and under *Labels in front of the title* a label, for the silent alarm.
 
 **Choosing the key combination:** it must contain Ctrl, Alt or Win, and two modifiers with a character key – so normal
@@ -107,7 +139,8 @@ hub who took it. Clients before 0.7 keep showing the alarm without claiming.
 from the same computer ends when a real one comes; cooldown and limit leave tests out). Under
 **Settings → Silent alarm → Test alarms**:
 
-- **Raise test alarm**: as if from a chosen computer (its client has to be running).
+- **Raise test alarm**: as if from a chosen computer (its client has to be running). For the
+  [rules](#rules-other-recipients-depending-on-who-raises-it), the user last signed in there counts – not you; **Messages** says "checked as …".
 - **Drill: test mode for 60 minutes**: every alarm raised with the key combination is a test alarm in that time –
   for practising with the real key combination. **End test mode** switches back earlier.
 
@@ -135,10 +168,14 @@ used by another program, or the character is missing from the keyboard layout).
 
 - **Remote Desktop in full screen:** keys go to the remote session. If the client is installed on the session host, it
   raises the alarm there – with the session host's name as computer.
-- **Terminal servers:** "nothing shown on the raising computer" applies to every session on that server.
+- **Terminal servers:** when several users are signed in to one computer at the same time, the alarm stays hidden only from
+  the person who raised it, on all their devices. Colleagues on the same server see it if they are recipients. Up to 0.9
+  nobody on that server saw it.
+- **Shared accounts:** if several people work on a terminal server with the same user name, they are one person to Notiflag
+  and do not see each other's alarms. Give everyone their own account there.
 - **Older clients** show alarms in the outage colour and let them rotate like other messages.
 - **Service provider with a hub:** the provider sees active alarms with title, id and time and can end them –
-  regardless of the setting for messages from the provider.
+  regardless of the setting for messages from the provider. Rules and their recipients are not visible to them.
 
 ## Privacy and records
 

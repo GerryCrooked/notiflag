@@ -126,6 +126,8 @@ Arten **Entra-Gruppe** und **Entra-Benutzer**: mindestens zwei Zeichen des Namen
 
 - Mitglieder verwendeter Gruppen liest der Server sofort und dann alle `ENTRA_SYNC_MINUTES`, auch über verschachtelte
   Gruppen. Andere Gruppen liest er nicht.
+- Entra-Gruppen können auch bestimmen, **wer einen stillen Alarm auslöst** und wer ihn dann bekommt, siehe
+  [Regeln](stiller-alarm.md#regeln-andere-empfänger-je-nach-auslöser).
 - Ist Microsoft nicht erreichbar, gelten die zuletzt bekannten Mitglieder weiter; die Einstellungen zeigen dann *Veraltet*.
 - Bekommt jemand eine Meldung nicht: **Einstellungen → Allgemein → Entra ID → Mitglieder** zeigt, wen eine Gruppe erreicht
   und an welchem Computer das Konto zuletzt geprüft wurde.

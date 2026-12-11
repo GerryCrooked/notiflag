@@ -48,9 +48,33 @@ pub struct AlarmState {
     pub escalated: usize,
     /// A test alarm (drill): labelled as such everywhere, never blocks a real one.
     pub test: bool,
+    /// For a test alarm raised from the web interface: the user whose rule was used.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub test_as: String,
     /// Who said "I'll take care of it": a user name, with the computer for desktops.
     pub claimed_by: Option<String>,
     pub claimed_at: Option<i64>,
+    /// What applied when the alarm was raised. Changing settings or rules later does not touch
+    /// an open alarm. Missing for alarms from before 0.10: the settings apply.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan: Option<AlarmPlan>,
+    /// Raised on a computer with several users at once (terminal server): hidden from the user
+    /// who raised it, not from everyone on that computer.
+    pub shared_host: bool,
+}
+
+/// Recipients, escalation and fallback of one alarm, fixed when it is raised.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct AlarmPlan {
+    /// The rule that applied; both empty for the standard settings.
+    pub rule_id: String,
+    pub rule: String,
+    /// Recipients at the start. `Incident::targets` grows with escalation and fallback.
+    pub targets: Vec<String>,
+    pub escalation: Vec<EscalationStep>,
+    pub fallback: String,
+    pub fallback_targets: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -120,6 +144,28 @@ pub struct Settings {
     pub alarm_fallback_targets: Vec<String>,
     /// While nobody takes care of an alarm, it widens step by step (ascending minutes).
     pub alarm_escalation: Vec<EscalationStep>,
+    /// Other recipients, escalation and texts depending on who raises the alarm. The first
+    /// enabled rule that fits wins; without one, the values above apply.
+    pub alarm_rules: Vec<AlarmRule>,
+}
+
+/// One rule of the silent alarm. `None` means: as in the standard settings.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct AlarmRule {
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    /// Who raises the alarm, written like recipients (never empty).
+    pub sources: Vec<String>,
+    /// Recipients as for messages; empty means everyone.
+    pub targets: Vec<String>,
+    pub escalation: Option<Vec<EscalationStep>>,
+    /// `off`, `targets` or `all`, with `fallback_targets` for `targets`.
+    pub fallback: Option<String>,
+    pub fallback_targets: Vec<String>,
+    pub title: Option<String>,
+    pub message: Option<String>,
 }
 
 /// One escalation step: `minutes` after the alarm, it also goes to `targets`, or to every
@@ -174,6 +220,7 @@ impl Default for Settings {
             alarm_fallback: "all".into(),
             alarm_fallback_targets: Vec::new(),
             alarm_escalation: Vec::new(),
+            alarm_rules: Vec::new(),
         }
     }
 }
@@ -248,6 +295,9 @@ CREATE TABLE IF NOT EXISTS teams(
   id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, targets TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS clients(
   computer TEXT PRIMARY KEY, user TEXT NOT NULL, last_seen INTEGER NOT NULL, version TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS sessions(
+  computer TEXT NOT NULL, user TEXT NOT NULL, last_seen INTEGER NOT NULL, entra_oid TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY(computer, user)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS entra_targets(
   target TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', members INTEGER NOT NULL DEFAULT 0,
   synced_at INTEGER, last_used INTEGER NOT NULL, error TEXT);
@@ -271,6 +321,8 @@ pub fn open_for(path: &str, hub: bool) -> DbResult<Connection> {
     let mut conn = Connection::open(path)?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
     let tx = conn.transaction()?;
+    let had_sessions: bool =
+        tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='sessions')", [], |r| r.get(0))?;
     tx.execute_batch(SCHEMA)?;
     // Columns added to existing databases after their tables were created.
     for (table, column, definition) in [
@@ -292,6 +344,14 @@ pub fn open_for(path: &str, hub: bool) -> DbResult<Connection> {
                 tx.execute("UPDATE teams SET shared=1", [])?;
             }
         }
+    }
+    if !had_sessions {
+        // So that an alarm open during the update still finds its recipients online.
+        tx.execute(
+            "INSERT OR IGNORE INTO sessions(computer,user,last_seen,entra_oid)
+             SELECT computer, lower(substr(user, instr(user,'\\')+1)), last_seen, entra_oid FROM clients",
+            [],
+        )?;
     }
     tx.commit()?;
     Ok(conn)
@@ -567,10 +627,70 @@ pub fn record_clients(conn: &Connection, entries: &[SeenClient]) -> DbResult<()>
            last_seen=MAX(last_seen, excluded.last_seen),
            entra_oid=excluded.entra_oid",
     )?;
+    let mut session = conn.prepare(
+        "INSERT INTO sessions(computer,user,last_seen,entra_oid) VALUES (?1,?2,?3,?4)
+         ON CONFLICT(computer,user) DO UPDATE SET last_seen=MAX(last_seen, excluded.last_seen),
+           entra_oid=excluded.entra_oid",
+    )?;
     for c in entries {
         st.execute(params![c.computer, c.user, c.version, c.seen, c.entra_oid])?;
+        session.execute(params![c.computer, short_user(&c.user), c.seen, c.entra_oid])?;
     }
+    // Only who is signed in right now matters, so this does not become a record of who worked where.
+    conn.execute("DELETE FROM sessions WHERE last_seen<?1", [now() - SESSION_KEEP_SECONDS])?;
     Ok(())
+}
+
+/// Sessions are forgotten this long after their last contact.
+const SESSION_KEEP_SECONDS: i64 = 600;
+
+/// The user name without domain, lower case.
+pub fn short_user(user: &str) -> String {
+    user.rsplit('\\').next().unwrap_or("").trim().to_lowercase()
+}
+
+/// One user signed in at one computer. A terminal server has many, a PC usually one.
+pub struct DeskSession {
+    pub computer: String,
+    /// See [`short_user`].
+    pub user: String,
+    pub entra_oid: String,
+}
+
+/// Sessions with a contact since `since`.
+pub fn sessions(conn: &Connection, since: i64) -> DbResult<Vec<DeskSession>> {
+    let mut st = conn.prepare("SELECT computer,user,entra_oid FROM sessions WHERE last_seen>=?1")?;
+    let rows =
+        st.query_map([since], |r| Ok(DeskSession { computer: r.get(0)?, user: r.get(1)?, entra_oid: r.get(2)? }))?;
+    rows.collect()
+}
+
+/// Whether someone other than `user` is signed in at this computer (lower case) too.
+pub fn others_signed_in(conn: &Connection, computer: &str, user: &str, since: i64) -> DbResult<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sessions WHERE computer=?1 AND user NOT IN (?2,'') AND last_seen>=?3)",
+        params![computer, short_user(user), since],
+        |r| r.get(0),
+    )
+}
+
+/// The user seen last at this computer (lower case), and the Entra ID account they proved.
+pub fn last_user(conn: &Connection, computer: &str) -> DbResult<Option<(String, String)>> {
+    conn.query_row("SELECT user,entra_oid FROM clients WHERE computer=?1", [computer], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()
+}
+
+/// The Entra ID account `user` proved at their last contact from this computer (lower case).
+pub fn session_account(conn: &Connection, computer: &str, user: &str) -> DbResult<Option<String>> {
+    let user = short_user(user);
+    let session: Option<String> = conn
+        .query_row("SELECT entra_oid FROM sessions WHERE computer=?1 AND user=?2", [computer, &user], |r| r.get(0))
+        .optional()?;
+    let oid = match session {
+        Some(oid) => Some(oid),
+        None => last_user(conn, computer)?.filter(|(last, _)| short_user(last) == user).map(|(_, oid)| oid),
+    };
+    Ok(oid.filter(|oid| !oid.is_empty()))
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -769,5 +889,31 @@ mod tests {
         assert!(teams(&conn).unwrap()[0].shared);
         save_team(&conn, &team("1", false)).unwrap();
         assert!(!teams(&conn).unwrap()[0].shared);
+    }
+
+    /// An alarm open during the update must not look as if nobody was online.
+    #[test]
+    fn sessions_start_from_the_computers_known_so_far() {
+        let dir = std::env::temp_dir().join(format!("notiflag-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("db.sqlite");
+        let path = path.to_str().unwrap();
+        {
+            let conn = open(path).unwrap();
+            conn.execute_batch(
+                "DROP TABLE sessions; INSERT INTO clients VALUES('pc-1','CORP\\Anna',100,'0.9.0','o1');",
+            )
+            .unwrap();
+        }
+        let conn = open(path).unwrap();
+        let list = sessions(&conn, 0).unwrap();
+        assert_eq!(
+            (list[0].computer.as_str(), list[0].user.as_str(), list[0].entra_oid.as_str()),
+            ("pc-1", "anna", "o1")
+        );
+        record_clients(&conn, &[]).unwrap();
+        assert!(sessions(&conn, 0).unwrap().is_empty(), "old sessions are forgotten");
+        drop(conn);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

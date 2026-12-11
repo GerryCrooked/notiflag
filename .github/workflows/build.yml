@@ -47,6 +47,8 @@ jobs:
         run: scripts/uplink-test.sh server/target/release/notiflag-server
       - name: Entra ID test (stand-in for sign-in and Graph)
         run: scripts/entra-test.sh server/target/release/notiflag-server
+      - name: Silent alarm test (rules, terminal servers)
+        run: scripts/alarm-test.sh server/target/release/notiflag-server
       - name: Web UI scripts parse
         run: node --check server/static/app.js
       - name: Versions agree (Cargo, installer, compose.yaml, tag)

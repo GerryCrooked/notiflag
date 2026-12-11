@@ -91,8 +91,9 @@ pub struct Inner {
     pub rev: watch::Sender<u64>,
     directory: RwLock<ad::Directory>,
     sessions: Mutex<HashMap<String, Session>>,
-    /// Desktops seen since the last flush: computer -> (user, client version, time, Entra identity).
-    seen: Mutex<HashMap<String, Seen>>,
+    /// Desktops seen since the last flush: (computer, user) -> (user, client version, time, Entra
+    /// identity). On a terminal server every session is one entry.
+    seen: Mutex<HashMap<(String, String), Seen>>,
     uplink: Mutex<uplink::UplinkState>,
     license: Mutex<license::LicenseState>,
     m365: Mutex<m365::M365State>,
@@ -505,10 +506,12 @@ fn matches_target(t: &str, d: &Desk) -> bool {
 }
 
 pub(crate) fn visible_with(i: &Incident, d: &Desk, teams: &[store::Team]) -> bool {
-    if i.targets.is_empty() {
-        return true;
-    }
-    i.targets.iter().any(|t| match t.split_once(':') {
+    i.targets.is_empty() || matches_any(&i.targets, d, teams)
+}
+
+/// Whether one of these recipients is this desk; an empty list is nobody.
+pub(crate) fn matches_any(targets: &[String], d: &Desk, teams: &[store::Team]) -> bool {
+    targets.iter().any(|t| match t.split_once(':') {
         Some(("team", name)) => teams
             .iter()
             .find(|team| team.name.eq_ignore_ascii_case(name.trim()))
@@ -534,7 +537,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         let version = clean(q.version.as_deref().unwrap_or(""), 30);
         let key = if computer.is_empty() { user.to_lowercase() } else { computer };
         if !key.is_empty() {
-            app.seen.lock().unwrap().insert(key, (user, version, now(), who.clone()));
+            app.seen.lock().unwrap().insert((key, store::short_user(&user)), (user, version, now(), who.clone()));
         }
     }
     // Long-poll: a client that already has the current revision waits for the next change.
@@ -564,7 +567,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
     };
     let incidents: Vec<Value> = live
         .iter()
-        .filter(|i| visible_with(i, &desk, &teams) && !alarm::hidden_for(i, &computer))
+        .filter(|i| visible_with(i, &desk, &teams) && !alarm::hidden_for(i, &user, &computer))
         .map(|i| {
             let mut v =
                 json!({"id": i.id, "title": i.title, "message": i.message, "severity": i.severity, "status": i.status});
@@ -810,19 +813,35 @@ async fn get_settings(State(app): State<App>, headers: HeaderMap) -> Api {
     Ok(Json(json!(*app.settings.read().unwrap())))
 }
 
-async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(form): Json<Settings>) -> Api {
+/// The settings as sent. The rules of the silent alarm have a form and an address of their own:
+/// without them here they stay as they are.
+#[derive(Deserialize)]
+struct SettingsForm {
+    alarm_rules: Option<Vec<store::AlarmRule>>,
+    #[serde(flatten)]
+    settings: Settings,
+}
+
+async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(form): Json<SettingsForm>) -> Api {
     admin(&app, &headers)?;
-    let mut s = sanitize(form)?;
+    let mut s = sanitize(form.settings)?;
+    s.alarm_rules = form.alarm_rules.unwrap_or_else(|| app.settings.read().unwrap().alarm_rules.clone());
     alarm::check_settings(&app, &mut s)?;
+    store_settings(&app, &s)?;
+    Ok(Json(json!(s)))
+}
+
+/// Saves checked settings and makes them apply.
+pub(crate) fn store_settings(app: &App, s: &Settings) -> Result<(), HttpError> {
     {
         let db = app.db.lock().unwrap();
-        store::save_settings(&db, &s).map_err(internal)?;
+        store::save_settings(&db, s).map_err(internal)?;
     }
     *app.settings.write().unwrap() = s.clone();
     app.rev.send_modify(|v| *v += 1);
-    refresh(&app);
+    refresh(app);
     app.uplink_wake.notify_one();
-    Ok(Json(json!(s)))
+    Ok(())
 }
 
 async fn put_logo(State(app): State<App>, headers: HeaderMap, body: Bytes) -> Api {
@@ -1062,8 +1081,9 @@ fn save_team(app: &App, id: String, form: TeamForm) -> Api {
     if targets.iter().any(|t| t.starts_with("team:")) {
         return Err(bad("err_team_members_kind"));
     }
-    let before = app.teams.read().unwrap().iter().find(|t| t.id == id).is_some_and(|t| t.shared);
-    let team = store::Team { id, name, targets, shared: form.shared.unwrap_or(before) };
+    let before = app.teams.read().unwrap().iter().find(|t| t.id == id).cloned();
+    let shared = form.shared.unwrap_or(before.as_ref().is_some_and(|t| t.shared));
+    let team = store::Team { id, name, targets, shared };
     {
         let db = app.db.lock().unwrap();
         if store::team_name_taken(&db, &team.name, &team.id).map_err(internal)? {
@@ -1072,6 +1092,13 @@ fn save_team(app: &App, id: String, form: TeamForm) -> Api {
         store::save_team(&db, &team).map_err(internal)?;
     }
     reload_teams(app)?;
+    // The silent alarm keeps reaching a group that got another name.
+    if let Some(old) = before.filter(|old| old.name != team.name) {
+        let mut s = app.settings.read().unwrap().clone();
+        if alarm::rename_team(&mut s, &old.name, &team.name) {
+            store_settings(app, &s)?;
+        }
+    }
     Ok(Json(json!(team)))
 }
 
@@ -1095,6 +1122,14 @@ async fn update_team(
 
 async fn delete_team(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
     admin(&app, &headers)?;
+    let name = app.teams.read().unwrap().iter().find(|t| t.id == id).map(|t| t.name.clone());
+    if let Some(place) = name.and_then(|name| alarm::team_used(&app.settings.read().unwrap(), &name)) {
+        // Deleting it would leave an alarm without recipients, or a rule that never applies.
+        return Err(match place {
+            alarm::Place::Settings => (StatusCode::CONFLICT, i18n::en("err_team_in_alarm")),
+            alarm::Place::Rule(rule) => (StatusCode::CONFLICT, format!("{}: {rule}", i18n::en("err_team_in_rule"))),
+        });
+    }
     let n = { store::delete_team(&app.db.lock().unwrap(), &id) }.map_err(internal)?;
     if n == 0 {
         return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found")));
@@ -1370,12 +1405,12 @@ async fn directory_loop(app: App, adc: ad::AdConfig) {
 async fn housekeeping_loop(app: App) {
     loop {
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let seen: Vec<store::SeenClient> = app
+        let mut seen: Vec<store::SeenClient> = app
             .seen
             .lock()
             .unwrap()
             .drain()
-            .map(|(computer, (user, version, at, who))| store::SeenClient {
+            .map(|((computer, _), (user, version, at, who))| store::SeenClient {
                 computer,
                 user,
                 version,
@@ -1383,6 +1418,8 @@ async fn housekeeping_loop(app: App) {
                 entra_oid: who.map(|w| w.oid).unwrap_or_default(),
             })
             .collect();
+        // The computer list shows who was there last.
+        seen.sort_by_key(|c| c.seen);
         let result = {
             let db = app.db.lock().unwrap();
             store::record_clients(&db, &seen).and_then(|_| store::housekeeping(&db, app.cfg.retention_days))
@@ -1510,6 +1547,8 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/incidents/{id}/claim", post(alarm::claim_from_admin))
         .route("/api/admin/alarm/test", get(alarm::get_test_mode).post(alarm::set_test_mode))
         .route("/api/admin/alarm/test/raise", post(alarm::raise_test))
+        .route("/api/admin/alarm/rules", put(alarm::put_rules))
+        .route("/api/admin/alarm/rule", get(alarm::which_rule))
         .route("/api/admin/settings", get(get_settings).put(put_settings))
         .route("/api/admin/logo", put(put_logo).delete(delete_logo))
         .route("/api/admin/locales", get(list_locales))

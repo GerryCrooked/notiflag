@@ -126,6 +126,8 @@ group** and **Entra user**: type at least two characters of the name and tick th
 
 - The server reads the members of groups in use right away and then every `ENTRA_SYNC_MINUTES`, through nested groups as
   well. It does not read other groups.
+- Entra groups can also decide, by **who raises a silent alarm**, who receives it, see
+  [rules](silent-alarm.md#rules-other-recipients-depending-on-who-raises-it).
 - If Microsoft cannot be reached, the last known members stay valid; the settings then say *Out of date*.
 - Somebody does not get a message: **Settings → General → Entra ID → Members** shows whom a group reaches and on which
   computer the account was last verified.

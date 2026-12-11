@@ -161,6 +161,29 @@ refuse "names of members are not stored" "$(cat "$work"/server.sqlite* | tr -cd 
 expect "the computer list shows the verified account" \
   "$(inst "$INST/api/admin/computers" | jq -c '.computers[]|select(.computer=="pc-anna")|.entra')" true
 
+# ---- rules of the silent alarm by Entra group ----
+inst -X PUT "$INST/api/admin/settings" -d "$(inst "$INST/api/admin/settings" | jq -c '.alarm_enabled=true | .alarm_cooldown_seconds=0 | .alarm_targets=["host:PC-STANDARD"] | .alarm_fallback="off"')" >/dev/null
+inst -X PUT "$INST/api/admin/alarm/rules" -d "{\"rules\":[{\"name\":\"Sales\",\"enabled\":true,\"sources\":[\"entra-group:$OUTER\"],\"targets\":[\"entra-user:$BOB\"]}]}" >/dev/null
+# press <user> <computer> [token]: raises an alarm, shows the rule it got in brackets, and ends it.
+# At most five alarms in ten minutes, so the rest is checked without raising one.
+press() {
+  curl -fsS -H "Authorization: Bearer $IC" ${3:+-H "X-Notiflag-Identity: $3"} -H 'Content-Type: application/json' \
+    -X POST "$INST/api/client/alarm" -d "{\"user\":\"$1\",\"computer\":\"$2\"}" >/dev/null
+  local open; open=$(inst "$INST/api/admin/incidents" | jq -c '[.incidents[]|select(.source=="alarm" and .status=="active")][0]')
+  inst -X POST "$INST/api/admin/incidents/$(printf '%s' "$open" | jq -r .id)/resolve" >/dev/null
+  printf '%s' "$open" | jq -r '"[" + .alarm.plan.rule + "]"'
+}
+sleep 3
+expect "a rule by Entra group applies with the account in the request" "$(press anna PC-ANNA "$A")" '^\[Sales\]$'
+expect "and for older clients by the account proved last" "$(press anna PC-ANNA)" '^\[Sales\]$'
+expect "not for another user of the same computer" "$(press carl PC-ANNA)" '^\[\]$'
+expect "nor for an account outside the group" "$(press bob PC-BOB "$B")" '^\[\]$'
+desktop anna TS-01 "$A" >/dev/null; desktop bob TS-01 "$B" >/dev/null; sleep 3
+which_rule() { inst "$INST/api/admin/alarm/rule?user=$1&computer=TS-01" | jq -c '[.plan.rule,.account_unknown]'; }
+expect "on a terminal server each session has its own account" "$(which_rule anna)" '\["Sales",false\]'
+expect "and not that of a colleague" "$(which_rule bob)" '\["",false\]'
+expect "the check tells when there is no account" "$(which_rule carl)" '\["",true\]'
+
 # ---- Entra ID not reachable for the app: complete error, last known members stay ----
 kill $server; wait $server 2>/dev/null || true
 printf 'AADSTS700027: The certificate is not registered. %s\r\nTrace ID: trace-1\r\nCorrelation ID: corr-1' \

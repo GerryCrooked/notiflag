@@ -107,12 +107,15 @@ eventually 10 "provider's all-clear is noted on the declined message" held_end '
 # Silent alarm: reported with its id, and the provider can end it (also with hub messages switched off).
 current=$(inst "$INST/api/admin/settings")
 inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$current" | sed 's/"alarm_enabled":false/"alarm_enabled":true/')" >/dev/null
+inst -X PUT "$INST/api/admin/alarm/rules" -d '{"rules":[{"name":"Secret rule","enabled":true,"sources":["host:PC-*"],"targets":["host:PC-SECRET-*"],"fallback":"off"}]}' >/dev/null
 curl -fsS -H "Authorization: Bearer $IC" -H 'Content-Type: application/json' -X POST "$INST/api/client/alarm" \
   -d '{"user":"anna","computer":"PC-ACME-01"}' >/dev/null
 alarm=$(inst "$INST/api/admin/incidents" | jq -r '.incidents[]|select(.source=="alarm" and .status=="active")|.id')
 expect "silent alarm is raised" "$alarm" '^[0-9a-f-]\{36\}$'
 touch "$work/messages.json"
 eventually 10 "hub receives the alarm with its id" report "\"severity\":\"alarm\",\"source\":\"alarm\",\"id\":\"$alarm\""
+expect "the alarm follows a rule here" "$(inst "$INST/api/admin/incidents")" '"rule":"Secret rule"'
+refuse "the hub learns neither the rule nor its recipients" "$(report)" 'Secret rule\|PC-SECRET\|"plan"'
 refuse "other messages carry no id" "$(report | jq -c '[.incidents[]|select(.source!="alarm")|.id]')" '"'
 printf '["%s"]' "$alarm" > "$work/resolve.json"; touch "$work/messages.json"
 alarm_by() { inst "$INST/api/admin/incidents" | jq -r ".incidents[]|select(.id==\"$alarm\")|.status+\" \"+.resolved_by"; }
