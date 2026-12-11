@@ -813,15 +813,19 @@ async fn get_settings(State(app): State<App>, headers: HeaderMap) -> Api {
     Ok(Json(json!(*app.settings.read().unwrap())))
 }
 
-async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(mut form): Json<Value>) -> Api {
+/// The settings as sent. The rules of the silent alarm have a form and an address of their own:
+/// without them here they stay as they are.
+#[derive(Deserialize)]
+struct SettingsForm {
+    alarm_rules: Option<Vec<store::AlarmRule>>,
+    #[serde(flatten)]
+    settings: Settings,
+}
+
+async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(form): Json<SettingsForm>) -> Api {
     admin(&app, &headers)?;
-    // The rules have a form and an address of their own: without them here they stay as they are.
-    if let Some(form) = form.as_object_mut() {
-        form.entry("alarm_rules").or_insert_with(|| json!(app.settings.read().unwrap().alarm_rules));
-    }
-    let form: Settings =
-        serde_json::from_value(form).map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, format!("Settings: {e}")))?;
-    let mut s = sanitize(form)?;
+    let mut s = sanitize(form.settings)?;
+    s.alarm_rules = form.alarm_rules.unwrap_or_else(|| app.settings.read().unwrap().alarm_rules.clone());
     alarm::check_settings(&app, &mut s)?;
     store_settings(&app, &s)?;
     Ok(Json(json!(s)))
