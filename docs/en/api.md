@@ -84,7 +84,7 @@ A message in the answer and in the list:
 | `GET /api/admin/settings`, `PUT /api/admin/settings` | All settings as one object (read, change, write back whole) |
 | `PUT /api/admin/logo` (raw image bytes), `DELETE /api/admin/logo` | Logo |
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{kind}` (WAV), `DELETE /api/admin/sounds/{kind}` | Own sounds; `{kind}` = `alarm`, `error`, `warning`, `info`, `resolved` |
-| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups |
+| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups. `shared`: shared with the service provider; left out, it is `false` for a new group and unchanged for an existing one |
 | `GET /api/admin/targets` | Recipient suggestions: computers, groups, OUs, users, notification groups |
 
 ## Entra ID

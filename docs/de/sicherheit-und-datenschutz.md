@@ -58,12 +58,16 @@ angemeldeten Kontos dazu. Betreibt ein Dienstleister den Server für dich, gehö
 Vertrags zur Auftragsverarbeitung. Der Abruf läuft zwischen deinem Server und deinem eigenen Microsoft-Tenant; der
 Hersteller von Notiflag erhält davon nichts.
 
+Mit einem [Hub](dienstleister-hub.md#was-an-den-hub-geht) gehören die Daten, die an den Dienstleister gehen, ebenfalls in
+diese Liste. Entra-Benutzer, Entra-Gruppen und Mitglieder von Gruppen gehen nicht an den Hub, Namen von
+Benachrichtigungsgruppen nur, wenn du sie freigibst.
+
 ## Welche Daten den Server verlassen
 
 | Ziel | Nur wenn | Was |
 |---|---|---|
 | Lizenzportal | `LICENSE_KEY` gesetzt | Schlüssel, zufällige Installations-ID, Version, Name, Anzahl Computer – siehe [Lizenz](lizenz.md#was-an-das-lizenzportal-geht) |
-| Hub des Dienstleisters | `HUB_URL` gesetzt | Version, Name, Computerliste, Titel aktiver Meldungen, Gruppennamen, mit Entra ID auch der Zeitpunkt des letzten Abgleichs – siehe [Für IT-Dienstleister](dienstleister-hub.md#was-an-den-hub-geht) |
+| Hub des Dienstleisters | `HUB_URL` gesetzt | Version und Name des Servers; Computernamen mit Client-Version und letztem Kontakt; Titel und Dringlichkeit aller aktiven Meldungen; Namen der freigegebenen Benachrichtigungsgruppen; Zustand der Hub-Meldungen mit dem Namen des Admins, der gehandelt hat; bei stillen Alarmen meist Benutzer- und Computername sowie wer sich kümmert; mit Entra ID, wann der letzte Abgleich war und ob er veraltet ist – siehe [Für IT-Dienstleister](dienstleister-hub.md#was-an-den-hub-geht) |
 | Microsoft Graph | `M365_*` gesetzt | Abruf der Service-Health-Störungen deines Tenants; es werden keine Daten an Microsoft gesendet außer der Anmeldung |
 | Microsoft Entra ID und Graph | `ENTRA_ENABLED=yes` | Anmeldung mit Zertifikat; Suche nach Gruppen und Benutzern mit dem eingegebenen Text, Abruf der Mitglieder verwendeter Gruppen. Meldungen werden nicht übertragen |
 | Domain Controller | `AD_ENABLED=yes` | Lesende LDAP-Abfragen |

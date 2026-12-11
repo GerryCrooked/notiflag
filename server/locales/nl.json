@@ -154,7 +154,7 @@
  "err_unknown_computer": "Onbekende computer: de client moet erop draaien",
  "err_unknown_team": "Onbekende meldingsgroep",
  "everyone": "Iedereen",
- "everyone_here": "Iedereen op deze server",
+ "everyone_here": "Alleen computers rechtstreeks op deze hub",
  "filter": "Filteren",
  "height": "Hoogte (px)",
  "history": "Onlangs opgelost",
@@ -316,7 +316,7 @@
  "team_edit": "Een groep aanmaken of wijzigen",
  "team_exists": "Er bestaat al een meldingsgroep met deze naam.",
  "teams": "Meldingsgroepen",
- "teams_hint": "Bundel computers, gebruikers, directorygroepen en OU's onder één naam, bijvoorbeeld Team financiën. Kies hem als ontvanger onder Meldingen. Een verbonden dienstverlener ziet de namen en kan ze ook gebruiken.",
+ "teams_hint": "Bundel computers, gebruikers, directorygroepen en OU's onder één naam, bijvoorbeeld Team financiën. Kies hem als ontvanger onder Meldingen. Een verbonden dienstverlener ziet alleen groepen die je deelt.",
  "title": "Titel",
  "to": "aan",
  "token_once": "Kopieer dit nu – het token wordt maar één keer getoond.",
@@ -354,5 +354,12 @@
  "entra_client_old": "client te oud voor Entra ID (vereist {version})",
  "entra_unverified": "geen Entra ID-aanmelding",
  "err_entra_off": "Entra ID-ontvangers vereisen ENTRA_ENABLED=yes",
- "err_entra_device_group": "Entra-apparaatgroepen worden niet ondersteund. Gebruik entra-group met een gebruikersgroep of host met een naampatroon"
+ "err_entra_device_group": "Entra-apparaatgroepen worden niet ondersteund. Gebruik entra-group met een gebruikersgroep of host met een naampatroon",
+ "no_recipient": "Geen ontvanger gekozen",
+ "recipient_required": "Kies eerst een ontvanger.",
+ "team_share": "Delen met de dienstverlener",
+ "team_share_hint": "De dienstverlener ziet de naam en kan meldingen naar deze groep sturen, maar ziet niet wie erin zit.",
+ "team_shared": "gedeeld",
+ "hub_sees_groups": "Je dienstverlener ziet deze groepen: {groups}",
+ "hub_sees_no_groups": "Je dienstverlener ziet geen van je meldingsgroepen."
 }

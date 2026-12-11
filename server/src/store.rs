@@ -258,7 +258,16 @@ CREATE TABLE IF NOT EXISTS rules(
   severity TEXT NOT NULL, targets TEXT NOT NULL, created_at INTEGER NOT NULL);
 ";
 
+#[cfg(test)]
 pub fn open(path: &str) -> DbResult<Connection> {
+    open_for(path, false)
+}
+
+/// Opens the database and adds what is missing. `hub`: this server is connected to a service
+/// provider's hub. Only then do notification groups from before 0.10 count as shared with the
+/// provider, because the provider could address them until now. Without a hub nothing is shared
+/// until somebody switches it on.
+pub fn open_for(path: &str, hub: bool) -> DbResult<Connection> {
     let mut conn = Connection::open(path)?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
     let tx = conn.transaction()?;
@@ -271,6 +280,7 @@ pub fn open(path: &str) -> DbResult<Connection> {
         ("clients", "version", "TEXT NOT NULL DEFAULT ''"),
         ("incidents", "alarm", "TEXT"),
         ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
+        ("teams", "shared", "INTEGER NOT NULL DEFAULT 0"),
     ] {
         let present: i64 =
             tx.query_row("SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2", params![table, column], |r| {
@@ -278,6 +288,9 @@ pub fn open(path: &str) -> DbResult<Connection> {
             })?;
         if present == 0 {
             tx.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"))?;
+            if hub && (table, column) == ("teams", "shared") {
+                tx.execute("UPDATE teams SET shared=1", [])?;
+            }
         }
     }
     tx.commit()?;
@@ -609,11 +622,15 @@ pub struct Team {
     pub id: String,
     pub name: String,
     pub targets: Vec<String>,
+    /// The service provider's hub may know the name and address the group.
+    pub shared: bool,
 }
 
 pub fn teams(conn: &Connection) -> DbResult<Vec<Team>> {
-    let mut st = conn.prepare("SELECT id,name,targets FROM teams ORDER BY name COLLATE NOCASE")?;
-    let rows = st.query_map([], |r| Ok(Team { id: r.get(0)?, name: r.get(1)?, targets: list_json(r.get(2)?) }))?;
+    let mut st = conn.prepare("SELECT id,name,targets,shared FROM teams ORDER BY name COLLATE NOCASE")?;
+    let rows = st.query_map([], |r| {
+        Ok(Team { id: r.get(0)?, name: r.get(1)?, targets: list_json(r.get(2)?), shared: r.get(3)? })
+    })?;
     rows.collect()
 }
 pub fn team_name_taken(conn: &Connection, name: &str, except: &str) -> DbResult<bool> {
@@ -621,9 +638,9 @@ pub fn team_name_taken(conn: &Connection, name: &str, except: &str) -> DbResult<
 }
 pub fn save_team(conn: &Connection, t: &Team) -> DbResult<()> {
     conn.execute(
-        "INSERT INTO teams(id,name,targets,created_at) VALUES (?1,?2,?3,?4)
-         ON CONFLICT(id) DO UPDATE SET name=excluded.name, targets=excluded.targets",
-        params![t.id, t.name, to_json(&t.targets), now()],
+        "INSERT INTO teams(id,name,targets,created_at,shared) VALUES (?1,?2,?3,?4,?5)
+         ON CONFLICT(id) DO UPDATE SET name=excluded.name, targets=excluded.targets, shared=excluded.shared",
+        params![t.id, t.name, to_json(&t.targets), now(), t.shared],
     )?;
     Ok(())
 }
@@ -703,4 +720,54 @@ pub fn insert_rule(conn: &Connection, r: &Rule) -> DbResult<()> {
 }
 pub fn delete_rule(conn: &Connection, id: &str) -> DbResult<usize> {
     conn.execute("DELETE FROM rules WHERE id=?1", [id])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn team(id: &str, shared: bool) -> Team {
+        Team { id: id.into(), name: format!("Group {id}"), targets: vec!["host:PC-*".into()], shared }
+    }
+
+    /// Groups from 0.9 stay addressable for a connected provider; without a hub nothing is shared.
+    #[test]
+    fn old_groups_are_shared_only_with_a_connected_hub() {
+        for hub in [true, false] {
+            let dir = std::env::temp_dir().join(format!("notiflag-{}", uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("db.sqlite");
+            let path = path.to_str().unwrap();
+            {
+                // The table as 0.9 created it.
+                let old = Connection::open(path).unwrap();
+                old.execute_batch(
+                    "CREATE TABLE teams(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                       targets TEXT NOT NULL, created_at INTEGER NOT NULL);
+                     INSERT INTO teams VALUES('1','Finance','[\"host:PC-FIN-*\"]',1);",
+                )
+                .unwrap();
+            }
+            {
+                let conn = open_for(path, hub).unwrap();
+                assert_eq!(teams(&conn).unwrap()[0].shared, hub);
+                save_team(&conn, &team("2", false)).unwrap();
+            }
+            // Only the first start decides: later ones share nothing on their own.
+            let conn = open_for(path, true).unwrap();
+            let shared: Vec<bool> = teams(&conn).unwrap().iter().map(|t| t.shared).collect();
+            assert_eq!(shared, [hub, false]);
+            drop(conn);
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn sharing_is_stored() {
+        let conn = open(":memory:").unwrap();
+        save_team(&conn, &team("1", true)).unwrap();
+        assert!(teams(&conn).unwrap()[0].shared);
+        save_team(&conn, &team("1", false)).unwrap();
+        assert!(!teams(&conn).unwrap()[0].shared);
+    }
 }

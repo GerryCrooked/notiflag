@@ -1,7 +1,7 @@
 //! Connection to a service provider's hub (`HUB_URL` + `HUB_TOKEN`).
 //!
 //! The server keeps one outgoing HTTPS long-poll connection to the hub: it reports its
-//! state (version, computers, titles of active messages, names of notification groups)
+//! state (version, computers, titles of active messages, names of shared notification groups)
 //! and takes over the hub's messages according to the `hub_messages` setting
 //! (publish, hold for approval, or off). No inbound port is needed.
 //!
@@ -14,7 +14,10 @@ use crate::{admin, clean, refresh, Api, App};
 use axum::{extract::State, http::HeaderMap, http::StatusCode, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::{collections::HashSet, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    time::Duration,
+};
 use tracing::{info, warn};
 
 /// Messages for customers carry this source on the customer instance.
@@ -26,6 +29,17 @@ pub const ACTIVE_WINDOW: i64 = 30 * 86_400;
 pub struct UplinkState {
     pub last_ok: Option<i64>,
     pub last_error: Option<String>,
+    /// Hub messages (by the hub's id) to groups that are not shared with the provider.
+    pub rejected: HashMap<String, Rejected>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rejected {
+    pub at: i64,
+    /// The groups as the hub named them.
+    pub groups: Vec<String>,
+    /// None of the addressed groups is shared, so the message is not shown at all.
+    pub whole: bool,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -70,7 +84,8 @@ pub struct Report {
     pub name: String,
     pub clients: i64,
     pub incidents: Vec<ReportIncident>,
-    /// Names of the customer's notification groups, so the hub can address them.
+    /// Names of the notification groups shared with the provider, so the hub can address them.
+    /// Names of other groups never leave the server.
     pub teams: Vec<String>,
     /// Computers with the client, seen in the last 30 days (no user names).
     pub computers: Vec<ReportComputer>,
@@ -96,11 +111,14 @@ pub struct ReportEntra {
 pub struct ReportState {
     /// The hub's message id.
     pub id: String,
-    /// pending (waiting for approval), shown, resolved or discarded.
+    /// pending (waiting for approval), shown, resolved, discarded or rejected (no group shared).
     pub state: String,
     /// Who approved, resolved or discarded it here (empty when nobody did).
     pub by: String,
     pub at: i64,
+    /// Groups the hub addressed that are not shared (or do not exist; the hub is not told which).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rejected: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -146,6 +164,21 @@ pub async fn uplink_status(State(app): State<App>, headers: HeaderMap) -> Api {
     })))
 }
 
+/// The groups the provider may know about.
+fn shared_names(teams: &[store::Team]) -> Vec<String> {
+    teams.iter().filter(|t| t.shared).map(|t| t.name.clone()).collect()
+}
+
+/// Splits the groups a hub message is for into those shared with the provider and the rest.
+/// Both empty means the hub addressed everyone here.
+fn split_groups(addressed: &[String], teams: &[store::Team]) -> (Vec<String>, Vec<String>) {
+    addressed
+        .iter()
+        .take(20)
+        .map(|t| clean(t, 60))
+        .partition(|name| teams.iter().any(|t| t.shared && t.name.eq_ignore_ascii_case(name.trim())))
+}
+
 fn report(app: &App) -> Report {
     let name = app.settings.read().unwrap().name.clone();
     let computers: Vec<ReportComputer> = { store::computers(&app.db.lock().unwrap(), now() - ACTIVE_WINDOW) }
@@ -173,13 +206,12 @@ fn report(app: &App) -> Report {
             },
         })
         .collect();
-    let teams = app.teams.read().unwrap().iter().map(|t| t.name.clone()).collect();
+    let teams = shared_names(&app.teams.read().unwrap());
     let accepts = app.settings.read().unwrap().hub_messages.clone();
+    let rejected = app.uplink.lock().unwrap().rejected.clone();
     let mut seen = HashSet::new();
-    let states = { store::states_by_source(&app.db.lock().unwrap(), SOURCE) }
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|i| {
+    let local =
+        { store::states_by_source(&app.db.lock().unwrap(), SOURCE) }.unwrap_or_default().into_iter().filter_map(|i| {
             let id = i.ext_key.clone()?;
             if !seen.insert(id.clone()) {
                 return None; // only the newest local copy counts
@@ -191,8 +223,20 @@ fn report(app: &App) -> Report {
                 _ => ("resolved", i.resolved_by.clone(), i.resolved_at.unwrap_or(i.created_at)),
             };
             let by = by.filter(|b| !b.starts_with("hub:")).unwrap_or_default();
-            Some(ReportState { id, state: state.into(), by, at })
+            let rejected = rejected.get(&id).map(|r| r.groups.clone()).unwrap_or_default();
+            Some(ReportState { id, state: state.into(), by, at, rejected })
+        });
+    let states = rejected
+        .iter()
+        .filter(|(_, r)| r.whole)
+        .map(|(id, r)| ReportState {
+            id: id.clone(),
+            state: "rejected".into(),
+            by: String::new(),
+            at: r.at,
+            rejected: r.groups.clone(),
         })
+        .chain(local)
         .collect();
     let entra = app
         .cfg
@@ -231,6 +275,9 @@ pub fn resolve_alarms(db: &rusqlite::Connection, actor: &str, ids: &[String]) ->
 fn apply(app: &App, hub: &str, messages: &[HubMessage], resolve: &[String]) -> Result<bool, rusqlite::Error> {
     let mode = app.settings.read().unwrap().hub_messages.clone();
     let actor = format!("hub:{}", clean(if hub.is_empty() { "service provider" } else { hub }, 70));
+    let teams = app.teams.read().unwrap().clone();
+    let before = app.uplink.lock().unwrap().rejected.clone();
+    let mut rejected = HashMap::new();
     let db = app.db.lock().unwrap();
     let mut changed = resolve_alarms(&db, &actor, resolve)? > 0;
     let mut listed = HashSet::new();
@@ -241,7 +288,29 @@ fn apply(app: &App, hub: &str, messages: &[HubMessage], resolve: &[String]) -> R
         }
         listed.insert(id.clone());
         let active = m.status == "active";
-        match store::latest_by_key(&db, SOURCE, &id)? {
+        let known = store::latest_by_key(&db, SOURCE, &id)?;
+        let (groups, refused) = match &known {
+            // Decided when it arrived; sharing or unsharing a group later does not change it.
+            Some(local) => {
+                let here = |g: &String| local.targets.iter().any(|t| t.eq_ignore_ascii_case(&format!("team:{g}")));
+                let all = m.teams.iter().take(20).map(|t| clean(t, 60));
+                all.partition(|g| local.targets.is_empty() || here(g))
+            }
+            None => split_groups(&m.teams, &teams),
+        };
+        // Without this check an empty list of recipients would mean everyone.
+        let whole = known.is_none() && groups.is_empty() && !refused.is_empty();
+        if !refused.is_empty() && (known.is_some() || (active && mode != "off")) {
+            let at = before.get(&id).map_or_else(now, |r| r.at);
+            rejected.insert(id.clone(), Rejected { at, groups: refused, whole });
+        }
+        if whole {
+            if active && mode != "off" && !before.contains_key(&id) {
+                info!(%id, "hub message not shown: none of its groups is shared with the service provider");
+            }
+            continue;
+        }
+        match known {
             None if active && mode != "off" => {
                 let severity = if ["error", "warning", "info"].contains(&m.severity.as_str()) {
                     m.severity.clone()
@@ -256,7 +325,7 @@ fn apply(app: &App, hub: &str, messages: &[HubMessage], resolve: &[String]) -> R
                         title: clean(&m.title, 120),
                         message: clean(&m.message, 1500),
                         severity,
-                        targets: m.teams.iter().take(20).map(|t| format!("team:{}", clean(t, 60))).collect(),
+                        targets: groups.iter().map(|g| format!("team:{g}")).collect(),
                         status: if mode == "approve" { "draft".into() } else { "active".into() },
                         source: SOURCE.into(),
                         ext_key: Some(id),
@@ -304,6 +373,8 @@ fn apply(app: &App, hub: &str, messages: &[HubMessage], resolve: &[String]) -> R
             changed = true;
         }
     }
+    drop(db);
+    app.uplink.lock().unwrap().rejected = rejected;
     Ok(changed)
 }
 
@@ -345,7 +416,11 @@ pub async fn uplink_loop(app: App, url: String, token: String) {
             // Something the report covers changed here (e.g. a hub message was discarded):
             // drop the waiting long-poll and report again right away. The hub stores the
             // report before it waits, so nothing is lost.
-            _ = app.uplink_wake.notified() => continue,
+            // Without `rev` the hub answers at once, so a group shared just now gets its messages.
+            _ = app.uplink_wake.notified() => {
+                rev = None;
+                continue;
+            }
         };
         match result {
             Ok(reply) => {
@@ -376,5 +451,35 @@ pub async fn uplink_loop(app: App, url: String, token: String) {
                 tokio::time::sleep(Duration::from_secs((failures * 5).min(60))).await;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn teams() -> Vec<store::Team> {
+        [("Finance", true), ("Works council", false)]
+            .map(|(name, shared)| store::Team { id: name.into(), name: name.into(), targets: vec![], shared })
+            .to_vec()
+    }
+    fn split(addressed: &[&str]) -> (Vec<String>, Vec<String>) {
+        split_groups(&addressed.iter().map(|s| s.to_string()).collect::<Vec<_>>(), &teams())
+    }
+
+    #[test]
+    fn only_shared_groups_are_reported() {
+        assert_eq!(shared_names(&teams()), ["Finance"]);
+    }
+
+    /// Unknown and not shared look the same, and nothing turns into "everyone".
+    #[test]
+    fn groups_that_are_not_shared_are_refused() {
+        assert_eq!(split(&["finance"]), (vec!["finance".into()], vec![]));
+        assert_eq!(split(&["Works council"]), (vec![], vec!["Works council".into()]));
+        assert_eq!(split(&["Nope"]), (vec![], vec!["Nope".into()]));
+        assert_eq!(split(&["Finance", "Nope"]), (vec!["Finance".into()], vec!["Nope".into()]));
+        assert_eq!(split(&[""]), (vec![], vec!["".into()]));
+        assert_eq!(split(&[]), (vec![], vec![]));
     }
 }

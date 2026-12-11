@@ -57,12 +57,15 @@ and of the signed-in account. If a service provider runs the server for you, lis
 agreement. The data is fetched between your server and your own Microsoft tenant; the vendor of Notiflag receives none
 of it.
 
+With a [hub](service-provider-hub.md#what-is-sent-to-the-hub), the data sent to the provider belongs in that list too. Entra
+users, Entra groups and members of groups do not go to the hub, names of notification groups only if you share them.
+
 ## What data leaves the server
 
 | To | Only if | What |
 |---|---|---|
 | License portal | `LICENSE_KEY` set | Key, random installation id, version, name, number of computers – see [License](license.md#what-is-sent-to-the-license-portal) |
-| Service provider's hub | `HUB_URL` set | Version, name, computer list, titles of active messages, group names, with Entra ID also the time of the last sync – see [For IT service providers](service-provider-hub.md#what-is-sent-to-the-hub) |
+| Service provider's hub | `HUB_URL` set | Version and name of the server; computer names with client version and last contact; title and severity of all active messages; names of the shared notification groups; state of the hub's messages with the name of the admin who acted; for silent alarms usually user and computer name and who takes care of it; with Entra ID when the last sync was and whether it is out of date – see [For IT service providers](service-provider-hub.md#what-is-sent-to-the-hub) |
 | Microsoft Graph | `M365_*` set | Reads your tenant's service health issues; nothing is sent to Microsoft apart from the sign-in |
 | Microsoft Entra ID and Graph | `ENTRA_ENABLED=yes` | Sign-in with a certificate; search for groups and users with the text you type, reading the members of groups in use. Messages are not transferred |
 | Domain controller | `AD_ENABLED=yes` | Read-only LDAP queries |

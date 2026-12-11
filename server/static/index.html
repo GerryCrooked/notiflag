@@ -145,6 +145,7 @@ h2+div,.hint+div{margin-top:8px}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{background:var(--sunk);border:1px solid var(--line);border-radius:99px;padding:2px 11px;font-size:.8rem;display:inline-flex;gap:6px;align-items:center;max-width:100%;overflow-wrap:anywhere}
+.chip.pending{border-style:dashed;border-color:var(--field)}
 .chip button{border:0;background:none;cursor:pointer;color:var(--soft);padding:0;font-size:1rem;line-height:1}
 .empty{color:var(--soft);padding:10px 0 2px}
 .msg{font-size:.87rem;margin-top:10px;min-height:1.3em}
@@ -289,6 +290,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
           <option value="off" data-i18n="hub_off">Do not accept</option>
         </select>
         <p class="hint" id="sHubStatus"></p>
+        <p class="hint" id="sHubGroups"></p>
       </div>
       <div id="sEntraBox" hidden>
         <label>Entra ID</label>
@@ -313,7 +315,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <div><label for="langFile" data-i18n="language_add">Upload language file</label><input id="langFile" type="file" accept="application/json,.json"></div>
         <div><label for="langCode" data-i18n="language_code">Language code (e.g. sv or pt-pt)</label><input id="langCode" maxlength="16" pattern="[a-zA-Z0-9-]{2,16}" autocomplete="off"></div>
       </div>
-      <div class="row tight" style="margin-top:10px">
+      <div class="acts" style="margin-top:10px">
         <button type="button" class="btn small" id="langUpload" data-i18n="language_add">Upload language file</button>
         <a class="btn ghost small" id="langTemplate" href="/api/locales/en" download="en.json" data-i18n="language_template">Download English template</a>
       </div>
@@ -426,7 +428,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   <div class="grid even" data-sub="groups" hidden>
     <div class="panel">
       <h2 data-i18n="teams">Notification groups</h2>
-      <p class="hint" data-i18n="teams_hint">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider sees the names and can address them too.</p>
+      <p class="hint" data-i18n="teams_hint">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider only sees groups you share.</p>
       <div id="teams"></div>
     </div>
     <div class="panel">
@@ -435,6 +437,10 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" required>
         <label data-i18n="members">Members</label>
         <div id="tTargets"></div>
+        <div id="tSharedBox" hidden style="margin:14px 0">
+          <label class="check"><input id="tShared" type="checkbox"><span data-i18n="team_share">Share with the service provider</span></label>
+          <p class="hint" data-i18n="team_share_hint">The service provider sees the name and can send messages to this group, but not who is in it.</p>
+        </div>
         <button class="btn" id="teamSave" data-i18n="create">Create</button>
         <button type="button" class="btn ghost" id="teamCancel" data-i18n="cancel" hidden>Cancel</button>
         <div class="msg" id="teamMsg" role="status"></div>

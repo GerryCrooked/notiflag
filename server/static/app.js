@@ -27,7 +27,7 @@ function h(tag, attrs, ...children) {
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (v !== false && v != null) el.setAttribute(k, v);
   }
-  for (const c of children.flat()) if (c != null) el.append(c);
+  for (const c of children.flat()) if (c != null && c !== false) el.append(c);
   return el;
 }
 
@@ -57,8 +57,10 @@ const when = (ts) => new Date(ts * 1000).toLocaleString(meta.language || undefin
 
 // ---- recipients picker -------------------------------------------------------
 
-// With add-on recipient kinds, "no recipients" means this server's own desktops only.
-const everyone = () => (ext.kinds.length ? t('everyone_here', 'Everyone on this server') : t('everyone', 'Everyone'));
+// With add-on recipient kinds (the hub), "no recipients" means this server's own desktops only. There it
+// has to be chosen in the forms that send messages: LOCAL stands for it in a picker and is never sent.
+const everyone = () => (ext.kinds.length ? t('everyone_here', 'Only computers directly on this hub') : t('everyone', 'Everyone'));
+const LOCAL = 'local:';
 
 // Who did something: a user name, "api", "monitoring:<name>", "hub:<name>", "schedule".
 function actorLabel(a) {
@@ -74,6 +76,7 @@ function actorLabel(a) {
 function targetLabel(target) {
   const i = target.indexOf(':');
   const kind = target.slice(0, i), value = target.slice(i + 1);
+  if (target === LOCAL || (target === 'host:*' && ext.kinds.length)) return everyone();
   if (extKind(kind) && extKind(kind).labelFor) return extKind(kind).labelFor(value);
   if (kind === 'host') {
     return /[*?]/.test(value) ? t('kind_host_pattern', 'Computer pattern') + ': ' + value : t('kind_computer', 'Computer') + ': ' + value.toUpperCase();
@@ -91,13 +94,23 @@ const entraName = (target) => entraFound[target] || (((directory.entra || {}).na
 const GUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 // members: true for editing a notification group (plain recipients only, no nested groups).
-function picker(host, members) {
+// must: with add-on recipient kinds, nothing is sent without a chosen recipient.
+function picker(host, members, must) {
   const state = [];
+  const required = () => !!must && ext.kinds.length > 0;
+  // Add-on kinds may bring their own fields instead of the one text field.
+  const editors = {};
+  const editor = () => {
+    const k = extKind(kind.value);
+    if (!k || !k.editor) return null;
+    return editors[k.kind] || (editors[k.kind] = k.editor(host.id + '-' + k.kind));
+  };
+  const own = h('div', { hidden: '', style: 'flex:1 1 320px;min-width:0' });
   const chips = h('div', { class: 'chips' });
   const kind = h('select', {});
   const value = h('input', { list: host.id + 'List', placeholder: 'PC-ACCOUNTING-*' });
   const list = h('datalist', { id: host.id + 'List' });
-  const plus = h('button', { type: 'button', class: 'btn ghost small', onclick: () => add() }, '+');
+  const plus = h('button', { type: 'button', class: 'btn ghost small', onclick: () => plusAdd() }, '+');
   // "Computer": tick connected computers (several at once); "Computer pattern": free text such as PC-FIN-*.
   // "Entra group" and "Entra user": tick results of a search in the tenant.
   const picking = () => kind.value === 'computer' || isEntra(kind.value);
@@ -154,11 +167,24 @@ function picker(host, members) {
   };
   filter.addEventListener('input', () => drawChecks(true));
   filter.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+  // What is typed or chosen but not yet added with +. It counts when the form is sent (see get), so it is shown.
+  const pending = () => {
+    if (picking()) return null;
+    if (kind.value === 'local') return state.length ? null : LOCAL;
+    const fields = editor();
+    let v;
+    try { v = fields ? fields.read() : value.value.trim(); } catch { return null; } // not a recipient yet
+    const target = v && kind.value + ':' + v;
+    return target && !state.includes(target) ? target : null;
+  };
   const draw = () => {
-    chips.replaceChildren(...(state.length
+    const next = pending();
+    const waiting = next ? [h('span', { class: 'chip pending', title: next }, targetLabel(next))] : [];
+    chips.replaceChildren(...(state.length || next
       ? state.map((target, i) => h('span', { class: 'chip', title: target }, targetLabel(target),
-          h('button', { type: 'button', 'aria-label': 'remove', onclick: () => { state.splice(i, 1); draw(); } }, '×')))
-      : [h('span', { class: 'chip' }, members ? t('no_members', 'No members yet') : everyone())]));
+          h('button', { type: 'button', 'aria-label': 'remove', onclick: () => { state.splice(i, 1); draw(); } }, '×'))).concat(waiting)
+      : [h('span', { class: 'chip' }, members ? t('no_members', 'No members yet')
+          : required() ? t('no_recipient', 'No recipient chosen') : everyone())]));
     if (!picks.hidden) drawChecks();
   };
   const options = () => {
@@ -167,12 +193,20 @@ function picker(host, members) {
     if (directory.entra) kinds.push(['entra-group', t('kind_entra_group', 'Entra group')], ['entra-user', t('kind_entra_user', 'Entra user')]);
     if (!members && (directory.teams || []).length) kinds.push(['team', t('kind_team', 'Notification group')]);
     if (!members) for (const k of ext.kinds) kinds.push([k.kind, k.label]);
+    if (required()) kinds.push(['local', everyone()]);
+    const chosen = kind.value;
     kind.replaceChildren(...kinds.map(([v, label]) => h('option', { value: v }, label)));
+    if (kinds.some(([v]) => v === chosen)) kind.value = chosen;
     fill();
   };
   const fill = () => {
-    const pick = picking();
-    picks.hidden = !pick; value.hidden = pick; plus.hidden = pick;
+    const pick = picking(), fields = editor();
+    picks.hidden = !pick; value.hidden = pick || !!fields || kind.value === 'local'; plus.hidden = pick;
+    own.hidden = !fields;
+    if (fields) {
+      if (own.firstChild !== fields.el) own.replaceChildren(fields.el); // replacing it would take the focus away
+      fields.refresh();
+    }
     if (pick) {
       filter.value = '';
       filter.placeholder = isEntra(kind.value) ? t('entra_search', 'Search in Entra ID') : t('filter', 'Filter');
@@ -184,31 +218,44 @@ function picker(host, members) {
     list.replaceChildren(...source.slice(0, 2000).map((v) => h('option', { value: v })));
     value.placeholder = added ? added.placeholder || '' : kind.value === 'host' ? 'PC-ACCOUNTING-*' : '';
   };
+  // Returns whether something was added. An editor throws when its fields do not make a recipient.
   const add = () => {
-    const v = value.value.trim();
-    if (!v || picking()) return;
-    const target = kind.value + ':' + v;
+    const fields = editor(), local = kind.value === 'local';
+    const v = fields ? fields.read() : value.value.trim();
+    if (!local && (!v || picking())) return false;
+    const target = local ? LOCAL : kind.value + ':' + v;
     if (!state.includes(target)) state.push(target);
     value.value = '';
+    if (fields) fields.clear();
     draw();
+    return true;
   };
-  kind.addEventListener('change', fill);
-  value.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  const plusAdd = () => { try { add(); } catch (e) { alert(e.message); } };
+  kind.addEventListener('change', () => { fill(); draw(); });
+  value.addEventListener('input', draw);
+  for (const type of ['input', 'change']) own.addEventListener(type, draw);
+  value.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); plusAdd(); } });
+  own.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); plusAdd(); } });
   host.replaceChildren(
-    h('div', { class: 'row' }, kind, value, plus),
+    h('div', { class: 'row' }, kind, value, own, plus),
     list, picks, chips);
   options(); draw();
   // Nothing goes to everyone by accident: a value typed but not yet added with + counts as added,
   // and a search without a tick is asked about instead of meaning "no recipients".
   const get = () => {
-    add();
+    // The kind "only this hub" left selected counts only when nothing else was chosen.
+    if (kind.value !== 'local' || !state.length) add();
     if (!state.length && picking() && filter.value.trim()) {
       throw new Error(t('recipient_not_picked', 'Tick a recipient in the list or clear the search field.'));
     }
-    return state.slice();
+    if (!required()) return state.slice();
+    if (!state.length) throw new Error(t('recipient_required', 'Choose a recipient first.'));
+    // This hub's own computers together with others: an empty list would mean only them.
+    const others = state.filter((x) => x !== LOCAL);
+    return others.length && others.length < state.length ? ['host:*', ...others] : others;
   };
-  return { get, clear: () => { state.length = 0; filter.value = ''; draw(); },
-    set: (list) => { state.length = 0; state.push(...list); draw(); }, refresh: () => { options(); draw(); } };
+  return { get, clear: () => { state.length = 0; if (kind.value === 'local') kind.selectedIndex = 0; for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
+    set: (list) => { state.length = 0; state.push(...(list.length || !required() ? list : [LOCAL])); draw(); }, refresh: () => { options(); draw(); } };
 }
 
 let pickers = {};
@@ -605,10 +652,12 @@ async function loadTeams() {
   $('teams').replaceChildren(...(d.teams.length ? d.teams.map((team) =>
     h('div', { class: 'item' },
       h('div', { class: 'body' }, h('strong', {}, team.name),
+        meta.uplink && team.shared ? h('span', { class: 'chip', style: 'margin-left:8px' }, t('team_shared', 'shared')) : null,
         h('div', { class: 'meta' }, team.targets.map((x) => h('span', {}, targetLabel(x))))),
       h('div', { class: 'acts' },
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => {
           editingTeam = team.id; $('tName').value = team.name; pickers.team.set(team.targets);
+          $('tShared').checked = team.shared;
           $('teamSave').textContent = t('save', 'Save'); $('teamCancel').hidden = false; $('tName').focus();
         } }, t('edit', 'Edit')),
         h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
@@ -617,6 +666,10 @@ async function loadTeams() {
           loadTeams(); refreshDirectory();
         } }, t('delete', 'Delete')))))
     : [h('div', { class: 'empty' }, t('no_teams', 'No notification group yet.'))]));
+  const shared = d.teams.filter((team) => team.shared).map((team) => team.name);
+  $('sHubGroups').textContent = shared.length
+    ? fill(t('hub_sees_groups', 'Your service provider sees these groups: {groups}'), { groups: shared.join(', ') })
+    : t('hub_sees_no_groups', 'Your service provider sees none of your notification groups.');
 }
 
 function resetTeamForm() {
@@ -644,6 +697,7 @@ async function loadSettings() {
   loadLanguages();
   loadTeams();
   $('sHubBox').hidden = !meta.uplink;
+  $('tSharedBox').hidden = !meta.uplink;
   if (meta.uplink) {
     try {
       const u = await api('GET', '/api/admin/uplink');
@@ -767,6 +821,7 @@ async function loadLicense() {
   if (l.notice) note.textContent = fill(notes[l.notice] + ' ' + t('license_never_blocks', 'Messages keep working without restriction.'), v);
   let status;
   if (l.state === 'hub_connected') status = t('license_hub', 'Covered by your service provider.');
+  else if (l.state === 'unlicensed' && l.kind === 'hub') status = t('license_note_hub', 'A hub needs a hub license. Enter it as LICENSE_KEY.');
   else if (l.state === 'unlicensed') status = fill(t('license_none', 'No license – free up to {free} computers ({n} connected).'), v);
   else if (l.state === 'valid') {
     const parts = [fill(t('license_valid', 'Licensed to {licensee}'), v)];
@@ -959,7 +1014,8 @@ async function boot(keepTab) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  pickers = { incident: picker($('iTargets')), integration: picker($('gTargets')), rule: picker($('rTargets')),
+  pickers = { incident: picker($('iTargets'), false, true), integration: picker($('gTargets'), false, true),
+    rule: picker($('rTargets'), false, true),
     team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')) };
   $('sAlarmStepAdd').addEventListener('click', () => addAlarmStep({}));
   $('sNotify').addEventListener('click', async () => { try { await Notification.requestPermission(); } catch { /* old API */ } drawNotifyState(); });
@@ -1036,6 +1092,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ev.preventDefault();
     try {
       const body = { name: $('tName').value, targets: pickers.team.get() };
+      if (meta.uplink) body.shared = $('tShared').checked;
       if (editingTeam) await api('PUT', '/api/admin/teams/' + editingTeam, body);
       else await api('POST', '/api/admin/teams', body);
       resetTeamForm(); say('teamMsg', t('saved', 'Saved.'), true);
@@ -1058,6 +1115,8 @@ document.addEventListener('DOMContentLoaded', () => {
 // An add-on served as /ext.js calls Notiflag.extend({...}):
 //   tab:   { id, label, render(section), load(), every }   adds a page to the navigation
 //   kinds: [{ kind, label, options(), placeholder, labelFor(value) }]   extra recipient kinds
+//          editor(id): { el, read(), clear(), refresh() }   own fields instead of the text field; read() returns
+//          the value, '' when nothing was entered, or throws an Error with the text to show
 //   incidentMeta(incident): [text, ...]   extra details under a message
 // Texts: Notiflag.t(key) from the add-on's language files (Extension::locales), fill(text, {name: value}).
 window.Notiflag = {

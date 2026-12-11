@@ -21,15 +21,21 @@ For implementers of a hub. All calls are JSON over HTTPS.
                    "id": "6f1c…", "created_at": 1794830100 } ],
   "teams": [ "Finance" ],
   "accepts": "approve",
-  "states": [ { "id": "…", "state": "discarded", "by": "admin", "at": 1794830200 } ] }
+  "states": [ { "id": "…", "state": "discarded", "by": "admin", "at": 1794830200 },
+              { "id": "…", "state": "rejected", "by": "", "at": 1794830300, "rejected": [ "HR" ] } ] }
 ```
 
 `accepts` is `publish`, `approve` or `off`. `states` covers the provider's messages known here (newest first, at
-most 200): `pending` (waiting for approval), `shown`, `resolved` or `discarded`; `by` is empty when nobody acted
+most 200): `pending` (waiting for approval), `shown`, `resolved`, `discarded` or `rejected`; `by` is empty when nobody acted
 locally (for example a message resolved by the provider). A server reports on every call; when something the
 report covers changes locally (a message approved, discarded or resolved, the setting, the groups) it drops the
 waiting long-poll and calls again at once. A hub must therefore store the report before it starts to wait, and
 must tolerate requests that are closed while waiting.
+
+`teams` contains only the notification groups the customer shares with the provider (from 0.10; earlier servers send
+all). A message whose groups are all not shared is `rejected` and shown to nobody. If only some are, the others get it, and
+`rejected` next to its state lists the ones that did not. Groups that do not exist are reported the same way, so the hub
+cannot tell them apart. `rejected` is left out when empty; a hub must ignore states it does not know.
 
 Answer:
 
@@ -44,7 +50,7 @@ Answer:
   `wait` seconds have passed (long-poll).
 * `messages` lists everything currently relevant for this customer: active messages and recently resolved ones.
   A message that disappears from the list is resolved at the customer.
-* `teams` empty means everyone at the customer.
+* `teams` empty means everyone at the customer. Names that are not in the report's `teams` are refused.
 * `resolve` (optional) ends silent alarms at the customer: ids from `incidents` with source `alarm`. Keep sending
   an id until it is gone from the report; repeats are harmless, ids of anything else are ignored. This works
   whatever the customer chose for messages from the provider. Servers before this version ignore the field.

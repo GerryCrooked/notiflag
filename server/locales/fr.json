@@ -154,7 +154,7 @@
  "err_unknown_computer": "Ordinateur inconnu : le client doit y être en cours d’exécution",
  "err_unknown_team": "Groupe de notification inconnu",
  "everyone": "Tout le monde",
- "everyone_here": "Tout le monde sur ce serveur",
+ "everyone_here": "Uniquement les ordinateurs reliés directement à ce hub",
  "filter": "Filtrer",
  "height": "Hauteur (px)",
  "history": "Résolus récemment",
@@ -316,7 +316,7 @@
  "team_edit": "Créer ou modifier un groupe",
  "team_exists": "Un groupe de notification portant ce nom existe déjà.",
  "teams": "Groupes de notification",
- "teams_hint": "Regroupez ordinateurs, utilisateurs, groupes d’annuaire et UO sous un nom, par exemple Équipe finance. Choisissez-le comme destinataire dans Messages. Un prestataire connecté voit les noms et peut aussi les utiliser.",
+ "teams_hint": "Regroupez ordinateurs, utilisateurs, groupes d’annuaire et UO sous un nom, par exemple Équipe finance. Choisissez-le comme destinataire dans Messages. Un prestataire connecté ne voit que les groupes que vous partagez.",
  "title": "Titre",
  "to": "à",
  "token_once": "Copiez-le maintenant – le jeton n’est affiché qu’une seule fois.",
@@ -354,5 +354,12 @@
  "entra_client_old": "client trop ancien pour Entra ID (requiert {version})",
  "entra_unverified": "pas de connexion Entra ID",
  "err_entra_off": "Les destinataires Entra ID nécessitent ENTRA_ENABLED=yes",
- "err_entra_device_group": "Les groupes d’appareils Entra ne sont pas pris en charge. Utilisez entra-group avec un groupe d’utilisateurs ou host avec un modèle de nom"
+ "err_entra_device_group": "Les groupes d’appareils Entra ne sont pas pris en charge. Utilisez entra-group avec un groupe d’utilisateurs ou host avec un modèle de nom",
+ "no_recipient": "Aucun destinataire choisi",
+ "recipient_required": "Choisissez d’abord un destinataire.",
+ "team_share": "Partager avec le prestataire",
+ "team_share_hint": "Le prestataire voit le nom et peut envoyer des messages à ce groupe, mais ne voit pas qui en fait partie.",
+ "team_shared": "partagé",
+ "hub_sees_groups": "Votre prestataire voit ces groupes : {groups}",
+ "hub_sees_no_groups": "Votre prestataire ne voit aucun de vos groupes de notification."
 }

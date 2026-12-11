@@ -154,7 +154,7 @@
  "err_unknown_computer": "不明なコンピューターです：クライアントが動作している必要があります",
  "err_unknown_team": "不明な通知グループです",
  "everyone": "全員",
- "everyone_here": "このサーバーの全員",
+ "everyone_here": "このハブに直接接続しているコンピューターのみ",
  "filter": "絞り込み",
  "height": "高さ (px)",
  "history": "最近解決したもの",
@@ -316,7 +316,7 @@
  "team_edit": "グループの作成・変更",
  "team_exists": "この名前の通知グループはすでにあります。",
  "teams": "通知グループ",
- "teams_hint": "コンピューター、ユーザー、ディレクトリのグループ、OU を 1 つの名前 (例：経理チーム) にまとめます。メッセージで受信者として選べます。接続しているサービス事業者も名前を見て、宛先に使えます。",
+ "teams_hint": "コンピューター、ユーザー、ディレクトリのグループ、OU を 1 つの名前 (例：経理チーム) にまとめます。メッセージで受信者として選べます。接続しているサービス事業者に見えるのは、共有したグループだけです。",
  "title": "タイトル",
  "to": "宛先",
  "token_once": "今すぐコピーしてください – トークンは一度しか表示されません。",
@@ -354,5 +354,12 @@
  "entra_client_old": "クライアントが古く Entra ID に未対応 ({version} が必要)",
  "entra_unverified": "Entra ID サインインなし",
  "err_entra_off": "Entra ID の受信者には ENTRA_ENABLED=yes が必要です",
- "err_entra_device_group": "Entra のデバイス グループには対応していません。ユーザー グループを指定した entra-group か、名前パターンを指定した host を使ってください"
+ "err_entra_device_group": "Entra のデバイス グループには対応していません。ユーザー グループを指定した entra-group か、名前パターンを指定した host を使ってください",
+ "no_recipient": "受信者が選択されていません",
+ "recipient_required": "先に受信者を選択してください。",
+ "team_share": "サービス事業者と共有する",
+ "team_share_hint": "サービス事業者は名前を見てこのグループにメッセージを送れますが、メンバーは見えません。",
+ "team_shared": "共有中",
+ "hub_sees_groups": "サービス事業者に見えるグループ: {groups}",
+ "hub_sees_no_groups": "サービス事業者に見える通知グループはありません。"
 }

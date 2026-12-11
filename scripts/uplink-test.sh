@@ -64,9 +64,25 @@ expect "hub learns the message is shown" "$(report)" '"id":"m1","state":"shown"'
 send '[{"id":"m1","title":"Provider outage","message":"Mail is down","severity":"error","status":"resolved","teams":[]}]'
 eventually 10 "all-clear reaches the desktops" desktop '"status":"resolved"'
 
-inst -X POST "$INST/api/admin/teams" -d '{"name":"Finance","targets":["host:PC-FIN-*"]}' >/dev/null
+finance=$(inst -X POST "$INST/api/admin/teams" -d '{"name":"Finance","targets":["host:PC-FIN-*"]}' | jq -r .id)
+inst -X POST "$INST/api/admin/teams" -d '{"name":"Works council","targets":["host:PC-*"]}' >/dev/null
 send '[]'
-eventually 10 "notification groups are reported" report '"teams":\["Finance"\]'
+sleep 2
+expect "a new group is not shared" "$(report | jq -c .teams)" '^\[\]$'
+inst -X PUT "$INST/api/admin/teams/$finance" -d '{"name":"Finance","targets":["host:PC-FIN-*"],"shared":true}' >/dev/null
+eventually 10 "only shared notification groups are reported" "report | jq -c .teams" '^\["Finance"\]$'
+expect "a change without the field keeps it shared" "$(inst -X PUT "$INST/api/admin/teams/$finance" -d '{"name":"Finance","targets":["host:PC-FIN-*"]}')" '"shared":true'
+send '[{"id":"r1","title":"For the council","message":"","severity":"error","status":"active","teams":["Works council"]},
+       {"id":"r2","title":"No such group","message":"","severity":"error","status":"active","teams":["Nope"]},
+       {"id":"r3","title":"For two groups","message":"","severity":"error","status":"active","teams":["Finance","Works council"]}]'
+states() { report | jq -c '[.states[]|select(.id|startswith("r"))|[.id,.state,.rejected]]|sort'; }
+eventually 10 "refused groups are reported, unknown ones the same way" states \
+  '^\[\["r1","rejected",\["Works council"\]\],\["r2","rejected",\["Nope"\]\],\["r3","shown",\["Works council"\]\]\]$'
+refuse "a message to a group that is not shared is not shown to anyone" "$(desktop PC-ACME-01; desktop PC-FIN-07)" "For the council\|No such group"
+refuse "it is not kept on the server either" "$(inst "$INST/api/admin/incidents")" "For the council"
+expect "the shared group gets its message" "$(desktop PC-FIN-07)" "For two groups"
+refuse "the other group does not" "$(desktop PC-ACME-01)" "For two groups"
+refuse "names of other groups never leave the server" "$(report | jq -c 'del(.states)')" "council"
 send '[{"id":"m2","title":"For finance only","message":"","severity":"warning","status":"active","teams":["Finance"]}]'
 eventually 10 "message for a group reaches that group" "desktop PC-FIN-07" "For finance only"
 refuse "other desktops do not get it" "$(desktop PC-ACME-01)" "For finance only"
