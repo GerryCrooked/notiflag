@@ -370,6 +370,11 @@ pub fn used(app: &App) -> Result<HashSet<String>, String> {
     let mut all: Vec<String> = Vec::new();
     for i in app.live.read().unwrap().iter() {
         all.extend(i.targets.iter().cloned());
+        // Recipients an open alarm may still escalate to, even if its rule is gone.
+        if let Some(plan) = i.alarm.as_ref().and_then(|a| a.plan.as_ref()) {
+            all.extend(plan.fallback_targets.iter().cloned());
+            all.extend(plan.escalation.iter().flat_map(|step| step.targets.iter().cloned()));
+        }
     }
     for t in app.teams.read().unwrap().iter() {
         all.extend(t.targets.iter().cloned());
@@ -380,6 +385,9 @@ pub fn used(app: &App) -> Result<HashSet<String>, String> {
         all.extend(s.alarm_fallback_targets.iter().cloned());
         for step in &s.alarm_escalation {
             all.extend(step.targets.iter().cloned());
+        }
+        for rule in &s.alarm_rules {
+            all.extend(crate::alarm::rule_targets(rule).cloned());
         }
     }
     {

@@ -7,17 +7,25 @@
 //! settings (off by default), a per-desktop cooldown, a global limit and by only accepting
 //! computers that have connected before.
 
-use crate::store::{self, now, Incident};
-use crate::{actor, bad, bearer, check_targets, clean, i18n, internal, ok, refresh, same, Api, App, HttpError};
+use crate::entra::Verified;
+use crate::store::{self, now, AlarmPlan, AlarmRule, Incident};
+use crate::{
+    actor, admin, bad, bearer, check_targets, clean, i18n, internal, matches_any, ok, refresh, same, store_settings,
+    Api, App, Desk, HttpError,
+};
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::HeaderMap,
     http::StatusCode,
     Json,
 };
 use serde::Deserialize;
 use serde_json::json;
+use std::collections::HashSet;
 use tracing::{info, warn};
+
+/// How long an alarm waits for the check of the Entra ID account before it goes out without it.
+const ACCOUNT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Source of alarm messages.
 pub const SOURCE: &str = "alarm";
@@ -101,9 +109,115 @@ pub fn origin(user: &str, computer: &str) -> String {
 
 /// An alarm is never shown on the computer that raised it, whoever is signed in there and
 /// even when that computer is among the recipients: that is what makes it silent.
-pub fn hidden_for(i: &Incident, computer: &str) -> bool {
-    let here = format!("{}/", computer.trim().to_lowercase());
-    i.source == SOURCE && i.ext_key.as_deref().is_some_and(|key| key.starts_with(&here))
+///
+/// On a terminal server the others have screens of their own and may be the ones to help. There
+/// it is hidden from the user who raised it instead, on every computer: their own PC, from which
+/// they work on the terminal server, must not show it either.
+pub fn hidden_for(i: &Incident, user: &str, computer: &str) -> bool {
+    let Some((host, who)) = i.ext_key.as_deref().filter(|_| i.source == SOURCE).and_then(|k| k.split_once('/')) else {
+        return false;
+    };
+    if i.alarm.as_ref().is_some_and(|a| a.shared_host) {
+        who == store::short_user(user)
+    } else {
+        host == computer.trim().to_lowercase()
+    }
+}
+
+// ---- rules: other recipients depending on who raises the alarm ------------------------------
+
+/// Rules of the silent alarm at most.
+pub const MAX_RULES: usize = 50;
+
+/// The first enabled rule that fits whoever raises the alarm.
+pub(crate) fn pick_rule<'a>(rules: &'a [AlarmRule], desk: &Desk, teams: &[store::Team]) -> Option<&'a AlarmRule> {
+    rules.iter().find(|r| r.enabled && matches_any(&r.sources, desk, teams))
+}
+
+/// What applies to an alarm raised now: the rule's values, and the standard ones where it has none.
+pub fn plan_for(s: &store::Settings, rule: Option<&AlarmRule>) -> AlarmPlan {
+    let own_fallback = rule.and_then(|r| r.fallback.clone().map(|f| (f, r.fallback_targets.clone())));
+    let (fallback, fallback_targets) =
+        own_fallback.unwrap_or_else(|| (s.alarm_fallback.clone(), s.alarm_fallback_targets.clone()));
+    AlarmPlan {
+        rule_id: rule.map(|r| r.id.clone()).unwrap_or_default(),
+        rule: rule.map(|r| r.name.clone()).unwrap_or_default(),
+        targets: rule.map_or(&s.alarm_targets, |r| &r.targets).clone(),
+        escalation: rule.and_then(|r| r.escalation.as_ref()).unwrap_or(&s.alarm_escalation).clone(),
+        fallback,
+        fallback_targets,
+    }
+}
+
+/// The plan fixed when the alarm was raised; the settings for alarms from before 0.10.
+fn plan_of(s: &store::Settings, state: &store::AlarmState) -> AlarmPlan {
+    state.plan.clone().unwrap_or_else(|| plan_for(s, None))
+}
+
+/// Everything a rule names: who raises the alarm and who gets it.
+pub fn rule_targets(r: &AlarmRule) -> impl Iterator<Item = &String> {
+    let steps = r.escalation.iter().flatten().flat_map(|step| step.targets.iter());
+    r.sources.iter().chain(&r.targets).chain(&r.fallback_targets).chain(steps)
+}
+
+/// The rule for a user at a computer. `account` is the Entra ID account proved with the request;
+/// without one, the account the same user proved last from that computer counts (clients before
+/// 0.10 do not send it with an alarm).
+fn rule_for(
+    app: &App,
+    s: &store::Settings,
+    user: &str,
+    computer: &str,
+    account: Option<Verified>,
+) -> Result<(Option<AlarmRule>, bool), HttpError> {
+    let stored = || store::session_account(&app.db.lock().unwrap(), &computer.to_lowercase(), user);
+    let account = match account {
+        Some(account) => Some(account),
+        None if app.cfg.entra.is_some() => stored().map_err(internal)?.map(|oid| Verified { oid }),
+        None => None,
+    };
+    let user = store::short_user(user);
+    let person = app.directory.read().unwrap().users.get(&user).cloned();
+    let teams = app.teams.read().unwrap().clone();
+    let snapshot = app.entra.read().unwrap();
+    let desk =
+        Desk { user: &user, computer, person: person.as_ref(), entra: account.as_ref(), snapshot: Some(&snapshot) };
+    Ok((pick_rule(&s.alarm_rules, &desk, &teams).cloned(), account.is_some()))
+}
+
+/// Where a notification group is used by the silent alarm.
+#[derive(Debug, PartialEq)]
+pub enum Place {
+    Settings,
+    Rule(String),
+}
+
+fn is_team(target: &str, name: &str) -> bool {
+    target.split_once(':').is_some_and(|(kind, v)| kind == "team" && v.trim().eq_ignore_ascii_case(name))
+}
+
+pub fn team_used(s: &store::Settings, name: &str) -> Option<Place> {
+    let steps = s.alarm_escalation.iter().flat_map(|step| &step.targets);
+    if s.alarm_targets.iter().chain(&s.alarm_fallback_targets).chain(steps).any(|t| is_team(t, name)) {
+        return Some(Place::Settings);
+    }
+    s.alarm_rules.iter().find(|r| rule_targets(r).any(|t| is_team(t, name))).map(|r| Place::Rule(r.name.clone()))
+}
+
+/// Carries the new name of a notification group into the settings; returns whether it was used.
+pub fn rename_team(s: &mut store::Settings, old: &str, new: &str) -> bool {
+    let mut lists: Vec<&mut Vec<String>> = vec![&mut s.alarm_targets, &mut s.alarm_fallback_targets];
+    lists.extend(s.alarm_escalation.iter_mut().map(|step| &mut step.targets));
+    for r in &mut s.alarm_rules {
+        lists.extend([&mut r.sources, &mut r.targets, &mut r.fallback_targets]);
+        lists.extend(r.escalation.iter_mut().flatten().map(|step| &mut step.targets));
+    }
+    let mut used = false;
+    for target in lists.into_iter().flatten().filter(|t| is_team(t, old)) {
+        *target = format!("team:{new}");
+        used = true;
+    }
+    used
 }
 
 #[derive(Deserialize)]
@@ -133,25 +247,28 @@ pub fn test_until(conn: &rusqlite::Connection) -> i64 {
 }
 
 /// Decides and, when allowed, stores the alarm; a test alarm while test mode is on.
+#[cfg(test)]
 pub fn raise(conn: &rusqlite::Connection, s: &store::Settings, user: &str, computer: &str) -> store::DbResult<Outcome> {
-    raise_as(conn, s, user, computer, false)
+    raise_as(conn, s, None, user, computer, None)
 }
 
-/// As [`raise`]; `force_test` makes it a test alarm whatever the mode. Settings and checks
-/// are taken as arguments so that the rules can be tested without a running server.
+/// Raises an alarm under `rule`, or the standard settings without one. `test_by` makes it a test
+/// alarm whatever the mode, raised by that admin as if from `user` at `computer`. Everything is
+/// taken as arguments so that this can be tested without a running server.
 ///
 /// A real alarm is never held up by a test: an open test alarm from the same desktop is
 /// resolved, and neither the cooldown nor the burst limit count tests.
 pub fn raise_as(
     conn: &rusqlite::Connection,
     s: &store::Settings,
+    rule: Option<&AlarmRule>,
     user: &str,
     computer: &str,
-    force_test: bool,
+    test_by: Option<&str>,
 ) -> store::DbResult<Outcome> {
     let key = origin(user, computer);
     let t = now();
-    let test = force_test || test_until(conn) > t;
+    let test = test_by.is_some() || test_until(conn) > t;
     if let Some(last) = store::latest_by_key(conn, SOURCE, &key)? {
         let last_test = last.alarm.as_ref().is_some_and(|a| a.test);
         let open = last.status == "active" || last.status == "draft";
@@ -172,15 +289,20 @@ pub fn raise_as(
         return Ok(Outcome::Limited);
     }
     let shown_computer = computer.to_uppercase();
+    let shared_host = store::others_signed_in(conn, &computer.trim().to_lowercase(), user, t - ONLINE_SECONDS)?;
+    let plan = plan_for(s, rule);
+    let user = test_by.unwrap_or(user); // named in the message and the history
+    let own_title = rule.and_then(|r| r.title.as_deref()).unwrap_or(&s.alarm_title);
+    let own_message = rule.and_then(|r| r.message.as_deref()).unwrap_or(&s.alarm_message);
     let prefix = if test { i18n::text(&s.language, "alarm_test_prefix") } else { String::new() };
-    let title = i18n::or_standard(&s.alarm_title, &s.language, "alarm_title_default");
-    let message = i18n::or_standard(&s.alarm_message, &s.language, "alarm_message_default");
+    let title = i18n::or_standard(own_title, &s.language, "alarm_title_default");
+    let message = i18n::or_standard(own_message, &s.language, "alarm_message_default");
     let incident = Incident {
         id: uuid::Uuid::new_v4().to_string(),
         title: clean(&format!("{prefix}{}", fill(&title, user, &shown_computer)), 120).replace('\n', " "),
         message: clean(&fill(&message, user, &shown_computer), 1500),
         severity: SOURCE.into(),
-        targets: s.alarm_targets.clone(),
+        targets: plan.targets.clone(),
         status: "active".into(),
         source: SOURCE.into(),
         ext_key: Some(key),
@@ -191,7 +313,7 @@ pub fn raise_as(
         created_by: format!("{SOURCE}:{user}@{shown_computer}"),
         approved_by: None,
         resolved_by: None,
-        alarm: Some(store::AlarmState { test, ..Default::default() }),
+        alarm: Some(store::AlarmState { test, shared_host, plan: Some(plan), ..Default::default() }),
     };
     store::insert_incident(conn, &incident)?;
     Ok(Outcome::Created(Box::new(incident)))
@@ -200,17 +322,78 @@ pub fn raise_as(
 /// Settings checks that need the running server (recipients must exist).
 pub fn check_settings(app: &App, s: &mut store::Settings) -> Result<(), HttpError> {
     s.alarm_targets = check_targets(app, &s.alarm_targets)?;
-    if !["off", "targets", "all"].contains(&s.alarm_fallback.as_str()) {
+    check_fallback(app, &s.alarm_fallback, &mut s.alarm_fallback_targets)?;
+    check_steps(app, &mut s.alarm_escalation)?;
+    check_rules(app, &mut s.alarm_rules)
+}
+
+fn check_fallback(app: &App, fallback: &str, targets: &mut Vec<String>) -> Result<(), HttpError> {
+    if !["off", "targets", "all"].contains(&fallback) {
         return Err(bad("alarm_fallback must be off, targets or all"));
     }
-    s.alarm_fallback_targets = check_targets(app, &s.alarm_fallback_targets)?;
-    if s.alarm_fallback == "targets" && s.alarm_fallback_targets.is_empty() {
+    *targets = check_targets(app, targets)?;
+    if fallback == "targets" && targets.is_empty() {
         return Err(bad("err_fallback_targets"));
     }
-    if s.alarm_escalation.len() > MAX_STEPS {
+    Ok(())
+}
+
+/// Rules as they are stored: checked like the standard settings, each with an id of its own.
+fn check_rules(app: &App, rules: &mut [AlarmRule]) -> Result<(), HttpError> {
+    tidy_rules(rules)?;
+    for r in rules {
+        r.sources = check_targets(app, &r.sources)?;
+        r.targets = check_targets(app, &r.targets)?;
+        match &r.fallback {
+            Some(fallback) => check_fallback(app, fallback, &mut r.fallback_targets)?,
+            None => r.fallback_targets.clear(),
+        }
+        if let Some(steps) = &mut r.escalation {
+            check_steps(app, steps)?;
+        }
+    }
+    Ok(())
+}
+
+/// The part of the checks that needs no running server.
+fn tidy_rules(rules: &mut [AlarmRule]) -> Result<(), HttpError> {
+    if rules.len() > MAX_RULES {
+        return Err(bad("err_alarm_rules_max"));
+    }
+    let (mut names, mut ids) = (HashSet::new(), HashSet::new());
+    for r in rules {
+        r.name = clean(&r.name, 60).replace('\n', " ");
+        if r.name.is_empty() {
+            return Err(bad("err_alarm_rule_name"));
+        }
+        if !names.insert(r.name.to_lowercase()) {
+            return Err(bad("err_alarm_rule_exists"));
+        }
+        r.id = clean(&r.id, 40);
+        if r.id.is_empty() || !ids.insert(r.id.clone()) {
+            r.id = uuid::Uuid::new_v4().to_string();
+            ids.insert(r.id.clone());
+        }
+        if r.sources.is_empty() {
+            return Err(bad("err_alarm_rule_sources"));
+        }
+        // Only what describes a desktop of this server, so nothing from add-ons (customers of a hub).
+        let known = ["host", "user", "group", "ou", "team", "entra-group", "entra-user"];
+        if r.sources.iter().any(|t| !known.contains(&t.split(':').next().unwrap_or(""))) {
+            return Err(bad("err_target_kind"));
+        }
+        let own = |text: &Option<String>, max| text.as_deref().map(|t| clean(t, max)).filter(|t| !t.is_empty());
+        r.title = own(&r.title, 120).map(|t| t.replace('\n', " "));
+        r.message = own(&r.message, 1500);
+    }
+    Ok(())
+}
+
+fn check_steps(app: &App, steps: &mut [store::EscalationStep]) -> Result<(), HttpError> {
+    if steps.len() > MAX_STEPS {
         return Err(bad("err_escalation_max"));
     }
-    for step in &mut s.alarm_escalation {
+    for step in steps.iter_mut() {
         if !(1..=1440).contains(&step.minutes) {
             return Err(bad("err_escalation_minutes"));
         }
@@ -219,7 +402,7 @@ pub fn check_settings(app: &App, s: &mut store::Settings) -> Result<(), HttpErro
             return Err(bad("err_escalation_targets"));
         }
     }
-    s.alarm_escalation.sort_by_key(|step| step.minutes);
+    steps.sort_by_key(|step| step.minutes);
     Ok(())
 }
 
@@ -254,7 +437,7 @@ pub fn plan_escalation(
     }
     let mut next_targets = targets.to_vec();
     let mut next = state.clone();
-    for (n, step) in s.alarm_escalation.iter().enumerate().skip(state.escalated) {
+    for (n, step) in plan_of(s, state).escalation.iter().enumerate().skip(state.escalated) {
         if t < created + step.minutes * 60 {
             break;
         }
@@ -395,7 +578,7 @@ pub async fn claim_from_desktop(State(app): State<App>, headers: HeaderMap, Json
     let who_entra =
         crate::entra::identity(&app, headers.get("x-notiflag-identity").and_then(|v| v.to_str().ok())).await;
     let visible = app.live.read().unwrap().iter().any(|i| {
-        i.id == form.id && !hidden_for(i, &computer) && {
+        i.id == form.id && !hidden_for(i, &user, &computer) && {
             let person = app.directory.read().unwrap().users.get(&lower).cloned();
             let snapshot = app.entra.read().unwrap();
             let desk = crate::Desk {
@@ -473,12 +656,67 @@ pub async fn set_test_mode(State(app): State<App>, headers: HeaderMap, Json(form
 #[derive(Deserialize)]
 pub struct TestRaise {
     computer: String,
+    /// Whose rule to use; without it, that of the user seen last at this computer.
+    #[serde(default)]
+    user: String,
+}
+
+/// User and computer as entered; without a user, the one seen last at this computer.
+fn who_at(app: &App, user: &str, computer: &str) -> Result<(String, String), HttpError> {
+    let computer = clean(computer, 64).replace('\n', "");
+    let mut user = clean(user.rsplit('\\').next().unwrap_or(""), 64).replace('\n', "");
+    if user.is_empty() && !computer.is_empty() {
+        let last = { store::last_user(&app.db.lock().unwrap(), &computer.to_lowercase()) }.map_err(internal)?;
+        user = last.map(|(user, _)| user.rsplit('\\').next().unwrap_or("").to_string()).unwrap_or_default();
+    }
+    Ok((user, computer))
+}
+
+#[derive(Deserialize)]
+pub struct RuleQuery {
+    #[serde(default)]
+    user: String,
+    #[serde(default)]
+    computer: String,
+}
+
+/// Which rule applies to an alarm from this computer and user, and what it would do. Read only.
+pub async fn which_rule(State(app): State<App>, headers: HeaderMap, Query(q): Query<RuleQuery>) -> Api {
+    admin(&app, &headers)?;
+    let (user, computer) = who_at(&app, &q.user, &q.computer)?;
+    if user.is_empty() && computer.is_empty() {
+        return Err(bad("err_computer_required"));
+    }
+    let s = app.settings.read().unwrap().clone();
+    let (rule, account) = rule_for(&app, &s, &user, &computer, None)?;
+    let plan = plan_for(&s, rule.as_ref());
+    Ok(Json(json!({
+        "user": user, "computer": computer, "plan": plan,
+        // Entra ID conditions cannot be checked without a proved account.
+        "account_unknown": app.cfg.entra.is_some() && !account,
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct RulesForm {
+    rules: Vec<AlarmRule>,
+}
+
+/// Replaces the rules, in their order; the other settings stay as they are.
+pub async fn put_rules(State(app): State<App>, headers: HeaderMap, Json(form): Json<RulesForm>) -> Api {
+    let by = actor(&app, &headers)?;
+    let mut s = app.settings.read().unwrap().clone();
+    s.alarm_rules = form.rules;
+    check_rules(&app, &mut s.alarm_rules)?;
+    store_settings(&app, &s)?;
+    info!(by = %by, rules = s.alarm_rules.len(), "silent alarm rules changed");
+    Ok(Json(json!({"rules": s.alarm_rules})))
 }
 
 /// Raises a test alarm as if it came from `computer`, for trying the setup from the browser.
 pub async fn raise_test(State(app): State<App>, headers: HeaderMap, Json(form): Json<TestRaise>) -> Api {
     let by = actor(&app, &headers)?;
-    let computer = clean(&form.computer, 64).replace('\n', "");
+    let (user, computer) = who_at(&app, &form.user, &form.computer)?;
     if computer.is_empty() {
         return Err(bad("err_computer_required"));
     }
@@ -488,7 +726,10 @@ pub async fn raise_test(State(app): State<App>, headers: HeaderMap, Json(form): 
         return Err(bad("err_unknown_computer"));
     }
     let s = app.settings.read().unwrap().clone();
-    let outcome = { raise_as(&app.db.lock().unwrap(), &s, &by, &computer, true) }.map_err(internal)?;
+    let (rule, _) = rule_for(&app, &s, &user, &computer, None)?;
+    let user = if user.is_empty() { by.clone() } else { user };
+    let outcome =
+        { raise_as(&app.db.lock().unwrap(), &s, rule.as_ref(), &user, &computer, Some(&by)) }.map_err(internal)?;
     match outcome {
         Outcome::Created(i) => {
             info!(by = %by, computer = %computer, id = %i.id, "test alarm raised from the web interface");
@@ -513,13 +754,13 @@ const MAX_EVENTS: usize = 50;
 
 /// Recipients after the fallback: everyone, or the recipients plus the fallback ones.
 /// `None` when the fallback cannot widen anything (off, or the alarm goes to everyone already).
-pub fn widened(s: &store::Settings, targets: &[String]) -> Option<Vec<String>> {
+fn widened(plan: &AlarmPlan, targets: &[String]) -> Option<Vec<String>> {
     if targets.is_empty() {
         return None;
     }
-    match s.alarm_fallback.as_str() {
+    match plan.fallback.as_str() {
         "all" => Some(Vec::new()),
-        "targets" => Some(widen(targets, false, &s.alarm_fallback_targets)).filter(|out| out.len() > targets.len()),
+        "targets" => Some(widen(targets, false, &plan.fallback_targets)).filter(|out| out.len() > targets.len()),
         _ => None,
     }
 }
@@ -537,7 +778,7 @@ pub fn plan_reach(
     let mut next = state.clone();
     let mut seen = reaches(&next_targets);
     if !seen && !next.fallback {
-        if let Some(wider) = widened(s, &next_targets) {
+        if let Some(wider) = widened(&plan_of(s, state), &next_targets) {
             next_targets = wider;
             next.fallback = true;
             next.events.push(store::AlarmEvent { at: t, step: None, kind: "fallback".into() });
@@ -574,29 +815,33 @@ pub fn check_reach(app: &App) {
         if open.is_empty() {
             return;
         }
-        let online = store::computers(&db, now() - ONLINE_SECONDS).unwrap_or_default();
+        let online = store::sessions(&db, now() - ONLINE_SECONDS).unwrap_or_default();
         let dir = app.directory.read().unwrap();
         let snapshot = app.entra.read().unwrap();
         for i in open {
             let state = i.alarm.clone().unwrap_or_default();
+            let mut started = state.clone();
+            // Someone else signed in there meanwhile: it is a terminal server after all.
+            let origin = i.ext_key.as_deref().and_then(|k| k.split_once('/')).unwrap_or_default();
+            started.shared_host |=
+                online.iter().any(|c| c.computer == origin.0 && !c.user.is_empty() && c.user != origin.1);
             let reaches = |targets: &[String]| {
-                let probe = Incident { targets: targets.to_vec(), ..i.clone() };
+                let probe = Incident { targets: targets.to_vec(), alarm: Some(started.clone()), ..i.clone() };
                 online.iter().any(|c| {
-                    let user = c.user.rsplit('\\').next().unwrap_or("").to_lowercase();
                     // The identity this desktop proved at its last contact.
                     let who = (!c.entra_oid.is_empty()).then(|| crate::entra::Verified { oid: c.entra_oid.clone() });
                     let desk = crate::Desk {
-                        user: &user,
+                        user: &c.user,
                         computer: &c.computer,
-                        person: dir.users.get(&user),
+                        person: dir.users.get(&c.user),
                         entra: who.as_ref(),
                         snapshot: Some(&snapshot),
                     };
-                    !hidden_for(&probe, &c.computer) && crate::visible_with(&probe, &desk, &teams)
+                    !hidden_for(&probe, &c.user, &c.computer) && crate::visible_with(&probe, &desk, &teams)
                 })
             };
             let t = now();
-            let (mut targets, mut next) = (i.targets.clone(), state.clone());
+            let (mut targets, mut next) = (i.targets.clone(), started.clone());
             if let Some((all, lapsed)) = plan_claim_timeout(&next, t) {
                 warn!(id = %i.id, title = %i.title, "silent alarm: no all-clear after claiming, sent to everyone again");
                 (targets, next) = (all, lapsed);
@@ -654,7 +899,7 @@ pub async fn trigger(State(app): State<App>, headers: HeaderMap, Json(form): Jso
     // Only desktops that have connected before: the client token alone, used from a script,
     // cannot raise alarms for invented computers.
     let lower = computer.to_lowercase();
-    let known = app.seen.lock().unwrap().contains_key(&lower) || {
+    let known = app.seen.lock().unwrap().keys().any(|(c, _)| *c == lower) || {
         store::client_seen_since(&app.db.lock().unwrap(), &lower, now() - crate::uplink::ACTIVE_WINDOW)
     }
     .map_err(internal)?;
@@ -662,10 +907,16 @@ pub async fn trigger(State(app): State<App>, headers: HeaderMap, Json(form): Jso
         warn!(user = %user, computer = %computer, via = %via, "silent alarm from an unknown computer refused");
         return Err((StatusCode::FORBIDDEN, "Unknown computer".into()));
     }
-    let outcome = { raise(&app.db.lock().unwrap(), &s, &user, &computer) }.map_err(internal)?;
+    // Checking the account may ask Microsoft for new signing keys; an alarm does not wait for that.
+    let token = headers.get("x-notiflag-identity").and_then(|v| v.to_str().ok());
+    let account = tokio::time::timeout(ACCOUNT_TIMEOUT, crate::entra::identity(&app, token)).await.ok().flatten();
+    // Whatever goes wrong with the rules, the alarm itself goes out.
+    let rule = rule_for(&app, &s, &user, &computer, account).map_or(None, |(rule, _)| rule);
+    let outcome = { raise_as(&app.db.lock().unwrap(), &s, rule.as_ref(), &user, &computer, None) }.map_err(internal)?;
     let result = match &outcome {
         Outcome::Created(i) => {
-            warn!(user = %user, computer = %computer, via = %via, id = %i.id, "SILENT ALARM raised");
+            let name = rule.as_ref().map_or("-", |r| r.name.as_str());
+            warn!(user = %user, computer = %computer, via = %via, id = %i.id, rule = %name, "SILENT ALARM raised");
             refresh(&app);
             check_reach(&app);
             app.uplink_wake.notify_one();
@@ -737,8 +988,8 @@ mod tests {
         assert_eq!(i.targets, vec!["host:PC-RECEPTION-*".to_string()]);
         assert_eq!(i.created_by, "alarm:anna@PC-07");
         assert_eq!(i.severity, "alarm", "its own kind, colour and sound");
-        assert!(hidden_for(&i, "PC-07"), "silent on the computer where it was raised");
-        assert!(!hidden_for(&i, "PC-070"), "other computers see it");
+        assert!(hidden_for(&i, "bob", "PC-07"), "silent on the computer where it was raised");
+        assert!(!hidden_for(&i, "anna", "PC-070"), "other computers see it");
         assert_eq!(raise(&conn, &s, "anna", "pc-07").unwrap(), Outcome::Open);
         store::resolve_incident(&conn, &i.id, "admin").unwrap();
         assert_eq!(raise(&conn, &s, "anna", "pc-07").unwrap(), Outcome::Cooldown);
@@ -911,7 +1162,9 @@ mod tests {
     fn test_alarms_never_hold_up_real_ones() {
         let conn = store::open(":memory:").unwrap();
         let s = settings();
-        let Outcome::Created(drill) = raise_as(&conn, &s, "anna", "pc-07", true).unwrap() else { panic!() };
+        let Outcome::Created(drill) = raise_as(&conn, &s, None, "anna", "pc-07", Some("anna")).unwrap() else {
+            panic!()
+        };
         assert!(drill.title.starts_with("TEST ALARM – "));
         assert!(drill.alarm.as_ref().unwrap().test);
         // A real alarm from the same desktop while the test is open: the test ends, the alarm is raised.
@@ -919,13 +1172,13 @@ mod tests {
         assert!(!real.alarm.as_ref().unwrap().test);
         assert_eq!(store::incident(&conn, &drill.id).unwrap().unwrap().status, "resolved");
         // A test while a real alarm is open changes nothing.
-        assert_eq!(raise_as(&conn, &s, "anna", "pc-07", true).unwrap(), Outcome::Open);
+        assert_eq!(raise_as(&conn, &s, None, "anna", "pc-07", Some("anna")).unwrap(), Outcome::Open);
         // Tests do not use up the burst limit for real alarms.
         let mut n = 0;
-        while matches!(raise_as(&conn, &s, "u", &format!("t-{n}"), true).unwrap(), Outcome::Created(_)) {
+        while matches!(raise_as(&conn, &s, None, "u", &format!("t-{n}"), Some("u")).unwrap(), Outcome::Created(_)) {
             n += 1;
         }
-        assert_eq!(raise_as(&conn, &s, "u", "t-99", true).unwrap(), Outcome::Limited);
+        assert_eq!(raise_as(&conn, &s, None, "u", "t-99", Some("u")).unwrap(), Outcome::Limited);
         assert!(matches!(raise(&conn, &s, "u", "pc-99").unwrap(), Outcome::Created(_)));
         // Test mode makes hotkey alarms tests.
         let conn = store::open(":memory:").unwrap();
@@ -940,5 +1193,189 @@ mod tests {
         let s = store::Settings { alarm_minutes: 15, ..settings() };
         let Outcome::Created(i) = raise(&conn, &s, "anna", "pc-07").unwrap() else { panic!("not created") };
         assert_eq!(i.ends_at, Some(i.created_at + 900));
+    }
+
+    // ---- rules and terminal servers
+
+    fn rule(name: &str, sources: &[&str]) -> AlarmRule {
+        AlarmRule {
+            id: name.to_lowercase(),
+            name: name.into(),
+            enabled: true,
+            sources: sources.iter().map(|t| t.to_string()).collect(),
+            targets: vec![format!("team:{name}")],
+            ..Default::default()
+        }
+    }
+    fn picked(rules: &[AlarmRule], desk: &Desk, teams: &[store::Team]) -> String {
+        pick_rule(rules, desk, teams).map(|r| r.name.clone()).unwrap_or_else(|| "-".into())
+    }
+    fn seen(conn: &rusqlite::Connection, computer: &str, user: &str, at: i64, oid: &str) {
+        let c = store::SeenClient {
+            computer: computer.into(),
+            user: user.into(),
+            version: "0.10".into(),
+            seen: at,
+            entra_oid: oid.into(),
+        };
+        store::record_clients(conn, &[c]).unwrap();
+    }
+
+    #[test]
+    fn first_enabled_rule_that_fits_wins() {
+        let desk = Desk { user: "anna", computer: "PC-FIN-07", ..Desk::default() };
+        let mut rules = [rule("Finance", &["host:PC-FIN-*"]), rule("All", &["host:*"])];
+        assert_eq!(picked(&rules, &desk, &[]), "Finance");
+        assert_eq!(picked(&rules, &Desk { computer: "PC-IT-1", ..desk }, &[]), "All");
+        rules.reverse();
+        assert_eq!(picked(&rules, &desk, &[]), "All", "the order decides");
+        rules[0].enabled = false;
+        assert_eq!(picked(&rules, &desk, &[]), "Finance", "switched off rules are skipped");
+        rules[1].enabled = false;
+        assert_eq!(picked(&rules, &desk, &[]), "-");
+        assert_eq!(picked(&[rule("Nobody", &[])], &desk, &[]), "-", "no source is nobody, not everyone");
+    }
+
+    #[test]
+    fn rules_match_directory_entra_and_notification_groups() {
+        let person = crate::ad::Person {
+            dn: "CN=Anna,OU=Sales,DC=corp".into(),
+            groups: ["cn=works council,dc=corp".to_string()].into(),
+            ..Default::default()
+        };
+        let mut snapshot = crate::entra::Snapshot::default();
+        snapshot.members.insert("entra-group:g1".into(), ["o1".to_string()].into());
+        let account = Verified { oid: "o1".into() };
+        let teams =
+            [store::Team { id: "1".into(), name: "Front".into(), targets: vec!["host:TS-*".into()], shared: false }];
+        // On a terminal server the computer is the same for everybody: the user decides.
+        let nobody = Desk { user: "anna", computer: "TS-01", snapshot: Some(&snapshot), ..Desk::default() };
+        let anna = Desk { person: Some(&person), ..nobody };
+        let council = rule("Council", &["group:CN=Works Council,DC=corp"]);
+        assert_eq!(picked(std::slice::from_ref(&council), &anna, &[]), "Council");
+        assert_eq!(picked(&[council], &nobody, &[]), "-");
+        assert_eq!(picked(&[rule("Sales", &["ou:OU=Sales,DC=corp"])], &anna, &[]), "Sales");
+        assert_eq!(picked(&[rule("Anna", &["user:anna"])], &anna, &[]), "Anna");
+        assert_eq!(picked(&[rule("Front", &["team:front"])], &nobody, &teams), "Front");
+        let entra = rule("Entra", &["entra-group:g1"]);
+        assert_eq!(picked(std::slice::from_ref(&entra), &Desk { entra: Some(&account), ..nobody }, &[]), "Entra");
+        assert_eq!(picked(&[entra], &nobody, &[]), "-", "without a proved account the condition does not hold");
+    }
+
+    #[test]
+    fn rules_take_what_they_lack_from_the_settings() {
+        let step = store::EscalationStep { minutes: 3, all: true, targets: vec![] };
+        let s = store::Settings {
+            alarm_fallback: "targets".into(),
+            alarm_fallback_targets: vec!["team:Facilities".into()],
+            alarm_escalation: vec![step],
+            ..settings()
+        };
+        let standard = plan_for(&s, None);
+        assert_eq!((standard.rule.as_str(), &standard.targets), ("", &s.alarm_targets));
+        let plain = plan_for(&s, Some(&rule("Council", &["host:*"])));
+        assert_eq!(plain.targets, ["team:Council"]);
+        assert_eq!(plain.escalation, s.alarm_escalation);
+        assert_eq!((plain.fallback.as_str(), &plain.fallback_targets), ("targets", &s.alarm_fallback_targets));
+        let own = AlarmRule { escalation: Some(vec![]), fallback: Some("off".into()), ..rule("Council", &["host:*"]) };
+        let own = plan_for(&s, Some(&own));
+        assert!(own.escalation.is_empty() && own.fallback == "off" && own.fallback_targets.is_empty());
+    }
+
+    #[test]
+    fn open_alarms_keep_the_rule_they_were_raised_under() {
+        let conn = store::open(":memory:").unwrap();
+        let mut s = settings();
+        let council = AlarmRule {
+            escalation: Some(vec![store::EscalationStep { minutes: 2, all: false, targets: vec!["team:Boss".into()] }]),
+            fallback: Some("off".into()),
+            title: Some("Help for {user}".into()),
+            ..rule("Council", &["host:*"])
+        };
+        s.alarm_rules = vec![council.clone()];
+        let Outcome::Created(i) = raise_as(&conn, &s, Some(&council), "anna", "pc-07", None).unwrap() else { panic!() };
+        assert_eq!((i.title.as_str(), &i.targets), ("Help for anna", &council.targets));
+        // The rule is deleted and the standard settings would send the alarm to everyone.
+        s.alarm_rules.clear();
+        s.alarm_fallback = "all".into();
+        let stored = store::incident(&conn, &i.id).unwrap().unwrap();
+        let state = stored.alarm.unwrap();
+        assert_eq!(state.plan.as_ref().unwrap().rule, "Council");
+        let (targets, next) = plan_escalation(&s, &stored.targets, &state, 0, 120).unwrap();
+        assert_eq!(targets, ["team:Council", "team:Boss"]);
+        let (same, unseen) = plan_reach(&s, &targets, &next, 130, |_| false).unwrap();
+        assert_eq!(same, targets, "no fallback for this rule");
+        assert!(unseen.unseen && !unseen.fallback);
+        // Claiming keeps the plan.
+        assert_eq!(claim(&conn, &i.id, "maier (PC-1)").unwrap(), Claim::Done);
+        assert!(store::incident(&conn, &i.id).unwrap().unwrap().alarm.unwrap().plan.is_some());
+    }
+
+    #[test]
+    fn settings_and_alarms_from_before_rules_still_load() {
+        let mut old = json!(settings());
+        old.as_object_mut().unwrap().remove("alarm_rules");
+        let s: store::Settings = serde_json::from_value(old).unwrap();
+        assert!(s.alarm_rules.is_empty());
+        let state: store::AlarmState = serde_json::from_str(r#"{"fallback":false,"events":[],"escalated":0}"#).unwrap();
+        assert!(state.plan.is_none() && !state.shared_host);
+        assert_eq!(plan_of(&s, &state), plan_for(&s, None));
+    }
+
+    #[test]
+    fn rules_are_checked_when_saved() {
+        let check = |rules: &mut Vec<AlarmRule>| tidy_rules(rules).map_err(|(_, text)| text);
+        let mut fine = vec![rule("A", &["host:*"]), AlarmRule { id: String::new(), ..rule("B", &["user:x"]) }];
+        fine[0].title = Some("  ".into());
+        check(&mut fine).unwrap();
+        assert!(!fine[1].id.is_empty() && fine[0].title.is_none());
+        let err = |rules: &[AlarmRule]| check(&mut rules.to_vec()).unwrap_err();
+        assert_eq!(err(&[rule("A", &["host:*"]), rule("a", &["host:*"])]), i18n::en("err_alarm_rule_exists"));
+        assert_eq!(err(&[rule("A", &[])]), i18n::en("err_alarm_rule_sources"));
+        assert_eq!(err(&[rule(" ", &["host:*"])]), i18n::en("err_alarm_rule_name"));
+        assert_eq!(err(&[rule("A", &["customer:Acme"])]), i18n::en("err_target_kind"));
+        let many: Vec<_> = (0..=MAX_RULES).map(|n| rule(&format!("R{n}"), &["host:*"])).collect();
+        assert_eq!(err(&many), i18n::en("err_alarm_rules_max"));
+    }
+
+    #[test]
+    fn notification_groups_in_use_are_found_and_renamed() {
+        let mut s = store::Settings { alarm_rules: vec![rule("Council", &["team:Front"])], ..settings() };
+        assert_eq!(team_used(&s, "front"), Some(Place::Rule("Council".into())));
+        assert_eq!(team_used(&s, "Other"), None);
+        assert!(rename_team(&mut s, "Front", "Reception"));
+        assert_eq!(s.alarm_rules[0].sources, ["team:Reception"]);
+        assert!(!rename_team(&mut s, "Front", "X"));
+        s.alarm_fallback_targets = vec!["team:Reception".into()];
+        assert_eq!(team_used(&s, "Reception"), Some(Place::Settings));
+    }
+
+    /// Colleagues on the same terminal server see the alarm; the one who raised it nowhere.
+    #[test]
+    fn terminal_servers_hide_the_alarm_from_the_user_only() {
+        let conn = store::open(":memory:").unwrap();
+        seen(&conn, "ts-01", "CORP\\Anna", now(), "o1");
+        seen(&conn, "ts-01", "CORP\\Bob", now(), "o2");
+        assert_eq!(store::sessions(&conn, now() - ONLINE_SECONDS).unwrap().len(), 2);
+        assert_eq!(store::count_computers(&conn, 0).unwrap(), 1, "still one computer for the license");
+        let Outcome::Created(i) = raise(&conn, &settings(), "Anna", "TS-01").unwrap() else { panic!() };
+        assert!(i.alarm.as_ref().unwrap().shared_host);
+        assert!(hidden_for(&i, "CORP\\anna", "TS-01"));
+        assert!(hidden_for(&i, "anna", "PC-07"), "her own PC in front of the session");
+        assert!(!hidden_for(&i, "bob", "TS-01"));
+        // Each session keeps its own account, for clients that do not send it with the alarm.
+        assert_eq!(store::session_account(&conn, "ts-01", "ANNA").unwrap().as_deref(), Some("o1"));
+        assert_eq!(store::session_account(&conn, "ts-01", "bob").unwrap().as_deref(), Some("o2"));
+        assert_eq!(store::session_account(&conn, "ts-01", "eve").unwrap(), None, "never somebody else's");
+    }
+
+    #[test]
+    fn a_pc_stays_silent_as_a_whole() {
+        let conn = store::open(":memory:").unwrap();
+        seen(&conn, "pc-07", "carla", now() - ONLINE_SECONDS - 10, "");
+        seen(&conn, "pc-07", "anna", now(), "");
+        let Outcome::Created(i) = raise(&conn, &settings(), "anna", "pc-07").unwrap() else { panic!() };
+        assert!(!i.alarm.as_ref().unwrap().shared_host, "who signed out before does not count");
+        assert!(hidden_for(&i, "carla", "PC-07") && !hidden_for(&i, "anna", "PC-08"));
     }
 }

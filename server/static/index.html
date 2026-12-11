@@ -91,6 +91,7 @@ textarea{min-height:76px;resize:vertical}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .row>*{flex:1;min-width:120px}
 .row>button{flex:0 0 44px;min-width:0}
+#sTestRaise{flex-basis:auto}
 .row.tight>*{min-width:90px}
 .picks{margin-top:8px}
 .checklist{border:1px solid var(--line);border-radius:8px;max-height:200px;overflow:auto;margin-top:6px;padding:4px 10px}
@@ -176,6 +177,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   .grid,.grid.even{grid-template-columns:1fr}
   .stage{flex-direction:column;align-items:flex-start}
   .screen{flex:none;width:100%}
+  #alarmRules .item{flex-wrap:wrap}#alarmRules .body{flex-basis:100%}
 }
 </style>
 </head>
@@ -425,6 +427,56 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <div class="msg" id="soundsMsg" role="status"></div>
     </div>
   </form>
+  <div class="subpage" data-sub="alarm" hidden>
+    <div class="panel">
+      <h2 data-i18n="alarm_rules">Rules for the silent alarm</h2>
+      <p class="hint" data-i18n="alarm_rules_hint">With a rule, an alarm goes to other recipients depending on who raises it. The first rule that fits applies, from top to bottom; without one, the settings above apply. Changes here take effect at once, but never for alarms that are already open.</p>
+      <div id="alarmRules"></div>
+      <div class="msg" id="alarmRulesMsg" role="status"></div>
+      <h2 data-i18n="alarm_which">Which rule applies?</h2>
+      <p class="hint" data-i18n="alarm_which_hint">Nothing is sent. Without a user, the one seen last at the computer counts.</p>
+      <div class="row">
+        <div><label for="arComputer" data-i18n="kind_computer">Computer</label><input id="arComputer" maxlength="64" list="sTestComputerList" autocomplete="off"></div>
+        <div><label for="arUser" data-i18n="kind_user">User</label><input id="arUser" maxlength="64" autocomplete="off"></div>
+      </div>
+      <button type="button" class="btn ghost small" id="arCheck" data-i18n="alarm_which_check" style="margin-top:10px">Check</button>
+      <div id="arWhich" role="status" style="margin-top:8px"></div>
+      <div class="msg" id="arWhichMsg" role="status"></div>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="alarm_rule_edit">Create or change a rule</h2>
+      <form id="alarmRuleForm">
+        <label for="arName" data-i18n="name">Name</label><input id="arName" maxlength="60" required>
+        <label data-i18n="alarm_rule_sources">Who raises the alarm</label>
+        <div id="arSources"></div>
+        <p class="hint" data-i18n="alarm_rule_sources_hint">Recommended: user groups. Computer names do not help on terminal servers, because the client reports the name of the server there.</p>
+        <label data-i18n="recipients">Recipients</label>
+        <div id="arTargets"></div>
+        <label for="arEscalation" data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
+        <select id="arEscalation">
+          <option value="" data-i18n="alarm_rule_use_standard">As in the standard settings</option>
+          <option value="own" data-i18n="alarm_rule_own_steps">Own steps</option>
+        </select>
+        <div id="arStepsBox" hidden><div id="arSteps"></div>
+          <button type="button" class="btn ghost small" id="arStepAdd" data-i18n="alarm_step_add" style="margin-top:8px">+ Add step</button></div>
+        <label for="arFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
+        <select id="arFallback">
+          <option value="" data-i18n="alarm_rule_use_standard">As in the standard settings</option>
+          <option value="all" data-i18n="alarm_fallback_all">Send it to every computer</option>
+          <option value="targets" data-i18n="alarm_fallback_targets">Also send it to these fallback recipients</option>
+          <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
+        </select>
+        <div id="arFallbackBox" hidden><div id="arFallbackTargets"></div></div>
+        <p class="hint" data-i18n="alarm_rule_everyone_hint">For confidential alarms: when someone takes care of an alarm but sends no all-clear within 5 minutes, it goes to every computer, with a rule too. The same happens with the setting “Send it to every computer”.</p>
+        <label for="arTitle" data-i18n="alarm_title">Title</label><input id="arTitle" maxlength="120">
+        <label for="arMessage" data-i18n="alarm_message">Message</label><textarea id="arMessage" maxlength="1500"></textarea>
+        <p class="hint" data-i18n="alarm_rule_texts_hint">Leave empty for the texts of the standard settings.</p>
+        <button class="btn" id="arSave" data-i18n="create">Create</button>
+        <button type="button" class="btn ghost" id="arCancel" data-i18n="cancel" hidden>Cancel</button>
+        <div class="msg" id="arMsg" role="status"></div>
+      </form>
+    </div>
+  </div>
   <div class="grid even" data-sub="groups" hidden>
     <div class="panel">
       <h2 data-i18n="teams">Notification groups</h2>

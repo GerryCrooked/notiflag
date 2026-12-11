@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# End-to-end check of the silent alarm: rules by who raises it, the plan an open alarm keeps,
+# and terminal servers with several users on one computer.
+#   scripts/alarm-test.sh server/target/release/notiflag-server
+set -euo pipefail
+BIN="${1:?path to the notiflag-server binary}"
+work=$(mktemp -d)
+cleanup() { kill $(jobs -p) 2>/dev/null || true; rm -rf "$work"; }
+trap cleanup EXIT
+
+INST=http://127.0.0.1:18095
+IA=alarm-admin-token-0123456789abcdef012345
+IC=alarm-client-token-0123456789abcdef01234
+
+inst() { curl -fsS --max-time 40 -H "Authorization: Bearer $IA" -H 'Content-Type: application/json' "$@"; }
+try() { curl -sS --max-time 40 -w ' [%{http_code}]' -H "Authorization: Bearer $IA" -H 'Content-Type: application/json' "$@"; }
+# desktop <user> <computer>
+desktop() { curl -fsS --max-time 40 -H "Authorization: Bearer $IC" "$INST/api/client/state?user=$1&computer=$2&version=0.9.175"; }
+press() { curl -fsS --max-time 40 -H "Authorization: Bearer $IC" -H 'Content-Type: application/json' -X POST "$INST/api/client/alarm" -d "{\"user\":\"$1\",\"computer\":\"$2\"}"; }
+logs() { echo "--- server log"; tail -n 20 "$work/server.log"; }
+expect() { if printf '%s' "$2" | grep -q -- "$3"; then echo "ok   $1"; else echo "FAIL $1"; echo "     got: $2"; logs; exit 1; fi; }
+refuse() { if printf '%s' "$2" | grep -q -- "$3"; then echo "FAIL $1"; echo "     got: $2"; logs; exit 1; else echo "ok   $1"; fi; }
+rules() { try -X PUT "$INST/api/admin/alarm/rules" -d "{\"rules\":[$1]}"; }
+which_rule() { inst "$INST/api/admin/alarm/rule?user=$1&computer=$2"; }
+alarm() { inst "$INST/api/admin/incidents" | jq -c --arg by "alarm:$1" '[.incidents[]|select(.created_by==$by)][0]'; }
+
+ADMIN_TOKEN=$IA CLIENT_TOKEN=$IC DATABASE_PATH="$work/server.sqlite" LISTEN_ADDR=127.0.0.1:18095 UPDATE_CHECK=no \
+  "$BIN" >"$work/server.log" 2>&1 &
+for _ in $(seq 1 30); do curl -fsS "$INST/health" >/dev/null 2>&1 && break; sleep 1; done
+
+# Everybody online keeps polling, as real clients do.
+( while :; do for d in "anna TS-01" "bob TS-01" "carl PC-FRONT-1" "dora PC-COUNCIL-1" "eve PC-BOSS-1" "fred PC-FIN-1"; do
+    # shellcheck disable=SC2086
+    desktop $d >/dev/null 2>&1 || true
+  done; sleep 5; done ) &
+sleep 4
+
+team=$(inst -X POST "$INST/api/admin/teams" -d '{"name":"Front","targets":["host:PC-FRONT-*"]}' | jq -r .id)
+base=$(inst "$INST/api/admin/settings" | jq -c '.alarm_enabled=true | .alarm_targets=["team:Front"] | .alarm_fallback="all"')
+inst -X PUT "$INST/api/admin/settings" -d "$base" >/dev/null
+
+# ---- rules: checks, order, switched off ----
+finance='{"id":"fin","name":"Finance","enabled":true,"sources":["host:PC-FIN-*"],"targets":["host:PC-COUNCIL-*"],"title":"Help for {user}","fallback":"off","escalation":[{"minutes":1,"targets":["host:PC-BOSS-*"]}]}'
+pcs='{"name":"All PCs","enabled":true,"sources":["host:PC-*"],"targets":["team:Front"]}'
+expect "rules need the admin" "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' "$INST/api/admin/alarm/rules" -d '{"rules":[]}')" 401
+expect "the check needs the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/alarm/rule?user=x")" 401
+expect "a rule needs somebody who raises the alarm" "$(rules '{"name":"x","enabled":true}')" 'Choose who raises the alarm \[400\]'
+expect "names are unique" "$(rules "$finance,$finance")" 'exists \[400\]'
+expect "unknown groups are refused" "$(rules '{"name":"x","enabled":true,"sources":["team:Nope"]}')" 'Unknown notification group \[400\]'
+expect "own steps are checked" "$(rules '{"name":"x","enabled":true,"sources":["host:*"],"escalation":[{"minutes":0,"all":true}]}')" '\[400\]'
+expect "rules are saved" "$(rules "$finance,$pcs")" '"name":"All PCs".*\[200\]'
+expect "the first rule that fits applies" "$(which_rule fred PC-FIN-1 | jq -r .plan.rule)" '^Finance$'
+expect "the next one for others" "$(which_rule carl PC-FRONT-1 | jq -r .plan.rule)" '^All PCs$'
+expect "no rule: standard settings" "$(which_rule anna TS-01 | jq -c '[.plan.rule,.plan.targets,.plan.fallback]')" '\["",\["team:Front"\],"all"\]'
+expect "without a user, the last one there counts" "$(which_rule '' PC-FIN-1 | jq -r .user)" '^fred$'
+rules "$pcs,$finance" >/dev/null
+expect "the order decides" "$(which_rule fred PC-FIN-1 | jq -r .plan.rule)" '^All PCs$'
+rules "$(printf '%s' "$pcs" | jq -c '.enabled=false'),$finance" >/dev/null
+expect "switched off rules are skipped" "$(which_rule fred PC-FIN-1 | jq -r .plan.rule)" '^Finance$'
+inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$base" | jq -c 'del(.alarm_rules)')" >/dev/null
+expect "saving other settings keeps the rules" "$(inst "$INST/api/admin/settings" | jq -c '[.alarm_rules[].name]')" '\["All PCs","Finance"\]'
+
+# ---- an alarm under a rule, and the rule deleted while it is open ----
+expect "test alarms use the rules" "$(inst -X POST "$INST/api/admin/alarm/test/raise" -d '{"computer":"PC-FIN-1"}' >/dev/null; alarm api@PC-FIN-1)" '"rule":"Finance"'
+expect "the hotkey raises an alarm" "$(press fred PC-FIN-1)" '"created"'
+raised=$(date +%s)
+expect "with the rule's own title" "$(alarm fred@PC-FIN-1)" '"title":"Help for fred"'
+expect "the rule's recipients see it" "$(desktop dora PC-COUNCIL-1)" "Help for fred"
+refuse "the standard recipients do not" "$(desktop carl PC-FRONT-1)" "Help for fred"
+refuse "nor does the computer that raised it" "$(desktop fred PC-FIN-1)" "Help for fred"
+rules '' >/dev/null
+expect "without rules the standard applies" "$(which_rule fred PC-FIN-1 | jq -c '[.plan.rule,.plan.fallback]')" '\["","all"\]'
+expect "the open alarm keeps its rule" "$(alarm fred@PC-FIN-1 | jq -c '[.alarm.plan.rule,.targets]')" '\["Finance",\["host:PC-COUNCIL-\*"\]\]'
+
+# ---- terminal server: two users on one computer ----
+expect "an alarm from the terminal server" "$(press anna TS-01)" '"created"'
+expect "goes to the standard recipients" "$(desktop carl PC-FRONT-1)" "anna at TS-01"
+inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$base" | jq -c '.alarm_targets=["host:TS-*"]')" >/dev/null
+expect "a colleague raises one for that server" "$(press bob TS-01)" '"created"'
+expect "the other user there sees it" "$(desktop anna TS-01)" "bob at TS-01"
+refuse "who raised it does not" "$(desktop bob TS-01)" "bob at TS-01"
+refuse "not on their own PC either" "$(desktop bob PC-HOME-7)" "bob at TS-01"
+sleep 3
+expect "a recipient is online there, so no fallback" "$(alarm bob@TS-01 | jq -c '[.targets,.alarm.fallback,.alarm.unseen]')" '\[\["host:TS-\*"\],false,false\]'
+expect "the license counts one computer" "$(inst "$INST/api/admin/computers" | jq '[.computers[]|select(.computer=="ts-01")]|length')" '^1$'
+
+# ---- notification groups in use ----
+inst -X PUT "$INST/api/admin/settings" -d "$base" >/dev/null
+expect "a group the alarm uses cannot be deleted" "$(try -X DELETE "$INST/api/admin/teams/$team")" 'settings of the silent alarm \[409\]'
+inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$base" | jq -c '.alarm_targets=[]')" >/dev/null
+rules "$pcs" >/dev/null
+expect "nor one in a rule, which is named" "$(try -X DELETE "$INST/api/admin/teams/$team")" 'All PCs \[409\]'
+inst -X PUT "$INST/api/admin/teams/$team" -d '{"name":"Reception","targets":["host:PC-FRONT-*"]}' >/dev/null
+expect "rules follow a new name" "$(inst "$INST/api/admin/settings" | jq -c '.alarm_rules[0].targets')" '\["team:Reception"\]'
+rules '' >/dev/null
+expect "an unused group can be deleted" "$(try -X DELETE "$INST/api/admin/teams/$team")" '\[200\]'
+
+# ---- escalation of the deleted rule ----
+while [ $(($(date +%s) - raised)) -lt 66 ]; do sleep 1; done
+expect "the open alarm escalates as its rule said" "$(desktop eve PC-BOSS-1)" "Help for fred"
+expect "and only there" "$(alarm fred@PC-FIN-1 | jq -c .targets)" '^\["host:PC-COUNCIL-\*","host:PC-BOSS-\*"\]$'
+echo "All silent alarm checks passed."

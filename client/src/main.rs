@@ -683,8 +683,14 @@ mod win {
                 return;
             };
             let body = serde_json::json!({"user": user, "computer": computer});
+            // The rules of the silent alarm may depend on the Entra ID account.
+            let token = IDENTITY.lock().unwrap_or_else(|p| p.into_inner()).clone();
             for attempt in 1..=6u32 {
-                match agent.post(&url).bearer_auth(cfg.client_token.trim()).json(&body).send() {
+                let mut request = agent.post(&url).bearer_auth(cfg.client_token.trim()).json(&body);
+                if let Some(token) = token.as_deref() {
+                    request = request.header("X-Notiflag-Identity", token);
+                }
+                match request.send() {
                     Ok(r) if r.status().is_success() => {
                         let answer = r.text().unwrap_or_default();
                         log(&format!("silent alarm: sent ({})", answer.trim()));
