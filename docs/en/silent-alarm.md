@@ -140,7 +140,7 @@ from the same computer ends when a real one comes; cooldown and limit leave test
 **Settings → Silent alarm → Test alarms**:
 
 - **Raise test alarm**: as if from a chosen computer (its client has to be running). For the
-  [rules](#rules-other-recipients-depending-on-who-raises-it), the user last signed in there counts – not you.
+  [rules](#rules-other-recipients-depending-on-who-raises-it), the user last signed in there counts – not you; **Messages** says "checked as …".
 - **Drill: test mode for 60 minutes**: every alarm raised with the key combination is a test alarm in that time –
   for practising with the real key combination. **End test mode** switches back earlier.
 

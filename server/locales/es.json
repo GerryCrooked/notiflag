@@ -392,5 +392,8 @@
  "err_alarm_rule_exists": "Ya existe una regla con este nombre",
  "err_alarm_rule_sources": "Elige quién activa la alarma",
  "err_team_in_alarm": "Este grupo se usa en los ajustes de la alarma silenciosa",
- "err_team_in_rule": "Este grupo se usa en una regla de la alarma silenciosa"
+ "err_team_in_rule": "Este grupo se usa en una regla de la alarma silenciosa",
+ "alarm_rules_off": "La alarma silenciosa está desactivada: las reglas solo surten efecto cuando se activa arriba y se guarda.",
+ "stage_unseen_note": "Los destinatarios reciben esta barra en cuanto uno de ellos se conecte.",
+ "alarm_test_as": "comprobada como {user}"
 }

@@ -392,5 +392,8 @@
  "err_alarm_rule_exists": "Er bestaat al een regel met deze naam",
  "err_alarm_rule_sources": "Kies wie het alarm activeert",
  "err_team_in_alarm": "Deze groep wordt gebruikt in de instellingen van het stil alarm",
- "err_team_in_rule": "Deze groep wordt gebruikt in een regel van het stil alarm"
+ "err_team_in_rule": "Deze groep wordt gebruikt in een regel van het stil alarm",
+ "alarm_rules_off": "Het stil alarm is uitgeschakeld: regels werken pas als het hierboven is ingeschakeld en opgeslagen.",
+ "stage_unseen_note": "Ontvangers krijgen deze balk zodra een van hen online is.",
+ "alarm_test_as": "gecontroleerd als {user}"
 }

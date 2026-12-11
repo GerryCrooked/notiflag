@@ -392,5 +392,8 @@
  "err_alarm_rule_exists": "已存在同名规则",
  "err_alarm_rule_sources": "请选择谁触发警报",
  "err_team_in_alarm": "该组正用于静默警报的设置",
- "err_team_in_rule": "该组正用于静默警报的一条规则"
+ "err_team_in_rule": "该组正用于静默警报的一条规则",
+ "alarm_rules_off": "静默警报已关闭：只有在上方开启并保存后，规则才会生效。",
+ "stage_unseen_note": "只要有一位接收者上线，就会看到此栏。",
+ "alarm_test_as": "以 {user} 的身份检查"
 }

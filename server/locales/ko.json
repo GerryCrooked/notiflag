@@ -392,5 +392,8 @@
  "err_alarm_rule_exists": "같은 이름의 규칙이 이미 있습니다",
  "err_alarm_rule_sources": "경보를 울리는 사람을 선택하세요",
  "err_team_in_alarm": "이 그룹은 무음 경보 설정에서 사용 중입니다",
- "err_team_in_rule": "이 그룹은 무음 경보 규칙에서 사용 중입니다"
+ "err_team_in_rule": "이 그룹은 무음 경보 규칙에서 사용 중입니다",
+ "alarm_rules_off": "무음 경보가 꺼져 있습니다. 위에서 켜고 저장해야 규칙이 적용됩니다.",
+ "stage_unseen_note": "수신자 중 한 명이 온라인이 되면 이 표시줄이 나타납니다.",
+ "alarm_test_as": "{user}(으)로 확인됨"
 }

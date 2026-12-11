@@ -392,5 +392,8 @@
  "err_alarm_rule_exists": "Eine Regel mit diesem Namen gibt es schon",
  "err_alarm_rule_sources": "Wähle, wer den Alarm auslöst",
  "err_team_in_alarm": "Diese Gruppe wird in den Einstellungen des stillen Alarms verwendet",
- "err_team_in_rule": "Diese Gruppe wird in einer Regel des stillen Alarms verwendet"
+ "err_team_in_rule": "Diese Gruppe wird in einer Regel des stillen Alarms verwendet",
+ "alarm_rules_off": "Der stille Alarm ist ausgeschaltet: Regeln wirken erst, wenn er oben eingeschaltet und gespeichert ist.",
+ "stage_unseen_note": "Die Empfänger bekommen diese Leiste, sobald einer von ihnen online ist.",
+ "alarm_test_as": "geprüft als {user}"
 }

@@ -48,6 +48,9 @@ pub struct AlarmState {
     pub escalated: usize,
     /// A test alarm (drill): labelled as such everywhere, never blocks a real one.
     pub test: bool,
+    /// For a test alarm raised from the web interface: the user whose rule was used.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub test_as: String,
     /// Who said "I'll take care of it": a user name, with the computer for desktops.
     pub claimed_by: Option<String>,
     pub claimed_at: Option<i64>,

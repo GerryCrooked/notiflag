@@ -144,7 +144,7 @@ Probealarm vom selben Computer wird bei einem echten Alarm beendet; Sperrzeit un
 Unter **Einstellungen → Stiller Alarm → Probealarme**:
 
 - **Probealarm auslösen**: als käme er von einem gewählten Computer (der Client muss dort laufen). Für die
-  [Regeln](#regeln-andere-empfänger-je-nach-auslöser) zählt, wer dort zuletzt angemeldet war – nicht du.
+  [Regeln](#regeln-andere-empfänger-je-nach-auslöser) zählt, wer dort zuletzt angemeldet war – nicht du; unter **Meldungen** steht „geprüft als …“.
 - **Übung: Probemodus für 60 Minuten**: Jeder Alarm über die Tastenkombination ist in dieser Zeit ein Probealarm –
   zum Üben mit der echten Tastenkombination. **Probemodus beenden** schaltet vorher zurück.
 

@@ -115,7 +115,8 @@ function picker(host, members, must, source) {
   const plus = h('button', { type: 'button', class: 'btn ghost small', onclick: () => plusAdd() }, '+');
   // "Computer": tick connected computers (several at once); "Computer pattern": free text such as PC-FIN-*.
   // "Entra group" and "Entra user": tick results of a search in the tenant.
-  const picking = () => kind.value === 'computer' || isEntra(kind.value);
+  // Notification groups are ticked as well.
+  const picking = () => kind.value === 'computer' || kind.value === 'team' || isEntra(kind.value);
   const filter = h('input', { type: 'search', placeholder: t('filter', 'Filter') });
   const checks = h('div', { class: 'checklist' });
   const picks = h('div', { class: 'picks', hidden: '' }, filter, checks);
@@ -129,7 +130,8 @@ function picker(host, members, must, source) {
       if (!box.checked && at >= 0) state.splice(at, 1);
       draw();
     });
-    return h('label', { class: 'check' }, box, h('span', {}, name, detail ? h('small', { class: 'hint' }, ' ' + detail) : null));
+    return h('label', { class: 'check' }, box, h('span', {}, name, detail ? h('small', { class: 'hint', title: detail },
+      ' ' + (detail.length > 60 ? detail.slice(0, 60).trimEnd() + '…' : detail)) : null));
   };
   // Results of the last Entra search, so ticking one redraws the list without asking again.
   let found = { key: '', rows: [] };
@@ -163,9 +165,10 @@ function picker(host, members, must, source) {
   const drawChecks = (typed) => {
     if (isEntra(kind.value)) return searchEntra(typed);
     const q = filter.value.trim().toLowerCase();
-    const names = (directory.computers || []).filter((n) => !q || n.toLowerCase().includes(q));
-    if (names.length) checks.replaceChildren(...names.slice(0, 1000).map((n) => checkRow('host:' + n, n)));
-    else note((directory.computers || []).length ? t('no_match', 'No match.') : t('no_computers', 'No computer has connected yet.'));
+    const team = kind.value === 'team', all = (team ? directory.teams : directory.computers) || [];
+    const names = all.filter((n) => !q || n.toLowerCase().includes(q));
+    if (names.length) checks.replaceChildren(...names.slice(0, 1000).map((n) => checkRow((team ? 'team:' : 'host:') + n, n)));
+    else note(all.length || team ? t('no_match', 'No match.') : t('no_computers', 'No computer has connected yet.'));
   };
   filter.addEventListener('input', () => drawChecks(true));
   filter.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
@@ -220,8 +223,7 @@ function picker(host, members, must, source) {
       drawChecks();
     }
     const added = extKind(kind.value);
-    const source = added ? added.options() : { group: directory.groups, ou: directory.ous, user: directory.users,
-      team: directory.teams }[kind.value] || [];
+    const source = added ? added.options() : { group: directory.groups, ou: directory.ous, user: directory.users }[kind.value] || [];
     list.replaceChildren(...source.slice(0, 2000).map((v) => h('option', { value: v })));
     value.placeholder = added ? added.placeholder || '' : kind.value === 'host' ? 'PC-ACCOUNTING-*' : '';
   };
@@ -262,7 +264,11 @@ function picker(host, members, must, source) {
     return others.length && others.length < state.length ? ['host:*', ...others] : others;
   };
   return { get, clear: () => { state.length = 0; if (kind.value === 'local' || source) { kind.selectedIndex = 0; touched = false; } for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
-    set: (list) => { state.length = 0; state.push(...(list.length || !required() ? list : [LOCAL])); draw(); }, refresh: () => { options(); draw(); } };
+    set: (list) => { state.length = 0; state.push(...(list.length || !required() ? list : [LOCAL])); draw(); }, refresh: () => { options(); draw(); },
+    rename: (from, to) => {
+      state.forEach((x, n) => { if (x.toLowerCase() === from.toLowerCase()) state[n] = to; });
+      draw();
+    } };
 }
 
 let pickers = {};
@@ -307,9 +313,11 @@ function drawPreview() {
       bar.className = 'bar ' + kindOf(i);
       bar.textContent = barText(barLabel(kindOf(i)), i.title, i.message);
     }
-    $('stageTitle').textContent = onScreen.length === 1 ? t('stage_one', 'One message is on screen')
+    const unseen = onScreen.every((i) => i.status === 'active' && i.alarm && i.alarm.unseen && !i.alarm.claimed_by);
+    $('stageTitle').textContent = unseen ? t('alarm_unseen', 'Nobody online sees this alarm!') : onScreen.length === 1 ? t('stage_one', 'One message is on screen')
       : onScreen.length + ' ' + t('stage_many', 'messages are on screen');
-    $('stageNote').textContent = t('stage_live_note', 'Desks show this bar right now. Several messages take turns.');
+    $('stageNote').textContent = unseen ? t('stage_unseen_note', 'Recipients get this bar as soon as one of them is online.')
+      : t('stage_live_note', 'Desks show this bar right now. Several messages take turns.');
   } else {
     bar.hidden = true;
     $('stageTitle').textContent = t('stage_quiet', 'All quiet');
@@ -321,7 +329,8 @@ function drawPreview() {
 function alarmMeta(i, done) {
   const a = i.alarm;
   if (!a) return [];
-  const out = a.test ? [h('span', { class: 'claimed' }, t('alarm_is_test', 'test alarm'))] : [];
+  const out = a.test ? [h('span', { class: 'claimed' }, t('alarm_is_test', 'test alarm')
+    + (a.test_as ? ' – ' + fill(t('alarm_test_as', 'checked as {user}'), { user: a.test_as }) : ''))] : [];
   if (a.plan) out.push(a.plan.rule ? fill(t('alarm_rule_name', 'Rule “{name}”'), { name: a.plan.rule }) : t('alarm_rule_standard', 'No rule, the standard settings apply'));
   const said = {
     fallback: () => t('alarm_went_fallback', 'nobody among the recipients was online – sent to the fallback recipients'),
@@ -367,13 +376,19 @@ function incidentRow(i, now) {
 }
 
 async function change(method, path) {
-  try { await api(method, '/api/admin/incidents/' + path); } catch (e) { alertError(e); }
+  try { await api(method, '/api/admin/incidents/' + path); } catch (e) { refused(e); }
   loadIncidents();
 }
 
 function alertError(e) {
   if (e.status === 401 || e.status === 403) return showLogin();
   console.error(e);
+}
+
+// Something the user clicked was refused: say why, where there is no place for a message nearby.
+function refused(e) {
+  alertError(e);
+  if (e.status !== 401 && e.status !== 403) alert(e.message);
 }
 
 // ---- silent alarms in this browser: badge on Messages and desktop notifications ---------
@@ -506,7 +521,7 @@ async function loadMonitoring() {
   };
   const del = (path, id) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
     if (!confirm(t('confirm_delete', 'Delete?'))) return;
-    try { await api('DELETE', path + id); if (id === editingIntegration) resetIntegrationForm(); } catch (e) { alertError(e); }
+    try { await api('DELETE', path + id); if (id === editingIntegration) resetIntegrationForm(); } catch (e) { refused(e); }
     loadMonitoring();
   } }, t('delete', 'Delete'));
   $('integrations').replaceChildren(...(data.integrations.length ? data.integrations.map((g) =>
@@ -620,8 +635,8 @@ function stepsEditor(host, addButton) {
     mode.value = step.all ? 'all' : 'targets';
     const box = h('div', { id: 'sAlarmStep' + (++stepSeq) });
     const entry = { minutes, mode, number: h('strong', {}) };
-    const remove = h('button', { type: 'button', class: 'btn ghost small', 'aria-label': t('alarm_step_remove', 'Remove step'),
-      onclick: () => { entry.row.remove(); steps = steps.filter((e) => e !== entry); number(); } }, '×');
+    const remove = h('button', { type: 'button', class: 'btn ghost small',
+      onclick: () => { entry.row.remove(); steps = steps.filter((e) => e !== entry); number(); } }, t('alarm_step_remove', 'Remove step'));
     entry.row = h('div', { class: 'step' }, h('div', { class: 'row' }, entry.number,
       h('span', {}, t('alarm_step_after', 'after')), minutes, h('span', {}, t('alarm_step_unit', 'min')), mode, remove), box);
     host.append(entry.row);
@@ -639,6 +654,7 @@ function stepsEditor(host, addButton) {
     get: () => steps.map((e) => ({ minutes: Number(e.minutes.value), all: e.mode.value === 'all',
       targets: e.mode.value === 'all' ? [] : e.picker.get() })),
     refresh: () => { for (const e of steps) e.picker.refresh(); },
+    rename: (from, to) => { for (const e of steps) e.picker.rename(from, to); },
   };
 }
 let alarmSteps, ruleSteps;
@@ -661,6 +677,7 @@ async function saveAlarmRules(rules) {
 
 function drawAlarmRules() {
   const rules = settings.alarm_rules || [];
+  $('alarmRulesOff').hidden = !!settings.alarm_enabled;
   // Every change is saved at once, with the rules as they were last loaded.
   const change = async (next) => {
     try { await saveAlarmRules(next); say('alarmRulesMsg', ''); } catch (e) { say('alarmRulesMsg', e.message); }
@@ -766,6 +783,18 @@ async function whichAlarmRule() {
 // ---- notification groups ---------------------------------------------------------------
 
 let editingTeam = null;
+let editingTeamName = '';
+
+// The server carries a new name into the settings of the silent alarm. Do the same in what is open here,
+// also in forms not saved yet, without loading the page again.
+async function teamRenamed(from, to) {
+  for (const p of [...Object.values(pickers), alarmSteps, ruleSteps]) p.rename('team:' + from, 'team:' + to);
+  try {
+    const now = await api('GET', '/api/admin/settings');
+    for (const key of ['alarm_rules', 'alarm_targets', 'alarm_fallback_targets', 'alarm_escalation']) settings[key] = now[key];
+  } catch (e) { return alertError(e); }
+  drawAlarmRules();
+}
 
 async function refreshDirectory() {
   try { directory = await api('GET', '/api/admin/targets'); } catch { return; }
@@ -783,13 +812,17 @@ async function loadTeams() {
         h('div', { class: 'meta' }, team.targets.map((x) => h('span', {}, targetLabel(x))))),
       h('div', { class: 'acts' },
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => {
-          editingTeam = team.id; $('tName').value = team.name; pickers.team.set(team.targets);
+          editingTeam = team.id; editingTeamName = team.name; $('tName').value = team.name; pickers.team.set(team.targets);
           $('tShared').checked = team.shared;
           $('teamSave').textContent = t('save', 'Save'); $('teamCancel').hidden = false; $('tName').focus();
         } }, t('edit', 'Edit')),
         h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
           if (!confirm(t('confirm_delete', 'Delete?'))) return;
-          try { await api('DELETE', '/api/admin/teams/' + team.id); } catch (e) { alertError(e); }
+          say('teamsMsg', '');
+          try {
+            await api('DELETE', '/api/admin/teams/' + team.id);
+            if (editingTeam === team.id) resetTeamForm();
+          } catch (e) { alertError(e); say('teamsMsg', team.name + ': ' + e.message); }
           loadTeams(); refreshDirectory();
         } }, t('delete', 'Delete')))))
     : [h('div', { class: 'empty' }, t('no_teams', 'No notification group yet.'))]));
@@ -1229,8 +1262,11 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const body = { name: $('tName').value, targets: pickers.team.get() };
       if (meta.uplink) body.shared = $('tShared').checked;
-      if (editingTeam) await api('PUT', '/api/admin/teams/' + editingTeam, body);
-      else await api('POST', '/api/admin/teams', body);
+      if (editingTeam) {
+        const saved = await api('PUT', '/api/admin/teams/' + editingTeam, body);
+        await teamRenamed(editingTeamName, saved.name || body.name.trim());
+      } else await api('POST', '/api/admin/teams', body);
+      say('teamsMsg', '');
       resetTeamForm(); say('teamMsg', t('saved', 'Saved.'), true);
       loadTeams(); refreshDirectory();
     } catch (e) { say('teamMsg', e.status === 409 ? t('team_exists', 'A notification group with this name exists.') : e.message); }

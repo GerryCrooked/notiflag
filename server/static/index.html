@@ -90,13 +90,13 @@ input[type=color]{width:64px;height:38px;padding:3px}
 textarea{min-height:76px;resize:vertical}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .row>*{flex:1;min-width:120px}
-.row>button{flex:0 0 44px;min-width:0}
-#sTestRaise{flex-basis:auto}
+.row>button{flex:0 0 auto;min-width:44px}
 .row.tight>*{min-width:90px}
 .picks{margin-top:8px}
 .checklist{border:1px solid var(--line);border-radius:8px;max-height:200px;overflow:auto;margin-top:6px;padding:4px 10px}
 .checklist .check{margin:0;padding:5px 0;font-size:.92rem}
 .checklist .empty{padding:6px 0}
+.checklist:has(>.empty){border-color:transparent;padding:0;font-size:.87rem}
 .check{display:flex;align-items:flex-start;font-weight:500;font-size:.95rem}
 
 .btn{display:inline-block;border:0;background:var(--btn);color:var(--btn-ink);font:inherit;font-weight:600;border-radius:8px;padding:9px 18px;cursor:pointer;margin-top:18px;text-decoration:none}
@@ -159,7 +159,7 @@ td.old{color:var(--amber);font-weight:600}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--field);margin-right:9px;vertical-align:1px}
 .dot.on{background:var(--green)}
 .step{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
-.step .row{align-items:center}.step .row input[type=number]{width:90px}.step .row select{flex:1;min-width:180px}
+.step .row{align-items:center}.step .row>strong,.step .row>span{flex:none;min-width:0}.step .row input[type=number]{flex:none;width:90px;min-width:0}.step .row select{flex:1 1 260px}
 .meta .warn{color:var(--red);font-weight:600}.meta .claimed{color:var(--green);font-weight:600}
 .msg.bad{color:var(--red)}.msg.good{color:var(--green)}
 code,pre{font:.83rem/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace}
@@ -385,6 +385,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <div><label for="sAlarmCooldown" data-i18n="alarm_cooldown">Ignore repeats for (s)</label><input id="sAlarmCooldown" type="number" min="0" max="86400"></div>
         <div><label for="sAlarmMinutes" data-i18n="alarm_minutes">End after (min, 0 = when resolved)</label><input id="sAlarmMinutes" type="number" min="0" max="10080"></div>
       </div>
+      <p class="hint" data-i18n="alarm_limits_hint">While an alarm from a computer is open, pressing again there changes nothing. At most 5 alarms per 10 minutes are raised on this server; further ones are only logged.</p>
       <label data-i18n="recipients">Recipients</label>
       <div id="sAlarmTargets"></div>
       <label for="sAlarmFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
@@ -415,7 +416,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <label data-i18n="notify">Notifications in this browser</label>
       <p class="hint" id="sNotifyState"></p>
       <button type="button" class="btn ghost small" id="sNotify" data-i18n="notify_enable" hidden>Turn on notifications</button>
-      <p class="hint" data-i18n="alarm_limits_hint">While an alarm from a computer is open, pressing again there changes nothing. At most 5 alarms per 10 minutes are raised on this server; further ones are only logged.</p>
       <button class="btn" data-i18n="save" data-msg="alarmMsg">Save</button>
       <div class="msg" id="alarmMsg" role="status"></div>
     </div>
@@ -431,6 +431,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     <div class="panel">
       <h2 data-i18n="alarm_rules">Rules for the silent alarm</h2>
       <p class="hint" data-i18n="alarm_rules_hint">With a rule, an alarm goes to other recipients depending on who raises it. The first rule that fits applies, from top to bottom; without one, the settings above apply. Changes here take effect at once, but never for alarms that are already open.</p>
+      <p class="msg bad" id="alarmRulesOff" data-i18n="alarm_rules_off" hidden>The silent alarm is switched off: rules only take effect once it is switched on above and saved.</p>
       <div id="alarmRules"></div>
       <div class="msg" id="alarmRulesMsg" role="status"></div>
       <h2 data-i18n="alarm_which">Which rule applies?</h2>
@@ -452,6 +453,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <p class="hint" data-i18n="alarm_rule_sources_hint">Recommended: user groups. Computer names do not help on terminal servers, because the client reports the name of the server there.</p>
         <label data-i18n="recipients">Recipients</label>
         <div id="arTargets"></div>
+        <p class="hint" data-i18n="alarm_rule_everyone_hint">For confidential alarms: when someone takes care of an alarm but sends no all-clear within 5 minutes, it goes to every computer, with a rule too. The same happens with the setting “Send it to every computer”.</p>
         <label for="arEscalation" data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
         <select id="arEscalation">
           <option value="" data-i18n="alarm_rule_use_standard">As in the standard settings</option>
@@ -467,7 +469,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
           <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
         </select>
         <div id="arFallbackBox" hidden><div id="arFallbackTargets"></div></div>
-        <p class="hint" data-i18n="alarm_rule_everyone_hint">For confidential alarms: when someone takes care of an alarm but sends no all-clear within 5 minutes, it goes to every computer, with a rule too. The same happens with the setting “Send it to every computer”.</p>
         <label for="arTitle" data-i18n="alarm_title">Title</label><input id="arTitle" maxlength="120">
         <label for="arMessage" data-i18n="alarm_message">Message</label><textarea id="arMessage" maxlength="1500"></textarea>
         <p class="hint" data-i18n="alarm_rule_texts_hint">Leave empty for the texts of the standard settings.</p>
@@ -482,6 +483,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <h2 data-i18n="teams">Notification groups</h2>
       <p class="hint" data-i18n="teams_hint">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider only sees groups you share.</p>
       <div id="teams"></div>
+      <div class="msg" id="teamsMsg" role="status"></div>
     </div>
     <div class="panel">
       <h2 data-i18n="team_edit">Create or change a group</h2>

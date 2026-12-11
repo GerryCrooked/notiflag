@@ -62,6 +62,7 @@ expect "saving other settings keeps the rules" "$(inst "$INST/api/admin/settings
 
 # ---- an alarm under a rule, and the rule deleted while it is open ----
 expect "test alarms use the rules" "$(inst -X POST "$INST/api/admin/alarm/test/raise" -d '{"computer":"PC-FIN-1"}' >/dev/null; alarm api@PC-FIN-1)" '"rule":"Finance"'
+expect "and say whose rule was used" "$(alarm api@PC-FIN-1 | jq -r .alarm.test_as)" '^fred$'
 expect "the hotkey raises an alarm" "$(press fred PC-FIN-1)" '"created"'
 raised=$(date +%s)
 expect "with the rule's own title" "$(alarm fred@PC-FIN-1)" '"title":"Help for fred"'

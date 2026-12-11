@@ -392,5 +392,8 @@
  "err_alarm_rule_exists": "A rule with this name exists",
  "err_alarm_rule_sources": "Choose who raises the alarm",
  "err_team_in_alarm": "This group is used in the settings of the silent alarm",
- "err_team_in_rule": "This group is used in a rule of the silent alarm"
+ "err_team_in_rule": "This group is used in a rule of the silent alarm",
+ "alarm_rules_off": "The silent alarm is switched off: rules only take effect once it is switched on above and saved.",
+ "stage_unseen_note": "Recipients get this bar as soon as one of them is online.",
+ "alarm_test_as": "checked as {user}"
 }

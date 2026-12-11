@@ -392,5 +392,8 @@
  "err_alarm_rule_exists": "Bu adda bir kural zaten var",
  "err_alarm_rule_sources": "Alarmı kimin verdiğini seçin",
  "err_team_in_alarm": "Bu grup sessiz alarmın ayarlarında kullanılıyor",
- "err_team_in_rule": "Bu grup sessiz alarmın bir kuralında kullanılıyor"
+ "err_team_in_rule": "Bu grup sessiz alarmın bir kuralında kullanılıyor",
+ "alarm_rules_off": "Sessiz alarm kapalı: kurallar ancak yukarıdan açılıp kaydedildiğinde geçerli olur.",
+ "stage_unseen_note": "Alıcılardan biri çevrimiçi olur olmaz bu çubuğu görür.",
+ "alarm_test_as": "{user} olarak denetlendi"
 }

@@ -291,6 +291,7 @@ pub fn raise_as(
     let shown_computer = computer.to_uppercase();
     let shared_host = store::others_signed_in(conn, &computer.trim().to_lowercase(), user, t - ONLINE_SECONDS)?;
     let plan = plan_for(s, rule);
+    let test_as = test_by.filter(|by| !by.eq_ignore_ascii_case(user)).map(|_| user.to_string()).unwrap_or_default();
     let user = test_by.unwrap_or(user); // named in the message and the history
     let own_title = rule.and_then(|r| r.title.as_deref()).unwrap_or(&s.alarm_title);
     let own_message = rule.and_then(|r| r.message.as_deref()).unwrap_or(&s.alarm_message);
@@ -313,7 +314,7 @@ pub fn raise_as(
         created_by: format!("{SOURCE}:{user}@{shown_computer}"),
         approved_by: None,
         resolved_by: None,
-        alarm: Some(store::AlarmState { test, shared_host, plan: Some(plan), ..Default::default() }),
+        alarm: Some(store::AlarmState { test, test_as, shared_host, plan: Some(plan), ..Default::default() }),
     };
     store::insert_incident(conn, &incident)?;
     Ok(Outcome::Created(Box::new(incident)))

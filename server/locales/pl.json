@@ -392,5 +392,8 @@
  "err_alarm_rule_exists": "Reguła o tej nazwie już istnieje",
  "err_alarm_rule_sources": "Wybierz, kto wywołuje alarm",
  "err_team_in_alarm": "Ta grupa jest używana w ustawieniach cichego alarmu",
- "err_team_in_rule": "Ta grupa jest używana w regule cichego alarmu"
+ "err_team_in_rule": "Ta grupa jest używana w regule cichego alarmu",
+ "alarm_rules_off": "Cichy alarm jest wyłączony: reguły zadziałają dopiero po włączeniu go powyżej i zapisaniu.",
+ "stage_unseen_note": "Odbiorcy zobaczą ten pasek, gdy tylko jeden z nich będzie online.",
+ "alarm_test_as": "sprawdzono jako {user}"
 }

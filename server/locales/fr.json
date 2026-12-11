@@ -392,5 +392,8 @@
  "err_alarm_rule_exists": "Une règle portant ce nom existe déjà",
  "err_alarm_rule_sources": "Choisissez qui déclenche l’alarme",
  "err_team_in_alarm": "Ce groupe est utilisé dans les paramètres de l’alarme silencieuse",
- "err_team_in_rule": "Ce groupe est utilisé dans une règle de l’alarme silencieuse"
+ "err_team_in_rule": "Ce groupe est utilisé dans une règle de l’alarme silencieuse",
+ "alarm_rules_off": "L’alarme silencieuse est désactivée : les règles ne prennent effet qu’une fois l’alarme activée ci-dessus et enregistrée.",
+ "stage_unseen_note": "Les destinataires reçoivent cette barre dès que l’un d’eux est en ligne.",
+ "alarm_test_as": "vérifiée en tant que {user}"
 }
