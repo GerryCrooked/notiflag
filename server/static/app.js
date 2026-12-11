@@ -27,7 +27,7 @@ function h(tag, attrs, ...children) {
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (v !== false && v != null) el.setAttribute(k, v);
   }
-  for (const c of children.flat()) if (c != null) el.append(c);
+  for (const c of children.flat()) if (c != null && c !== false) el.append(c);
   return el;
 }
 
@@ -105,7 +105,7 @@ function picker(host, members, must) {
     if (!k || !k.editor) return null;
     return editors[k.kind] || (editors[k.kind] = k.editor(host.id + '-' + k.kind));
   };
-  const own = h('div', { hidden: '', style: 'flex:2;min-width:240px' });
+  const own = h('div', { hidden: '', style: 'flex:1 1 320px;min-width:0' });
   const chips = h('div', { class: 'chips' });
   const kind = h('select', {});
   const value = h('input', { list: host.id + 'List', placeholder: 'PC-ACCOUNTING-*' });
@@ -167,10 +167,22 @@ function picker(host, members, must) {
   };
   filter.addEventListener('input', () => drawChecks(true));
   filter.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+  // What is typed or chosen but not yet added with +. It counts when the form is sent (see get), so it is shown.
+  const pending = () => {
+    if (picking()) return null;
+    if (kind.value === 'local') return state.length ? null : LOCAL;
+    const fields = editor();
+    let v;
+    try { v = fields ? fields.read() : value.value.trim(); } catch { return null; } // not a recipient yet
+    const target = v && kind.value + ':' + v;
+    return target && !state.includes(target) ? target : null;
+  };
   const draw = () => {
-    chips.replaceChildren(...(state.length
+    const next = pending();
+    const waiting = next ? [h('span', { class: 'chip pending', title: next }, targetLabel(next))] : [];
+    chips.replaceChildren(...(state.length || next
       ? state.map((target, i) => h('span', { class: 'chip', title: target }, targetLabel(target),
-          h('button', { type: 'button', 'aria-label': 'remove', onclick: () => { state.splice(i, 1); draw(); } }, '×')))
+          h('button', { type: 'button', 'aria-label': 'remove', onclick: () => { state.splice(i, 1); draw(); } }, '×'))).concat(waiting)
       : [h('span', { class: 'chip' }, members ? t('no_members', 'No members yet')
           : required() ? t('no_recipient', 'No recipient chosen') : everyone())]));
     if (!picks.hidden) drawChecks();
@@ -219,7 +231,9 @@ function picker(host, members, must) {
     return true;
   };
   const plusAdd = () => { try { add(); } catch (e) { alert(e.message); } };
-  kind.addEventListener('change', fill);
+  kind.addEventListener('change', () => { fill(); draw(); });
+  value.addEventListener('input', draw);
+  for (const type of ['input', 'change']) own.addEventListener(type, draw);
   value.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); plusAdd(); } });
   own.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); plusAdd(); } });
   host.replaceChildren(
@@ -240,7 +254,7 @@ function picker(host, members, must) {
     const others = state.filter((x) => x !== LOCAL);
     return others.length && others.length < state.length ? ['host:*', ...others] : others;
   };
-  return { get, clear: () => { state.length = 0; for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
+  return { get, clear: () => { state.length = 0; if (kind.value === 'local') kind.selectedIndex = 0; for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
     set: (list) => { state.length = 0; state.push(...(list.length || !required() ? list : [LOCAL])); draw(); }, refresh: () => { options(); draw(); } };
 }
 
@@ -807,6 +821,7 @@ async function loadLicense() {
   if (l.notice) note.textContent = fill(notes[l.notice] + ' ' + t('license_never_blocks', 'Messages keep working without restriction.'), v);
   let status;
   if (l.state === 'hub_connected') status = t('license_hub', 'Covered by your service provider.');
+  else if (l.state === 'unlicensed' && l.kind === 'hub') status = t('license_note_hub', 'A hub needs a hub license. Enter it as LICENSE_KEY.');
   else if (l.state === 'unlicensed') status = fill(t('license_none', 'No license – free up to {free} computers ({n} connected).'), v);
   else if (l.state === 'valid') {
     const parts = [fill(t('license_valid', 'Licensed to {licensee}'), v)];
