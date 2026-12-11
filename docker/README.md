@@ -23,8 +23,8 @@ Put an HTTPS reverse proxy in front for real use. Update: `docker compose pull &
 
 | Tag | Meaning |
 |---|---|
-| `0.9.0` | exactly this release |
-| `0.9` | newest release of the 0.9 line |
+| `0.10.0` | exactly this release |
+| `0.10` | newest release of the 0.10 line |
 | `latest` | newest release |
 
 The same image is on `ghcr.io/gerrycrooked/notiflag`. Every image carries an SBOM and build provenance.

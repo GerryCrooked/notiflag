@@ -1,9 +1,5 @@
 {
- "_meta": {
-  "code": "en",
-  "name": "English",
-  "reviewed": true
- },
+ "_meta": {"code": "en", "name": "English", "reviewed": true},
  "active": "Active",
  "actor_alarm": "silent alarm",
  "actor_api": "API",
@@ -159,7 +155,7 @@
  "err_unknown_computer": "Unknown computer: it has to have the client running",
  "err_unknown_team": "Unknown notification group",
  "everyone": "Everyone",
- "everyone_here": "Everyone on this server",
+ "everyone_here": "Only computers directly on this hub",
  "filter": "Filter",
  "height": "Height (px)",
  "history": "Recently resolved",
@@ -320,7 +316,7 @@
  "team_edit": "Create or change a group",
  "team_exists": "A notification group with this name exists.",
  "teams": "Notification groups",
- "teams_hint": "Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider sees the names and can address them too.",
+ "teams_hint": "Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider only sees groups you share.",
  "title": "Title",
  "to": "to",
  "token_once": "Copy this now – the token is shown only once.",
@@ -358,5 +354,12 @@
  "entra_client_old": "client too old for Entra ID (needs {version})",
  "entra_unverified": "no Entra ID sign-in",
  "err_entra_off": "Entra ID recipients need ENTRA_ENABLED=yes",
- "err_entra_device_group": "Entra device groups are not supported. Use entra-group with a user group, or host with a name pattern"
+ "err_entra_device_group": "Entra device groups are not supported. Use entra-group with a user group, or host with a name pattern",
+ "no_recipient": "No recipient chosen",
+ "recipient_required": "Choose a recipient first.",
+ "team_share": "Share with the service provider",
+ "team_share_hint": "The service provider sees the name and can send messages to this group, but not who is in it.",
+ "team_shared": "shared",
+ "hub_sees_groups": "Your service provider sees these groups: {groups}",
+ "hub_sees_no_groups": "Your service provider sees none of your notification groups."
 }

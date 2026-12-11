@@ -154,7 +154,7 @@
  "err_unknown_computer": "未知计算机：其上必须运行着客户端",
  "err_unknown_team": "未知的通知组",
  "everyone": "所有人",
- "everyone_here": "此服务器上的所有人",
+ "everyone_here": "仅限直接连接到此中心的计算机",
  "filter": "筛选",
  "height": "高度（px）",
  "history": "最近已解决",
@@ -316,7 +316,7 @@
  "team_edit": "创建或修改组",
  "team_exists": "已存在同名的通知组。",
  "teams": "通知组",
- "teams_hint": "将计算机、用户、目录组和 OU 归入一个名称下，例如财务团队。在消息中将其选为接收者。已连接的服务提供商也能看到这些名称并使用它们。",
+ "teams_hint": "将计算机、用户、目录组和 OU 归入一个名称下，例如财务团队。在消息中将其选为接收者。已连接的服务提供商只能看到您共享的组。",
  "title": "标题",
  "to": "发送给",
  "token_once": "请立即复制 – 令牌只显示一次。",
@@ -354,5 +354,12 @@
  "entra_client_old": "客户端版本过旧，不支持 Entra ID（需要 {version}）",
  "entra_unverified": "无 Entra ID 登录",
  "err_entra_off": "Entra ID 接收者需要 ENTRA_ENABLED=yes",
- "err_entra_device_group": "不支持 Entra 设备组。请使用 entra-group 加用户组，或使用 host 加名称模式"
+ "err_entra_device_group": "不支持 Entra 设备组。请使用 entra-group 加用户组，或使用 host 加名称模式",
+ "no_recipient": "未选择接收者",
+ "recipient_required": "请先选择接收者。",
+ "team_share": "与服务提供商共享",
+ "team_share_hint": "服务提供商能看到名称并向该组发送消息，但看不到组内成员。",
+ "team_shared": "已共享",
+ "hub_sees_groups": "您的服务提供商能看到这些组：{groups}",
+ "hub_sees_no_groups": "您的服务提供商看不到您的任何通知组。"
 }

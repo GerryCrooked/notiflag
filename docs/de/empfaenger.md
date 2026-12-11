@@ -51,8 +51,9 @@ oben), **Speichern**. Danach steht die Gruppe bei jeder Meldung, Regel und Integ
 Warum Gruppen?
 
 - Wer dazugehört, pflegst du an einer Stelle; Regeln und Integrationen bleiben unverändert.
-- Mit einem [Hub](dienstleister-hub.md) sieht dein Dienstleister nur die **Namen** der Gruppen und kann sie
-  ansprechen – wer drin ist, entscheidest du.
+- Mit einem [Hub](dienstleister-hub.md) sieht dein Dienstleister nur die **Namen** der Gruppen, die du für ihn
+  [freigibst](dienstleister-hub.md#gruppen-für-den-dienstleister-freigeben), und kann sie ansprechen – wer drin ist,
+  entscheidest du.
 - Der [stille Alarm](stiller-alarm.md) geht typischerweise an eine Gruppe wie *Empfang und Haustechnik*.
 
 ## Wo Empfänger gesetzt werden
@@ -63,7 +64,7 @@ Warum Gruppen?
 | Regel (Monitoring) | Empfänger aller Meldungen, auf die die Regel passt |
 | Integration → *Standard-Empfänger* | Empfänger von Meldungen dieser Integration ohne passende Regel |
 | Stiller Alarm | Wer den Alarm sieht |
-| Hub des Dienstleisters | Alle bei dir oder eine deiner Benachrichtigungsgruppen |
+| Hub des Dienstleisters | Alle bei dir oder eine Benachrichtigungsgruppe, die du freigegeben hast |
 
 Empfänger entscheiden, **wer eine Meldung angezeigt bekommt** – nicht, wer sie lesen könnte. Vertrauliches gehört
 nicht in Meldungen (siehe [Sicherheit und Datenschutz](sicherheit-und-datenschutz.md)).

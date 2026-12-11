@@ -154,7 +154,7 @@
  "err_unknown_computer": "Nieznany komputer: musi działać na nim klient",
  "err_unknown_team": "Nieznana grupa powiadomień",
  "everyone": "Wszyscy",
- "everyone_here": "Wszyscy na tym serwerze",
+ "everyone_here": "Tylko komputery połączone bezpośrednio z tym hubem",
  "filter": "Filtruj",
  "height": "Wysokość (px)",
  "history": "Ostatnio rozwiązane",
@@ -316,7 +316,7 @@
  "team_edit": "Utwórz lub zmień grupę",
  "team_exists": "Grupa powiadomień o tej nazwie już istnieje.",
  "teams": "Grupy powiadomień",
- "teams_hint": "Połącz komputery, użytkowników, grupy katalogowe i jednostki OU pod jedną nazwą, np. Zespół finansów. Wybierz ją jako odbiorcę w Komunikatach. Połączony usługodawca widzi nazwy i również może z nich korzystać.",
+ "teams_hint": "Połącz komputery, użytkowników, grupy katalogowe i jednostki OU pod jedną nazwą, np. Zespół finansów. Wybierz ją jako odbiorcę w Komunikatach. Połączony usługodawca widzi tylko udostępnione grupy.",
  "title": "Tytuł",
  "to": "do",
  "token_once": "Skopiuj teraz – token jest pokazywany tylko raz.",
@@ -354,5 +354,12 @@
  "entra_client_old": "klient zbyt stary dla Entra ID (wymaga {version})",
  "entra_unverified": "brak logowania Entra ID",
  "err_entra_off": "Odbiorcy Entra ID wymagają ENTRA_ENABLED=yes",
- "err_entra_device_group": "Grupy urządzeń Entra nie są obsługiwane. Użyj entra-group z grupą użytkowników lub host ze wzorcem nazwy"
+ "err_entra_device_group": "Grupy urządzeń Entra nie są obsługiwane. Użyj entra-group z grupą użytkowników lub host ze wzorcem nazwy",
+ "no_recipient": "Nie wybrano odbiorcy",
+ "recipient_required": "Najpierw wybierz odbiorcę.",
+ "team_share": "Udostępnij usługodawcy",
+ "team_share_hint": "Usługodawca widzi nazwę i może wysyłać komunikaty do tej grupy, ale nie widzi, kto do niej należy.",
+ "team_shared": "udostępniona",
+ "hub_sees_groups": "Usługodawca widzi te grupy: {groups}",
+ "hub_sees_no_groups": "Usługodawca nie widzi żadnej z Twoich grup powiadomień."
 }

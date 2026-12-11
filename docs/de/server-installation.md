@@ -45,9 +45,9 @@ docker compose up -d
 | In `.env` | Standard | Bedeutung |
 |---|---|---|
 | `NOTIFLAG_IMAGE` | `docker.io/notiflag/server` | Alternative: `ghcr.io/gerrycrooked/notiflag` (GitHub Container Registry, dasselbe Image) |
-| `NOTIFLAG_VERSION` | die Release-Linie der `compose.yaml`, z. B. `0.9` | `0.9` = neueste 0.9.x, aktualisiert per `docker compose pull`; `0.9.0` = genau diese Version |
+| `NOTIFLAG_VERSION` | die Release-Linie der `compose.yaml`, z. B. `0.10` | `0.10` = neueste 0.10.x, aktualisiert per `docker compose pull`; `0.10.0` = genau diese Version |
 
-Tags: `0.9.0` = genau dieses Release, `0.9` = neueste Version der Release-Linie, `latest` = neuestes Release, `edge` =
+Tags: `0.10.0` = genau dieses Release, `0.10` = neueste Version der Release-Linie, `latest` = neuestes Release, `edge` =
 aktueller Entwicklungsstand (nur GitHub Container Registry, nicht für den Betrieb). Jedes Release-Image hat eine SBOM
 und einen Herkunftsnachweis (Provenance) und wird vor der Veröffentlichung auf bekannte Schwachstellen geprüft.
 
@@ -149,9 +149,9 @@ Weboberfläche intern halten willst, gib nach außen nur `/api/hooks/` frei.
 docker compose pull && docker compose up -d
 ```
 
-Mit dem Standard für `NOTIFLAG_VERSION` kommt so die neueste Version der Release-Linie (zum Beispiel jede 0.9.x). Für
+Mit dem Standard für `NOTIFLAG_VERSION` kommt so die neueste Version der Release-Linie (zum Beispiel jede 0.10.x). Für
 eine neue Release-Linie lies zuerst die [Versionshinweise](https://github.com/GerryCrooked/notiflag/releases) und
-setze dann `NOTIFLAG_VERSION=0.9` in `.env` oder nimm die `compose.yaml` aus dem neuen Release. Steht eine genaue Version
+setze dann `NOTIFLAG_VERSION` in `.env` oder nimm die `compose.yaml` aus dem neuen Release. Steht eine genaue Version
 in `.env`, ändere die Nummer. **Aus dem Quellcode:**
 `git pull --ff-only && docker compose -f compose.yaml -f compose.dev.yaml up -d --build`.
 
@@ -163,6 +163,11 @@ Die Seite **Computer** markiert Clients, die älter sind als der Installer des S
 „Version … verfügbar“, mit Link zu diesem Abschnitt und zu den Versionshinweisen. Installiert wird nichts automatisch.
 Der Server fragt dafür alle 6 Stunden bei GitHub das neueste Release ab; GitHub sieht die Adresse des Servers, sonst
 wird nichts übertragen. Ohne Internetzugang oder wenn Vorgaben es verlangen: `UPDATE_CHECK=no` in `.env`.
+
+**Vor dem Update auf 0.10.0** (nur mit Verbindung zu einem [Hub](dienstleister-hub.md)): Dein Dienstleister sieht künftig nur noch
+Benachrichtigungsgruppen, die du freigibst. Die vorhandenen bleiben beim Update freigegeben; prüfe sie danach unter
+*Einstellungen → Gruppen*. Neue sind nicht freigegeben. Im Hub selbst braucht jede neue Meldung, Regel und Integration
+einen gewählten Empfänger.
 
 **Vor dem Update auf 0.9.0:**
 

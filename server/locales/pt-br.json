@@ -154,7 +154,7 @@
  "err_unknown_computer": "Computador desconhecido: ele precisa estar com o cliente em execução",
  "err_unknown_team": "Grupo de notificação desconhecido",
  "everyone": "Todos",
- "everyone_here": "Todos neste servidor",
+ "everyone_here": "Somente computadores conectados diretamente a este hub",
  "filter": "Filtrar",
  "height": "Altura (px)",
  "history": "Resolvidos recentemente",
@@ -316,7 +316,7 @@
  "team_edit": "Criar ou alterar um grupo",
  "team_exists": "Já existe um grupo de notificação com este nome.",
  "teams": "Grupos de notificação",
- "teams_hint": "Reúna computadores, usuários, grupos do diretório e OUs sob um nome, por exemplo Equipe financeira. Escolha-o como destinatário em Mensagens. Um provedor de serviços conectado vê os nomes e também pode usá-los.",
+ "teams_hint": "Reúna computadores, usuários, grupos do diretório e OUs sob um nome, por exemplo Equipe financeira. Escolha-o como destinatário em Mensagens. Um provedor de serviços conectado só vê os grupos que você compartilha.",
  "title": "Título",
  "to": "para",
  "token_once": "Copie agora – o token é mostrado apenas uma vez.",
@@ -354,5 +354,12 @@
  "entra_client_old": "cliente antigo demais para o Entra ID (requer {version})",
  "entra_unverified": "sem entrada no Entra ID",
  "err_entra_off": "Destinatários do Entra ID precisam de ENTRA_ENABLED=yes",
- "err_entra_device_group": "Grupos de dispositivos do Entra não são compatíveis. Use entra-group com um grupo de usuários ou host com um padrão de nome"
+ "err_entra_device_group": "Grupos de dispositivos do Entra não são compatíveis. Use entra-group com um grupo de usuários ou host com um padrão de nome",
+ "no_recipient": "Nenhum destinatário escolhido",
+ "recipient_required": "Escolha primeiro um destinatário.",
+ "team_share": "Compartilhar com o provedor de serviços",
+ "team_share_hint": "O provedor de serviços vê o nome e pode enviar mensagens a este grupo, mas não vê quem faz parte dele.",
+ "team_shared": "compartilhado",
+ "hub_sees_groups": "Seu provedor de serviços vê estes grupos: {groups}",
+ "hub_sees_no_groups": "Seu provedor de serviços não vê nenhum dos seus grupos de notificação."
 }

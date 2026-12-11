@@ -51,8 +51,8 @@ The group can then be chosen as recipient for every message, rule and integratio
 Why groups?
 
 - Membership is maintained in one place; rules and integrations stay unchanged.
-- With a [hub](service-provider-hub.md) your service provider sees only the group **names** and can address them –
-  who is in them is your decision.
+- With a [hub](service-provider-hub.md) your service provider sees only the **names** of the groups you
+  [share](service-provider-hub.md#share-groups-with-the-provider) and can address them – who is in them is your decision.
 - The [silent alarm](silent-alarm.md) typically goes to a group such as *Reception and facilities*.
 
 ## Where recipients are set
@@ -63,7 +63,7 @@ Why groups?
 | Rule (monitoring) | Recipients of every message the rule matches |
 | Integration → *Default recipients* | Recipients of this integration's messages without a matching rule |
 | Silent alarm | Who sees the alarm |
-| Service provider's hub | Everyone at your organisation or one of your notification groups |
+| Service provider's hub | Everyone at your organisation or a notification group you have shared |
 
 Recipients decide **who is shown** a message – not who could read it. Confidential information does not belong in
 messages (see [Security and privacy](security-and-privacy.md)).

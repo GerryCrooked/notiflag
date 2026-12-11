@@ -154,7 +154,7 @@
  "err_unknown_computer": "Computer sconosciuto: deve avere il client in esecuzione",
  "err_unknown_team": "Gruppo di notifica sconosciuto",
  "everyone": "Tutti",
- "everyone_here": "Tutti su questo server",
+ "everyone_here": "Solo computer collegati direttamente a questo hub",
  "filter": "Filtra",
  "height": "Altezza (px)",
  "history": "Risolti di recente",
@@ -316,7 +316,7 @@
  "team_edit": "Crea o modifica un gruppo",
  "team_exists": "Esiste già un gruppo di notifica con questo nome.",
  "teams": "Gruppi di notifica",
- "teams_hint": "Raggruppa computer, utenti, gruppi di directory e OU sotto un nome, per esempio Team finanza. Sceglilo come destinatario in Messaggi. Un fornitore di servizi connesso vede i nomi e può usarli anche lui.",
+ "teams_hint": "Raggruppa computer, utenti, gruppi di directory e OU sotto un nome, per esempio Team finanza. Sceglilo come destinatario in Messaggi. Un fornitore di servizi connesso vede solo i gruppi che condividi.",
  "title": "Titolo",
  "to": "a",
  "token_once": "Copialo ora – il token viene mostrato una sola volta.",
@@ -354,5 +354,12 @@
  "entra_client_old": "client troppo vecchio per Entra ID (serve {version})",
  "entra_unverified": "nessun accesso Entra ID",
  "err_entra_off": "I destinatari Entra ID richiedono ENTRA_ENABLED=yes",
- "err_entra_device_group": "I gruppi di dispositivi Entra non sono supportati. Usa entra-group con un gruppo di utenti o host con un modello di nome"
+ "err_entra_device_group": "I gruppi di dispositivi Entra non sono supportati. Usa entra-group con un gruppo di utenti o host con un modello di nome",
+ "no_recipient": "Nessun destinatario scelto",
+ "recipient_required": "Scegli prima un destinatario.",
+ "team_share": "Condividi con il fornitore di servizi",
+ "team_share_hint": "Il fornitore di servizi vede il nome e può inviare messaggi a questo gruppo, ma non vede chi ne fa parte.",
+ "team_shared": "condiviso",
+ "hub_sees_groups": "Il tuo fornitore di servizi vede questi gruppi: {groups}",
+ "hub_sees_no_groups": "Il tuo fornitore di servizi non vede nessuno dei tuoi gruppi di notifica."
 }

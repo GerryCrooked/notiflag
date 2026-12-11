@@ -1,9 +1,5 @@
 {
- "_meta": {
-  "code": "de",
-  "name": "Deutsch",
-  "reviewed": true
- },
+ "_meta": {"code": "de", "name": "Deutsch", "reviewed": true},
  "active": "Aktiv",
  "actor_alarm": "stiller Alarm",
  "actor_api": "API",
@@ -159,7 +155,7 @@
  "err_unknown_computer": "Unbekannter Computer: Auf ihm muss der Client laufen",
  "err_unknown_team": "Unbekannte Benachrichtigungsgruppe",
  "everyone": "Alle",
- "everyone_here": "Alle auf diesem Server",
+ "everyone_here": "Nur Rechner direkt an diesem Hub",
  "filter": "Filter",
  "height": "Höhe (px)",
  "history": "Zuletzt entwarnt",
@@ -320,7 +316,7 @@
  "team_edit": "Gruppe anlegen oder ändern",
  "team_exists": "Eine Benachrichtigungsgruppe mit diesem Namen existiert bereits.",
  "teams": "Benachrichtigungsgruppen",
- "teams_hint": "Computer, Benutzer, AD-Gruppen und OUs unter einem Namen zusammenfassen, zum Beispiel Finance-Team. Unter Meldungen als Empfänger wählbar. Ein verbundener Dienstleister sieht die Namen und kann sie ebenfalls ansprechen.",
+ "teams_hint": "Computer, Benutzer, AD-Gruppen und OUs unter einem Namen zusammenfassen, zum Beispiel Finance-Team. Unter Meldungen als Empfänger wählbar. Ein verbundener Dienstleister sieht nur Gruppen, die du freigibst.",
  "title": "Titel",
  "to": "an",
  "token_once": "Jetzt kopieren – der Token wird nur einmal angezeigt.",
@@ -358,5 +354,12 @@
  "entra_client_old": "Client zu alt für Entra ID (braucht {version})",
  "entra_unverified": "keine Entra-Anmeldung",
  "err_entra_off": "Entra-Empfänger brauchen ENTRA_ENABLED=yes",
- "err_entra_device_group": "Entra-Gerätegruppen werden nicht unterstützt. Nutze entra-group mit einer Benutzergruppe oder host mit einem Namensmuster"
+ "err_entra_device_group": "Entra-Gerätegruppen werden nicht unterstützt. Nutze entra-group mit einer Benutzergruppe oder host mit einem Namensmuster",
+ "no_recipient": "Kein Empfänger gewählt",
+ "recipient_required": "Wähle zuerst einen Empfänger.",
+ "team_share": "Für den Dienstleister freigeben",
+ "team_share_hint": "Der Dienstleister sieht den Namen und kann Meldungen an diese Gruppe senden, aber nicht, wer dazugehört.",
+ "team_shared": "freigegeben",
+ "hub_sees_groups": "Der Dienstleister sieht diese Gruppen: {groups}",
+ "hub_sees_no_groups": "Der Dienstleister sieht keine deiner Benachrichtigungsgruppen."
 }

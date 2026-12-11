@@ -289,6 +289,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
           <option value="off" data-i18n="hub_off">Do not accept</option>
         </select>
         <p class="hint" id="sHubStatus"></p>
+        <p class="hint" id="sHubGroups"></p>
       </div>
       <div id="sEntraBox" hidden>
         <label>Entra ID</label>
@@ -426,7 +427,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   <div class="grid even" data-sub="groups" hidden>
     <div class="panel">
       <h2 data-i18n="teams">Notification groups</h2>
-      <p class="hint" data-i18n="teams_hint">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider sees the names and can address them too.</p>
+      <p class="hint" data-i18n="teams_hint">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider only sees groups you share.</p>
       <div id="teams"></div>
     </div>
     <div class="panel">
@@ -435,6 +436,10 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" required>
         <label data-i18n="members">Members</label>
         <div id="tTargets"></div>
+        <div id="tSharedBox" hidden style="margin:14px 0">
+          <label class="check"><input id="tShared" type="checkbox"><span data-i18n="team_share">Share with the service provider</span></label>
+          <p class="hint" data-i18n="team_share_hint">The service provider sees the name and can send messages to this group, but not who is in it.</p>
+        </div>
         <button class="btn" id="teamSave" data-i18n="create">Create</button>
         <button type="button" class="btn ghost" id="teamCancel" data-i18n="cancel" hidden>Cancel</button>
         <div class="msg" id="teamMsg" role="status"></div>

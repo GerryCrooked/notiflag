@@ -154,7 +154,7 @@
  "err_unknown_computer": "Bilinmeyen bilgisayar: üzerinde istemci çalışıyor olmalı",
  "err_unknown_team": "Bilinmeyen bildirim grubu",
  "everyone": "Herkes",
- "everyone_here": "Bu sunucudaki herkes",
+ "everyone_here": "Yalnızca doğrudan bu hub'a bağlı bilgisayarlar",
  "filter": "Filtrele",
  "height": "Yükseklik (px)",
  "history": "Yakın zamanda çözülenler",
@@ -316,7 +316,7 @@
  "team_edit": "Grup oluştur veya değiştir",
  "team_exists": "Bu adla bir bildirim grubu zaten var.",
  "teams": "Bildirim grupları",
- "teams_hint": "Bilgisayarları, kullanıcıları, dizin gruplarını ve OU'ları tek bir ad altında toplayın, örneğin Finans ekibi. Bildirimler altında alıcı olarak seçin. Bağlı bir hizmet sağlayıcı adları görür ve onları da kullanabilir.",
+ "teams_hint": "Bilgisayarları, kullanıcıları, dizin gruplarını ve OU'ları tek bir ad altında toplayın, örneğin Finans ekibi. Bildirimler altında alıcı olarak seçin. Bağlı bir hizmet sağlayıcı yalnızca paylaştığınız grupları görür.",
  "title": "Başlık",
  "to": "alıcı:",
  "token_once": "Şimdi kopyalayın – belirteç yalnızca bir kez gösterilir.",
@@ -354,5 +354,12 @@
  "entra_client_old": "istemci Entra ID için çok eski ({version} gerekir)",
  "entra_unverified": "Entra ID oturumu yok",
  "err_entra_off": "Entra ID alıcıları için ENTRA_ENABLED=yes gerekir",
- "err_entra_device_group": "Entra cihaz grupları desteklenmiyor. Kullanıcı grubuyla entra-group veya ad deseniyle host kullanın"
+ "err_entra_device_group": "Entra cihaz grupları desteklenmiyor. Kullanıcı grubuyla entra-group veya ad deseniyle host kullanın",
+ "no_recipient": "Alıcı seçilmedi",
+ "recipient_required": "Önce bir alıcı seçin.",
+ "team_share": "Hizmet sağlayıcıyla paylaş",
+ "team_share_hint": "Hizmet sağlayıcı adı görür ve bu gruba bildirim gönderebilir, ancak grupta kimlerin olduğunu görmez.",
+ "team_shared": "paylaşılıyor",
+ "hub_sees_groups": "Hizmet sağlayıcınızın gördüğü gruplar: {groups}",
+ "hub_sees_no_groups": "Hizmet sağlayıcınız bildirim gruplarınızın hiçbirini görmüyor."
 }

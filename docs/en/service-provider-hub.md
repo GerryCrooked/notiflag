@@ -33,10 +33,15 @@ Every customer keeps a complete server of their own; it keeps working when the h
 - **Customers**: create a customer, hand over two lines (`HUB_URL`, `HUB_TOKEN`). The customer server connects
   outbound – nothing has to be opened at the customer, no VPN, no port forwarding.
 - **Overview** per customer: online, or offline since when, server version, computers with client version and last
-  contact, active messages, notification groups; plus the total of computers across all customers (last 30 days).
-- **Messages to customers**: recipient *Customer* with a name, a pattern (`Practice*`), `*` for all, or `Name/group`
-  for one of a customer's notification groups (`*/Accounting` = that group at every customer). Per message the provider
-  sees whether it is shown at the customer, waiting for approval, resolved or discarded – and by whom.
+  contact, active messages, shared notification groups; plus the total of computers across all customers (last 30 days).
+- **Messages to customers**: choose the recipient *Customer*, then the customer or *All customers*, then *Whole customer*
+  or one of the notification groups the customer has shared. If the customer is offline, the hub says how old the list of
+  groups is. Per message the provider sees whether it is shown at the customer, waiting for approval, resolved or
+  discarded – and by whom – or that the group is not shared.
+- **Patterns** can be typed into the customer field and used through the API: `Practice*` for all customers whose name
+  starts like that, `*/Accounting` for that group at every customer, `Name/group` for one group of one customer.
+- **Nothing is sent by accident**: in the hub, every message, rule and integration needs a chosen recipient. *Only
+  computers directly on this hub* means the provider's own desktops, not those of the customers.
 - **Central monitoring**: integrations and rules work in the hub like in any server; with recipient *Customer* a
   central monitoring feeds the customers' bars.
 - **Silent alarms** of customers are visible to the provider with title and time and can be ended there.
@@ -80,8 +85,21 @@ To remove a customer: *Delete* in the hub. Its server can then no longer connect
 A local admin can resolve a hub message at any time; it then stays resolved at the customer. A waiting message can be
 discarded; it does not come back. Every hub message is marked as published by the service provider.
 
-The provider can address everyone at the customer or one of the customer's **notification groups**. Who belongs to a
-group is decided by the customer; the hub only knows its name. The group may contain Entra groups: the customer creates it
+### Share groups with the provider
+
+The provider can address everyone at the customer, or a **notification group** the customer has shared: *Settings →
+Groups*, edit the group, **Share with the service provider**. The switch only appears while a hub is connected. *Messages
+from your service provider* shows which groups the provider sees.
+
+- New groups are **not** shared; their names do not leave the server.
+- A message to a group that is not shared is shown to nobody. The provider sees that at the message, but not whether the
+  group exists. If the message goes to several groups, the shared ones get it.
+- Withdrawing a group applies to new messages. A running one stays visible until it is resolved. When a group is shared,
+  a message to it that is still active at the provider appears.
+- **Updating from 0.9 or older:** if a hub was connected at the first start of 0.10, all existing groups stay shared,
+  because the provider could address them until then. Check them once afterwards. Without a hub, none is shared.
+
+Who belongs to a group is decided by the customer; the hub only knows its name. The group may contain Entra groups: the customer creates it
 once, the provider addresses it as `Customer/Group`, without access to the customer's tenant.
 
 For its own desktops, the provider connects the hub to [Entra ID](entra-id.md) like any server, with its own tenant. Entra
@@ -91,14 +109,19 @@ groups and users can then be chosen in the hub too, for messages, rules and inte
 
 - version and name of the server
 - computers that ran the client in the last 30 days: computer name, client version, last contact
-- titles and severity of active messages
-- names of the notification groups
+- title, severity and kind (manual, monitoring …) of **all** active messages, the customer's own included
+- names of the **shared** notification groups, not their members
 - the setting for messages from the provider and, for each of the provider's messages, its state at the customer with
   the name of the local admin who approved, resolved or discarded it
 - with Entra ID only when the last sync was and whether it is out of date – no groups, members or IDs
-- for a silent alarm also its id and time; its title usually contains user and computer name
+- for a silent alarm also its id, its time, whether anybody sees it and who takes care of it (user and computer); its
+  title usually contains user and computer name
 
-Not sent: user names (apart from alarm titles as configured), message texts, directory data, settings, tokens.
+Not sent: user names other than those listed, names of groups that are not shared, members of groups, message texts,
+directory data, settings, tokens.
+
+The hub replaces the group names with every report. Older messages and backups of the hub may still contain earlier names.
+A hub before 0.10 shows refused messages only as *delivered*; sharing is enforced all the same.
 
 ## License
 

@@ -1041,6 +1041,8 @@ struct TeamForm {
     name: String,
     #[serde(default)]
     targets: Vec<String>,
+    /// The service provider may address the group. Left out: unchanged, for a new group no.
+    shared: Option<bool>,
 }
 
 async fn list_teams(State(app): State<App>, headers: HeaderMap) -> Api {
@@ -1060,7 +1062,8 @@ fn save_team(app: &App, id: String, form: TeamForm) -> Api {
     if targets.iter().any(|t| t.starts_with("team:")) {
         return Err(bad("err_team_members_kind"));
     }
-    let team = store::Team { id, name, targets };
+    let before = app.teams.read().unwrap().iter().find(|t| t.id == id).is_some_and(|t| t.shared);
+    let team = store::Team { id, name, targets, shared: form.shared.unwrap_or(before) };
     {
         let db = app.db.lock().unwrap();
         if store::team_name_taken(&db, &team.name, &team.id).map_err(internal)? {
@@ -1427,7 +1430,7 @@ pub async fn run(ext: Option<Extension>) {
         .init();
 
     let cfg = load_config();
-    let conn = store::open(&database_path()).expect("open database");
+    let conn = store::open_for(&database_path(), cfg.uplink.is_some()).expect("open database");
     if let Some(e) = ext.as_ref().filter(|e| !e.schema.is_empty()) {
         conn.execute_batch(e.schema).expect("extension schema");
     }
@@ -1634,6 +1637,7 @@ mod tests {
             id: "1".into(),
             name: "Finance".into(),
             targets: vec!["host:PC-FIN-*".into(), "group:CN=Finance,DC=example,DC=local".into()],
+            shared: false,
         };
         let i = incident(&["team:finance"]);
         assert!(visible_with(&i, &desk("anna", "pc-fin-03", None), std::slice::from_ref(&finance)));
@@ -1656,6 +1660,7 @@ mod tests {
             id: "1".into(),
             name: "Sales".into(),
             targets: vec![format!("entra-group:{sales}"), "group:CN=Sales,DC=example,DC=local".into()],
+            shared: false,
         };
         let i = incident(&["team:Sales"]);
         let anna = entra::Verified { oid: "oid-anna".into() };
