@@ -23,7 +23,7 @@ Put an HTTPS reverse proxy in front for real use. Update: `docker compose pull &
 
 | Tag | Meaning |
 |---|---|
-| `0.10.0` | exactly this release |
+| `0.10.1` | exactly this release |
 | `0.10` | newest release of the 0.10 line |
 | `latest` | newest release |
 

@@ -45,9 +45,9 @@ docker compose up -d
 | In `.env` | Default | Meaning |
 |---|---|---|
 | `NOTIFLAG_IMAGE` | `docker.io/notiflag/server` | Alternative: `ghcr.io/gerrycrooked/notiflag` (GitHub Container Registry, same image) |
-| `NOTIFLAG_VERSION` | the release line of `compose.yaml`, e.g. `0.10` | `0.10` = newest 0.10.x, updated by `docker compose pull`; `0.10.0` = exactly this version |
+| `NOTIFLAG_VERSION` | the release line of `compose.yaml`, e.g. `0.10` | `0.10` = newest 0.10.x, updated by `docker compose pull`; `0.10.1` = exactly this version |
 
-Tags: `0.10.0` = exactly this release, `0.10` = newest of the release line, `latest` = newest release, `edge` = current
+Tags: `0.10.1` = exactly this release, `0.10` = newest of the release line, `latest` = newest release, `edge` = current
 development state (GitHub Container Registry only, not for production). Every release image carries an SBOM and build
 provenance and is checked for known vulnerabilities before it is published.
 

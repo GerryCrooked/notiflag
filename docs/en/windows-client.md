@@ -169,7 +169,9 @@ Only needed if you build the server yourself or ship the client under your own n
 - **Linux, in a container**: `scripts/build-client.sh` → `dist/notiflag-client.exe`.
 - **Windows**: `cd client && cargo build --release --locked`.
 
-The builds are unsigned. Sign executable and MSI with your code-signing certificate before distribution:
+Official releases from 0.10.1 on are signed (executable and MSI, "Gerhard Klein", with timestamp); the server hands out
+these files too. Executables and MSIs you build yourself are unsigned. Sign them with your code-signing certificate before
+distribution:
 
 ```bat
 signtool sign /fd SHA256 /tr <RFC 3161 timestamp URL> /td SHA256 /sha1 <thumbprint> notiflag-client.exe
