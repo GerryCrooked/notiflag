@@ -178,7 +178,9 @@ Nur nötig, wenn du den Server selbst baust oder den Client unter eigenem Namen 
 - **Linux im Container**: `scripts/build-client.sh` → `dist/notiflag-client.exe`.
 - **Windows**: `cd client && cargo build --release --locked`.
 
-Die Builds sind nicht signiert. Signiere EXE und MSI mit deinem Code-Signing-Zertifikat, bevor du sie verteilst:
+Die offiziellen Releases ab 0.10.1 sind signiert (EXE und MSI, „Gerhard Klein“, mit Zeitstempel); diese Dateien liefert
+auch der Server aus. Selbst gebaute EXE und MSI sind nicht signiert. Signiere sie mit deinem Code-Signing-Zertifikat,
+bevor du sie verteilst:
 
 ```bat
 signtool sign /fd SHA256 /tr <RFC-3161-Zeitstempel-URL> /td SHA256 /sha1 <Fingerabdruck> notiflag-client.exe
