@@ -1,0 +1,77 @@
+// The rule pages in every built-in language (A3): nothing cut off, nothing overlapping, no
+// null/undefined or unfilled placeholders. Each page is attached as a screenshot to the report.
+const path = require('path');
+const { test, expect, signIn, checkPage } = require('./fixtures');
+
+const LANGS = ['de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-br', 'tr', 'zh-hans'];
+
+// Text that does not fit its box, and controls of one row that cover each other.
+async function layoutProblems(page) {
+  return page.evaluate(() => {
+    const out = [];
+    const shown = (el) => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+    const name = (el) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${(el.innerText || el.value || '').trim().slice(0, 40)}"`;
+    for (const el of document.querySelectorAll('main button, main .chip, main label, main h2, main h3, main th, main select, #nav button, #settingsNav button')) {
+      if (!shown(el)) continue;
+      const style = getComputedStyle(el);
+      const clips = style.overflow !== 'visible' || style.textOverflow === 'ellipsis' || el.tagName === 'SELECT' || el.tagName === 'BUTTON';
+      if (clips && el.scrollWidth > el.clientWidth + 2) out.push(`cut off: ${name(el)} (${el.scrollWidth} > ${el.clientWidth})`);
+    }
+    for (const row of document.querySelectorAll('main .rtools, main .acts, main .row, #nav, #settingsNav')) {
+      if (!shown(row)) continue;
+      const kids = [...row.children].filter(shown).map((el) => [el, el.getBoundingClientRect()]);
+      for (let i = 0; i < kids.length; i++) {
+        for (let j = i + 1; j < kids.length; j++) {
+          const [a, ra] = kids[i], [b, rb] = kids[j];
+          const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+          const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+          if (w > 2 && h > 2) out.push(`overlap: ${name(a)} and ${name(b)}`);
+        }
+      }
+    }
+    return out;
+  });
+}
+
+test.describe('rule pages in every language', () => {
+  test.beforeEach(async ({ api }) => {
+    // Rules with long names and several keywords, so the lists show what wraps.
+    for (const rule of [
+      { name: 'Empfang Erdgeschoss Hauptgebäude', enabled: true, sources: ['host:PC-EMPFANG-01'], targets: ['team:EDV'], tags: ['standort-nord', 'kritis', 'import-2026-12-15'] },
+      { name: 'Kasse', enabled: false, sources: ['team:Empfang'], targets: [], fallback: 'off', tags: ['kasse'] },
+    ]) expect((await api.post('/api/admin/alarm/rules', { data: rule })).ok()).toBeTruthy();
+    for (const rule of [
+      { pattern: 'mail*/*', title: 'E-Mail ist gestört', message: 'Senden und Empfangen kann ausfallen.', severity: 'error', tags: ['mail'] },
+      { pattern: '*vpn*', title: 'VPN fällt aus', severity: 'warning', targets: ['team:Empfang'], tags: ['vpn', 'homeoffice'] },
+    ]) expect((await api.post('/api/admin/rules', { data: rule })).ok()).toBeTruthy();
+  });
+
+  test.afterEach(async ({ api }) => {
+    const settings = await (await api.get('/api/admin/settings')).json();
+    await api.put('/api/admin/settings', { data: { ...settings, language: 'de' } });
+  });
+
+  for (const lang of LANGS) {
+    test(lang, async ({ page, api, request }, testInfo) => {
+      const settings = await (await api.get('/api/admin/settings')).json();
+      expect((await api.put('/api/admin/settings', { data: { ...settings, language: lang } })).ok()).toBeTruthy();
+      await signIn(page);
+      const problems = [];
+      for (const sub of ['alarm', 'monitoring']) {
+        await page.goto(`/#settings/${sub}`);
+        await page.reload();
+        const tools = page.locator(sub === 'alarm' ? '#alarmRulesTools' : '#rulesTools');
+        await expect(page.locator(sub === 'alarm' ? '#alarmRules .item' : '#rules .item')).toHaveCount(2);
+        // The import preview with problems shows the longest texts of the page.
+        await tools.locator('input[type=file]').setInputFiles(path.join(__dirname, 'files', sub === 'alarm' ? 'kaputt.json' : 'monitoring.json'));
+        await expect(tools.locator('.importbox [role=status]')).not.toBeEmpty();
+        await checkPage(page, request, `${lang} ${sub}`, { english: lang === 'de' });
+        problems.push(...(await layoutProblems(page)).map((p) => `${sub}: ${p}`));
+        const shot = testInfo.outputPath(`${lang}-${sub}.png`);
+        await page.screenshot({ path: shot, fullPage: true });
+        await testInfo.attach(`${lang}-${sub}.png`, { path: shot, contentType: 'image/png' });
+      }
+      expect(problems, `layout in ${lang}`).toEqual([]);
+    });
+  }
+});

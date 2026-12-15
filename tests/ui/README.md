@@ -22,3 +22,12 @@ Besides what each test checks, every page a test looks at must pass `checkPage` 
   standard text
 - no English in the German UI: words of the English texts that the German texts never use; names
   and words German uses as they are stand in `ENGLISH_ALLOWED`
+
+`languages.spec.js` opens the rule pages and an import preview in all 12 languages. Each page must
+pass `checkPage` and nothing may be cut off (buttons, chips, labels, headings, table heads, selects,
+tabs) or overlap (tool rows, action rows, tabs). The screenshots land in `test-results/` and in the
+report. Japanese, Korean and Chinese need a CJK font (Debian/Ubuntu: `fonts-noto-cjk`); without it
+the browser draws empty boxes and the widths it measures are wrong.
+
+`scripts/i18n-check.py` checks the language files themselves: same keys and placeholders as English,
+no empty texts, valid plural forms with the categories each language needs.
