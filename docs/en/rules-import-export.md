@@ -27,7 +27,8 @@ for this.
 - The filter above each list searches names, patterns, texts, recipients and keywords. Several words must all fit.
   `tag:site-north` shows only rules with exactly this keyword; clicking a keyword in the list does the same.
 - **Delete all shown** deletes everything the filter shows, after a question. Together with the keyword of an import
-  (see below) this undoes an import in one step.
+  (see below) this removes the rules of one import in one step. To get a list back as it was, use
+  [Undo](#undo-and-earlier-states).
 - Lists longer than 50 rules have pages. Change the order with ↑ and ↓; for big changes export, edit and import again.
 
 ## Export
@@ -92,6 +93,19 @@ to new alarms and events; open alarms keep the rule they were raised with.
 
 Accepted are an exported file and the bare list of rules (`[ {…}, {…} ]`). A file of the other kind is refused, and so is
 one from a newer Notiflag version.
+
+## Undo and earlier states
+
+Before every import, every **Delete all shown** and every deleted rule, the server saves the list as it was. The message
+after the change has an **Undo** button. **Earlier states…** lists the last **10 states** of each list with time, what
+changed the list afterwards, the number of rules and who made the change; **Restore** puts one back.
+
+- A restore brings back the list exactly: the rules with their order, keywords and on/off.
+- The current list is saved first, so a restore can itself be undone.
+- If a state names a notification group that was deleted or renamed since, nothing is changed. The message names the
+  groups; create them again under **Notification groups**, then restore.
+- A change that leaves the list as it was (for example an update from the same file) saves no state.
+- States are stored in the database and survive a restart. Each list keeps its own 10; older ones go.
 
 ## File format
 

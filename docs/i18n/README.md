@@ -64,6 +64,7 @@ Das ersetzt keine Muttersprachler: `_meta.reviewed` bleibt `false`, bis ein Mens
 | Benachrichtigungsgruppe | Notification group | Grupo de notificación | Groupe de notification | Gruppo di notifica | 通知グループ | 알림 그룹 | Meldingsgroep | Grupa powiadomień | Grupo de notificação | Bildirim grubu | 通知组 |
 | Ich kümmere mich (Übernahme) | I'll take care of it | Me encargo yo | Je m’en occupe | Me ne occupo io | 対応します | 제가 처리하겠습니다 | Ik pak het op | Zajmę się tym | Eu cuido disso | Ben ilgileniyorum | 我来处理 |
 | Eskalation | escalation | escalado | escalade | escalation | エスカレーション | 단계적 확대 | escalatie | eskalacja | escalonamento | yükseltme | 逐级升级 |
+| Frühere Stände / Rückgängig (Regellisten) | Earlier states / Undo | Versiones anteriores / Deshacer | Versions précédentes / Annuler la modification | Versioni precedenti / Annulla modifica | 以前の状態 / 元に戻す | 이전 상태 / 되돌리기 | Eerdere versies / Ongedaan maken | Wcześniejsze wersje / Cofnij | Versões anteriores / Desfazer | Önceki sürümler / Geri al | 以前的版本 / 撤销 |
 
 ## Entwarnung und Behoben
 
@@ -73,3 +74,14 @@ standen zwei oder drei Wörter nebeneinander. Seit 0.11 gilt in allen Sprachen:
 
 - **Meldungen** enden mit **Behoben** (Art, grüne Leiste, Töne, Anzeigedauer, Verlauf; Knopf *Als behoben markieren*).
 - **Der stille Alarm** endet mit der **Entwarnung** (Knopf *Entwarnen* in der Liste und auf der Leiste, „entwarnt“).
+
+## Rückgängig (0.11, A5)
+
+Die neuen Texte für „Rückgängig“ und „Frühere Stände“ wurden wie oben blind zurückübersetzt. Eingearbeitet:
+
+- Niederländisch: „vóór“ mit Akzent, ohne ihn liest sich „voor een import“ auch als „für einen Import“.
+- Französisch und Italienisch: Der Knopf heißt „Annuler la modification“ bzw. „Annulla modifica“, weil „Annuler“ und
+  „Annulla“ allein in Dialogen „Abbrechen“ bedeuten.
+- Mehrzahlformen für den Hinweis mit der Zahl der Stände und für die Meldung über gelöschte Gruppen (eine oder mehrere).
+- Glattere Sätze in Japanisch, Koreanisch, Polnisch und Türkisch; „hace referencia a“ / „fa riferimento a“ /
+  „faz referência a“ statt „erwähnt“.

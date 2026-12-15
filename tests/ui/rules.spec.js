@@ -28,6 +28,9 @@ function rules(page, kind) {
     importBox: tools.locator('.importbox'),
     choose: async (file) => { await tools.locator('input[type=file]').setInputFiles(file); },
     apply: tools.locator('.importbox').getByRole('button', { name: 'Übernehmen' }),
+    undo: tools.locator(':scope > .msg').getByRole('button', { name: 'Rückgängig' }),
+    history: tools.locator('.histbox'),
+    openHistory: async () => { await tools.getByRole('button', { name: 'Frühere Stände…' }).click(); },
   };
 }
 
@@ -124,8 +127,8 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await r.filter('tag:klicktest');
   await r.tools.getByRole('button', { name: 'Alle angezeigten löschen' }).click();
   await expect(r.items).toHaveCount(0);
-  expect(page.dialogs.at(-1)).toBe('3 Regeln löschen? Das lässt sich nicht rückgängig machen.');
-  await expect(r.msg).toHaveText('3 Regeln gelöscht.');
+  expect(page.dialogs.at(-1)).toBe('3 Regeln löschen? Rückgängig machen kannst du das danach unter „Frühere Stände“.');
+  await expect(r.msg).toHaveText('3 Regeln gelöscht. Rückgängig');
   await r.filter('');
 
   // Import the same file (sync is the default): same rules, same order, plus the import keyword.
@@ -136,7 +139,7 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await expect(r.importBox).toContainText('3 neu, 0 geändert, 0 unverändert, 0 entfallen');
   await checkPage(page, request, 'import preview');
   await r.apply.click();
-  await expect(r.msg).toHaveText('3 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 3.');
+  await expect(r.msg).toHaveText('3 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 3. Rückgängig');
   await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
   await expect(r.item('Klicktest A').locator('.chip.tag')).toHaveText(['klicktest', 'standort-nord', `import-${today()}`]);
 
@@ -165,7 +168,7 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await r.importBox.getByLabel('Auch Regeln löschen, die nicht in der Datei stehen').uncheck();
   await checkPage(page, request, 'sync preview');
   await r.apply.click();
-  await expect(r.msg).toHaveText('1 neu, 1 geändert, 0 entfallen. Regeln insgesamt: 4.');
+  await expect(r.msg).toHaveText('1 neu, 1 geändert, 0 entfallen. Regeln insgesamt: 4. Rückgängig');
   await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2', 'Klicktest D']);
   await expect(r.item('Klicktest D').locator('.chip.tag')).toHaveText([`import-${today()}`]);
 
@@ -191,14 +194,54 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await r.importBox.locator('select').selectOption('replace');
   await expect(r.apply).toBeEnabled();
   await r.apply.click();
-  await expect(r.msg).toHaveText('3 Regeln importiert. Regeln insgesamt: 3.');
+  await expect(r.msg).toHaveText('3 Regeln importiert. Regeln insgesamt: 3. Rückgängig');
   expect(page.dialogs.at(-1)).toBe('Alle Regeln ersetzen? 4 vorhandene Regeln werden gelöscht.');
 
-  // A single rule: the confirm question, then it is gone.
+  // Undo (A5): "Replace all", then "Undo" gives exactly the old list, keywords included; and the
+  // undo itself can be undone.
+  const replaced = (await (await api.get('/api/admin/alarm/rules')).json()).rules;
+  await r.undo.click();
+  await expect(r.msg).toHaveText('Früherer Stand wiederhergestellt: 4 Regeln. Rückgängig');
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2', 'Klicktest D']);
+  await expect(r.item('Klicktest D').locator('.chip.tag')).toHaveText([`import-${today()}`]);
+  await r.undo.click();
+  await expect.poll(async () => (await (await api.get('/api/admin/alarm/rules')).json()).rules).toEqual(replaced);
+
+  // A single rule: the confirm question, then it is gone, and comes back from the earlier states.
   await r.item('Klicktest A').getByRole('button', { name: 'Löschen' }).click();
   await expect(r.items).toHaveCount(2);
+  await expect(r.msg).toHaveText('Regel gelöscht. Rückgängig');
+  await r.openHistory();
+  const states = r.history.locator('.snapshots li');
+  await expect(states.first()).toContainText('vor dem Löschen einer Regel · 3 Regeln ·');
+  await expect(states.nth(1)).toContainText('vor einer Wiederherstellung · 4 Regeln');
+  await checkPage(page, request, 'earlier states');
+  await states.first().getByRole('button', { name: 'Wiederherstellen' }).click();
+  expect(page.dialogs.at(-1)).toBe('Diesen Stand mit 3 Regeln wiederherstellen? Die jetzige Liste wird vorher gesichert.');
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
+  await expect(states.first()).toContainText('vor einer Wiederherstellung · 2 Regeln');
+  await r.history.getByRole('button', { name: 'Schließen' }).click();
+  await expect(r.history).toBeHidden();
   await checkPage(page, request, 'end of alarm rules');
-  expect((await (await api.get('/api/admin/alarm/rules')).json()).rules.map((x) => x.name)).toEqual(['Klicktest C', 'Klicktest B2']);
+  expect((await (await api.get('/api/admin/alarm/rules')).json()).rules.map((x) => x.name)).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
+});
+
+test('undo: a state that names a deleted group says so and changes nothing', async ({ page, api, request }) => {
+  const team = await (await api.post('/api/admin/teams', { data: { name: 'Nachtschicht', targets: ['host:PC-NACHT-*'] } })).json();
+  await api.post('/api/admin/alarm/rules', { data: { name: 'Nacht', enabled: true, sources: ['team:Nachtschicht'] } });
+  await api.post('/api/admin/alarm/rules', { data: { name: 'Tag', enabled: true, sources: ['host:PC-*'] } });
+  await signIn(page);
+  await openSettings(page, 'alarm');
+  const r = rules(page, 'alarm');
+  await r.item('Nacht').getByRole('button', { name: 'Löschen' }).click();
+  await expect(r.items).toHaveCount(1);
+  expect((await api.delete('/api/admin/teams/' + team.id)).ok()).toBe(true);
+  await r.undo.click();
+  await expect(r.msg).toContainText('Dieser Stand nennt eine Benachrichtigungsgruppe, die es nicht mehr gibt: Nachtschicht.');
+  await expect(r.msg).toContainText('Geändert wurde nichts.');
+  await expect(r.msg.locator('.problems li')).toHaveText(['Regel 1 (Nacht): Unbekannte Benachrichtigungsgruppe']);
+  await checkPage(page, request, 'restore refused');
+  await expect.poll(() => r.names()).toEqual(['Tag']);
 });
 
 test('monitoring rules: create, edit, cancel, order, filter, export, import, wrong kind, delete', async ({ page, api, request }, testInfo) => {
@@ -244,19 +287,19 @@ test('monitoring rules: create, edit, cancel, order, filter, export, import, wro
   await r.filter('tag:klicktest');
   await r.tools.getByRole('button', { name: 'Alle angezeigten löschen' }).click();
   await expect(r.items).toHaveCount(0);
-  expect(page.dialogs.at(-1)).toBe('2 Regeln löschen? Das lässt sich nicht rückgängig machen.');
+  expect(page.dialogs.at(-1)).toBe('2 Regeln löschen? Rückgängig machen kannst du das danach unter „Frühere Stände“.');
   await r.filter('');
   await r.choose(file);
   await expect(r.importBox).toContainText('Keine Probleme gefunden');
   await r.apply.click();
-  await expect(r.msg).toHaveText('2 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 2.');
+  await expect(r.msg).toHaveText('2 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 2. Rückgängig');
   await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*']);
 
   // A prepared monitoring file (not tried by hand in the click test).
   await r.choose(path.join(FILES, 'monitoring.json'));
   await expect(r.importBox).toContainText('Keine Probleme gefunden');
   await r.apply.click();
-  await expect(r.msg).toHaveText('2 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 4.');
+  await expect(r.msg).toHaveText('2 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 4. Rückgängig');
   await expect(r.item('E-Mail ist gestört').first().locator('.chip.tag')).toContainText(['mail']);
   await checkPage(page, request, 'monitoring import');
 

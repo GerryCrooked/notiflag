@@ -102,8 +102,13 @@ At most 5000 rules of each kind; every change applies at once.
 | `PUT {base}` `{"rules":[…]}` | Replace all rules in this order (as in 0.10 for the silent alarm) |
 | `POST {base}/move` `{"id","to"}` | Move a rule to position `to` (from 0) |
 | `POST {base}/delete` `{"ids":[…]}` | Delete several rules; answer contains `deleted` |
+| `GET {base}/snapshots` | The last 10 states of the list, newest first: `id`, `created_at`, `trigger` (`import`, `delete`, `delete_shown`, `replace`, `restore`), `actor`, `count` |
+| `POST {base}/snapshots/{id}/restore` | Put a state back (the current list is saved first). Answer: `restored`; if `false`, nothing changed and `problems` and `missing_teams` say why |
 | `GET {base}/export` | The rules as a file to download |
 | `POST {base}/import` `{"file","mode":"replace\|append\|sync","delete_missing","tag","base","apply"}` | Check an import, and with `"apply": true` store it if there is no problem. `file`: an exported file or the bare list. Answer: `applied`, `total`, `before`, `after`, `problems` (`index` from 0 in the file, `rule`, `error`), `new`, `changed` (`index`, `rule`, `fields` with `field`, `old`, `new`), `unchanged`, `missing`, `base`. Without `mode`: `replace`. `sync` matches by name or pattern; `base` from the preview: if the list changed since, 409 and nothing is stored |
+
+Deleting, replacing, `delete` and an applied import answer with `snapshot`: the id of the state saved before, for an
+undo (`null` if the list did not change).
 
 ## Entra ID
 
