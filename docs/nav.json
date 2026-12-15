@@ -153,6 +153,14 @@
         "title": "Entra ID / Microsoft 365",
         "description": "App-Registrierung für Entra ID anlegen, welche Rechte Notiflag bekommt und warum, und die Anmeldung der Windows-Clients ohne Rückfrage testen.",
         "path": "de/entra-id.md"
+      },
+      {
+        "id": "rules-import-export",
+        "order": 20,
+        "slug": "regeln-import-export",
+        "title": "Regeln importieren und exportieren",
+        "description": "Regeln für stillen Alarm und Monitoring als JSON exportieren, tausende Regeln per Skript oder KI-Assistent vorbereiten und nach einer Prüfung importieren.",
+        "path": "de/regeln-import-export.md"
       }
     ],
     "en": [
@@ -307,6 +315,14 @@
         "title": "Entra ID / Microsoft 365",
         "description": "Create the app registration for Entra ID, which permissions Notiflag gets and why, and test the Windows clients' sign-in without a prompt.",
         "path": "en/entra-id.md"
+      },
+      {
+        "id": "rules-import-export",
+        "order": 20,
+        "slug": "rules-import-export",
+        "title": "Import and export rules",
+        "description": "Export rules of the silent alarm and of monitoring as JSON, prepare thousands of rules with a script or an AI assistant and import them after a check.",
+        "path": "en/rules-import-export.md"
       }
     ]
   }

@@ -168,6 +168,11 @@ That is what rules are for. **Settings → Monitoring → Add rule**:
 | **Show this title** / **And this message** | What users read. Placeholders: `{host}` `{service}` `{title}` `{message}` |
 | **Severity** | *As reported* keeps the alert's severity |
 | **Recipients** | Who sees it. Empty = everyone |
+| **Keywords** | Optional, to find rules again: filter the list with `tag:keyword` |
+
+Rules apply to every integration and are tried from top to bottom: the first that fits wins. Change the order with ↑ and
+↓, change a rule with **Edit**. From 0.11.0 there can be up to 5000 rules, and they can be
+[exported and imported as JSON](rules-import-export.md), for example prepared with an AI assistant.
 
 A message created by a rule is published **without approval** (after the delay). The usual set-up: rules for the
 alerts you have thought about, *Hold for approval* for everything else.

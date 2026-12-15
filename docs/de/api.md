@@ -69,26 +69,41 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | Aufruf | Wirkung |
 |---|---|
 | `POST /api/hooks/{token}` (oder `/api/hooks` mit Bearer-Token oder `?token=`) | Problem oder Erholung melden – Format unter [Monitoring anbinden](monitoring.md#allgemeines-format) |
-| `GET /api/admin/integrations` | Integrationen und Regeln |
+| `GET /api/admin/integrations` | Integrationen (die Regeln stehen ab 0.11.0 unter [Regeln](#regeln)) |
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – Antwort enthält einmalig `token` |
 | `PUT /api/admin/integrations/{id}` | Dieselben Felder ändern; weggelassene behalten ihren Wert, der Token bleibt |
 | `DELETE /api/admin/integrations/{id}` | Integration löschen |
-| `POST /api/admin/rules` | `{"pattern","title","message","severity","targets"}` (`severity` leer = wie gemeldet) |
-| `DELETE /api/admin/rules/{id}` | Regel löschen |
 | `GET /api/admin/m365` | Zustand von Microsoft 365 Service Health |
 
 ## Einstellungen, Gruppen, Töne
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /api/admin/settings`, `PUT /api/admin/settings` | Alle Einstellungen als ein Objekt (erst lesen, ändern, ganz zurückschreiben). Fehlt `alarm_rules`, bleiben die Alarm-Regeln unverändert |
-| `PUT /api/admin/alarm/rules` `{"rules":[{"name","enabled","sources","targets","escalation","fallback","fallback_targets","title","message"}]}` | Ersetzt alle [Regeln des stillen Alarms](stiller-alarm.md#regeln-andere-empfänger-je-nach-auslöser) in dieser Reihenfolge. `escalation`, `fallback`, `title`, `message`: ohne Angabe gilt der Standard |
+| `GET /api/admin/settings`, `PUT /api/admin/settings` | Alle Einstellungen als ein Objekt (erst lesen, ändern, ganz zurückschreiben). Die Regeln des stillen Alarms gehören ab 0.11.0 nicht mehr dazu, siehe [Regeln](#regeln); ein mitgeschicktes `alarm_rules` wird ignoriert |
 | `GET /api/admin/alarm/rule?computer=&user=` | Welche Regel greifen würde, mit Empfängern, Eskalation und Ersatzempfängern; sendet nichts |
 | `POST /api/admin/alarm/test/raise` `{"computer","user"}` | Probealarm wie von diesem Computer; `user` ist optional |
 | `PUT /api/admin/logo` (Rohdaten des Bildes), `DELETE /api/admin/logo` | Logo |
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{art}` (WAV), `DELETE /api/admin/sounds/{art}` | Eigene Töne; `{art}` = `alarm`, `error`, `warning`, `info`, `resolved` |
-| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen. `shared`: für den Dienstleister freigegeben; ohne Angabe bei neuen Gruppen `false`, beim Ändern unverändert. `DELETE` antwortet mit 409, solange der stille Alarm die Gruppe verwendet |
+| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen. `shared`: für den Dienstleister freigegeben; ohne Angabe bei neuen Gruppen `false`, beim Ändern unverändert. `DELETE` antwortet mit 409, solange der stille Alarm oder eine Regel die Gruppe verwendet |
 | `GET /api/admin/targets` | Vorschläge für Empfänger: Computer, Gruppen, OUs, Benutzer, Benachrichtigungsgruppen |
+
+## Regeln
+
+Ab 0.11.0 haben beide Arten von Regeln dieselben Aufrufe. `{basis}` ist `/api/admin/alarm/rules` für die
+[Regeln des stillen Alarms](stiller-alarm.md#regeln-andere-empfänger-je-nach-auslöser) und `/api/admin/rules` für die
+[Monitoring-Regeln](monitoring.md#regeln). Felder: siehe [Regeln importieren und exportieren](regeln-import-export.md#dateiformat).
+Höchstens 5000 Regeln je Art; jede Änderung gilt sofort.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET {basis}` | `{"rules":[…],"max":5000}` in der Reihenfolge, in der sie probiert werden |
+| `POST {basis}` | Regel am Ende hinzufügen; Antwort: alle Regeln |
+| `PUT {basis}/{id}`, `DELETE {basis}/{id}` | Eine Regel ändern oder löschen |
+| `PUT {basis}` `{"rules":[…]}` | Alle Regeln in dieser Reihenfolge ersetzen (wie in 0.10 beim stillen Alarm) |
+| `POST {basis}/move` `{"id","to"}` | Regel an Position `to` (ab 0) verschieben |
+| `POST {basis}/delete` `{"ids":[…]}` | Mehrere Regeln löschen; Antwort enthält `deleted` |
+| `GET {basis}/export` | Die Regeln als Datei zum Herunterladen |
+| `POST {basis}/import` `{"file","mode":"replace\|append","tag","apply"}` | Import prüfen und mit `"apply": true` speichern, wenn es kein Problem gibt. `file`: exportierte Datei oder bloße Liste. Antwort: `applied`, `total`, `before`, `after`, `problems` (`index` ab 0 in der Datei, `rule`, `error`) |
 
 ## Entra ID
 

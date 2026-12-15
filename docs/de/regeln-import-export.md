@@ -1,0 +1,235 @@
+---
+id: rules-import-export
+title: Regeln importieren und exportieren
+seo_title: Regeln als JSON importieren und exportieren, mit KI-Promptvorlagen
+description: Regeln für stillen Alarm und Monitoring als JSON exportieren, tausende Regeln per Skript oder KI-Assistent vorbereiten und nach einer Prüfung importieren.
+lang: de
+slug: regeln-import-export
+order: 20
+---
+
+# Regeln importieren und exportieren
+
+Ab Version 0.11.0. Beide Arten von Regeln lassen sich als JSON-Datei sichern, bearbeiten und wieder importieren:
+
+- [Regeln des stillen Alarms](stiller-alarm.md#regeln-andere-empfänger-je-nach-auslöser): Wer den Alarm auslöst, entscheidet, wer ihn bekommt.
+- [Regeln für Monitoring-Meldungen](monitoring.md#regeln): Die Meldung entscheidet, was Benutzer lesen und wer es liest.
+
+So behältst du vor einer großen Änderung eine Kopie, überträgst Regeln vom Testserver auf den echten oder bereitest viele
+Regeln auf einmal vor: mit einer Tabelle, einem Skript oder einem KI-Assistenten. Weiter unten findest du
+[Promptvorlagen](#promptvorlagen-für-ki-assistenten) dafür.
+
+## Grenzen, Schlagwörter, Filter
+
+- Höchstens **5000 Regeln je Art**. Es gilt die erste passende Regel, von oben nach unten.
+- Jede Regel kann bis zu **10 Schlagwörter** tragen, etwa `standort-nord`, `kritis` oder `import-2026-12-15`:
+  Kleinbuchstaben, Ziffern, `-`, `_` und `.`, je höchstens 40 Zeichen.
+- Der Filter über jeder Liste sucht in Namen, Mustern, Texten, Empfängern und Schlagwörtern. Mehrere Wörter müssen alle
+  passen. `tag:standort-nord` zeigt nur Regeln mit genau diesem Schlagwort; ein Klick auf ein Schlagwort in der Liste tut
+  dasselbe.
+- **Alle angezeigten löschen** löscht nach einer Rückfrage alles, was der Filter zeigt. Zusammen mit dem Schlagwort eines
+  Imports (siehe unten) macht das einen Import in einem Schritt rückgängig.
+- Listen mit mehr als 50 Regeln haben Seiten. Die Reihenfolge änderst du mit ↑ und ↓; für große Umbauten exportieren,
+  bearbeiten und wieder importieren.
+
+## Exportieren
+
+**Einstellungen → Stiller Alarm** bzw. **Einstellungen → Monitoring → Exportieren** lädt
+`notiflag-alarm-rules-<datum>.json` bzw. `notiflag-monitoring-rules-<datum>.json` herunter:
+
+```json
+{
+  "format": "notiflag-alarm-rules",
+  "version": 1,
+  "exported_at": "2026-12-15T09:30:00Z",
+  "exported_by": "Notiflag 0.11.0",
+  "names": { "entra-group:3f2a…": "Personal" },
+  "rules": [
+    {
+      "id": "6c1e…", "name": "Personal an Geschäftsführung", "enabled": true, "tags": ["personal"],
+      "sources": ["entra-group:3f2a…"], "targets": ["team:Geschäftsführung"],
+      "escalation": null, "fallback": "off", "fallback_targets": [],
+      "title": null, "message": null
+    }
+  ]
+}
+```
+
+`names` dient nur dem Lesen: Darin stehen die Anzeigenamen von Entra-ID-Gruppen und -Benutzern. Beim Import zählt nur
+die GUID.
+
+Die Datei enthält Gruppennamen, Benutzernamen und Computermuster deiner Organisation. Bewahre sie auf wie andere
+Konfigurationsdaten und gib sie nur an einen KI-Dienst, den deine Organisation für solche Daten freigegeben hat.
+
+## Importieren
+
+**Importieren…** liest eine Datei und lässt sie vom Server prüfen, **ohne etwas zu speichern**. Du siehst, wie viele
+Regeln die Datei enthält, wie viele es danach sind, und jedes Problem mit der Nummer der Regel in der Datei, etwa eine
+unbekannte Benachrichtigungsgruppe, einen doppelten Regelnamen oder eine Empfängerart, die der Server nicht kennt
+(AD-Arten brauchen `AD_ENABLED=yes`, Entra-Arten `ENTRA_ENABLED=yes`).
+
+| Option | Bedeutung |
+|---|---|
+| **Alle Regeln ersetzen** (Standard) | Die Datei wird zur vollständigen Liste. Regeln mit `id` behalten sie |
+| **Hinter den vorhandenen Regeln anhängen** | Die Regeln der Datei kommen ans Ende, mit neuen IDs. Namen dürfen noch nicht vorkommen |
+| **Schlagwort für jede importierte Regel** | Vorgeschlagen: `import-<datum>`. Mit `tag:import-…` findest du die importierten Regeln wieder |
+
+**Übernehmen** geht erst, wenn es kein Problem gibt: Ein Import wird ganz oder gar nicht gespeichert. Änderungen gelten
+sofort für neue Alarme und Meldungen; offene Alarme behalten die Regel, unter der sie ausgelöst wurden.
+
+Angenommen werden eine exportierte Datei und die bloße Liste von Regeln (`[ {…}, {…} ]`). Eine Datei der anderen Art wird
+abgelehnt, ebenso eine aus einer neueren Notiflag-Version.
+
+## Dateiformat
+
+Die vollständige Beschreibung, auch für KI-Assistenten und Validatoren, steht in den JSON-Schemas:
+
+- Stiller Alarm: [`notiflag-alarm-rules.v1.schema.json`](https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-alarm-rules.v1.schema.json)
+- Monitoring: [`notiflag-monitoring-rules.v1.schema.json`](https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v1.schema.json)
+
+**Regel des stillen Alarms**
+
+| Feld | Bedeutung |
+|---|---|
+| `name` | Pflicht, eindeutig (ohne Groß-/Kleinschreibung), höchstens 60 Zeichen |
+| `enabled` | `true` oder `false`. **Fehlt es, ist die Regel ausgeschaltet** |
+| `sources` | Pflicht: wer den Alarm auslöst, mindestens ein Empfänger (siehe unten). Ein Treffer genügt |
+| `targets` | Wer den Alarm sieht. Leer = alle Computer |
+| `escalation` | `null` = wie in den Standard-Einstellungen, `[]` = keine, oder Stufen `{"minutes": 3, "all": false, "targets": [...]}` (1–1440 Minuten, höchstens 10) |
+| `fallback`, `fallback_targets` | Wenn keiner der Empfänger online ist: `null` = Standard, `"off"`, `"all"` oder `"targets"` mit `fallback_targets` |
+| `title`, `message` | `null` = Texte der Standard-Einstellungen. Platzhalter `{user}` `{computer}` |
+| `tags`, `id` | Optional |
+
+**Regel für Monitoring-Meldungen**
+
+| Feld | Bedeutung |
+|---|---|
+| `pattern` | Pflicht. `*` und `?`, ohne Groß-/Kleinschreibung, verglichen mit `host/dienst`, dem Schlüssel und dem Titel; muss den ganzen Text treffen |
+| `title`, `message` | `title` Pflicht. Platzhalter `{host}` `{service}` `{title}` `{message}` |
+| `severity` | `""` = wie gemeldet, `"error"`, `"warning"`, `"info"` |
+| `targets` | Wer die Meldung sieht. Leer = alle Computer |
+| `tags`, `id` | Optional |
+
+**Empfänger** schreibst du `art:wert`, wie überall in Notiflag (siehe [Empfänger](empfaenger.md)):
+`host:PC-FIN-*`, `user:anna`, `group:CN=Personal,OU=Gruppen,DC=firma,DC=local`, `ou:OU=Vertrieb,DC=firma,DC=local`,
+`team:Empfang`, `entra-group:<Objekt-ID>`, `entra-user:<Objekt-ID>`. Benachrichtigungsgruppen müssen vor dem Import
+existieren.
+
+## Promptvorlagen für KI-Assistenten
+
+Kopiere eine Vorlage, ersetze die Teile in `<…>` und füge deine Daten darunter ein. Das Ergebnis prüfst du mit der
+Vorschau des Imports: Sie findet jeden formalen Fehler, bevor etwas gespeichert wird. Ob eine Regel tut, was du meinst,
+kannst nur du beurteilen; beim stillen Alarm testest du danach mit **Welche Regel greift?**.
+
+Entferne oder pseudonymisiere personenbezogene Daten, bevor du sie einfügst, wenn der KI-Dienst dafür nicht
+freigegeben ist. Objekt-IDs und Namen von Gruppen genügen in der Regel.
+
+Die Vorlagen sind auf Englisch, weil KI-Assistenten Formatregeln so am zuverlässigsten befolgen. Antworten und Texte für
+Benutzer bekommst du trotzdem auf Deutsch, wenn du bei `<language>` „German“ einsetzt.
+
+### Regeln des stillen Alarms aus einer Gruppenliste vorbereiten
+
+```text
+You prepare an import file for "Notiflag", a status bar for Windows desktops with a silent alarm.
+The file format is described by this JSON schema:
+https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-alarm-rules.v1.schema.json
+
+Rules:
+- Rules are tried from top to bottom; the first switched-on rule whose "sources" fit the person raising the
+  alarm applies. Put specific rules before general ones.
+- Recipients are "kind:value": entra-group:<object ID>, entra-user:<object ID>, group:<AD DN>, ou:<AD DN>,
+  user:<sAMAccountName>, team:<notification group>, host:<computer pattern>. Use only kinds and values that appear in
+  my data or my list of notification groups. Never invent object IDs.
+- Prefer user groups as "sources"; computer names do not work on terminal servers.
+- Set "enabled": true, "escalation": null, "fallback": null, "title": null, "message": null unless I ask otherwise.
+- Every rule gets the keyword "<keyword, e.g. import-2026-12-15>" in "tags".
+- Rule names: unique, at most 60 characters, readable, in <language> (e.g. "Personal an Geschäftsführung").
+- Output only the JSON object {"format":"notiflag-alarm-rules","version":1,"rules":[…]} and nothing else.
+  After it, list in plain text (in <language>) every line of my data you could not turn into a rule, and why.
+
+What I want: <e.g. an alarm from each department goes to its team leads and to reception; the works council only to
+the works council chair>.
+
+My notification groups: <e.g. Empfang, Geschäftsführung, IT-Bereitschaft>
+
+My groups (CSV with object ID and display name):
+<hier einfügen>
+```
+
+Eine Gruppenliste aus Entra ID exportierst du im Microsoft Entra Admin Center (**Gruppen → Alle Gruppen → Gruppen
+herunterladen**) oder mit Microsoft Graph PowerShell:
+
+```powershell
+Get-MgGroup -All -Property Id,DisplayName,SecurityEnabled,GroupTypes |
+  Select-Object Id, DisplayName, SecurityEnabled, @{n='GroupTypes'; e={$_.GroupTypes -join ';'}} |
+  Export-Csv groups.csv -NoTypeInformation -Encoding UTF8
+```
+
+### Monitoring-Regeln aus Meldungstexten vorbereiten
+
+```text
+You prepare an import file for "Notiflag". Notiflag turns technical monitoring alerts into messages users understand.
+The file format is described by this JSON schema:
+https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v1.schema.json
+
+Rules:
+- "pattern" uses * (any text, also across "/") and ? (one character), case-insensitive, and must match the WHOLE
+  text. It is compared with "host/service", the alert key and the alert title. Example: "mail*/*" matches every
+  alert of hosts starting with "mail".
+- Rules are tried from top to bottom; the first match wins. Specific patterns first.
+- "title" and "message" are for users without IT knowledge: what does not work, what they should do, in <language>.
+  Placeholders: {host} {service} {title} {message}. Keep titles under 120 characters.
+- "severity": "error" for outages, "warning" for degradations, "info" for notices, "" to keep what the monitoring says.
+- "targets": [] means every computer. Use only recipients I name.
+- Every rule gets the keyword "<keyword>" in "tags".
+- Output only {"format":"notiflag-monitoring-rules","version":1,"rules":[…]}, then in plain text (in <language>)
+  which alerts you left out and why.
+
+My monitoring system: <e.g. Zabbix, Checkmk, PRTG>
+Alerts that should reach users (host, service, typical alert text):
+<hier einfügen>
+```
+
+### Herausfinden, warum ein Import fehlschlug
+
+```text
+Notiflag refused my rule import. The file format is described by this JSON schema:
+<schema link from above for the kind of rules>
+
+Below are the problems Notiflag reported (the rule number counts from 1 in the file) and the file itself.
+For each problem: explain the cause in one sentence (in <language>) and show the corrected rule. Do not change rules
+without a problem. At the end, output the complete corrected file as JSON.
+
+Facts about my server: AD connected: <yes/no>. Entra ID connected: <yes/no>.
+Existing notification groups: <names>.
+
+Problems:
+<Problemliste aus der Vorschau des Imports einfügen>
+
+File:
+<Datei einfügen>
+```
+
+### Vorhandene Regeln prüfen lassen
+
+```text
+Here is an export of my Notiflag rules (<silent alarm / monitoring>). Format:
+<schema link from above for the kind of rules>
+
+Rules are tried from top to bottom; the first switched-on rule that fits applies. Please check and report in
+<language>, without changing the file:
+1. Rules that can never apply because an earlier rule always fits first.
+2. Rules that do the same, or nearly the same.
+3. Silent alarm: confidential alarms (for example for HR or the works council) whose "fallback" is null or "all",
+   so that they may reach every computer when no recipient is online.
+4. Monitoring: patterns that probably match more than intended (for example "*" or "*a*").
+5. Texts users may not understand.
+Order the findings by risk. Then propose a corrected order.
+
+Export:
+<Datei einfügen>
+```
+
+## API
+
+Dasselbe gibt es für Skripte, siehe [API](api.md#regeln).

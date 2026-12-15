@@ -78,14 +78,16 @@ recipients depending on who raises it – for example from the HR department onl
 | *Title*, *Message* | Empty = texts of the standard settings |
 
 - The **first** switched-on rule that fits applies, from top to bottom; change the order with ↑ and ↓. Without a match, the
-  standard settings apply. At most 50 rules.
+  standard settings apply. At most 5000 rules; keywords and a filter keep large lists manageable, and rules can be
+  [exported and imported as JSON](rules-import-export.md) (from 0.11.0).
 - **Recommended: user groups.** Computer names do not help on terminal servers, because the client reports the name of the
   server there.
 - An open alarm keeps the recipients, escalation and fallback it was raised with, even if you change or delete the rule
   afterwards. Who belongs to a group, however, is always determined anew.
 - **Messages** shows for every alarm which rule applied.
 - Key combination, cooldown, limits and "I'll take care of it" are the same for all alarms.
-- A notification group used by the silent alarm or one of its rules cannot be deleted. Rules follow when it is renamed.
+- A notification group used by the silent alarm, one of its rules or a monitoring rule cannot be deleted. Rules follow
+  when it is renamed.
 - **Entra groups as source** need a verified Entra account. Clients from 0.10.0 send it when raising the alarm; for older
   ones the account last verified for the same user at that computer counts. If it cannot be verified, the rule does not fit
   and the next one that does, or the standard, applies: the alarm **always** goes out.

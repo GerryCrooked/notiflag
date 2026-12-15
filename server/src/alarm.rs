@@ -10,8 +10,8 @@
 use crate::entra::Verified;
 use crate::store::{self, now, AlarmPlan, AlarmRule, Incident};
 use crate::{
-    actor, admin, bad, bearer, check_targets, clean, i18n, internal, matches_any, ok, refresh, same, store_settings,
-    Api, App, Desk, HttpError,
+    actor, admin, bad, bearer, check_targets, clean, i18n, internal, matches_any, ok, refresh, same, Api, App, Desk,
+    HttpError,
 };
 use axum::{
     extract::{Path, Query, State},
@@ -21,7 +21,6 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::json;
-use std::collections::HashSet;
 use tracing::{info, warn};
 
 /// How long an alarm waits for the check of the Entra ID account before it goes out without it.
@@ -126,9 +125,6 @@ pub fn hidden_for(i: &Incident, user: &str, computer: &str) -> bool {
 
 // ---- rules: other recipients depending on who raises the alarm ------------------------------
 
-/// Rules of the silent alarm at most.
-pub const MAX_RULES: usize = 50;
-
 /// The first enabled rule that fits whoever raises the alarm.
 pub(crate) fn pick_rule<'a>(rules: &'a [AlarmRule], desk: &Desk, teams: &[store::Team]) -> Option<&'a AlarmRule> {
     rules.iter().find(|r| r.enabled && matches_any(&r.sources, desk, teams))
@@ -165,7 +161,6 @@ pub fn rule_targets(r: &AlarmRule) -> impl Iterator<Item = &String> {
 /// 0.10 do not send it with an alarm).
 fn rule_for(
     app: &App,
-    s: &store::Settings,
     user: &str,
     computer: &str,
     account: Option<Verified>,
@@ -182,42 +177,64 @@ fn rule_for(
     let snapshot = app.entra.read().unwrap();
     let desk =
         Desk { user: &user, computer, person: person.as_ref(), entra: account.as_ref(), snapshot: Some(&snapshot) };
-    Ok((pick_rule(&s.alarm_rules, &desk, &teams).cloned(), account.is_some()))
+    let rules = app.alarm_rules.read().unwrap().clone();
+    Ok((pick_rule(&rules, &desk, &teams).cloned(), account.is_some()))
 }
 
-/// Where a notification group is used by the silent alarm.
+/// Where a notification group is used, so that it cannot be deleted.
 #[derive(Debug, PartialEq)]
 pub enum Place {
     Settings,
+    /// A rule of the silent alarm, by name.
     Rule(String),
+    /// A rule for monitoring events, by pattern.
+    Monitoring(String),
 }
 
 fn is_team(target: &str, name: &str) -> bool {
     target.split_once(':').is_some_and(|(kind, v)| kind == "team" && v.trim().eq_ignore_ascii_case(name))
 }
 
-pub fn team_used(s: &store::Settings, name: &str) -> Option<Place> {
+pub fn team_used(s: &store::Settings, rules: &[AlarmRule], monitoring: &[store::Rule], name: &str) -> Option<Place> {
     let steps = s.alarm_escalation.iter().flat_map(|step| &step.targets);
     if s.alarm_targets.iter().chain(&s.alarm_fallback_targets).chain(steps).any(|t| is_team(t, name)) {
         return Some(Place::Settings);
     }
-    s.alarm_rules.iter().find(|r| rule_targets(r).any(|t| is_team(t, name))).map(|r| Place::Rule(r.name.clone()))
+    if let Some(r) = rules.iter().find(|r| rule_targets(r).any(|t| is_team(t, name))) {
+        return Some(Place::Rule(r.name.clone()));
+    }
+    monitoring.iter().find(|r| r.targets.iter().any(|t| is_team(t, name))).map(|r| Place::Monitoring(r.pattern.clone()))
 }
 
-/// Carries the new name of a notification group into the settings; returns whether it was used.
-pub fn rename_team(s: &mut store::Settings, old: &str, new: &str) -> bool {
-    let mut lists: Vec<&mut Vec<String>> = vec![&mut s.alarm_targets, &mut s.alarm_fallback_targets];
-    lists.extend(s.alarm_escalation.iter_mut().map(|step| &mut step.targets));
-    for r in &mut s.alarm_rules {
-        lists.extend([&mut r.sources, &mut r.targets, &mut r.fallback_targets]);
-        lists.extend(r.escalation.iter_mut().flatten().map(|step| &mut step.targets));
-    }
+fn rename_in<'a>(lists: impl IntoIterator<Item = &'a mut Vec<String>>, old: &str, new: &str) -> bool {
     let mut used = false;
     for target in lists.into_iter().flatten().filter(|t| is_team(t, old)) {
         *target = format!("team:{new}");
         used = true;
     }
     used
+}
+
+/// Carries the new name of a notification group into the settings; returns whether it was used.
+pub fn rename_team(s: &mut store::Settings, old: &str, new: &str) -> bool {
+    let mut lists: Vec<&mut Vec<String>> = vec![&mut s.alarm_targets, &mut s.alarm_fallback_targets];
+    lists.extend(s.alarm_escalation.iter_mut().map(|step| &mut step.targets));
+    rename_in(lists, old, new)
+}
+
+/// The same for the rules of the silent alarm.
+pub fn rename_team_in_rules(rules: &mut [AlarmRule], old: &str, new: &str) -> bool {
+    let mut lists: Vec<&mut Vec<String>> = Vec::new();
+    for r in rules {
+        lists.extend([&mut r.sources, &mut r.targets, &mut r.fallback_targets]);
+        lists.extend(r.escalation.iter_mut().flatten().map(|step| &mut step.targets));
+    }
+    rename_in(lists, old, new)
+}
+
+/// The same for the rules for monitoring events.
+pub fn rename_team_in_monitoring(rules: &mut [store::Rule], old: &str, new: &str) -> bool {
+    rename_in(rules.iter_mut().map(|r| &mut r.targets), old, new)
 }
 
 #[derive(Deserialize)]
@@ -324,8 +341,7 @@ pub fn raise_as(
 pub fn check_settings(app: &App, s: &mut store::Settings) -> Result<(), HttpError> {
     s.alarm_targets = check_targets(app, &s.alarm_targets)?;
     check_fallback(app, &s.alarm_fallback, &mut s.alarm_fallback_targets)?;
-    check_steps(app, &mut s.alarm_escalation)?;
-    check_rules(app, &mut s.alarm_rules)
+    check_steps(app, &mut s.alarm_escalation)
 }
 
 fn check_fallback(app: &App, fallback: &str, targets: &mut Vec<String>) -> Result<(), HttpError> {
@@ -339,54 +355,40 @@ fn check_fallback(app: &App, fallback: &str, targets: &mut Vec<String>) -> Resul
     Ok(())
 }
 
-/// Rules as they are stored: checked like the standard settings, each with an id of its own.
-fn check_rules(app: &App, rules: &mut [AlarmRule]) -> Result<(), HttpError> {
-    tidy_rules(rules)?;
-    for r in rules {
-        r.sources = check_targets(app, &r.sources)?;
-        r.targets = check_targets(app, &r.targets)?;
-        match &r.fallback {
-            Some(fallback) => check_fallback(app, fallback, &mut r.fallback_targets)?,
-            None => r.fallback_targets.clear(),
-        }
-        if let Some(steps) = &mut r.escalation {
-            check_steps(app, steps)?;
-        }
+/// One rule as it is stored: checked like the standard settings. Names and ids are checked
+/// against the other rules where the list is put together.
+pub(crate) fn check_rule(app: &App, r: &mut AlarmRule) -> Result<(), HttpError> {
+    tidy_rule(r)?;
+    r.sources = check_targets(app, &r.sources)?;
+    r.targets = check_targets(app, &r.targets)?;
+    match &r.fallback {
+        Some(fallback) => check_fallback(app, fallback, &mut r.fallback_targets)?,
+        None => r.fallback_targets.clear(),
+    }
+    if let Some(steps) = &mut r.escalation {
+        check_steps(app, steps)?;
     }
     Ok(())
 }
 
 /// The part of the checks that needs no running server.
-fn tidy_rules(rules: &mut [AlarmRule]) -> Result<(), HttpError> {
-    if rules.len() > MAX_RULES {
-        return Err(bad("err_alarm_rules_max"));
+fn tidy_rule(r: &mut AlarmRule) -> Result<(), HttpError> {
+    r.name = clean(&r.name, 60).replace('\n', " ");
+    if r.name.is_empty() {
+        return Err(bad("err_alarm_rule_name"));
     }
-    let (mut names, mut ids) = (HashSet::new(), HashSet::new());
-    for r in rules {
-        r.name = clean(&r.name, 60).replace('\n', " ");
-        if r.name.is_empty() {
-            return Err(bad("err_alarm_rule_name"));
-        }
-        if !names.insert(r.name.to_lowercase()) {
-            return Err(bad("err_alarm_rule_exists"));
-        }
-        r.id = clean(&r.id, 40);
-        if r.id.is_empty() || !ids.insert(r.id.clone()) {
-            r.id = uuid::Uuid::new_v4().to_string();
-            ids.insert(r.id.clone());
-        }
-        if r.sources.is_empty() {
-            return Err(bad("err_alarm_rule_sources"));
-        }
-        // Only what describes a desktop of this server, so nothing from add-ons (customers of a hub).
-        let known = ["host", "user", "group", "ou", "team", "entra-group", "entra-user"];
-        if r.sources.iter().any(|t| !known.contains(&t.split(':').next().unwrap_or(""))) {
-            return Err(bad("err_target_kind"));
-        }
-        let own = |text: &Option<String>, max| text.as_deref().map(|t| clean(t, max)).filter(|t| !t.is_empty());
-        r.title = own(&r.title, 120).map(|t| t.replace('\n', " "));
-        r.message = own(&r.message, 1500);
+    r.tags = crate::rulesets::clean_tags(&r.tags)?;
+    if r.sources.is_empty() {
+        return Err(bad("err_alarm_rule_sources"));
     }
+    // Only what describes a desktop of this server, so nothing from add-ons (customers of a hub).
+    let known = ["host", "user", "group", "ou", "team", "entra-group", "entra-user"];
+    if r.sources.iter().any(|t| !known.contains(&t.split(':').next().unwrap_or(""))) {
+        return Err(bad("err_target_kind"));
+    }
+    let own = |text: &Option<String>, max| text.as_deref().map(|t| clean(t, max)).filter(|t| !t.is_empty());
+    r.title = own(&r.title, 120).map(|t| t.replace('\n', " "));
+    r.message = own(&r.message, 1500);
     Ok(())
 }
 
@@ -689,29 +691,13 @@ pub async fn which_rule(State(app): State<App>, headers: HeaderMap, Query(q): Qu
         return Err(bad("err_computer_required"));
     }
     let s = app.settings.read().unwrap().clone();
-    let (rule, account) = rule_for(&app, &s, &user, &computer, None)?;
+    let (rule, account) = rule_for(&app, &user, &computer, None)?;
     let plan = plan_for(&s, rule.as_ref());
     Ok(Json(json!({
         "user": user, "computer": computer, "plan": plan,
         // Entra ID conditions cannot be checked without a proved account.
         "account_unknown": app.cfg.entra.is_some() && !account,
     })))
-}
-
-#[derive(Deserialize)]
-pub struct RulesForm {
-    rules: Vec<AlarmRule>,
-}
-
-/// Replaces the rules, in their order; the other settings stay as they are.
-pub async fn put_rules(State(app): State<App>, headers: HeaderMap, Json(form): Json<RulesForm>) -> Api {
-    let by = actor(&app, &headers)?;
-    let mut s = app.settings.read().unwrap().clone();
-    s.alarm_rules = form.rules;
-    check_rules(&app, &mut s.alarm_rules)?;
-    store_settings(&app, &s)?;
-    info!(by = %by, rules = s.alarm_rules.len(), "silent alarm rules changed");
-    Ok(Json(json!({"rules": s.alarm_rules})))
 }
 
 /// Raises a test alarm as if it came from `computer`, for trying the setup from the browser.
@@ -727,7 +713,7 @@ pub async fn raise_test(State(app): State<App>, headers: HeaderMap, Json(form): 
         return Err(bad("err_unknown_computer"));
     }
     let s = app.settings.read().unwrap().clone();
-    let (rule, _) = rule_for(&app, &s, &user, &computer, None)?;
+    let (rule, _) = rule_for(&app, &user, &computer, None)?;
     let user = if user.is_empty() { by.clone() } else { user };
     let outcome =
         { raise_as(&app.db.lock().unwrap(), &s, rule.as_ref(), &user, &computer, Some(&by)) }.map_err(internal)?;
@@ -912,7 +898,7 @@ pub async fn trigger(State(app): State<App>, headers: HeaderMap, Json(form): Jso
     let token = headers.get("x-notiflag-identity").and_then(|v| v.to_str().ok());
     let account = tokio::time::timeout(ACCOUNT_TIMEOUT, crate::entra::identity(&app, token)).await.ok().flatten();
     // Whatever goes wrong with the rules, the alarm itself goes out.
-    let rule = rule_for(&app, &s, &user, &computer, account).map_or(None, |(rule, _)| rule);
+    let rule = rule_for(&app, &user, &computer, account).map_or(None, |(rule, _)| rule);
     let outcome = { raise_as(&app.db.lock().unwrap(), &s, rule.as_ref(), &user, &computer, None) }.map_err(internal)?;
     let result = match &outcome {
         Outcome::Created(i) => {
@@ -1293,11 +1279,9 @@ mod tests {
             title: Some("Help for {user}".into()),
             ..rule("Council", &["host:*"])
         };
-        s.alarm_rules = vec![council.clone()];
         let Outcome::Created(i) = raise_as(&conn, &s, Some(&council), "anna", "pc-07", None).unwrap() else { panic!() };
         assert_eq!((i.title.as_str(), &i.targets), ("Help for anna", &council.targets));
         // The rule is deleted and the standard settings would send the alarm to everyone.
-        s.alarm_rules.clear();
         s.alarm_fallback = "all".into();
         let stored = store::incident(&conn, &i.id).unwrap().unwrap();
         let state = stored.alarm.unwrap();
@@ -1314,10 +1298,10 @@ mod tests {
 
     #[test]
     fn settings_and_alarms_from_before_rules_still_load() {
+        // Settings of 0.10 carry the rules; they are moved out when the database is opened.
         let mut old = json!(settings());
-        old.as_object_mut().unwrap().remove("alarm_rules");
+        old.as_object_mut().unwrap().insert("alarm_rules".into(), json!([rule("A", &["host:*"])]));
         let s: store::Settings = serde_json::from_value(old).unwrap();
-        assert!(s.alarm_rules.is_empty());
         let state: store::AlarmState = serde_json::from_str(r#"{"fallback":false,"events":[],"escalated":0}"#).unwrap();
         assert!(state.plan.is_none() && !state.shared_host);
         assert_eq!(plan_of(&s, &state), plan_for(&s, None));
@@ -1325,30 +1309,35 @@ mod tests {
 
     #[test]
     fn rules_are_checked_when_saved() {
-        let check = |rules: &mut Vec<AlarmRule>| tidy_rules(rules).map_err(|(_, text)| text);
-        let mut fine = vec![rule("A", &["host:*"]), AlarmRule { id: String::new(), ..rule("B", &["user:x"]) }];
-        fine[0].title = Some("  ".into());
-        check(&mut fine).unwrap();
-        assert!(!fine[1].id.is_empty() && fine[0].title.is_none());
-        let err = |rules: &[AlarmRule]| check(&mut rules.to_vec()).unwrap_err();
-        assert_eq!(err(&[rule("A", &["host:*"]), rule("a", &["host:*"])]), i18n::en("err_alarm_rule_exists"));
-        assert_eq!(err(&[rule("A", &[])]), i18n::en("err_alarm_rule_sources"));
-        assert_eq!(err(&[rule(" ", &["host:*"])]), i18n::en("err_alarm_rule_name"));
-        assert_eq!(err(&[rule("A", &["customer:Acme"])]), i18n::en("err_target_kind"));
-        let many: Vec<_> = (0..=MAX_RULES).map(|n| rule(&format!("R{n}"), &["host:*"])).collect();
-        assert_eq!(err(&many), i18n::en("err_alarm_rules_max"));
+        let check = |mut r: AlarmRule| tidy_rule(&mut r).map(|_| r).map_err(|(_, text)| text);
+        let fine = check(AlarmRule { title: Some("  ".into()), tags: vec!["Nord".into()], ..rule(" A ", &["host:*"]) })
+            .unwrap();
+        assert_eq!((fine.name.as_str(), fine.title, fine.tags), ("A", None, vec!["nord".to_string()]));
+        assert_eq!(check(rule("A", &[])).unwrap_err(), i18n::en("err_alarm_rule_sources"));
+        assert_eq!(check(rule(" ", &["host:*"])).unwrap_err(), i18n::en("err_alarm_rule_name"));
+        assert_eq!(check(rule("A", &["customer:Acme"])).unwrap_err(), i18n::en("err_target_kind"));
+        let tagged = AlarmRule { tags: vec!["not ok".into()], ..rule("A", &["host:*"]) };
+        assert_eq!(check(tagged).unwrap_err(), i18n::en("err_rule_tag"));
     }
 
     #[test]
     fn notification_groups_in_use_are_found_and_renamed() {
-        let mut s = store::Settings { alarm_rules: vec![rule("Council", &["team:Front"])], ..settings() };
-        assert_eq!(team_used(&s, "front"), Some(Place::Rule("Council".into())));
-        assert_eq!(team_used(&s, "Other"), None);
-        assert!(rename_team(&mut s, "Front", "Reception"));
-        assert_eq!(s.alarm_rules[0].sources, ["team:Reception"]);
-        assert!(!rename_team(&mut s, "Front", "X"));
+        let mut s = settings();
+        let mut rules = vec![rule("Council", &["team:Front"])];
+        let mut monitoring =
+            vec![store::Rule { pattern: "mail*".into(), targets: vec!["team:Desk".into()], ..Default::default() }];
+        assert_eq!(team_used(&s, &rules, &monitoring, "front"), Some(Place::Rule("Council".into())));
+        assert_eq!(team_used(&s, &rules, &monitoring, "desk"), Some(Place::Monitoring("mail*".into())));
+        assert_eq!(team_used(&s, &rules, &monitoring, "Other"), None);
+        assert!(rename_team_in_rules(&mut rules, "Front", "Reception"));
+        assert_eq!(rules[0].sources, ["team:Reception"]);
+        assert!(!rename_team_in_rules(&mut rules, "Front", "X"));
+        assert!(rename_team_in_monitoring(&mut monitoring, "DESK", "Service desk"));
+        assert_eq!(monitoring[0].targets, ["team:Service desk"]);
         s.alarm_fallback_targets = vec!["team:Reception".into()];
-        assert_eq!(team_used(&s, "Reception"), Some(Place::Settings));
+        assert_eq!(team_used(&s, &rules, &monitoring, "Reception"), Some(Place::Settings));
+        assert!(rename_team(&mut s, "reception", "Lobby"));
+        assert_eq!(s.alarm_fallback_targets, ["team:Lobby"]);
     }
 
     /// Colleagues on the same terminal server see the alarm; the one who raised it nowhere.

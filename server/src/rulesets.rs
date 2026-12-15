@@ -1,0 +1,606 @@
+//! The two kinds of rules as lists: the rules of the silent alarm (who raises the alarm decides
+//! who gets it) and the rules for monitoring events (the event decides text and recipients).
+//! Both are kept in memory for matching, changed one by one in the web UI, and exported and
+//! imported as JSON files, for example to prepare many rules with a script or an AI assistant.
+
+use crate::store::{self, AlarmRule, Rule};
+use crate::{actor, admin, bad, check_severity, check_targets, clean, internal, ok, Api, App, HttpError};
+use axum::{
+    extract::{Path, State},
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    Json,
+};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::sync::Arc;
+use tracing::info;
+
+/// Rules of each kind at most.
+pub const MAX_RULES: usize = 5000;
+/// Keywords per rule at most, and their length.
+pub const MAX_TAGS: usize = 10;
+const MAX_TAG_LEN: usize = 40;
+/// Version of the export format; files of this version and older are read.
+pub const FORMAT_VERSION: u64 = 1;
+
+/// Keywords as stored: lower case, `a-z 0-9 - _ .`, each once, at most [`MAX_TAGS`].
+pub fn clean_tags(tags: &[String]) -> Result<Vec<String>, HttpError> {
+    let mut out: Vec<String> = Vec::new();
+    for tag in tags {
+        let tag = tag.trim().to_lowercase();
+        if tag.is_empty() {
+            continue;
+        }
+        let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_.".contains(c);
+        if tag.chars().count() > MAX_TAG_LEN || !tag.chars().all(allowed) {
+            return Err(bad("err_rule_tag"));
+        }
+        if !out.contains(&tag) {
+            out.push(tag);
+        }
+    }
+    if out.len() > MAX_TAGS {
+        return Err(bad("err_rule_tags_max"));
+    }
+    Ok(out)
+}
+
+/// What differs between the two kinds of rules.
+pub trait Kind: Send + Sync + 'static {
+    type R: Serialize + DeserializeOwned + Clone + Send + Sync + 'static;
+    /// `format` in exported files.
+    const FORMAT: &'static str;
+    /// Start of the exported file name.
+    const FILE: &'static str;
+    /// For the log.
+    const LABEL: &'static str;
+    fn id(r: &Self::R) -> &str;
+    fn set_id(r: &mut Self::R, id: String);
+    /// A name that must be unique among the rules (lower case), if the kind has one.
+    fn unique(r: &Self::R) -> Option<String>;
+    /// How a rule is named in messages: its name or its pattern.
+    fn label(r: &Self::R) -> String;
+    fn tags(r: &mut Self::R) -> &mut Vec<String>;
+    /// Every recipient the rule names, for the display names in exported files.
+    fn targets(r: &Self::R) -> Vec<String>;
+    /// Checks one rule and brings it into its stored form.
+    fn check(app: &App, r: &mut Self::R) -> Result<(), HttpError>;
+    fn current(app: &App) -> Arc<Vec<Self::R>>;
+    /// Stores the complete list and puts it in place for matching.
+    fn store(app: &App, rules: Vec<Self::R>) -> Result<(), HttpError>;
+}
+
+pub struct Alarm;
+pub struct Monitoring;
+
+impl Kind for Alarm {
+    type R = AlarmRule;
+    const FORMAT: &'static str = "notiflag-alarm-rules";
+    const FILE: &'static str = "notiflag-alarm-rules";
+    const LABEL: &'static str = "silent alarm rules";
+    fn id(r: &AlarmRule) -> &str {
+        &r.id
+    }
+    fn set_id(r: &mut AlarmRule, id: String) {
+        r.id = id;
+    }
+    fn unique(r: &AlarmRule) -> Option<String> {
+        Some(r.name.to_lowercase())
+    }
+    fn label(r: &AlarmRule) -> String {
+        r.name.clone()
+    }
+    fn tags(r: &mut AlarmRule) -> &mut Vec<String> {
+        &mut r.tags
+    }
+    fn targets(r: &AlarmRule) -> Vec<String> {
+        crate::alarm::rule_targets(r).cloned().collect()
+    }
+    fn check(app: &App, r: &mut AlarmRule) -> Result<(), HttpError> {
+        crate::alarm::check_rule(app, r)
+    }
+    fn current(app: &App) -> Arc<Vec<AlarmRule>> {
+        app.alarm_rules.read().unwrap().clone()
+    }
+    fn store(app: &App, rules: Vec<AlarmRule>) -> Result<(), HttpError> {
+        store::save_alarm_rules(&app.db.lock().unwrap(), &rules).map_err(internal)?;
+        *app.alarm_rules.write().unwrap() = Arc::new(rules);
+        Ok(())
+    }
+}
+
+impl Kind for Monitoring {
+    type R = Rule;
+    const FORMAT: &'static str = "notiflag-monitoring-rules";
+    const FILE: &'static str = "notiflag-monitoring-rules";
+    const LABEL: &'static str = "monitoring rules";
+    fn id(r: &Rule) -> &str {
+        &r.id
+    }
+    fn set_id(r: &mut Rule, id: String) {
+        r.id = id;
+    }
+    fn unique(_: &Rule) -> Option<String> {
+        None
+    }
+    fn label(r: &Rule) -> String {
+        r.pattern.clone()
+    }
+    fn tags(r: &mut Rule) -> &mut Vec<String> {
+        &mut r.tags
+    }
+    fn targets(r: &Rule) -> Vec<String> {
+        r.targets.clone()
+    }
+    fn check(app: &App, r: &mut Rule) -> Result<(), HttpError> {
+        tidy_monitoring(r)?;
+        r.targets = check_targets(app, &r.targets)?;
+        Ok(())
+    }
+    fn current(app: &App) -> Arc<Vec<Rule>> {
+        app.monitoring_rules.read().unwrap().clone()
+    }
+    fn store(app: &App, rules: Vec<Rule>) -> Result<(), HttpError> {
+        store::save_rules(&app.db.lock().unwrap(), &rules).map_err(internal)?;
+        *app.monitoring_rules.write().unwrap() = Arc::new(rules);
+        Ok(())
+    }
+}
+
+/// The part of the checks of a monitoring rule that needs no running server.
+fn tidy_monitoring(r: &mut Rule) -> Result<(), HttpError> {
+    r.pattern = clean(&r.pattern, 200).replace('\n', " ");
+    r.title = clean(&r.title, 120).replace('\n', " ");
+    r.message = clean(&r.message, 1500);
+    if r.pattern.is_empty() || r.title.is_empty() {
+        return Err(bad("err_rule"));
+    }
+    r.severity = if r.severity.trim().is_empty() { String::new() } else { check_severity(Some(r.severity.trim()))? };
+    r.tags = clean_tags(&r.tags)?;
+    Ok(())
+}
+
+/// Gives every rule an id of its own (keeping the ones that are fine) and checks the names.
+/// Returns the position and the error of each rule whose name is taken.
+fn tidy_list<K: Kind>(rules: &mut [K::R]) -> Vec<(usize, HttpError)> {
+    let (mut ids, mut names, mut errors) = (HashSet::new(), HashSet::new(), Vec::new());
+    for (n, r) in rules.iter_mut().enumerate() {
+        let id = clean(K::id(r), 40);
+        if id.is_empty() || !ids.insert(id.clone()) {
+            let fresh = uuid::Uuid::new_v4().to_string();
+            ids.insert(fresh.clone());
+            K::set_id(r, fresh);
+        } else {
+            K::set_id(r, id);
+        }
+        if let Some(name) = K::unique(r) {
+            if !names.insert(name) {
+                errors.push((n, bad("err_alarm_rule_exists")));
+            }
+        }
+    }
+    errors
+}
+
+fn too_many() -> HttpError {
+    (StatusCode::BAD_REQUEST, format!("{}: {MAX_RULES}", crate::i18n::en("err_rules_max")))
+}
+
+// ---- handlers ---------------------------------------------------------------------------------
+
+pub async fn list<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Api {
+    admin(&app, &headers)?;
+    Ok(Json(json!({"rules": *K::current(&app), "max": MAX_RULES})))
+}
+
+/// Adds a rule at the end, or changes the rule with this id in place.
+async fn put_one<K: Kind>(app: &App, by: &str, id: Option<String>, mut rule: K::R) -> Api {
+    K::check(app, &mut rule)?;
+    let mut rules = (*K::current(app)).clone();
+    let at = match id {
+        Some(id) => {
+            let n = rules.iter().position(|r| K::id(r) == id).ok_or_else(not_found)?;
+            K::set_id(&mut rule, id);
+            rules[n] = rule;
+            n
+        }
+        None => {
+            if rules.len() >= MAX_RULES {
+                return Err(too_many());
+            }
+            K::set_id(&mut rule, String::new());
+            rules.push(rule);
+            rules.len() - 1
+        }
+    };
+    if let Some((_, e)) = tidy_list::<K>(&mut rules).into_iter().next() {
+        return Err(e);
+    }
+    // The saved rule itself, as before 0.11 (scripts read its id), and the whole list for the web UI.
+    let mut answer = serde_json::to_value(&rules[at]).map_err(internal)?;
+    K::store(app, rules)?;
+    info!(by = %by, kind = K::LABEL, "rule saved");
+    answer["rules"] = json!(*K::current(app));
+    Ok(Json(answer))
+}
+
+pub async fn create<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(rule): Json<K::R>) -> Api {
+    let by = actor(&app, &headers)?;
+    put_one::<K>(&app, &by, None, rule).await
+}
+
+pub async fn update<K: Kind>(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(rule): Json<K::R>,
+) -> Api {
+    let by = actor(&app, &headers)?;
+    put_one::<K>(&app, &by, Some(id), rule).await
+}
+
+pub async fn delete_one<K: Kind>(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
+    let by = actor(&app, &headers)?;
+    let mut rules = (*K::current(&app)).clone();
+    let before = rules.len();
+    rules.retain(|r| K::id(r) != id);
+    if rules.len() == before {
+        return Err(not_found());
+    }
+    K::store(&app, rules)?;
+    info!(by = %by, kind = K::LABEL, "rule deleted");
+    ok()
+}
+
+#[derive(Deserialize)]
+pub struct DeleteForm {
+    ids: Vec<String>,
+}
+
+/// Deletes several rules at once, for example everything a filter shows.
+pub async fn delete_many<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<DeleteForm>) -> Api {
+    let by = actor(&app, &headers)?;
+    let gone: HashSet<&str> = form.ids.iter().map(String::as_str).collect();
+    let mut rules = (*K::current(&app)).clone();
+    let before = rules.len();
+    rules.retain(|r| !gone.contains(K::id(r)));
+    let deleted = before - rules.len();
+    K::store(&app, rules)?;
+    info!(by = %by, kind = K::LABEL, deleted, "rules deleted");
+    Ok(Json(json!({"deleted": deleted, "rules": *K::current(&app)})))
+}
+
+#[derive(Deserialize)]
+pub struct MoveForm {
+    id: String,
+    /// The position the rule ends up at, counted from 0.
+    to: usize,
+}
+
+pub async fn move_one<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<MoveForm>) -> Api {
+    let by = actor(&app, &headers)?;
+    let mut rules = (*K::current(&app)).clone();
+    let from = rules.iter().position(|r| K::id(r) == form.id).ok_or_else(not_found)?;
+    let rule = rules.remove(from);
+    rules.insert(form.to.min(rules.len()), rule);
+    K::store(&app, rules)?;
+    info!(by = %by, kind = K::LABEL, "rule moved");
+    Ok(Json(json!({"rules": *K::current(&app)})))
+}
+
+#[derive(Deserialize)]
+pub struct ReplaceForm<R> {
+    rules: Vec<R>,
+}
+
+/// Replaces all rules, in their order (the API of 0.10 for the rules of the silent alarm).
+pub async fn replace<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<ReplaceForm<K::R>>) -> Api {
+    let by = actor(&app, &headers)?;
+    if form.rules.len() > MAX_RULES {
+        return Err(too_many());
+    }
+    let mut rules = form.rules;
+    for r in &mut rules {
+        K::check(&app, r)?;
+    }
+    if let Some((_, e)) = tidy_list::<K>(&mut rules).into_iter().next() {
+        return Err(e);
+    }
+    let count = rules.len();
+    K::store(&app, rules)?;
+    info!(by = %by, kind = K::LABEL, rules = count, "rules replaced");
+    Ok(Json(json!({"rules": *K::current(&app)})))
+}
+
+/// The rules as a file to keep, edit and import again.
+pub async fn export<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Result<Response, HttpError> {
+    let by = actor(&app, &headers)?;
+    let rules = K::current(&app);
+    let known = { crate::entra::names(&app.db.lock().unwrap()) }.map_err(internal)?;
+    let mut names = serde_json::Map::new();
+    for target in rules.iter().flat_map(K::targets) {
+        if let Some(name) = known.get(&target).and_then(|v| v["name"].as_str()).filter(|n| !n.is_empty()) {
+            names.insert(target, json!(name));
+        }
+    }
+    let product = app.ext.as_ref().map_or("Notiflag", |e| e.product);
+    let file = json!({
+        "format": K::FORMAT,
+        "version": FORMAT_VERSION,
+        "exported_at": chrono_like_now(),
+        "exported_by": format!("{product} {}", env!("CARGO_PKG_VERSION")),
+        "names": names,
+        "rules": *rules,
+    });
+    info!(by = %by, kind = K::LABEL, rules = rules.len(), "rules exported");
+    let name = format!("{}-{}.json", K::FILE, &chrono_like_now()[..10]);
+    let body = serde_json::to_string_pretty(&file).map_err(internal)?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/json; charset=utf-8".to_string()),
+            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\"")),
+        ],
+        body,
+    )
+        .into_response())
+}
+
+#[derive(Deserialize)]
+pub struct ImportForm {
+    /// The file as it was read: an exported file, or just the list of rules.
+    file: Value,
+    /// `replace` (the default) or `append`.
+    #[serde(default)]
+    mode: String,
+    /// A keyword for every imported rule, to find (and delete) them again.
+    #[serde(default)]
+    tag: String,
+    /// Without it nothing is stored: the answer only says what would happen.
+    #[serde(default)]
+    apply: bool,
+}
+
+/// One problem found in an imported file. `index` counts the rules in the file from 0.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Problem {
+    pub index: Option<usize>,
+    pub rule: String,
+    pub error: String,
+}
+
+/// The rules of an imported file, or what is wrong with the file as a whole.
+pub fn read_file<K: Kind>(file: &Value) -> Result<Vec<Result<K::R, String>>, String> {
+    let list = match file {
+        Value::Array(list) => list,
+        Value::Object(o) => {
+            match o.get("format").and_then(Value::as_str) {
+                Some(f) if f != K::FORMAT => {
+                    return Err(format!("{}: {f}, {}", crate::i18n::en("err_import_format"), K::FORMAT))
+                }
+                _ => {}
+            }
+            if o.get("version").and_then(Value::as_u64).is_some_and(|v| v > FORMAT_VERSION) {
+                return Err(crate::i18n::en("err_import_version"));
+            }
+            o.get("rules").and_then(Value::as_array).ok_or_else(|| crate::i18n::en("err_import_rules"))?
+        }
+        _ => return Err(crate::i18n::en("err_import_rules")),
+    };
+    Ok(list.iter().map(|v| serde_json::from_value::<K::R>(v.clone()).map_err(|e| e.to_string())).collect())
+}
+
+pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<ImportForm>) -> Api {
+    let by = actor(&app, &headers)?;
+    let append = match form.mode.as_str() {
+        "" | "replace" => false,
+        "append" => true,
+        _ => return Err(bad("err_import_mode")),
+    };
+    let tag = clean_tags(std::slice::from_ref(&form.tag))?.pop();
+    let current = K::current(&app);
+    let answer = |problems: Vec<Problem>, total: usize, after: usize, applied: bool| {
+        Json(json!({
+            "applied": applied, "mode": if append { "append" } else { "replace" },
+            "total": total, "before": current.len(), "after": after, "problems": problems,
+        }))
+    };
+    let parsed = match read_file::<K>(&form.file) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            return Ok(answer(vec![Problem { index: None, rule: String::new(), error }], 0, current.len(), false))
+        }
+    };
+    let total = parsed.len();
+    let mut problems = Vec::new();
+    let mut imported: Vec<(usize, K::R)> = Vec::new();
+    for (n, rule) in parsed.into_iter().enumerate() {
+        let mut rule = match rule {
+            Ok(rule) => rule,
+            Err(error) => {
+                let error = format!("{}: {error}", crate::i18n::en("err_import_rule_json"));
+                problems.push(Problem { index: Some(n), rule: String::new(), error });
+                continue;
+            }
+        };
+        if let Some(tag) = &tag {
+            if !K::tags(&mut rule).contains(tag) {
+                K::tags(&mut rule).push(tag.clone());
+            }
+        }
+        if append {
+            K::set_id(&mut rule, String::new());
+        }
+        match K::check(&app, &mut rule) {
+            Ok(()) => imported.push((n, rule)),
+            Err((_, error)) => problems.push(Problem { index: Some(n), rule: K::label(&rule), error }),
+        }
+    }
+    let kept = if append { current.len() } else { 0 };
+    let mut rules: Vec<K::R> = if append { (*current).clone() } else { Vec::new() };
+    let positions: Vec<usize> = imported.iter().map(|(n, _)| *n).collect();
+    rules.extend(imported.into_iter().map(|(_, r)| r));
+    for (at, (_, error)) in tidy_list::<K>(&mut rules) {
+        let index = at.checked_sub(kept).map(|i| positions[i]);
+        problems.push(Problem { index, rule: K::label(&rules[at]), error });
+    }
+    // Every rule in the file counts, also those with problems: they are meant to be fixed.
+    let after = kept + total;
+    if after > MAX_RULES {
+        problems.push(Problem { index: None, rule: String::new(), error: too_many().1 });
+    }
+    problems.sort_by_key(|p| p.index);
+    if !form.apply || !problems.is_empty() {
+        return Ok(answer(problems, total, after, false));
+    }
+    let count = rules.len();
+    K::store(&app, rules)?;
+    info!(by = %by, kind = K::LABEL, imported = total, rules = count, append, "rules imported");
+    Ok(answer(problems, total, count, true))
+}
+
+fn not_found() -> HttpError {
+    (StatusCode::NOT_FOUND, crate::i18n::en("err_not_found"))
+}
+
+/// The current time as `2026-12-15T09:30:00Z`, without a date library.
+fn chrono_like_now() -> String {
+    let t = store::now();
+    let (days, secs) = (t.div_euclid(86_400), t.rem_euclid(86_400));
+    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", secs / 3600, secs % 3600 / 60, secs % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tags_are_tidied_and_checked() {
+        let tags = |list: &[&str]| clean_tags(&list.iter().map(|t| t.to_string()).collect::<Vec<_>>());
+        assert_eq!(
+            tags(&[" Standort-Nord ", "", "standort-nord", "import_2026.12"]).unwrap(),
+            ["standort-nord", "import_2026.12"]
+        );
+        assert_eq!(tags(&["mit leerzeichen"]).unwrap_err().1, crate::i18n::en("err_rule_tag"));
+        assert_eq!(tags(&["ä"]).unwrap_err().1, crate::i18n::en("err_rule_tag"));
+        assert_eq!(tags(&[&"x".repeat(41)]).unwrap_err().1, crate::i18n::en("err_rule_tag"));
+        let many: Vec<String> = (0..=MAX_TAGS).map(|n| format!("t{n}")).collect();
+        assert_eq!(clean_tags(&many).unwrap_err().1, crate::i18n::en("err_rule_tags_max"));
+    }
+
+    #[test]
+    fn files_are_read_with_or_without_the_envelope() {
+        let rule = json!({"name": "A", "sources": ["host:*"]});
+        let bare = read_file::<Alarm>(&json!([rule])).unwrap();
+        assert_eq!(bare[0].as_ref().unwrap().name, "A");
+        let full = json!({"format": "notiflag-alarm-rules", "version": 1, "rules": [rule, {"name": 5}]});
+        let read = read_file::<Alarm>(&full).unwrap();
+        assert!(read[0].is_ok() && read[1].is_err(), "a broken rule is reported on its own");
+        let other = json!({"format": "notiflag-monitoring-rules", "rules": []});
+        assert!(read_file::<Alarm>(&other).unwrap_err().starts_with(&crate::i18n::en("err_import_format")));
+        let newer = json!({"format": "notiflag-alarm-rules", "version": 99, "rules": []});
+        assert_eq!(read_file::<Alarm>(&newer).unwrap_err(), crate::i18n::en("err_import_version"));
+        assert_eq!(read_file::<Monitoring>(&json!({"x": 1})).unwrap_err(), crate::i18n::en("err_import_rules"));
+        assert_eq!(read_file::<Monitoring>(&json!("text")).unwrap_err(), crate::i18n::en("err_import_rules"));
+    }
+
+    #[test]
+    fn lists_get_unique_ids_and_names() {
+        let rule = |id: &str, name: &str| AlarmRule { id: id.into(), name: name.into(), ..Default::default() };
+        let mut rules = vec![rule("a", "One"), rule("a", "Two"), rule("", "one")];
+        let errors = tidy_list::<Alarm>(&mut rules);
+        assert_eq!(errors.iter().map(|(n, _)| *n).collect::<Vec<_>>(), [2]);
+        assert_eq!(rules[0].id, "a");
+        assert!(rules[1].id != "a" && !rules[2].id.is_empty() && rules[1].id != rules[2].id);
+        let mut monitoring = vec![Rule { pattern: "x".into(), ..Default::default() }; 2];
+        assert!(tidy_list::<Monitoring>(&mut monitoring).is_empty(), "patterns may repeat");
+    }
+
+    #[test]
+    fn monitoring_rules_are_tidied() {
+        let mut r = Rule {
+            pattern: " mail*/smtp ".into(),
+            title: "Mail".into(),
+            severity: "WARNING".into(),
+            tags: vec!["Mail".into()],
+            ..Default::default()
+        };
+        tidy_monitoring(&mut r).unwrap();
+        assert_eq!(
+            (r.pattern.as_str(), r.severity.as_str(), r.tags.as_slice()),
+            ("mail*/smtp", "warning", &["mail".to_string()][..])
+        );
+        let mut empty = Rule { pattern: "x".into(), ..Default::default() };
+        assert_eq!(tidy_monitoring(&mut empty).unwrap_err().1, crate::i18n::en("err_rule"));
+        let mut bad_severity =
+            Rule { pattern: "x".into(), title: "t".into(), severity: "huge".into(), ..Default::default() };
+        assert!(tidy_monitoring(&mut bad_severity).is_err());
+    }
+
+    #[test]
+    fn the_export_date_is_a_utc_timestamp() {
+        let now = chrono_like_now();
+        assert_eq!(now.len(), 20);
+        assert!(now.starts_with("20") && now.ends_with('Z') && &now[10..11] == "T");
+    }
+}
+
+/// Timing with the largest lists: `cargo test --release -- --ignored --nocapture timing`.
+#[cfg(test)]
+mod timing {
+    use super::MAX_RULES;
+    use crate::store::{AlarmRule, Rule, Team};
+    use crate::Desk;
+    use std::time::Instant;
+
+    #[test]
+    #[ignore]
+    fn timing_with_the_largest_lists() {
+        // Worst case: no rule fits, so every rule is tried.
+        let monitoring: Vec<Rule> = (0..MAX_RULES)
+            .map(|n| Rule { pattern: format!("srv-{n:05}-*/svc*"), title: "t".into(), ..Default::default() })
+            .collect();
+        let event =
+            crate::hooks::parse(&serde_json::json!({"status": "down", "host": "unknown-host", "service": "SMTP"}))
+                .remove(0);
+        let start = Instant::now();
+        for _ in 0..100 {
+            assert!(crate::hooks::find_rule(&monitoring, &event).is_none());
+        }
+        println!("monitoring event against {MAX_RULES} rules: {:?}", start.elapsed() / 100);
+
+        let teams: Vec<Team> = (0..200)
+            .map(|n| Team {
+                id: n.to_string(),
+                name: format!("Group {n}"),
+                targets: vec![format!("host:PC-{n}-*")],
+                shared: false,
+            })
+            .collect();
+        let alarm: Vec<AlarmRule> = (0..MAX_RULES)
+            .map(|n| AlarmRule {
+                name: format!("R{n}"),
+                enabled: true,
+                sources: vec![format!("host:PC-{n:05}-*"), format!("team:Group {}", n % 200), format!("user:u{n}")],
+                ..Default::default()
+            })
+            .collect();
+        let desk = Desk { user: "anna", computer: "TS-NONE", ..Desk::default() };
+        let start = Instant::now();
+        for _ in 0..100 {
+            assert!(crate::alarm::pick_rule(&alarm, &desk, &teams).is_none());
+        }
+        println!("silent alarm against {MAX_RULES} rules: {:?}", start.elapsed() / 100);
+    }
+}

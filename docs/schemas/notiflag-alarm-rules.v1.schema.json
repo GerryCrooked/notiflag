@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-alarm-rules.v1.schema.json",
+  "title": "Notiflag: rules of the silent alarm (export/import file, version 1)",
+  "description": "Rules are tried from top to bottom; the first switched-on rule whose sources fit whoever raises the alarm decides recipients, escalation, fallback and texts. Without a match the standard settings apply. Notiflag also accepts the bare list of rules instead of this object.",
+  "type": "object",
+  "required": ["rules"],
+  "properties": {
+    "format": { "const": "notiflag-alarm-rules" },
+    "version": { "const": 1 },
+    "exported_at": { "type": "string", "description": "Informative, ignored on import." },
+    "exported_by": { "type": "string", "description": "Informative, ignored on import." },
+    "names": {
+      "type": "object",
+      "description": "Display names of Entra ID recipients (\"entra-group:<guid>\": \"HR\"). Informative, ignored on import: only the GUID counts.",
+      "additionalProperties": { "type": "string" }
+    },
+    "rules": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/$defs/rule" } }
+  },
+  "$defs": {
+    "target": {
+      "type": "string",
+      "description": "kind:value. host:<computer or pattern with * and ?>, user:<sAMAccountName>, group:<AD group DN>, ou:<OU DN>, team:<notification group name>, entra-group:<object ID>, entra-user:<object ID>. AD kinds need AD_ENABLED=yes, Entra kinds ENTRA_ENABLED=yes.",
+      "pattern": "^(host|user|group|ou|team|entra-group|entra-user):.+$",
+      "maxLength": 420
+    },
+    "targets": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/target" } },
+    "step": {
+      "type": "object",
+      "required": ["minutes"],
+      "properties": {
+        "minutes": { "type": "integer", "minimum": 1, "maximum": 1440, "description": "Minutes after the alarm while nobody takes care of it." },
+        "all": { "type": "boolean", "default": false, "description": "true: to every computer; targets are then ignored." },
+        "targets": { "$ref": "#/$defs/targets" }
+      },
+      "additionalProperties": false
+    },
+    "rule": {
+      "type": "object",
+      "required": ["name", "enabled", "sources"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 40, "description": "Optional. Kept when the import replaces all rules; new rules get a new one." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Unique among the rules, case-insensitive." },
+        "enabled": { "type": "boolean", "description": "Left out, the rule is switched OFF." },
+        "tags": {
+          "type": "array", "maxItems": 10,
+          "items": { "type": "string", "pattern": "^[a-z0-9._-]{1,40}$" },
+          "description": "Keywords to find rules again (filter tag:keyword)."
+        },
+        "sources": {
+          "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/target" },
+          "description": "Who raises the alarm. One match is enough. Recommended: user groups (computer names do not help on terminal servers)."
+        },
+        "targets": { "$ref": "#/$defs/targets", "description": "Who sees the alarm. Empty = every computer." },
+        "escalation": {
+          "oneOf": [{ "type": "null" }, { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/step" } }],
+          "description": "null or left out = as in the standard settings; [] = no escalation."
+        },
+        "fallback": {
+          "enum": [null, "off", "targets", "all"],
+          "description": "If none of the recipients is online. null = as in the standard settings."
+        },
+        "fallback_targets": { "$ref": "#/$defs/targets", "description": "Needed when fallback is \"targets\"." },
+        "title": { "type": ["string", "null"], "maxLength": 120, "description": "null = text of the standard settings. Placeholders {user} {computer}." },
+        "message": { "type": ["string", "null"], "maxLength": 1500, "description": "null = text of the standard settings. Placeholders {user} {computer}." }
+      },
+      "additionalProperties": false
+    }
+  }
+}

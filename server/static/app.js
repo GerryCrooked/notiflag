@@ -31,6 +31,13 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
+// The server answers in English; known texts are shown in the UI language.
+// Known as a whole, or as the start of "<text>: <details>".
+function translateError(text) {
+  const head = errorKeys[text] ? text : text.split(': ')[0];
+  return errorKeys[head] ? t(errorKeys[head], head) + text.slice(head.length) : text;
+}
+
 async function api(method, path, body) {
   const opts = { method, credentials: 'same-origin', headers: {} };
   if (body instanceof Blob) opts.body = body;
@@ -38,17 +45,13 @@ async function api(method, path, body) {
   const res = await fetch(path, opts);
   const text = await res.text();
   if (!res.ok) {
-    // The server answers in English; known texts are shown in the UI language.
-    // Known as a whole, or as the start of "<text>: <details>".
-    const head = errorKeys[text] ? text : text.split(': ')[0];
-    const shown = errorKeys[head] ? t(errorKeys[head], head) + text.slice(head.length) : text;
-    const e = new Error(shown || res.statusText); e.status = res.status; throw e;
+    const e = new Error(translateError(text) || res.statusText); e.status = res.status; throw e;
   }
   try { return JSON.parse(text); } catch { return text; }
 }
 
 function say(id, text, good) {
-  const el = $(id);
+  const el = typeof id === 'string' ? $(id) : id;
   el.textContent = text || '';
   el.className = 'msg ' + (good ? 'good' : 'bad');
 }
@@ -537,12 +540,7 @@ async function loadMonitoring() {
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => editIntegration(g) }, t('edit', 'Edit')),
         del('/api/admin/integrations/', g.id))))
     : [h('div', { class: 'empty' }, t('no_integrations', 'No integration yet.'))]));
-  $('rules').replaceChildren(...(data.rules.length ? data.rules.map((r) =>
-    h('div', { class: 'item ' + (r.severity || '') },
-      h('div', { class: 'body' }, h('strong', {}, h('code', {}, r.pattern), '  →  ' + r.title), r.message ? h('p', {}, r.message) : null,
-        h('div', { class: 'meta' }, r.targets.length ? r.targets.map(targetLabel).join(', ') : everyone())),
-      h('div', { class: 'acts' }, del('/api/admin/rules/', r.id))))
-    : [h('div', { class: 'empty' }, t('no_rules', 'No rules yet.'))]));
+  monitoringRules.load();
 }
 
 // ---- computers -------------------------------------------------------------------
@@ -659,52 +657,230 @@ function stepsEditor(host, addButton) {
 }
 let alarmSteps, ruleSteps;
 
+// ---- rule lists: the silent alarm and monitoring ------------------------------------------
+// Up to 5000 rules of each kind: a text filter (words, or tag:keyword), pages, export and import
+// as JSON with a check before anything is stored, and deleting everything a filter shows.
+
+const RULES_PAGE = 50;
+let alarmRules, monitoringRules;
+const parseTags = (text) => text.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+const today = () => new Date().toISOString().slice(0, 10);
+
+function ruleList(o) {
+  // o: { box, tools, base, empty, draw(rule, position, list), text(rule) for the filter, editing(), reset() }
+  const st = { rules: [], max: 5000, filter: '', page: 0 };
+  const msg = h('div', { class: 'msg', role: 'status' });
+  const filter = h('input', { type: 'search', class: 'rfilter', autocomplete: 'off',
+    oninput: () => { st.filter = filter.value; st.page = 0; draw(); } });
+  const count = h('span', { class: 'hint' });
+  const pager = h('div', { class: 'pager' });
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: '', onchange: () => pick() });
+  const deleteShown = h('button', { type: 'button', class: 'btn small danger', hidden: '', onclick: () => removeShown() });
+  const exportButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => exportRules() });
+  const importButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => file.click() });
+  const importBox = h('div', { class: 'importbox', hidden: '' });
+  o.tools.replaceChildren(
+    h('div', { class: 'rtools' }, filter, exportButton, importButton, file),
+    h('div', { class: 'rtools' }, count, deleteShown), importBox, msg);
+  // The list is built before the language is loaded: its texts are set with every load.
+  const label = () => {
+    filter.placeholder = t('rules_filter', 'Filter: words or tag:keyword');
+    filter.setAttribute('aria-label', filter.placeholder);
+    exportButton.textContent = t('rules_export', 'Export');
+    importButton.textContent = t('rules_import', 'Import…');
+    deleteShown.textContent = t('rules_delete_shown', 'Delete all shown');
+  };
+  o.box.after(pager);
+
+  const fits = (r) => {
+    const words = st.filter.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const text = [o.text(r), ...(r.tags || [])].join(' ').toLowerCase();
+    return words.every((w) => (w.startsWith('tag:') ? (r.tags || []).includes(w.slice(4)) : text.includes(w)));
+  };
+  const shown = () => st.rules.map((r, n) => [r, n]).filter(([r]) => fits(r));
+  const set = (rules) => { st.rules = rules; draw(); };
+  const fail = (e) => { alertError(e); say(msg, e.message); };
+
+  function draw() {
+    const list = shown();
+    const pages = Math.max(1, Math.ceil(list.length / RULES_PAGE));
+    st.page = Math.min(st.page, pages - 1);
+    const part = list.slice(st.page * RULES_PAGE, (st.page + 1) * RULES_PAGE);
+    o.box.replaceChildren(...(part.length ? part.map(([r, n]) => o.draw(r, n, api_)) : [h('div', { class: 'empty' },
+      st.rules.length ? t('rules_none_fit', 'No rule fits the filter.') : o.empty())]));
+    count.textContent = st.filter
+      ? fill(t('rules_count_filtered', '{shown} of {total} rules'), { shown: list.length, total: st.rules.length })
+      : fill(t('rules_count', '{total} of at most {max} rules'), { total: st.rules.length, max: st.max });
+    deleteShown.hidden = !st.filter.trim() || !list.length;
+    pager.replaceChildren(...(pages > 1 ? [
+      h('button', { type: 'button', class: 'btn small ghost', disabled: st.page === 0 ? '' : null, onclick: () => { st.page--; draw(); } }, '‹'),
+      h('span', { class: 'hint' }, fill(t('rules_page', 'Page {page} of {pages}'), { page: st.page + 1, pages })),
+      h('button', { type: 'button', class: 'btn small ghost', disabled: st.page >= pages - 1 ? '' : null, onclick: () => { st.page++; draw(); } }, '›'),
+    ] : []));
+  }
+
+  async function load() {
+    label();
+    try { const d = await api('GET', o.base); st.max = d.max || st.max; set(d.rules); } catch (e) { alertError(e); }
+  }
+  async function save(rule) {
+    const d = rule.id ? await api('PUT', o.base + '/' + encodeURIComponent(rule.id), rule) : await api('POST', o.base, rule);
+    set(d.rules);
+  }
+  async function move(r, to) {
+    try { set((await api('POST', o.base + '/move', { id: r.id, to })).rules); say(msg, ''); } catch (e) { fail(e); }
+  }
+  async function removeShown() {
+    const ids = shown().map(([r]) => r.id);
+    if (!confirm(fill(t('rules_delete_shown_confirm', 'Delete {count} rules? This cannot be undone.'), { count: ids.length }))) return;
+    try {
+      const d = await api('POST', o.base + '/delete', { ids });
+      if (ids.includes(o.editing())) o.reset();
+      set(d.rules); say(msg, fill(t('rules_deleted', '{count} rules deleted.'), { count: d.deleted }), true);
+    } catch (e) { fail(e); }
+  }
+  async function exportRules() {
+    try {
+      const res = await fetch(o.base + '/export', { credentials: 'same-origin' });
+      if (!res.ok) throw Object.assign(new Error(translateError(await res.text())), { status: res.status });
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+      const a = h('a', { href: URL.createObjectURL(await res.blob()), download: name ? name[1] : 'rules.json' });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch (e) { fail(e); }
+  }
+
+  // Import: read the file here, let the server check it, store only after "Apply".
+  let parsed = null;
+  async function pick() {
+    const f = file.files[0];
+    file.value = '';
+    if (!f) return;
+    try { parsed = JSON.parse(await f.text()); } catch (e) {
+      say(msg, t('rules_import_not_json', 'The file is not valid JSON:') + ' ' + e.message); return;
+    }
+    const mode = h('select', { onchange: () => check() },
+      h('option', { value: 'replace' }, t('rules_import_replace', 'Replace all rules')),
+      h('option', { value: 'append' }, t('rules_import_append', 'Add after the existing rules')));
+    const tag = h('input', { maxlength: '40', value: 'import-' + today(), onchange: () => check() });
+    const result = h('div', { role: 'status' });
+    const apply = h('button', { type: 'button', class: 'btn', disabled: '', onclick: () => check(true) }, t('rules_import_apply', 'Apply'));
+    const close = () => { importBox.hidden = true; importBox.replaceChildren(); parsed = null; };
+    importBox.replaceChildren(
+      h('h3', {}, fill(t('rules_import_title', 'Import “{file}”'), { file: f.name })),
+      h('label', {}, t('rules_import_mode', 'What happens with the existing rules')), mode,
+      h('label', {}, t('rules_import_tag', 'Keyword for every imported rule (optional)')), tag,
+      h('p', { class: 'hint' }, t('rules_import_tag_hint', 'With it you find the imported rules again with tag:keyword, and can delete them all at once.')),
+      result,
+      h('div', { class: 'rtools' }, apply, h('button', { type: 'button', class: 'btn ghost', onclick: close }, t('cancel', 'Cancel'))));
+    importBox.hidden = false;
+    say(msg, '');
+
+    async function check(store) {
+      apply.disabled = true;
+      try {
+        const d = await api('POST', o.base + '/import', { file: parsed, mode: mode.value, tag: tag.value.trim(), apply: !!store });
+        if (d.applied) {
+          close(); o.reset(); await load();
+          return say(msg, fill(t('rules_imported', '{count} rules imported, {after} rules in total.'), { count: d.total, after: d.after }), true);
+        }
+        const summary = fill(t('rules_import_summary', '{total} rules in the file. After the import: {after} rules (now {before}).'), d);
+        result.replaceChildren(h('p', {}, summary), ...(d.problems.length ? [
+          h('p', { class: 'msg bad' }, fill(t('rules_import_problems', '{count} problem(s): nothing is stored until the file is fixed.'), { count: d.problems.length })),
+          h('ul', { class: 'problems' }, ...d.problems.slice(0, 200).map((p) => h('li', {},
+            p.index == null ? '' : fill(t('rules_import_at', 'Rule {n}'), { n: p.index + 1 }) + (p.rule ? ' (' + p.rule + ')' : '') + ': ',
+            translateError(p.error)))),
+          d.problems.length > 200 ? h('p', { class: 'hint' }, fill(t('rules_import_more', 'and {count} more'), { count: d.problems.length - 200 })) : null,
+        ].filter(Boolean) : [h('p', { class: 'msg good' }, t('rules_import_ok', 'No problems found. Apply stores the rules.'))]));
+        apply.disabled = d.problems.length > 0 || d.total === 0;
+      } catch (e) { result.replaceChildren(); fail(e); }
+    }
+    check();
+  }
+
+  // What a rule's own entry uses.
+  const api_ = {
+    save: async (rule) => { try { await save(rule); say(msg, ''); } catch (e) { fail(e); } },
+    moveButtons: (r, n) => [
+      h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_up', 'Move up'), title: t('alarm_rule_up', 'Move up'),
+        disabled: n === 0 ? '' : null, onclick: () => move(r, n - 1) }, '↑'),
+      h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_down', 'Move down'), title: t('alarm_rule_down', 'Move down'),
+        disabled: n === st.rules.length - 1 ? '' : null, onclick: () => move(r, n + 1) }, '↓')],
+    deleteButton: (r) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
+      if (!confirm(t('confirm_delete', 'Delete?'))) return;
+      try {
+        await api('DELETE', o.base + '/' + encodeURIComponent(r.id));
+        if (o.editing() === r.id) o.reset();
+        set(st.rules.filter((x) => x.id !== r.id)); say(msg, '');
+      } catch (e) { fail(e); }
+    } }, t('delete', 'Delete')),
+    // A keyword filters the list by it.
+    tagChips: (r) => ((r.tags || []).length ? h('span', { class: 'tags' }, ...r.tags.map((tag) =>
+      h('button', { type: 'button', class: 'chip tag', title: t('rules_filter_tag', 'Show rules with this keyword'),
+        onclick: () => { filter.value = st.filter = 'tag:' + tag; st.page = 0; draw(); } }, tag))) : null),
+  };
+  return { load, save, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules };
+}
+
+// Rules for monitoring events: the first whose pattern fits decides text, severity and recipients.
+let editingRule = null;
+function drawMonitoringRule(r, n, list) {
+  return h('div', { class: 'item ' + (r.severity || '') },
+    h('div', { class: 'body' }, h('strong', {}, (n + 1) + '. ', h('code', {}, r.pattern), '  →  ' + r.title), list.tagChips(r),
+      r.message ? h('p', {}, r.message) : null,
+      h('div', { class: 'meta' }, r.targets.length ? r.targets.map(targetLabel).join(', ') : everyone())),
+    h('div', { class: 'acts' }, ...list.moveButtons(r, n),
+      h('button', { type: 'button', class: 'btn small ghost', onclick: () => editRule(r) }, t('edit', 'Edit')),
+      list.deleteButton(r)));
+}
+
+function editRule(r) {
+  editingRule = r.id;
+  $('rPattern').value = r.pattern; $('rTitle').value = r.title; $('rMessage').value = r.message;
+  $('rSeverity').value = r.severity || ''; $('rTags').value = (r.tags || []).join(' ');
+  pickers.rule.set(r.targets);
+  $('ruleHeading').textContent = t('rule_edit', 'Change rule');
+  $('rSave').textContent = t('save', 'Save'); $('rCancel').hidden = false;
+  $('ruleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('rPattern').focus({ preventScroll: true });
+}
+
+function resetRule() {
+  editingRule = null; $('ruleForm').reset(); pickers.rule.clear(); say('ruleMsg', '');
+  $('ruleHeading').textContent = t('add_rule', 'Add rule');
+  $('rSave').textContent = t('create', 'Create'); $('rCancel').hidden = true;
+}
+
 // ---- rules of the silent alarm --------------------------------------------------------------
 
 let editingAlarmRule = null;
 const ALARM_FALLBACKS = { all: ['alarm_fallback_all', 'Send it to every computer'],
   targets: ['alarm_fallback_targets', 'Also send it to these fallback recipients'],
   off: ['alarm_fallback_off', 'Send it nowhere else (only flag it)'] };
+const alarmRuleTargets = (r) => [...r.sources, ...r.targets, ...r.fallback_targets,
+  ...(r.escalation || []).flatMap((step) => step.targets)];
 const labelList = (targets) => (targets.length ? targets.map(targetLabel).join(', ') : everyone());
 const stepText = (e) => e.minutes + ' ' + t('alarm_step_unit', 'min') + ': ' + (e.all ? t('alarm_step_all', 'to every computer') : labelList(e.targets));
 const stepsText = (steps) => (steps.length ? steps.map(stepText).join(' · ') : t('alarm_steps_none', 'no escalation'));
 const fallbackText = (kind, targets) => (kind === 'targets' ? labelList(targets) : t(...ALARM_FALLBACKS[kind]));
 
-async function saveAlarmRules(rules) {
-  settings.alarm_rules = (await api('PUT', '/api/admin/alarm/rules', { rules })).rules;
-  drawAlarmRules();
-}
-
-function drawAlarmRules() {
-  const rules = settings.alarm_rules || [];
-  $('alarmRulesOff').hidden = !!settings.alarm_enabled;
-  // Every change is saved at once, with the rules as they were last loaded.
-  const change = async (next) => {
-    try { await saveAlarmRules(next); say('alarmRulesMsg', ''); } catch (e) { say('alarmRulesMsg', e.message); }
-  };
-  const move = (n, by) => { const next = rules.slice(); next.splice(n + by, 0, ...next.splice(n, 1)); change(next); };
+// Rules of the silent alarm: who raises it decides who gets it. Every change is saved at once.
+function drawAlarmRule(r, n, list) {
   const button = (attrs, text) => h('button', { type: 'button', class: 'btn small ghost', ...attrs }, text);
-  $('alarmRules').replaceChildren(...(rules.length ? rules.map((r, n) => h('div', { class: 'item ' + (r.enabled ? 'alarm' : 'done') },
+  return h('div', { class: 'item ' + (r.enabled ? 'alarm' : 'done') },
     h('div', { class: 'body' }, h('strong', {}, (n + 1) + '. ' + r.name),
       r.enabled ? null : h('span', { class: 'chip' }, t('alarm_rule_is_off', 'off')),
+      list.tagChips(r),
       h('div', { class: 'meta' },
         h('span', {}, r.sources.map(targetLabel).join(', ') + ' → ' + labelList(r.targets)),
         r.escalation ? h('span', {}, t('alarm_escalation_short', 'Escalation') + ': ' + stepsText(r.escalation)) : null,
         r.fallback ? h('span', {}, t('alarm_fallback_short', 'Nobody online') + ': ' + fallbackText(r.fallback, r.fallback_targets)) : null)),
-    h('div', { class: 'acts' },
-      button({ 'aria-label': t('alarm_rule_up', 'Move up'), title: t('alarm_rule_up', 'Move up'), disabled: n === 0 ? '' : null,
-        onclick: () => move(n, -1) }, '↑'),
-      button({ 'aria-label': t('alarm_rule_down', 'Move down'), title: t('alarm_rule_down', 'Move down'),
-        disabled: n === rules.length - 1 ? '' : null, onclick: () => move(n, 1) }, '↓'),
-      button({ onclick: () => change(rules.map((x) => (x === r ? { ...x, enabled: !x.enabled } : x))) },
+    h('div', { class: 'acts' }, ...list.moveButtons(r, n),
+      button({ onclick: () => list.save({ ...r, enabled: !r.enabled }) },
         r.enabled ? t('alarm_rule_off', 'Turn off') : t('alarm_rule_on', 'Turn on')),
       button({ onclick: () => editAlarmRule(r) }, t('edit', 'Edit')),
-      button({ class: 'btn small danger', onclick: () => {
-        if (!confirm(t('confirm_delete', 'Delete?'))) return;
-        if (editingAlarmRule === r.id) resetAlarmRule();
-        change(rules.filter((x) => x !== r));
-      } }, t('delete', 'Delete')))))
-    : [h('div', { class: 'empty' }, t('alarm_rules_none', 'No rules yet: the standard settings apply to every alarm.'))]));
+      list.deleteButton(r)));
 }
 
 function syncAlarmRule() {
@@ -714,6 +890,7 @@ function syncAlarmRule() {
 
 function fillAlarmRule(r) {
   $('arName').value = r.name || '';
+  $('arTags').value = (r.tags || []).join(' ');
   pickers.ruleSources.set(r.sources || []);
   pickers.ruleTargets.set(r.targets || []);
   $('arEscalation').value = r.escalation ? 'own' : '';
@@ -744,16 +921,16 @@ function resetAlarmRule() {
 
 async function submitAlarmRule(ev) {
   ev.preventDefault();
-  const rules = settings.alarm_rules || [];
   try {
-    const old = rules.find((r) => r.id === editingAlarmRule);
+    const old = alarmRules.find(editingAlarmRule);
     const fallback = $('arFallback').value || null;
     const rule = { id: old ? old.id : '', enabled: old ? old.enabled : true, name: $('arName').value,
+      tags: parseTags($('arTags').value),
       sources: pickers.ruleSources.get(), targets: pickers.ruleTargets.get(),
       escalation: $('arEscalation').value === 'own' ? ruleSteps.get() : null,
       fallback, fallback_targets: fallback === 'targets' ? pickers.ruleFallback.get() : [],
       title: $('arTitle').value.trim() || null, message: $('arMessage').value.trim() || null };
-    await saveAlarmRules(old ? rules.map((r) => (r === old ? rule : r)) : [...rules, rule]);
+    await alarmRules.save(rule);
     resetAlarmRule();
     say('arMsg', t('saved', 'Saved.'), true);
   } catch (e) { say('arMsg', e.message); }
@@ -785,15 +962,15 @@ async function whichAlarmRule() {
 let editingTeam = null;
 let editingTeamName = '';
 
-// The server carries a new name into the settings of the silent alarm. Do the same in what is open here,
-// also in forms not saved yet, without loading the page again.
+// The server carries a new name into the settings of the silent alarm and into both kinds of rules.
+// Do the same in what is open here, also in forms not saved yet, without loading the page again.
 async function teamRenamed(from, to) {
   for (const p of [...Object.values(pickers), alarmSteps, ruleSteps]) p.rename('team:' + from, 'team:' + to);
   try {
     const now = await api('GET', '/api/admin/settings');
-    for (const key of ['alarm_rules', 'alarm_targets', 'alarm_fallback_targets', 'alarm_escalation']) settings[key] = now[key];
+    for (const key of ['alarm_targets', 'alarm_fallback_targets', 'alarm_escalation']) settings[key] = now[key];
   } catch (e) { return alertError(e); }
-  drawAlarmRules();
+  alarmRules.load(); monitoringRules.load();
 }
 
 async function refreshDirectory() {
@@ -849,7 +1026,8 @@ async function loadSettings() {
   pickers.alarm.set(settings.alarm_targets || []);
   pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
   alarmSteps.set(settings.alarm_escalation || []);
-  drawAlarmRules();
+  $('alarmRulesOff').hidden = !!settings.alarm_enabled;
+  alarmRules.load();
   if (!editingAlarmRule) $('arSave').textContent = t('create', 'Create');
   drawNotifyState();
   loadTestMode();
@@ -1181,6 +1359,14 @@ document.addEventListener('DOMContentLoaded', () => {
     team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')),
     ruleSources: picker($('arSources'), false, false, true), ruleTargets: picker($('arTargets')), ruleFallback: picker($('arFallbackTargets')) };
   alarmSteps = stepsEditor($('sAlarmSteps'), $('sAlarmStepAdd'));
+  alarmRules = ruleList({ box: $('alarmRules'), tools: $('alarmRulesTools'), base: '/api/admin/alarm/rules', draw: drawAlarmRule,
+    empty: () => t('alarm_rules_none', 'No rules yet: the standard settings apply to every alarm.'),
+    text: (r) => [r.name, r.title || '', r.message || '', ...alarmRuleTargets(r), ...alarmRuleTargets(r).map(targetLabel)].join(' '),
+    editing: () => editingAlarmRule, reset: resetAlarmRule });
+  monitoringRules = ruleList({ box: $('rules'), tools: $('rulesTools'), base: '/api/admin/rules', draw: drawMonitoringRule,
+    empty: () => t('no_rules', 'No rules yet.'),
+    text: (r) => [r.pattern, r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
+    editing: () => editingRule, reset: resetRule });
   ruleSteps = stepsEditor($('arSteps'), $('arStepAdd'));
   for (const id of ['arEscalation', 'arFallback']) $(id).addEventListener('change', syncAlarmRule);
   $('alarmRuleForm').addEventListener('submit', submitAlarmRule);
@@ -1245,12 +1431,12 @@ document.addEventListener('DOMContentLoaded', () => {
   $('ruleForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      await api('POST', '/api/admin/rules', { pattern: $('rPattern').value, title: $('rTitle').value, message: $('rMessage').value,
-        severity: $('rSeverity').value, targets: pickers.rule.get() });
-      ev.target.reset(); pickers.rule.clear(); say('ruleMsg', '');
-      loadMonitoring();
+      await monitoringRules.save({ id: editingRule || '', pattern: $('rPattern').value, title: $('rTitle').value,
+        message: $('rMessage').value, severity: $('rSeverity').value, targets: pickers.rule.get(), tags: parseTags($('rTags').value) });
+      resetRule(); say('ruleMsg', t('saved', 'Saved.'), true);
     } catch (e) { say('ruleMsg', e.message); }
   });
+  $('rCancel').addEventListener('click', resetRule);
 
   document.addEventListener('click', async (e) => {
     const id = e.target.dataset && e.target.dataset.copy;

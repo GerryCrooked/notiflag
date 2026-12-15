@@ -58,7 +58,22 @@ expect "the order decides" "$(which_rule fred PC-FIN-1 | jq -r .plan.rule)" '^Al
 rules "$(printf '%s' "$pcs" | jq -c '.enabled=false'),$finance" >/dev/null
 expect "switched off rules are skipped" "$(which_rule fred PC-FIN-1 | jq -r .plan.rule)" '^Finance$'
 inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$base" | jq -c 'del(.alarm_rules)')" >/dev/null
-expect "saving other settings keeps the rules" "$(inst "$INST/api/admin/settings" | jq -c '[.alarm_rules[].name]')" '\["All PCs","Finance"\]'
+expect "saving other settings keeps the rules" "$(inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[].name]')" '\["All PCs","Finance"\]'
+expect "settings no longer carry the rules" "$(inst "$INST/api/admin/settings" | jq -c 'has("alarm_rules")')" '^false$'
+inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$base" | jq -c '.alarm_rules=[]')" >/dev/null
+expect "rules sent along with the settings are ignored" "$(inst "$INST/api/admin/alarm/rules" | jq '.rules|length')" '^2$'
+
+# ---- export and import ----
+exported=$(inst "$INST/api/admin/alarm/rules/export")
+expect "the export names its format" "$(printf '%s' "$exported" | jq -r .format)" '^notiflag-alarm-rules$'
+import() { inst -X POST "$INST/api/admin/alarm/rules/import" -d "$1"; }
+broken=$(printf '%s' "$exported" | jq -c '.rules[1].sources=["team:Nope"]')
+expect "an import with a problem is refused as a whole" "$(import "{\"file\":$broken,\"apply\":true}" | jq -c '[.applied,.problems[0].index]')" '\[false,1\]'
+expect "and nothing changes" "$(inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[].name]')" '\["All PCs","Finance"\]'
+expect "the preview stores nothing" "$(import "{\"file\":[$pcs],\"apply\":false}" | jq -c '[.applied,.after]')" '\[false,1\]'
+expect "a fine file is imported with a keyword" "$(import "{\"file\":$exported,\"tag\":\"ci-import\",\"apply\":true}" | jq -c '[.applied,.after]')" '\[true,2\]'
+expect "every imported rule carries it" "$(inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[].tags[]]')" '\["ci-import","ci-import"\]'
+expect "a file of the other kind is refused" "$(import '{"file":{"format":"notiflag-monitoring-rules","rules":[]}}' | jq -r '.problems[0].error')" 'another kind'
 
 # ---- an alarm under a rule, and the rule deleted while it is open ----
 expect "test alarms use the rules" "$(inst -X POST "$INST/api/admin/alarm/test/raise" -d '{"computer":"PC-FIN-1"}' >/dev/null; alarm api@PC-FIN-1)" '"rule":"Finance"'
@@ -92,7 +107,7 @@ inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$base" | jq -c '.alarm
 rules "$pcs" >/dev/null
 expect "nor one in a rule, which is named" "$(try -X DELETE "$INST/api/admin/teams/$team")" 'All PCs \[409\]'
 inst -X PUT "$INST/api/admin/teams/$team" -d '{"name":"Reception","targets":["host:PC-FRONT-*"]}' >/dev/null
-expect "rules follow a new name" "$(inst "$INST/api/admin/settings" | jq -c '.alarm_rules[0].targets')" '\["team:Reception"\]'
+expect "rules follow a new name" "$(inst "$INST/api/admin/alarm/rules" | jq -c '.rules[0].targets')" '\["team:Reception"\]'
 rules '' >/dev/null
 expect "an unused group can be deleted" "$(try -X DELETE "$INST/api/admin/teams/$team")" '\[200\]'
 
