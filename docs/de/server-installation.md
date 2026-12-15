@@ -45,9 +45,9 @@ docker compose up -d
 | In `.env` | Standard | Bedeutung |
 |---|---|---|
 | `NOTIFLAG_IMAGE` | `docker.io/notiflag/server` | Alternative: `ghcr.io/gerrycrooked/notiflag` (GitHub Container Registry, dasselbe Image) |
-| `NOTIFLAG_VERSION` | die Release-Linie der `compose.yaml`, z. B. `0.10` | `0.10` = neueste 0.10.x, aktualisiert per `docker compose pull`; `0.10.1` = genau diese Version |
+| `NOTIFLAG_VERSION` | die Release-Linie der `compose.yaml`, z. B. `0.11` | `0.11` = neueste 0.11.x, aktualisiert per `docker compose pull`; `0.11.0` = genau diese Version |
 
-Tags: `0.10.1` = genau dieses Release, `0.10` = neueste Version der Release-Linie, `latest` = neuestes Release, `edge` =
+Tags: `0.11.0` = genau dieses Release, `0.11` = neueste Version der Release-Linie, `latest` = neuestes Release, `edge` =
 aktueller Entwicklungsstand (nur GitHub Container Registry, nicht für den Betrieb). Jedes Release-Image hat eine SBOM
 und einen Herkunftsnachweis (Provenance) und wird vor der Veröffentlichung auf bekannte Schwachstellen geprüft.
 
@@ -163,6 +163,11 @@ Die Seite **Computer** markiert Clients, die älter sind als der Installer des S
 „Version … verfügbar“, mit Link zu diesem Abschnitt und zu den Versionshinweisen. Installiert wird nichts automatisch.
 Der Server fragt dafür alle 6 Stunden bei GitHub das neueste Release ab; GitHub sieht die Adresse des Servers, sonst
 wird nichts übertragen. Ohne Internetzugang oder wenn Vorgaben es verlangen: `UPDATE_CHECK=no` in `.env`.
+
+**Vor dem Update auf 0.11.0:** Die Regeln des stillen Alarms ziehen beim ersten Start aus den Einstellungen in eine
+eigene Tabelle um. Beim Rückschritt auf 0.10 fehlen sie dort: Es gelten die Standard-Einstellungen, bis du wieder
+aktualisierst oder die vorher exportierten Regeln importierst (*Einstellungen → Stiller Alarm → Exportieren*). Exportiere
+sie oder sichere die Datenbank vor dem Update.
 
 **Vor dem Update auf 0.10.0** (nur mit Verbindung zu einem [Hub](dienstleister-hub.md)): Dein Dienstleister sieht künftig nur noch
 Benachrichtigungsgruppen, die du freigibst. Die vorhandenen bleiben beim Update freigegeben; prüfe sie danach unter
