@@ -128,16 +128,46 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await expect(r.msg).toHaveText('3 Regeln gelöscht.');
   await r.filter('');
 
-  // Import the same file: same rules, same order, plus the import keyword.
+  // Import the same file (sync is the default): same rules, same order, plus the import keyword.
   await r.choose(file);
   await expect(r.importBox).toContainText('Keine Probleme gefunden');
-  await expect(r.importBox.locator('select')).toHaveValue('append');
-  await expect(r.importBox.locator('input')).toHaveValue(`import-${today()}`);
+  await expect(r.importBox.locator('select')).toHaveValue('sync');
+  await expect(r.importBox.locator('input:not([type=checkbox])')).toHaveValue(`import-${today()}`);
+  await expect(r.importBox).toContainText('3 neu, 0 geändert, 0 unverändert, 0 entfallen');
   await checkPage(page, request, 'import preview');
   await r.apply.click();
-  await expect(r.msg).toHaveText('3 Regeln importiert. Regeln insgesamt: 3.');
+  await expect(r.msg).toHaveText('3 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 3.');
   await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
   await expect(r.item('Klicktest A').locator('.chip.tag')).toHaveText(['klicktest', 'standort-nord', `import-${today()}`]);
+
+  // The same file again changes nothing.
+  await r.choose(file);
+  await expect(r.importBox).toContainText('0 neu, 0 geändert, 3 unverändert, 0 entfallen');
+  await r.apply.click();
+  await expect(r.msg).toHaveText('0 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 3.');
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
+
+  // An edited file: one rule changed (it keeps its place), one new (at the end, with the keyword),
+  // one missing (it stays unless asked, and the preview names it).
+  const edited = JSON.parse(fs.readFileSync(file, 'utf8'));
+  edited.rules = edited.rules.filter((x) => x.name !== 'Klicktest C');
+  edited.rules.find((x) => x.name === 'Klicktest A').title = 'Hilfe am Empfang';
+  edited.rules.push({ ...edited.rules[0], id: '', name: 'Klicktest D', tags: [] });
+  const editedFile = testInfo.outputPath('bearbeitet.json');
+  fs.writeFileSync(editedFile, JSON.stringify(edited));
+  await r.choose(editedFile);
+  await expect(r.importBox).toContainText('1 neu, 1 geändert, 1 unverändert, 0 entfallen');
+  await r.importBox.getByText('Was sich ändert').click();
+  await expect(r.importBox.locator('details.changes').first()).toContainText('(Klicktest A)title: – → Hilfe am Empfang');
+  await expect(r.importBox.locator('details.changes').nth(1)).toContainText('Nicht in der Datei: 1');
+  await r.importBox.getByLabel('Auch Regeln löschen, die nicht in der Datei stehen').check();
+  await expect(r.importBox).toContainText('1 neu, 1 geändert, 1 unverändert, 1 entfallen');
+  await r.importBox.getByLabel('Auch Regeln löschen, die nicht in der Datei stehen').uncheck();
+  await checkPage(page, request, 'sync preview');
+  await r.apply.click();
+  await expect(r.msg).toHaveText('1 neu, 1 geändert, 0 entfallen. Regeln insgesamt: 4.');
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2', 'Klicktest D']);
+  await expect(r.item('Klicktest D').locator('.chip.tag')).toHaveText([`import-${today()}`]);
 
   // A broken file: exactly rules 1 and 2 are named, nothing can be applied, the list stays.
   await r.choose(path.join(FILES, 'kaputt.json'));
@@ -148,7 +178,7 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await expect(r.apply).toBeDisabled();
   await checkPage(page, request, 'broken file');
   await r.importBox.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2', 'Klicktest D']);
 
   // A file of the other kind is refused.
   await r.choose(path.join(FILES, 'monitoring.json'));
@@ -162,7 +192,7 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await expect(r.apply).toBeEnabled();
   await r.apply.click();
   await expect(r.msg).toHaveText('3 Regeln importiert. Regeln insgesamt: 3.');
-  expect(page.dialogs.at(-1)).toBe('Alle Regeln ersetzen? 3 vorhandene Regeln werden gelöscht.');
+  expect(page.dialogs.at(-1)).toBe('Alle Regeln ersetzen? 4 vorhandene Regeln werden gelöscht.');
 
   // A single rule: the confirm question, then it is gone.
   await r.item('Klicktest A').getByRole('button', { name: 'Löschen' }).click();
@@ -171,7 +201,7 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   expect((await (await api.get('/api/admin/alarm/rules')).json()).rules.map((x) => x.name)).toEqual(['Klicktest C', 'Klicktest B2']);
 });
 
-test('monitoring rules: create, edit, cancel, order, filter, export, import, wrong kind, delete', async ({ page, request }, testInfo) => {
+test('monitoring rules: create, edit, cancel, order, filter, export, import, wrong kind, delete', async ({ page, api, request }, testInfo) => {
   await signIn(page);
   await openSettings(page, 'monitoring');
   const r = rules(page, 'monitoring');
@@ -219,16 +249,29 @@ test('monitoring rules: create, edit, cancel, order, filter, export, import, wro
   await r.choose(file);
   await expect(r.importBox).toContainText('Keine Probleme gefunden');
   await r.apply.click();
-  await expect(r.msg).toHaveText('2 Regeln importiert. Regeln insgesamt: 2.');
+  await expect(r.msg).toHaveText('2 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 2.');
   await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*']);
 
   // A prepared monitoring file (not tried by hand in the click test).
   await r.choose(path.join(FILES, 'monitoring.json'));
   await expect(r.importBox).toContainText('Keine Probleme gefunden');
   await r.apply.click();
-  await expect(r.msg).toHaveText('2 Regeln importiert. Regeln insgesamt: 4.');
+  await expect(r.msg).toHaveText('2 neu, 0 geändert, 0 entfallen. Regeln insgesamt: 4.');
   await expect(r.item('E-Mail ist gestört').first().locator('.chip.tag')).toContainText(['mail']);
   await checkPage(page, request, 'monitoring import');
+
+  // The list changes between preview and apply: nothing is stored, the preview is made again.
+  await r.choose(file);
+  await expect(r.importBox).toContainText('0 neu, 0 geändert, 2 unverändert, 0 entfallen');
+  expect((await api.post('/api/admin/rules', { data: { pattern: 'klicktest-dazwischen*', title: 'Dazwischen' } })).ok()).toBeTruthy();
+  page.expectRefused();
+  await r.apply.click();
+  await expect(r.msg).toHaveText('Die Regeln haben sich seit der Vorschau geändert. Die Vorschau wurde neu erstellt: Sieh sie dir noch einmal an.');
+  await expect(r.importBox).toContainText('Nicht in der Datei: 3');
+  await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*', 'mail*/*', '*vpn*']);
+  await r.importBox.getByRole('button', { name: 'Abbrechen' }).click();
+  await page.reload();
+  await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*', 'mail*/*', '*vpn*', 'klicktest-dazwischen*']);
 
   // An alarm file is refused here.
   await r.choose(path.join(FILES, 'kaputt.json'));
@@ -238,7 +281,7 @@ test('monitoring rules: create, edit, cancel, order, filter, export, import, wro
 
   // One rule deleted on its own.
   await r.item('VPN fällt aus').getByRole('button', { name: 'Löschen' }).click();
-  await expect(r.items).toHaveCount(3);
+  await expect(r.items).toHaveCount(4);
   await checkPage(page, request, 'end of monitoring rules');
 });
 

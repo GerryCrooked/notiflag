@@ -75,6 +75,33 @@ expect "a fine file is imported with a keyword" "$(import "{\"file\":$exported,\
 expect "every imported rule carries it" "$(inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[].tags[]]')" '\["ci-import","ci-import"\]'
 expect "a file of the other kind is refused" "$(import '{"file":{"format":"notiflag-monitoring-rules","rules":[]}}' | jq -r '.problems[0].error')" 'monitoring rules. Rules for the silent alarm are expected'
 
+# ---- import with sync: rules matched by name, updated in place, new ones at the end ----
+synced() { import "{\"file\":$1,\"mode\":\"sync\",\"tag\":\"ci-sync\"${2:-}}"; }
+names() { inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[].name]'; }
+again=$(inst "$INST/api/admin/alarm/rules/export")
+finance_id=$(inst "$INST/api/admin/alarm/rules" | jq -r '.rules[]|select(.name=="Finance").id')
+expect "the same file again: nothing new, nothing changed" "$(synced "$again" | jq -c '[.new,(.changed|length),.unchanged,(.missing|length)]')" '\[0,0,2,0\]'
+lower=$(printf '%s' "$again" | jq -c '.rules[0].name="all pcs"')
+expect "names are matched without case: a new spelling updates the rule" "$(synced "$lower" | jq -c '[.new,.changed[0].rule,[.changed[0].fields[].field]]')" '\[0,"all pcs",\["name"\]\]'
+edited=$(printf '%s' "$again" | jq -c '(.rules[]|select(.name=="Finance")).title="Help for {user} now" | .rules += [(.rules[1]|.name="Store"|.id="x")]')
+preview=$(synced "$edited")
+expect "a changed and a new rule are told apart" "$(printf '%s' "$preview" | jq -c '[.new,(.changed|length),.unchanged,.changed[0].rule,[.changed[0].fields[].field]]')" '\[1,1,1,"Finance",\["title"\]\]'
+expect "and show what changes" "$(printf '%s' "$preview" | jq -c '.changed[0].fields[0]|[.old,.new]')" '\["Help for {user}","Help for {user} now"\]'
+fp=$(printf '%s' "$preview" | jq -r .base)
+expect "the preview stores nothing" "$(names)" '\["All PCs","Finance"\]'
+expect "applied with the preview's base" "$(synced "$edited" ",\"base\":\"$fp\",\"apply\":true" | jq -c '[.applied,.after]')" '\[true,3\]'
+expect "updated rules keep their place, new ones come last" "$(names)" '\["All PCs","Finance","Store"\]'
+expect "the updated rule keeps its id" "$(inst "$INST/api/admin/alarm/rules" | jq -r '.rules[]|select(.name=="Finance").id')" "^$finance_id\$"
+expect "only the new rule gets the import keyword" "$(inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[]|(.tags|index("ci-sync")!=null)]')" '\[false,false,true\]'
+expect "the same file a second time changes nothing" "$(synced "$edited" | jq -c '[.new,(.changed|length),.unchanged]')" '\[0,0,3\]'
+expect "a stale preview is refused" "$(try -X POST "$INST/api/admin/alarm/rules/import" -d "{\"file\":$edited,\"mode\":\"sync\",\"base\":\"$fp\",\"apply\":true}")" 'changed since the preview.* \[409\]'
+twice=$(printf '%s' "$again" | jq -c '.rules += [.rules[1]]')
+expect "a name twice in the file is not guessed" "$(synced "$twice" | jq -c '[.applied,.problems[0].error]')" 'false,"More than one rule'
+expect "rules missing from the file stay" "$(synced "$again" | jq -c '[.missing,.after,.delete_missing]')" '\["Store"\],3,false'
+fp=$(synced "$again" ',"delete_missing":true' | jq -r .base)
+expect "or are deleted when asked" "$(synced "$again" ",\"delete_missing\":true,\"base\":\"$fp\",\"apply\":true" | jq -c '[.applied,.after]')" '\[true,2\]'
+expect "and the list is as before" "$(inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[]|[.name,.title]]')" '\["All PCs",null\],\["Finance","Help for {user}"\]'
+
 # ---- an alarm under a rule, and the rule deleted while it is open ----
 expect "test alarms use the rules" "$(inst -X POST "$INST/api/admin/alarm/test/raise" -d '{"computer":"PC-FIN-1"}' >/dev/null; alarm api@PC-FIN-1)" '"rule":"Finance"'
 expect "and say whose rule was used" "$(alarm api@PC-FIN-1 | jq -r .alarm.test_as)" '^fred$'

@@ -70,9 +70,26 @@ unbekannte Benachrichtigungsgruppe, einen doppelten Regelnamen oder eine Empfän
 
 | Option | Bedeutung |
 |---|---|
-| **Alle Regeln ersetzen** (Standard) | Die Datei wird zur vollständigen Liste. Regeln mit `id` behalten sie |
+| **Abgleichen** (Standard) | Regeln, die die Datei nennt, werden aktualisiert und behalten ihren Platz; neue kommen ans Ende; alle anderen bleiben unverändert |
+| **Auch Regeln löschen, die nicht in der Datei stehen** | Nur beim Abgleichen, aus. Die Vorschau nennt vorher, welche das wären |
 | **Hinter den vorhandenen Regeln anhängen** | Die Regeln der Datei kommen ans Ende, mit neuen IDs. Namen dürfen noch nicht vorkommen |
-| **Schlagwort für jede importierte Regel** | Vorgeschlagen: `import-<datum>`. Mit `tag:import-…` findest du die importierten Regeln wieder |
+| **Alle Regeln ersetzen** | Die Datei wird zur vollständigen Liste. Regeln mit `id` behalten sie. Fragt vorher mit der Zahl der Regeln, die wegfallen |
+| **Schlagwort für jede importierte Regel** | Vorgeschlagen: `import-<datum>`. Mit `tag:import-…` findest du die importierten Regeln wieder. Beim Abgleichen bekommen es nur neue Regeln |
+
+### Abgleichen
+
+So spielst du eine überarbeitete Datei ein, ohne die Liste neu aufzubauen:
+
+- **Zuordnung**: Regeln für den stillen Alarm über den **Namen**, Monitoring-Regeln über das **Muster**, jeweils ohne
+  Groß-/Kleinschreibung. Die `id` zählt dabei nicht. Gibt es einen Namen oder ein Muster mehrfach – in der Liste oder in
+  der Datei –, ist das ein Problem: Welche Regel gemeint ist, wird nicht geraten.
+- **Vorschau**: „x neu, x geändert, x unverändert, x entfallen“. *Was sich ändert* zeigt je Regel jedes Feld mit altem
+  und neuem Wert, *Nicht in der Datei* die Regeln, die die Datei nicht nennt.
+- **Schlagwörter**: Eine aktualisierte Regel bekommt die Schlagwörter aus der Datei. Schlagwörter früherer Importe
+  (`import-…` und das Schlagwort dieses Imports) bleiben stehen. Deshalb meldet der zweite Import derselben Datei
+  „0 neu, 0 geändert“ und ändert nichts.
+- **Zwischendurch geändert**: Hat jemand die Liste nach der Vorschau geändert, speichert *Übernehmen* nichts; die Vorschau
+  wird neu erstellt und du siehst sie dir noch einmal an.
 
 **Übernehmen** geht erst, wenn es kein Problem gibt: Ein Import wird ganz oder gar nicht gespeichert. Änderungen gelten
 sofort für neue Alarme und Meldungen; offene Alarme behalten die Regel, unter der sie ausgelöst wurden.
