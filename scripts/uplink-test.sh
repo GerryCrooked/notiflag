@@ -46,7 +46,7 @@ up "$INST/health"
 expect "connection is announced" "$(curl -fsS "$INST/api/meta")" '"uplink":true'
 # The server's own version, so a version bump does not break the test.
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$(dirname "$0")/../server/Cargo.toml")
-eventually 15 "server reports to the hub" report "\"version\":\"$VERSION\""
+eventually 15 "server reports to the hub" report "\"version\":\"$VERSION"
 eventually 10 "server sees the connection" "inst $INST/api/admin/uplink" '"last_ok":[0-9]'
 
 desktop >/dev/null

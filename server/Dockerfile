@@ -5,7 +5,9 @@ COPY Cargo.* ./
 COPY src src
 COPY static static
 COPY locales locales
-RUN cargo build --release --locked
+# The version the server shows and reports (0.11.0-rc.1); without it: the crate version plus -dev.
+ARG VERSION=""
+RUN if [ -n "$VERSION" ]; then export NOTIFLAG_VERSION="$VERSION"; fi; cargo build --release --locked
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 # Links the published package to its repository so the workflow token may push it.

@@ -18,7 +18,20 @@ let sub = 'general';
 const ext = { kinds: [], meta: [], loaders: {} };
 const extKind = (k) => ext.kinds.find((x) => x.kind === k);
 
-const t = (key, fallback) => strings[key] || fallback || key;
+// A text, or with `count` the plural form the language needs for it (see i18n.rs).
+const pluralRules = {};
+const t = (key, fallback, count) => {
+  const v = strings[key];
+  if (!v || typeof v !== 'object') return v || fallback || key;
+  let form = 'other';
+  if (count !== undefined) {
+    try {
+      const lang = meta.language || 'en';
+      form = (pluralRules[lang] ||= new Intl.PluralRules(lang)).select(Number(count));
+    } catch { /* unknown language: other */ }
+  }
+  return v[form] || v.other || fallback || key;
+};
 
 function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
@@ -267,7 +280,18 @@ function picker(host, members, must, source) {
     return others.length && others.length < state.length ? ['host:*', ...others] : others;
   };
   return { get, clear: () => { state.length = 0; if (kind.value === 'local' || source) { kind.selectedIndex = 0; touched = false; } for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
-    set: (list) => { state.length = 0; state.push(...(list.length || !required() ? list : [LOCAL])); draw(); }, refresh: () => { options(); draw(); },
+    set: (list) => {
+      state.length = 0; state.push(...(list.length || !required() ? list : [LOCAL]));
+      // The kind chosen fits the first entry: editing a rule for one computer shows computers.
+      const first = state[0];
+      if (first) {
+        const [prefix, rest] = first === LOCAL ? ['local', ''] : [first.slice(0, first.indexOf(':')), first.slice(first.indexOf(':') + 1)];
+        const wanted = prefix === 'host' && !/[*?]/.test(rest) ? 'computer' : prefix;
+        if ([...kind.options].some((o) => o.value === wanted)) { kind.value = wanted; touched = true; fill(); }
+      }
+      draw();
+    },
+    refresh: () => { options(); draw(); },
     rename: (from, to) => {
       state.forEach((x, n) => { if (x.toLowerCase() === from.toLowerCase()) state[n] = to; });
       draw();
@@ -520,7 +544,7 @@ async function loadMonitoring() {
     if (!m365 || !m365.configured || g.name.toLowerCase() !== (m365.integration || '').toLowerCase()) return null;
     if (m365.last_error) return h('span', { style: 'color: var(--red)' }, t('m365_error', 'Microsoft 365:') + ' ' + m365.last_error);
     if (!m365.last_ok) return t('m365_connecting', 'Microsoft 365: connecting…');
-    return fill(t('m365_ok', 'Microsoft 365 checked {when}, {count} open issue(s)'), { when: when(m365.last_ok), count: m365.open.length });
+    return fill(t('m365_ok', 'Microsoft 365 checked {when}, {count} open issues', m365.open.length), { when: when(m365.last_ok), count: m365.open.length });
   };
   const del = (path, id) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
     if (!confirm(t('confirm_delete', 'Delete?'))) return;
@@ -710,8 +734,8 @@ function ruleList(o) {
     o.box.replaceChildren(...(part.length ? part.map(([r, n]) => o.draw(r, n, api_)) : [h('div', { class: 'empty' },
       st.rules.length ? t('rules_none_fit', 'No rule fits the filter.') : o.empty())]));
     count.textContent = st.filter
-      ? fill(t('rules_count_filtered', '{shown} of {total} rules'), { shown: list.length, total: st.rules.length })
-      : fill(t('rules_count', '{total} of at most {max} rules'), { total: st.rules.length, max: st.max });
+      ? fill(t('rules_count_filtered', 'Rules shown: {shown} of {total}'), { shown: list.length, total: st.rules.length })
+      : fill(t('rules_count', 'Rules: {total} of at most {max}'), { total: st.rules.length, max: st.max });
     deleteShown.hidden = !st.filter.trim() || !list.length;
     pager.replaceChildren(...(pages > 1 ? [
       h('button', { type: 'button', class: 'btn small ghost', disabled: st.page === 0 ? '' : null, onclick: () => { st.page--; draw(); } }, '‹'),
@@ -733,11 +757,11 @@ function ruleList(o) {
   }
   async function removeShown() {
     const ids = shown().map(([r]) => r.id);
-    if (!confirm(fill(t('rules_delete_shown_confirm', 'Delete {count} rules? This cannot be undone.'), { count: ids.length }))) return;
+    if (!confirm(fill(t('rules_delete_shown_confirm', 'Delete {count} rules? This cannot be undone.', ids.length), { count: ids.length }))) return;
     try {
       const d = await api('POST', o.base + '/delete', { ids });
       if (ids.includes(o.editing())) o.reset();
-      set(d.rules); say(msg, fill(t('rules_deleted', '{count} rules deleted.'), { count: d.deleted }), true);
+      set(d.rules); say(msg, fill(t('rules_deleted', '{count} rules deleted.', d.deleted), { count: d.deleted }), true);
     } catch (e) { fail(e); }
   }
   async function exportRules() {
@@ -760,9 +784,10 @@ function ruleList(o) {
     try { parsed = JSON.parse(await f.text()); } catch (e) {
       say(msg, t('rules_import_not_json', 'The file is not valid JSON:') + ' ' + e.message); return;
     }
+    // Appending changes nothing that is there, so it comes first; replacing asks before it deletes.
     const mode = h('select', { onchange: () => check() },
-      h('option', { value: 'replace' }, t('rules_import_replace', 'Replace all rules')),
-      h('option', { value: 'append' }, t('rules_import_append', 'Add after the existing rules')));
+      h('option', { value: 'append' }, t('rules_import_append', 'Add after the existing rules')),
+      h('option', { value: 'replace' }, t('rules_import_replace', 'Replace all rules')));
     const tag = h('input', { maxlength: '40', value: 'import-' + today(), onchange: () => check() });
     const result = h('div', { role: 'status' });
     const apply = h('button', { type: 'button', class: 'btn', disabled: '', onclick: () => check(true) }, t('rules_import_apply', 'Apply'));
@@ -778,16 +803,19 @@ function ruleList(o) {
     say(msg, '');
 
     async function check(store) {
+      const gone = st.rules.length;
+      if (store && mode.value === 'replace' && gone
+        && !confirm(fill(t('rules_import_replace_confirm', 'Replace all rules? {count} existing rules will be deleted.', gone), { count: gone }))) return;
       apply.disabled = true;
       try {
         const d = await api('POST', o.base + '/import', { file: parsed, mode: mode.value, tag: tag.value.trim(), apply: !!store });
         if (d.applied) {
           close(); o.reset(); await load();
-          return say(msg, fill(t('rules_imported', '{count} rules imported, {after} rules in total.'), { count: d.total, after: d.after }), true);
+          return say(msg, fill(t('rules_imported', '{count} rules imported. Rules in total: {after}.', d.total), { count: d.total, after: d.after }), true);
         }
-        const summary = fill(t('rules_import_summary', '{total} rules in the file. After the import: {after} rules (now {before}).'), d);
+        const summary = fill(t('rules_import_summary', 'Rules in the file: {total}. After the import: {after} (now {before}).'), d);
         result.replaceChildren(h('p', {}, summary), ...(d.problems.length ? [
-          h('p', { class: 'msg bad' }, fill(t('rules_import_problems', '{count} problem(s): nothing is stored until the file is fixed.'), { count: d.problems.length })),
+          h('p', { class: 'msg bad' }, fill(t('rules_import_problems', '{count} problems: nothing is stored until the file is fixed.', d.problems.length), { count: d.problems.length })),
           h('ul', { class: 'problems' }, ...d.problems.slice(0, 200).map((p) => h('li', {},
             p.index == null ? '' : fill(t('rules_import_at', 'Rule {n}'), { n: p.index + 1 }) + (p.rule ? ' (' + p.rule + ')' : '') + ': ',
             translateError(p.error)))),
@@ -817,7 +845,8 @@ function ruleList(o) {
     } }, t('delete', 'Delete')),
     // A keyword filters the list by it.
     tagChips: (r) => ((r.tags || []).length ? h('span', { class: 'tags' }, ...r.tags.map((tag) =>
-      h('button', { type: 'button', class: 'chip tag', title: t('rules_filter_tag', 'Show rules with this keyword'),
+      h('button', { type: 'button', class: 'chip tag', 'aria-label': fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
+        title: fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
         onclick: () => { filter.value = st.filter = 'tag:' + tag; st.page = 0; draw(); } }, tag))) : null),
   };
   return { load, save, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules };
@@ -1062,14 +1091,14 @@ async function loadEntra() {
   const count = d.targets.length;
   $('sEntraStatus').textContent = d.last_sync
     ? fill(d.stale ? t('entra_stale', 'Out of date: last complete sync {when}. Messages use the members known then.')
-      : t('entra_ok', 'Synced {when}, {count} recipients in use.'), { when: when(d.last_sync), count })
+      : t('entra_ok', 'Synced {when}, {count} recipients in use.', count), { when: when(d.last_sync), count })
     : t('entra_waiting', 'Not synced yet.');
   $('sEntraStatus').style.color = d.last_error || d.stale ? 'var(--red)' : '';
   $('sEntraTable').hidden = !count;
   $('sEntraTargets').replaceChildren(...d.targets.map((x) => h('tr', {},
     h('td', { title: x.target, style: 'white-space:normal' }, targetLabel(x.target),
       x.error ? h('div', { class: 'msg bad', style: 'margin:0' }, x.error) : null),
-    h('td', {}, fill(t('entra_n_members', '{n} member(s)'), { n: x.members })),
+    h('td', {}, fill(t('entra_n_members', '{n} members', x.members), { n: x.members })),
     h('td', {}, h('button', { type: 'button', class: 'btn small ghost', onclick: () => showEntraMembers(x.target) }, t('entra_members', 'Members'))))));
 }
 
@@ -1149,7 +1178,7 @@ async function loadLicense() {
   const notes = {
     unlicensed: l.kind === 'hub'
       ? t('license_note_hub', 'A hub needs a hub license. Enter it as LICENSE_KEY.')
-      : t('license_note_unlicensed', '{n} computers use Notiflag. Up to {free} it is free; for more, please enter a license as LICENSE_KEY.'),
+      : t('license_note_unlicensed', '{n} computers use Notiflag. Up to {free} it is free; for more, please enter a license as LICENSE_KEY.', v.n),
     over_limit: fill(t('license_note_over', 'The license covers {max} computers, {n} are connected.'), shared ? { ...v, n: l.computers_total } : v),
     invalid: t('license_note_invalid', 'The license key does not work: {state}.'),
     stale: t('license_note_stale', 'The license portal has not been reachable since {since}, so the license could not be confirmed.'),
@@ -1165,7 +1194,7 @@ async function loadLicense() {
   else if (l.state === 'unlicensed') status = fill(t('license_none', 'No license – free up to {free} computers ({n} connected).'), v);
   else if (l.state === 'valid') {
     const parts = [fill(t('license_valid', 'Licensed to {licensee}'), v)];
-    parts.push(l.max_computers ? fill(t('license_max', '{n} of {max} computers'), v) : fill(t('license_unlimited', '{n} computers, no limit'), v));
+    parts.push(l.max_computers ? fill(t('license_max', '{n} of {max} computers'), v) : fill(t('license_unlimited', '{n} computers, no limit', v.n), v));
     if (shared) parts.push(fill(t('license_total', '{total} on all installations with this license'), v));
     if (l.valid_until) parts.push(t('license_until', 'valid until') + ' ' + day(l.valid_until));
     if (l.free) parts.push(t('license_free', 'free of charge'));
@@ -1276,26 +1305,41 @@ function showLogin() {
   $('login').hidden = false;
 }
 
-function showSub(name) {
+// The address follows the tab: a click adds a step to the browser's history; Back, Forward and
+// an address changed by hand switch the tab (route). fromUrl: the address is already right.
+function setHash(hash, fromUrl) {
+  if (location.hash === hash) return;
+  if (fromUrl) history.replaceState(null, '', hash); else history.pushState(null, '', hash);
+}
+
+function route() {
+  if ($('side').hidden) return; // not signed in
+  const [wanted, page] = location.hash.slice(1).split('/');
+  if (page) sub = page;
+  showTab(TABS.includes(wanted) || wanted === 'monitoring' ? wanted : 'incidents', true);
+}
+window.addEventListener('hashchange', route);
+
+function showSub(name, fromUrl) {
   sub = SUBS.includes(name) ? name : 'general';
   for (const b of $('settingsNav').children) {
     b.classList.toggle('on', b.dataset.sub === sub);
     b.setAttribute('aria-selected', String(b.dataset.sub === sub));
   }
   for (const el of document.querySelectorAll('#tab-settings > [data-sub], #settingsForm > [data-sub]')) el.hidden = el.dataset.sub !== sub;
-  history.replaceState(null, '', '#settings/' + sub);
+  setHash('#settings/' + sub, fromUrl);
   if (sub === 'monitoring') loadMonitoring();
 }
 
-function showTab(name) {
+function showTab(name, fromUrl) {
   // Old links: #monitoring now lives under Settings.
   if (name === 'monitoring') { sub = 'monitoring'; name = 'settings'; }
   for (const b of $('nav').children) b.classList.toggle('on', b.dataset.tab === name);
   for (const id of TABS) $('tab-' + id).hidden = id !== name;
   clearInterval(timer);
-  history.replaceState(null, '', '#' + name);
+  if (name !== 'settings') setHash('#' + name, fromUrl); // settings: showSub sets #settings/…
   if (name === 'incidents') { loadIncidents(); timer = setInterval(loadIncidents, 5000); }
-  if (name === 'settings') { loadSettings(); showSub(sub); }
+  if (name === 'settings') { loadSettings(); showSub(sub, fromUrl); }
   if (name === 'deploy') { loadDeploy(); timer = setInterval(loadComputers, 15000); }
   const added = ext.loaders[name];
   if (added) { added.load(); if (added.every) timer = setInterval(added.load, added.every * 1000); }
@@ -1327,7 +1371,7 @@ async function enter() {
   await loadSettings();
   const [wanted, page] = location.hash.slice(1).split('/');
   if (page) sub = page;
-  showTab(TABS.includes(wanted) || wanted === 'monitoring' ? wanted : 'incidents');
+  showTab(TABS.includes(wanted) || wanted === 'monitoring' ? wanted : 'incidents', true);
   watchAlarms();
 }
 
@@ -1337,7 +1381,7 @@ async function boot(keepTab) {
   try {
     const en = meta.language === 'en' ? strings : await api('GET', '/api/locales/en');
     errorKeys = {};
-    for (const [k, v] of Object.entries(en)) if (k.startsWith('err_')) errorKeys[v] = k;
+    for (const [k, v] of Object.entries(en)) if (k.startsWith('err_') && typeof v === 'string') errorKeys[v] = k;
   } catch { errorKeys = {}; }
   if (meta.script && !window.Notiflag.loaded) {
     window.Notiflag.loaded = true;

@@ -56,6 +56,9 @@ pub trait Kind: Send + Sync + 'static {
     const FILE: &'static str;
     /// For the log.
     const LABEL: &'static str;
+    /// The format of the other kind of rules, and the error for a file of that kind.
+    const OTHER_FORMAT: &'static str;
+    const WRONG_KIND: &'static str;
     fn id(r: &Self::R) -> &str;
     fn set_id(r: &mut Self::R, id: String);
     /// A name that must be unique among the rules (lower case), if the kind has one.
@@ -80,6 +83,8 @@ impl Kind for Alarm {
     const FORMAT: &'static str = "notiflag-alarm-rules";
     const FILE: &'static str = "notiflag-alarm-rules";
     const LABEL: &'static str = "silent alarm rules";
+    const OTHER_FORMAT: &'static str = Monitoring::FORMAT;
+    const WRONG_KIND: &'static str = "err_import_is_monitoring";
     fn id(r: &AlarmRule) -> &str {
         &r.id
     }
@@ -116,6 +121,8 @@ impl Kind for Monitoring {
     const FORMAT: &'static str = "notiflag-monitoring-rules";
     const FILE: &'static str = "notiflag-monitoring-rules";
     const LABEL: &'static str = "monitoring rules";
+    const OTHER_FORMAT: &'static str = Alarm::FORMAT;
+    const WRONG_KIND: &'static str = "err_import_is_alarm";
     fn id(r: &Rule) -> &str {
         &r.id
     }
@@ -330,7 +337,7 @@ pub async fn export<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Resu
         "format": K::FORMAT,
         "version": FORMAT_VERSION,
         "exported_at": chrono_like_now(),
-        "exported_by": format!("{product} {}", env!("CARGO_PKG_VERSION")),
+        "exported_by": format!("{product} {}", crate::VERSION),
         "names": names,
         "rules": *rules,
     });
@@ -376,9 +383,8 @@ pub fn read_file<K: Kind>(file: &Value) -> Result<Vec<Result<K::R, String>>, Str
         Value::Array(list) => list,
         Value::Object(o) => {
             match o.get("format").and_then(Value::as_str) {
-                Some(f) if f != K::FORMAT => {
-                    return Err(format!("{}: {f}, {}", crate::i18n::en("err_import_format"), K::FORMAT))
-                }
+                Some(f) if f == K::OTHER_FORMAT => return Err(crate::i18n::en(K::WRONG_KIND)),
+                Some(f) if f != K::FORMAT => return Err(crate::i18n::en("err_import_format")),
                 _ => {}
             }
             if o.get("version").and_then(Value::as_u64).is_some_and(|v| v > FORMAT_VERSION) {
@@ -508,7 +514,11 @@ mod tests {
         let read = read_file::<Alarm>(&full).unwrap();
         assert!(read[0].is_ok() && read[1].is_err(), "a broken rule is reported on its own");
         let other = json!({"format": "notiflag-monitoring-rules", "rules": []});
-        assert!(read_file::<Alarm>(&other).unwrap_err().starts_with(&crate::i18n::en("err_import_format")));
+        assert_eq!(read_file::<Alarm>(&other).unwrap_err(), crate::i18n::en("err_import_is_monitoring"));
+        let alarm = json!({"format": "notiflag-alarm-rules", "rules": []});
+        assert_eq!(read_file::<Monitoring>(&alarm).unwrap_err(), crate::i18n::en("err_import_is_alarm"));
+        let strange = json!({"format": "something-else", "rules": []});
+        assert_eq!(read_file::<Alarm>(&strange).unwrap_err(), crate::i18n::en("err_import_format"));
         let newer = json!({"format": "notiflag-alarm-rules", "version": 99, "rules": []});
         assert_eq!(read_file::<Alarm>(&newer).unwrap_err(), crate::i18n::en("err_import_version"));
         assert_eq!(read_file::<Monitoring>(&json!({"x": 1})).unwrap_err(), crate::i18n::en("err_import_rules"));

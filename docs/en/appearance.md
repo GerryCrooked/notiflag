@@ -103,6 +103,15 @@ The file is flat JSON. `_meta` is optional and gives the name shown in the langu
 Keep placeholders such as `{user}`, `{computer}` or `{n}` exactly as in English – the upload names every text where
 they differ. Keys that Notiflag does not know are ignored, so a file made for a newer version still loads.
 
+**Texts with a number** may hold the plural forms of your language instead of one string; `other` is required, the
+others are the categories of the language (`zero`, `one`, `two`, `few`, `many`), and one form may leave out the number:
+
+```json
+"rules_deleted": { "one": "{count} regel raderad.", "other": "{count} regler raderade." }
+```
+
+A plain string still works and is used for every number. Files with plural forms need Notiflag 0.11 or later.
+
 **Sharing a translation:** open a [translation issue](https://github.com/GerryCrooked/notiflag/issues/new?template=translation.yml)
 with your corrections or the JSON file attached; pull requests are not accepted (see `CONTRIBUTING.md`). The
 maintainer takes the texts over; the tests check that every built-in language has all texts with the same

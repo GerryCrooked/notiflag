@@ -73,7 +73,7 @@ expect "and nothing changes" "$(inst "$INST/api/admin/alarm/rules" | jq -c '[.ru
 expect "the preview stores nothing" "$(import "{\"file\":[$pcs],\"apply\":false}" | jq -c '[.applied,.after]')" '\[false,1\]'
 expect "a fine file is imported with a keyword" "$(import "{\"file\":$exported,\"tag\":\"ci-import\",\"apply\":true}" | jq -c '[.applied,.after]')" '\[true,2\]'
 expect "every imported rule carries it" "$(inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[].tags[]]')" '\["ci-import","ci-import"\]'
-expect "a file of the other kind is refused" "$(import '{"file":{"format":"notiflag-monitoring-rules","rules":[]}}' | jq -r '.problems[0].error')" 'another kind'
+expect "a file of the other kind is refused" "$(import '{"file":{"format":"notiflag-monitoring-rules","rules":[]}}' | jq -r '.problems[0].error')" 'monitoring rules. Rules for the silent alarm are expected'
 
 # ---- an alarm under a rule, and the rule deleted while it is open ----
 expect "test alarms use the rules" "$(inst -X POST "$INST/api/admin/alarm/test/raise" -d '{"computer":"PC-FIN-1"}' >/dev/null; alarm api@PC-FIN-1)" '"rule":"Finance"'

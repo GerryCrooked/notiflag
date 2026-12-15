@@ -51,6 +51,9 @@ Tags: `0.11.0` = genau dieses Release, `0.11` = neueste Version der Release-Lini
 aktueller Entwicklungsstand (nur GitHub Container Registry, nicht für den Betrieb). Jedes Release-Image hat eine SBOM
 und einen Herkunftsnachweis (Provenance) und wird vor der Veröffentlichung auf bekannte Schwachstellen geprüft.
 
+Die Weboberfläche zeigt unten links die genaue Version: Vorabversionen als `0.11.0-rc.1`, das `edge`-Image als
+`0.11.0-edge`, einen aus dem Quellcode gebauten Server (`compose.dev.yaml`) als `0.11.0-dev`.
+
 ### Aus dem Quellcode bauen
 
 ```bash

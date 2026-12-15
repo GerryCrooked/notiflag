@@ -116,7 +116,7 @@ impl Graph {
     pub fn new(tenant: &str, client_id: &str, credential: Credential, login_url: &str, graph_url: &str) -> Self {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
-            .user_agent(concat!("notiflag/", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("notiflag/{}", crate::VERSION))
             .build()
             .expect("http client");
         Graph {

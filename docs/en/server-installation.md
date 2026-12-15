@@ -51,6 +51,9 @@ Tags: `0.11.0` = exactly this release, `0.11` = newest of the release line, `lat
 development state (GitHub Container Registry only, not for production). Every release image carries an SBOM and build
 provenance and is checked for known vulnerabilities before it is published.
 
+The web UI shows the exact version at the bottom left: release candidates as `0.11.0-rc.1`, the `edge` image as
+`0.11.0-edge`, a server built from source (`compose.dev.yaml`) as `0.11.0-dev`.
+
 ### Build from source
 
 ```bash
