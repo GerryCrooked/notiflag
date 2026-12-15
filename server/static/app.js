@@ -705,9 +705,11 @@ function ruleList(o) {
   const exportButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => exportRules() });
   const importButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => file.click() });
   const importBox = h('div', { class: 'importbox', hidden: '' });
+  const historyButton = h('button', { type: 'button', class: 'btn small ghost', 'aria-expanded': 'false', onclick: () => toggleHistory() });
+  const historyBox = h('div', { class: 'histbox', hidden: '' });
   o.tools.replaceChildren(
-    h('div', { class: 'rtools' }, filter, exportButton, importButton, file),
-    h('div', { class: 'rtools' }, count, deleteShown), importBox, msg);
+    h('div', { class: 'rtools' }, filter, exportButton, importButton, historyButton, file),
+    h('div', { class: 'rtools' }, count, deleteShown), importBox, historyBox, msg);
   // The list is built before the language is loaded: its texts are set with every load.
   const label = () => {
     filter.placeholder = t('rules_filter', 'Filter: words or tag:keyword');
@@ -715,6 +717,7 @@ function ruleList(o) {
     exportButton.textContent = t('rules_export', 'Export');
     importButton.textContent = t('rules_import', 'Import…');
     deleteShown.textContent = t('rules_delete_shown', 'Delete all shown');
+    historyButton.textContent = t('rules_history', 'Earlier states…');
   };
   o.box.after(pager);
 
@@ -727,6 +730,12 @@ function ruleList(o) {
   const shown = () => st.rules.map((r, n) => [r, n]).filter(([r]) => fits(r));
   const set = (rules) => { st.rules = rules; draw(); };
   const fail = (e) => { alertError(e); say(msg, e.message); };
+  // A change that deleted or replaced rules: say so, with a button that puts the list back.
+  const done = (text, snapshot) => {
+    say(msg, text, true);
+    if (snapshot != null) msg.append(' ', h('button', { type: 'button', class: 'btn small ghost undo', onclick: () => restore(snapshot) }, t('rules_undo', 'Undo')));
+    if (!historyBox.hidden) showHistory();
+  };
 
   function draw() {
     const list = shown();
@@ -763,8 +772,57 @@ function ruleList(o) {
     try {
       const d = await api('POST', o.base + '/delete', { ids });
       if (ids.includes(o.editing())) o.reset();
-      set(d.rules); say(msg, fill(t('rules_deleted', '{count} rules deleted.', d.deleted), { count: d.deleted }), true);
+      set(d.rules); done(fill(t('rules_deleted', '{count} rules deleted.', d.deleted), { count: d.deleted }), d.snapshot);
     } catch (e) { fail(e); }
+  }
+
+  // Earlier states of the list: the server keeps the list before every import and deletion.
+  const triggers = () => ({
+    import: t('rules_trigger_import', 'before an import'),
+    delete: t('rules_trigger_delete', 'before a rule was deleted'),
+    delete_shown: t('rules_trigger_delete_shown', 'before “Delete all shown”'),
+    replace: t('rules_trigger_replace', 'before the list was replaced via the API'),
+    restore: t('rules_trigger_restore', 'before an earlier state was restored'),
+  });
+  async function restore(id, ask) {
+    if (ask && !confirm(fill(t('rules_restore_confirm', 'Restore this state with {count} rules? The current list is kept as an earlier state first.', ask.count), ask))) return;
+    try {
+      const d = await api('POST', o.base + '/snapshots/' + id + '/restore');
+      if (!d.restored) return restoreRefused(d);
+      o.reset(); set(d.rules);
+      done(fill(t('rules_restored', 'Earlier state restored: {count} rules.', d.rules.length), { count: d.rules.length }), d.snapshot);
+    } catch (e) { fail(e); }
+  }
+  // The state names something that is gone since: say what, and that nothing changed.
+  function restoreRefused(d) {
+    const gone = d.missing_teams || [];
+    say(msg, gone.length
+      ? fill(t('rules_restore_teams_gone', 'This state names notification groups that no longer exist: {teams}. Create them again under “Notification groups”, then restore the state. Nothing was changed.', gone.length), { teams: gone.join(', ') })
+      : fill(t('rules_restore_problems', 'This state cannot be restored as it is: {count} rules no longer fit. Nothing was changed.', d.problems.length), { count: d.problems.length }));
+    msg.append(h('ul', { class: 'problems' }, ...d.problems.slice(0, 20).map((p) => h('li', {},
+      fill(t('rules_import_at', 'Rule {n}'), { n: p.index + 1 }) + (p.rule ? ' (' + p.rule + ')' : '') + ': ', translateError(p.error)))));
+  }
+  async function showHistory() {
+    try {
+      const d = await api('GET', o.base + '/snapshots');
+      const names = triggers();
+      historyBox.replaceChildren(
+        h('h3', {}, t('rules_history_title', 'Earlier states of this list')),
+        h('p', { class: 'hint' }, fill(t('rules_history_hint', 'Before every import and every deletion the list is saved. The last {count} states are kept.', d.kept), { count: d.kept })),
+        d.snapshots.length ? h('ul', { class: 'snapshots' }, ...d.snapshots.map((s) => h('li', {},
+          h('span', {}, h('strong', {}, when(s.created_at)), ' · ', names[s.trigger] || s.trigger, ' · ',
+            fill(t('rules_history_count', '{count} rules', s.count), { count: s.count }), ' · ',
+            s.actor === 'api' ? t('actor_api', 'API') : s.actor),
+          h('button', { type: 'button', class: 'btn small ghost', onclick: () => restore(s.id, { count: s.count }) }, t('rules_restore', 'Restore')))))
+          : h('p', { class: 'empty' }, t('rules_history_none', 'No earlier states yet.')),
+        h('div', { class: 'rtools' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => toggleHistory() }, t('rules_history_close', 'Close'))));
+    } catch (e) { fail(e); }
+  }
+  async function toggleHistory() {
+    const open = historyBox.hidden;
+    historyBox.hidden = !open;
+    historyButton.setAttribute('aria-expanded', String(open));
+    if (open) await showHistory(); else historyBox.replaceChildren();
   }
   async function exportRules() {
     try {
@@ -827,8 +885,8 @@ function ruleList(o) {
           gone: d.delete_missing ? d.missing.length : 0, after: d.after };
         if (d.applied) {
           close(); o.reset(); await load();
-          return say(msg, sync ? fill(t('rules_synced', '{new} new, {changed} changed, {gone} dropped. Rules in total: {after}.'), counts)
-            : fill(t('rules_imported', '{count} rules imported. Rules in total: {after}.', d.total), { count: d.total, after: d.after }), true);
+          return done(sync ? fill(t('rules_synced', '{new} new, {changed} changed, {gone} dropped. Rules in total: {after}.'), counts)
+            : fill(t('rules_imported', '{count} rules imported. Rules in total: {after}.', d.total), { count: d.total, after: d.after }), d.snapshot);
         }
         base = d.base;
         const summary = fill(t('rules_import_summary', 'Rules in the file: {total}. After the import: {after} (now {before}).'), d);
@@ -870,9 +928,9 @@ function ruleList(o) {
     deleteButton: (r) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
       if (!confirm(t('confirm_delete', 'Delete?'))) return;
       try {
-        await api('DELETE', o.base + '/' + encodeURIComponent(r.id));
+        const d = await api('DELETE', o.base + '/' + encodeURIComponent(r.id));
         if (o.editing() === r.id) o.reset();
-        set(st.rules.filter((x) => x.id !== r.id)); say(msg, '');
+        set(st.rules.filter((x) => x.id !== r.id)); done(t('rule_deleted', 'Rule deleted.'), d.snapshot);
       } catch (e) { fail(e); }
     } }, t('delete', 'Delete')),
     // A keyword filters the list by it.

@@ -314,6 +314,10 @@ CREATE TABLE IF NOT EXISTS rules(
   severity TEXT NOT NULL, targets TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS alarm_rules(
   id TEXT PRIMARY KEY, position INTEGER NOT NULL, rule TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rule_snapshots(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, created_at INTEGER NOT NULL,
+  trigger TEXT NOT NULL, actor TEXT NOT NULL, count INTEGER NOT NULL, rules TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_rule_snapshots ON rule_snapshots(kind, id);
 ";
 
 #[cfg(test)]
@@ -921,6 +925,60 @@ fn write_alarm_rules(conn: &Connection, rules: &[AlarmRule]) -> DbResult<()> {
     Ok(())
 }
 
+/// Earlier states of a rule list kept per kind, to undo an import or a deletion.
+pub const SNAPSHOTS_KEPT: usize = 10;
+
+/// An earlier state of a rule list, without its rules.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Snapshot {
+    pub id: i64,
+    pub created_at: i64,
+    /// What was about to change the list: `import`, `delete`, `delete_shown`, `replace` or `restore`.
+    pub trigger: String,
+    pub actor: String,
+    pub count: i64,
+}
+
+/// Keeps a state of a list (its rules as JSON) and drops the oldest beyond [`SNAPSHOTS_KEPT`].
+pub fn save_snapshot(
+    conn: &Connection,
+    kind: &str,
+    trigger: &str,
+    actor: &str,
+    count: usize,
+    rules: &str,
+) -> DbResult<i64> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "INSERT INTO rule_snapshots(kind, created_at, trigger, actor, count, rules) VALUES (?1,?2,?3,?4,?5,?6)",
+        params![kind, now(), trigger, actor, count as i64, rules],
+    )?;
+    let id = tx.last_insert_rowid();
+    tx.execute(
+        "DELETE FROM rule_snapshots WHERE kind=?1 AND id NOT IN
+           (SELECT id FROM rule_snapshots WHERE kind=?1 ORDER BY id DESC LIMIT ?2)",
+        params![kind, SNAPSHOTS_KEPT as i64],
+    )?;
+    tx.commit()?;
+    Ok(id)
+}
+
+/// The kept states of a list, newest first.
+pub fn snapshots(conn: &Connection, kind: &str) -> DbResult<Vec<Snapshot>> {
+    let mut st = conn
+        .prepare("SELECT id, created_at, trigger, actor, count FROM rule_snapshots WHERE kind=?1 ORDER BY id DESC")?;
+    let rows = st.query_map([kind], |r| {
+        Ok(Snapshot { id: r.get(0)?, created_at: r.get(1)?, trigger: r.get(2)?, actor: r.get(3)?, count: r.get(4)? })
+    })?;
+    rows.collect()
+}
+
+/// The rules (as JSON) of a kept state.
+pub fn snapshot_rules(conn: &Connection, kind: &str, id: i64) -> DbResult<Option<String>> {
+    conn.query_row("SELECT rules FROM rule_snapshots WHERE kind=?1 AND id=?2", params![kind, id], |r| r.get(0))
+        .optional()
+}
+
 /// Before 0.11 the rules of the silent alarm were part of the settings: move them to their table.
 fn move_alarm_rules(conn: &Connection) -> DbResult<()> {
     let Some(serde_json::Value::Object(mut settings)) = load_settings_raw(conn)? else { return Ok(()) };
@@ -1043,6 +1101,22 @@ mod tests {
         assert_eq!(alarm_rules(&conn).unwrap().iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["y", "x"]);
         save_alarm_rules(&conn, &[]).unwrap();
         assert!(alarm_rules(&conn).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_last_states_of_each_list_are_kept() {
+        let conn = open(":memory:").unwrap();
+        for n in 0..SNAPSHOTS_KEPT + 3 {
+            save_snapshot(&conn, "alarm", "import", "anna", n, &format!("[{n}]")).unwrap();
+        }
+        let other = save_snapshot(&conn, "monitoring", "delete", "api", 1, "[\"m\"]").unwrap();
+        let kept = snapshots(&conn, "alarm").unwrap();
+        assert_eq!(kept.len(), SNAPSHOTS_KEPT, "the oldest go");
+        assert_eq!(kept[0].count, (SNAPSHOTS_KEPT + 2) as i64, "newest first");
+        assert_eq!((kept[0].trigger.as_str(), kept[0].actor.as_str()), ("import", "anna"));
+        assert_eq!(snapshot_rules(&conn, "alarm", kept[0].id).unwrap().unwrap(), format!("[{}]", SNAPSHOTS_KEPT + 2));
+        assert_eq!(snapshots(&conn, "monitoring").unwrap().len(), 1, "each kind keeps its own");
+        assert!(snapshot_rules(&conn, "alarm", other).unwrap().is_none(), "a state belongs to its kind");
     }
 
     #[test]

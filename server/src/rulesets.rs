@@ -4,7 +4,7 @@
 //! imported as JSON files, for example to prepare many rules with a script or an AI assistant.
 
 use crate::store::{self, AlarmRule, Rule};
-use crate::{actor, admin, bad, check_severity, check_targets, clean, internal, ok, Api, App, HttpError};
+use crate::{actor, admin, bad, check_severity, check_targets, clean, internal, Api, App, HttpError};
 use axum::{
     extract::{Path, State},
     http::{header, HeaderMap, StatusCode},
@@ -56,6 +56,8 @@ pub trait Kind: Send + Sync + 'static {
     const FILE: &'static str;
     /// For the log.
     const LABEL: &'static str;
+    /// How the kind is named in the database (kept states of the list).
+    const NAME: &'static str;
     /// The format of the other kind of rules, and the error for a file of that kind.
     const OTHER_FORMAT: &'static str;
     const WRONG_KIND: &'static str;
@@ -86,6 +88,7 @@ impl Kind for Alarm {
     const FORMAT: &'static str = "notiflag-alarm-rules";
     const FILE: &'static str = "notiflag-alarm-rules";
     const LABEL: &'static str = "silent alarm rules";
+    const NAME: &'static str = "alarm";
     const OTHER_FORMAT: &'static str = Monitoring::FORMAT;
     const WRONG_KIND: &'static str = "err_import_is_monitoring";
     fn id(r: &AlarmRule) -> &str {
@@ -127,6 +130,7 @@ impl Kind for Monitoring {
     const FORMAT: &'static str = "notiflag-monitoring-rules";
     const FILE: &'static str = "notiflag-monitoring-rules";
     const LABEL: &'static str = "monitoring rules";
+    const NAME: &'static str = "monitoring";
     const OTHER_FORMAT: &'static str = Alarm::FORMAT;
     const WRONG_KIND: &'static str = "err_import_is_alarm";
     fn id(r: &Rule) -> &str {
@@ -200,6 +204,31 @@ fn tidy_list<K: Kind>(rules: &mut [K::R]) -> Vec<(usize, HttpError)> {
     errors
 }
 
+/// Keeps the state of the list before `rules` replace it, so the change can be undone. Returns
+/// the id of the kept state, or nothing when the list stays the same.
+fn keep<K: Kind>(
+    app: &App,
+    trigger: &str,
+    by: &str,
+    before: &[K::R],
+    rules: &[K::R],
+) -> Result<Option<i64>, HttpError> {
+    let old = serde_json::to_string(before).map_err(internal)?;
+    if old == serde_json::to_string(rules).map_err(internal)? {
+        return Ok(None);
+    }
+    let id =
+        store::save_snapshot(&app.db.lock().unwrap(), K::NAME, trigger, by, before.len(), &old).map_err(internal)?;
+    Ok(Some(id))
+}
+
+/// Stores a list that deletes or replaces rules, after keeping the list as it was.
+fn store_undoable<K: Kind>(app: &App, trigger: &str, by: &str, rules: Vec<K::R>) -> Result<Option<i64>, HttpError> {
+    let snapshot = keep::<K>(app, trigger, by, &K::current(app), &rules)?;
+    K::store(app, rules)?;
+    Ok(snapshot)
+}
+
 fn too_many() -> HttpError {
     (StatusCode::BAD_REQUEST, format!("{}: {MAX_RULES}", crate::i18n::en("err_rules_max")))
 }
@@ -265,9 +294,9 @@ pub async fn delete_one<K: Kind>(State(app): State<App>, headers: HeaderMap, Pat
     if rules.len() == before {
         return Err(not_found());
     }
-    K::store(&app, rules)?;
+    let snapshot = store_undoable::<K>(&app, "delete", &by, rules)?;
     info!(by = %by, kind = K::LABEL, "rule deleted");
-    ok()
+    Ok(Json(json!({"ok": true, "snapshot": snapshot})))
 }
 
 #[derive(Deserialize)]
@@ -283,9 +312,9 @@ pub async fn delete_many<K: Kind>(State(app): State<App>, headers: HeaderMap, Js
     let before = rules.len();
     rules.retain(|r| !gone.contains(K::id(r)));
     let deleted = before - rules.len();
-    K::store(&app, rules)?;
+    let snapshot = store_undoable::<K>(&app, "delete_shown", &by, rules)?;
     info!(by = %by, kind = K::LABEL, deleted, "rules deleted");
-    Ok(Json(json!({"deleted": deleted, "rules": *K::current(&app)})))
+    Ok(Json(json!({"deleted": deleted, "rules": *K::current(&app), "snapshot": snapshot})))
 }
 
 #[derive(Deserialize)]
@@ -325,9 +354,9 @@ pub async fn replace<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(f
         return Err(e);
     }
     let count = rules.len();
-    K::store(&app, rules)?;
+    let snapshot = store_undoable::<K>(&app, "replace", &by, rules)?;
     info!(by = %by, kind = K::LABEL, rules = count, "rules replaced");
-    Ok(Json(json!({"rules": *K::current(&app)})))
+    Ok(Json(json!({"rules": *K::current(&app), "snapshot": snapshot})))
 }
 
 /// The rules as a file to keep, edit and import again.
@@ -502,16 +531,75 @@ pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(fo
     problems.sort_by_key(|p| p.index);
     let applied = form.apply && problems.is_empty();
     let count = rules.len();
+    let mut snapshot = None;
     if applied {
-        K::store(&app, rules)?;
+        snapshot = store_undoable::<K>(&app, "import", &by, rules)?;
         info!(by = %by, kind = K::LABEL, imported = total, rules = count, mode = %form.mode, "rules imported");
     }
     Ok(Json(json!({
         "applied": applied, "mode": if form.mode.is_empty() { "replace" } else { form.mode.as_str() },
         "total": total, "before": current.len(), "after": if applied { count } else { after }, "problems": problems,
         "new": new, "changed": changes, "unchanged": unchanged, "missing": missing,
-        "delete_missing": mode == Mode::Sync && form.delete_missing, "base": base,
+        "delete_missing": mode == Mode::Sync && form.delete_missing, "base": base, "snapshot": snapshot,
     })))
+}
+
+/// The kept states of the list, newest first: what changed it, when, by whom, and how many rules it had.
+pub async fn snapshots<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Api {
+    admin(&app, &headers)?;
+    let list = { store::snapshots(&app.db.lock().unwrap(), K::NAME) }.map_err(internal)?;
+    Ok(Json(json!({"snapshots": list, "kept": store::SNAPSHOTS_KEPT})))
+}
+
+/// Every group (`team:<name>`) a rule names that no longer exists.
+fn missing_teams<T: Serialize>(rule: &T, teams: &[store::Team], out: &mut Vec<String>) {
+    fn walk(v: &Value, teams: &[store::Team], out: &mut Vec<String>) {
+        match v {
+            Value::String(s) => {
+                if let Some(name) = s.strip_prefix("team:") {
+                    if !teams.iter().any(|t| t.name.eq_ignore_ascii_case(name))
+                        && !out.iter().any(|o| o.eq_ignore_ascii_case(name))
+                    {
+                        out.push(name.to_string());
+                    }
+                }
+            }
+            Value::Array(list) => list.iter().for_each(|v| walk(v, teams, out)),
+            Value::Object(map) => map.values().for_each(|v| walk(v, teams, out)),
+            _ => {}
+        }
+    }
+    if let Ok(v) = serde_json::to_value(rule) {
+        walk(&v, teams, out);
+    }
+}
+
+/// Puts a kept state back in place, order, keywords and on/off included. The list as it is now is
+/// kept first, so the restore itself can be undone. When the state names something that is gone
+/// since (a group deleted, the directory switched off), nothing changes and the answer says what.
+pub async fn restore<K: Kind>(State(app): State<App>, headers: HeaderMap, Path(id): Path<i64>) -> Api {
+    let by = actor(&app, &headers)?;
+    let raw =
+        { store::snapshot_rules(&app.db.lock().unwrap(), K::NAME, id) }.map_err(internal)?.ok_or_else(not_found)?;
+    let mut rules: Vec<K::R> = serde_json::from_str(&raw).map_err(internal)?;
+    let teams = app.teams.read().unwrap().clone();
+    let (mut problems, mut gone) = (Vec::new(), Vec::new());
+    for (n, r) in rules.iter_mut().enumerate() {
+        missing_teams(r, &teams, &mut gone);
+        if let Err((_, error)) = K::check(&app, r) {
+            problems.push(Problem { index: Some(n), rule: K::label(r), error });
+        }
+    }
+    for (n, error) in tidy_list::<K>(&mut rules) {
+        problems.push(Problem { index: Some(n), rule: K::label(&rules[n]), error: error.1 });
+    }
+    if !problems.is_empty() {
+        return Ok(Json(json!({"restored": false, "problems": problems, "missing_teams": gone})));
+    }
+    let count = rules.len();
+    let snapshot = store_undoable::<K>(&app, "restore", &by, rules)?;
+    info!(by = %by, kind = K::LABEL, state = id, rules = count, "rules restored");
+    Ok(Json(json!({"restored": true, "rules": *K::current(&app), "snapshot": snapshot})))
 }
 
 /// What an import makes of the list.

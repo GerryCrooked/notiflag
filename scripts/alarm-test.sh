@@ -102,6 +102,42 @@ fp=$(synced "$again" ',"delete_missing":true' | jq -r .base)
 expect "or are deleted when asked" "$(synced "$again" ",\"delete_missing\":true,\"base\":\"$fp\",\"apply\":true" | jq -c '[.applied,.after]')" '\[true,2\]'
 expect "and the list is as before" "$(inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[]|[.name,.title]]')" '\["All PCs",null\],\["Finance","Help for {user}"\]'
 
+# ---- undo: the list is kept before every import and deletion, and can be put back ----
+AR="$INST/api/admin/alarm/rules"
+restore() { inst -X POST "$AR/snapshots/$1/restore"; }
+whole() { inst "$AR" | jq -c .rules; }
+before=$(whole)
+kept=$(inst "$AR/snapshots" | jq '.snapshots|length')
+expect "a sync that changes nothing keeps no state" "$(synced "$again" ',"apply":true' | jq -c '[.applied,.snapshot]') $(inst "$AR/snapshots" | jq '.snapshots|length')" "^\[true,null\] $kept\$"
+other='[{"name":"Only","enabled":false,"sources":["host:X"],"tags":["x"]}]'
+undo=$(import "{\"file\":$other,\"mode\":\"replace\",\"apply\":true}" | jq -r .snapshot)
+expect "replace all leaves one rule" "$(names)" '^\["Only"\]$'
+expect "the state before is listed first, with trigger and count" "$(inst "$AR/snapshots" | jq -c '.snapshots[0]|[.id,.trigger,.actor,.count]')" "\[$undo,\"import\",\"api\",2\]"
+redo=$(restore "$undo" | jq -r .snapshot)
+expect "undo gives exactly the old list, content and order" "$(whole)" "^$(printf '%s' "$before" | sed 's/[][\.*^$]/\\&/g')\$"
+expect "the list before the undo is kept too" "$(inst "$AR/snapshots" | jq -c '.snapshots[0]|[.id,.trigger,.count]')" "\[$redo,\"restore\",1\]"
+expect "so the undo can be undone" "$(restore "$redo" | jq -c '[.restored,[.rules[].name]]')" '\[true,\["Only"\]\]'
+restore "$undo" >/dev/null
+fin=$(inst "$AR" | jq -r '.rules[]|select(.name=="Finance").id')
+one=$(inst -X DELETE "$AR/$fin" | jq -r .snapshot)
+expect "deleting one rule keeps the state before" "$(names)" '^\["All PCs"\]$'
+expect "and its undo brings it back in its place" "$(restore "$one" >/dev/null; names)" '^\["All PCs","Finance"\]$'
+shown=$(inst -X POST "$AR/delete" -d "{\"ids\":[\"$fin\"]}" | jq -c '[.deleted,.snapshot!=null]')
+expect "deleting all shown keeps the state before" "$shown" '\[1,true\]'
+expect "with its own trigger" "$(inst "$AR/snapshots" | jq -r '.snapshots[0].trigger')" '^delete_shown$'
+restore "$(inst "$AR/snapshots" | jq -r '.snapshots[0].id')" >/dev/null
+# A state that names a group deleted since: a clear answer, nothing changes.
+gone=$(inst -X POST "$INST/api/admin/teams" -d '{"name":"Night shift","targets":["host:PC-NIGHT-*"]}' | jq -r .id)
+inst -X POST "$AR" -d '{"name":"Night","enabled":true,"sources":["team:Night shift"]}' >/dev/null
+night=$(inst "$AR" | jq -r '.rules[]|select(.name=="Night").id')
+withgroup=$(inst -X DELETE "$AR/$night" | jq -r .snapshot)
+inst -X DELETE "$INST/api/admin/teams/$gone" >/dev/null
+now=$(whole)
+expect "a deleted group is named instead of an error" "$(restore "$withgroup" | jq -c '[.restored,.missing_teams,.problems[0].rule]')" '\[false,\["Night shift"\],"Night"\]'
+expect "and the list stays as it is" "$(whole)" "^$(printf '%s' "$now" | sed 's/[][\.*^$]/\\&/g')\$"
+expect "a state of the other list is not found" "$(try -X POST "$INST/api/admin/rules/snapshots/$withgroup/restore")" '\[404\]'
+expect "states need the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$AR/snapshots")" 401
+
 # ---- an alarm under a rule, and the rule deleted while it is open ----
 expect "test alarms use the rules" "$(inst -X POST "$INST/api/admin/alarm/test/raise" -d '{"computer":"PC-FIN-1"}' >/dev/null; alarm api@PC-FIN-1)" '"rule":"Finance"'
 expect "and say whose rule was used" "$(alarm api@PC-FIN-1 | jq -r .alarm.test_as)" '^fred$'

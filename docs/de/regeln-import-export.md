@@ -28,7 +28,8 @@ Regeln auf einmal vor: mit einer Tabelle, einem Skript oder einem KI-Assistenten
   passen. `tag:standort-nord` zeigt nur Regeln mit genau diesem Schlagwort; ein Klick auf ein Schlagwort in der Liste tut
   dasselbe.
 - **Alle angezeigten löschen** löscht nach einer Rückfrage alles, was der Filter zeigt. Zusammen mit dem Schlagwort eines
-  Imports (siehe unten) macht das einen Import in einem Schritt rückgängig.
+  Imports (siehe unten) entfernst du so die Regeln eines Imports in einem Schritt. Eine Liste genau so zurückholen, wie sie
+  war, geht mit [Rückgängig](#rückgängig-und-frühere-stände).
 - Listen mit mehr als 50 Regeln haben Seiten. Die Reihenfolge änderst du mit ↑ und ↓; für große Umbauten exportieren,
   bearbeiten und wieder importieren.
 
@@ -96,6 +97,20 @@ sofort für neue Alarme und Meldungen; offene Alarme behalten die Regel, unter d
 
 Angenommen werden eine exportierte Datei und die bloße Liste von Regeln (`[ {…}, {…} ]`). Eine Datei der anderen Art wird
 abgelehnt, ebenso eine aus einer neueren Notiflag-Version.
+
+## Rückgängig und frühere Stände
+
+Vor jedem Import, jedem **Alle angezeigten löschen** und jeder gelöschten Regel sichert der Server die Liste, wie sie war.
+Die Meldung nach der Änderung hat einen Knopf **Rückgängig**. **Frühere Stände…** listet die letzten **10 Stände** je
+Liste mit Zeit, was die Liste danach geändert hat, Zahl der Regeln und wer die Änderung gemacht hat; **Wiederherstellen**
+holt einen zurück.
+
+- Wiederhergestellt wird die Liste genau so, wie sie war: die Regeln mit Reihenfolge, Schlagwörtern und an/aus.
+- Die jetzige Liste wird vorher gesichert, so lässt sich auch eine Wiederherstellung rückgängig machen.
+- Nennt ein Stand eine Benachrichtigungsgruppe, die inzwischen gelöscht oder umbenannt wurde, wird nichts geändert. Die
+  Meldung nennt die Gruppen; lege sie unter **Benachrichtigungsgruppen** wieder an und stelle dann wieder her.
+- Eine Änderung, nach der die Liste gleich bleibt (etwa ein Abgleich mit derselben Datei), sichert keinen Stand.
+- Die Stände liegen in der Datenbank und überstehen einen Neustart. Jede Liste behält ihre eigenen 10; ältere fallen weg.
 
 ## Dateiformat
 

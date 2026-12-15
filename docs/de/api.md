@@ -102,8 +102,13 @@ Höchstens 5000 Regeln je Art; jede Änderung gilt sofort.
 | `PUT {basis}` `{"rules":[…]}` | Alle Regeln in dieser Reihenfolge ersetzen (wie in 0.10 beim stillen Alarm) |
 | `POST {basis}/move` `{"id","to"}` | Regel an Position `to` (ab 0) verschieben |
 | `POST {basis}/delete` `{"ids":[…]}` | Mehrere Regeln löschen; Antwort enthält `deleted` |
+| `GET {basis}/snapshots` | Die letzten 10 Stände der Liste, neueste zuerst: `id`, `created_at`, `trigger` (`import`, `delete`, `delete_shown`, `replace`, `restore`), `actor`, `count` |
+| `POST {basis}/snapshots/{id}/restore` | Einen Stand zurückholen (die jetzige Liste wird vorher gesichert). Antwort: `restored`; bei `false` hat sich nichts geändert, und `problems` und `missing_teams` sagen, warum |
 | `GET {basis}/export` | Die Regeln als Datei zum Herunterladen |
 | `POST {basis}/import` `{"file","mode":"replace\|append\|sync","delete_missing","tag","base","apply"}` | Import prüfen und mit `"apply": true` speichern, wenn es kein Problem gibt. `file`: exportierte Datei oder bloße Liste. Antwort: `applied`, `total`, `before`, `after`, `problems` (`index` ab 0 in der Datei, `rule`, `error`), `new`, `changed` (`index`, `rule`, `fields` mit `field`, `old`, `new`), `unchanged`, `missing`, `base`. Ohne `mode`: `replace`. `sync` ordnet über Name bzw. Muster zu; `base` aus der Vorschau: Hat sich die Liste seither geändert, 409 und nichts wird gespeichert |
+
+Löschen, Ersetzen, `delete` und ein übernommener Import antworten mit `snapshot`: der id des vorher gesicherten Stands,
+zum Rückgängigmachen (`null`, wenn sich die Liste nicht geändert hat).
 
 ## Entra ID
 

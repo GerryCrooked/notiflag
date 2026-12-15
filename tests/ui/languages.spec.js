@@ -44,6 +44,11 @@ test.describe('rule pages in every language', () => {
       { pattern: 'mail*/*', title: 'E-Mail ist gestört', message: 'Senden und Empfangen kann ausfallen.', severity: 'error', tags: ['mail'] },
       { pattern: '*vpn*', title: 'VPN fällt aus', severity: 'warning', targets: ['team:Empfang'], tags: ['vpn', 'homeoffice'] },
     ]) expect((await api.post('/api/admin/rules', { data: rule })).ok()).toBeTruthy();
+    // A rule deleted again, so each list has an earlier state to show.
+    for (const [base, rule] of [['/api/admin/alarm/rules', { name: 'Weg', sources: ['host:X'] }], ['/api/admin/rules', { pattern: 'weg', title: 'Weg' }]]) {
+      const { id } = await (await api.post(base, { data: rule })).json();
+      expect((await api.delete(`${base}/${id}`)).ok()).toBeTruthy();
+    }
   });
 
   test.afterEach(async ({ api }) => {
@@ -65,6 +70,9 @@ test.describe('rule pages in every language', () => {
         // The import preview with problems shows the longest texts of the page.
         await tools.locator('input[type=file]').setInputFiles(path.join(__dirname, 'files', sub === 'alarm' ? 'kaputt.json' : 'monitoring.json'));
         await expect(tools.locator('.importbox [role=status]')).not.toBeEmpty();
+        // And the earlier states of the list (A5), with their longest texts.
+        await tools.locator('button[aria-expanded]').click();
+        await expect(tools.locator('.histbox .snapshots li').first()).toBeVisible();
         await checkPage(page, request, `${lang} ${sub}`, { english: lang === 'de' });
         problems.push(...(await layoutProblems(page)).map((p) => `${sub}: ${p}`));
         const shot = testInfo.outputPath(`${lang}-${sub}.png`);
