@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v1.schema.json",
+  "title": "Notiflag: rules for monitoring events (export/import file, version 1)",
+  "description": "Rules are tried from top to bottom for every event of every integration; the first whose pattern fits decides title, message, severity and recipients, and the message is published without approval. Notiflag also accepts the bare list of rules instead of this object.",
+  "type": "object",
+  "required": ["rules"],
+  "properties": {
+    "format": { "const": "notiflag-monitoring-rules" },
+    "version": { "const": 1 },
+    "exported_at": { "type": "string", "description": "Informative, ignored on import." },
+    "exported_by": { "type": "string", "description": "Informative, ignored on import." },
+    "names": {
+      "type": "object",
+      "description": "Display names of Entra ID recipients. Informative, ignored on import.",
+      "additionalProperties": { "type": "string" }
+    },
+    "rules": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/$defs/rule" } }
+  },
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "required": ["pattern", "title"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 40, "description": "Optional. Kept when the import replaces all rules." },
+        "pattern": {
+          "type": "string", "minLength": 1, "maxLength": 200,
+          "description": "Wildcards * (any text, also across /) and ? (one character), case-insensitive. Compared with \"host/service\", the event key and its title; it must match the whole text."
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120, "description": "What users read. Placeholders {host} {service} {title} {message}." },
+        "message": { "type": "string", "maxLength": 1500, "default": "" },
+        "severity": { "enum": ["", "error", "warning", "info"], "default": "", "description": "\"\" = as reported by the monitoring." },
+        "targets": {
+          "type": "array", "maxItems": 50,
+          "items": { "type": "string", "pattern": "^(host|user|group|ou|team|entra-group|entra-user):.+$" },
+          "description": "Who sees the message. Empty = every computer."
+        },
+        "tags": { "type": "array", "maxItems": 10, "items": { "type": "string", "pattern": "^[a-z0-9._-]{1,40}$" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

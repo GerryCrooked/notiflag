@@ -80,15 +80,16 @@ Geschäftsleitung.
 | *Titel*, *Meldung* | Leer = Texte der Standard-Einstellungen |
 
 - Es gilt die **erste passende** eingeschaltete Regel von oben nach unten; die Reihenfolge änderst du mit ↑ und ↓. Passt
-  keine, gelten die Standard-Einstellungen. Höchstens 50 Regeln.
+  keine, gelten die Standard-Einstellungen. Höchstens 5000 Regeln; Schlagwörter und ein Filter halten große Listen
+  übersichtlich, und Regeln lassen sich [als JSON exportieren und importieren](regeln-import-export.md) (ab 0.11.0).
 - **Empfohlen: Benutzergruppen.** Computernamen helfen auf Terminalservern nicht, dort meldet der Client den Namen des
   Servers.
 - Ein offener Alarm behält die Empfänger, Eskalation und Ersatzempfänger, mit denen er ausgelöst wurde – auch wenn du die
   Regel danach änderst oder löschst. Wer zu einer Gruppe gehört, wird dagegen laufend neu bestimmt.
 - Unter **Meldungen** steht bei jedem Alarm, welche Regel gegriffen hat.
 - Tastenkombination, Sperrzeit, Grenzen und „Ich kümmere mich“ gelten für alle Alarme gleich.
-- Eine Benachrichtigungsgruppe, die der stille Alarm oder eine Regel verwendet, lässt sich nicht löschen. Beim Umbenennen
-  ziehen die Regeln mit.
+- Eine Benachrichtigungsgruppe, die der stille Alarm, eine seiner Regeln oder eine Monitoring-Regel verwendet, lässt
+  sich nicht löschen. Beim Umbenennen ziehen die Regeln mit.
 - **Entra-Gruppen als Auslöser** brauchen ein geprüftes Entra-Konto. Clients ab 0.10.0 schicken es beim Auslösen mit; bei
   älteren zählt das zuletzt geprüfte Konto desselben Benutzers an diesem Computer. Lässt es sich nicht prüfen, passt die
   Regel nicht und die nächste passende oder der Standard gilt: Der Alarm geht **immer** raus.

@@ -69,26 +69,41 @@ A message in the answer and in the list:
 | Call | Effect |
 |---|---|
 | `POST /api/hooks/{token}` (or `/api/hooks` with bearer token or `?token=`) | Report a problem or recovery – format in [Connect your monitoring](monitoring.md#generic-format) |
-| `GET /api/admin/integrations` | Integrations and rules |
+| `GET /api/admin/integrations` | Integrations (the rules are under [Rules](#rules) from 0.11.0) |
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – the answer contains `token` once |
 | `PUT /api/admin/integrations/{id}` | Change the same fields; omitted ones keep their value, the token stays |
 | `DELETE /api/admin/integrations/{id}` | Delete an integration |
-| `POST /api/admin/rules` | `{"pattern","title","message","severity","targets"}` (`severity` empty = as reported) |
-| `DELETE /api/admin/rules/{id}` | Delete a rule |
 | `GET /api/admin/m365` | State of Microsoft 365 service health |
 
 ## Settings, groups, sounds
 
 | Call | Effect |
 |---|---|
-| `GET /api/admin/settings`, `PUT /api/admin/settings` | All settings as one object (read, change, write back whole). Without `alarm_rules`, the alarm rules stay unchanged |
-| `PUT /api/admin/alarm/rules` `{"rules":[{"name","enabled","sources","targets","escalation","fallback","fallback_targets","title","message"}]}` | Replaces all [rules of the silent alarm](silent-alarm.md#rules-other-recipients-depending-on-who-raises-it) in this order. `escalation`, `fallback`, `title`, `message`: left out, the standard applies |
+| `GET /api/admin/settings`, `PUT /api/admin/settings` | All settings as one object (read, change, write back whole). The rules of the silent alarm are not part of it from 0.11.0, see [Rules](#rules); an `alarm_rules` sent along is ignored |
 | `GET /api/admin/alarm/rule?computer=&user=` | Which rule would apply, with recipients, escalation and fallback; sends nothing |
 | `POST /api/admin/alarm/test/raise` `{"computer","user"}` | Test alarm as if from this computer; `user` is optional |
 | `PUT /api/admin/logo` (raw image bytes), `DELETE /api/admin/logo` | Logo |
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{kind}` (WAV), `DELETE /api/admin/sounds/{kind}` | Own sounds; `{kind}` = `alarm`, `error`, `warning`, `info`, `resolved` |
-| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups. `shared`: shared with the service provider; left out, it is `false` for a new group and unchanged for an existing one. `DELETE` answers 409 while the silent alarm uses the group |
+| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups. `shared`: shared with the service provider; left out, it is `false` for a new group and unchanged for an existing one. `DELETE` answers 409 while the silent alarm or a rule uses the group |
 | `GET /api/admin/targets` | Recipient suggestions: computers, groups, OUs, users, notification groups |
+
+## Rules
+
+From 0.11.0 both kinds of rules have the same calls. `{base}` is `/api/admin/alarm/rules` for the
+[rules of the silent alarm](silent-alarm.md#rules-other-recipients-depending-on-who-raises-it) and `/api/admin/rules` for
+[monitoring rules](monitoring.md#rules). Fields: see [Import and export rules](rules-import-export.md#file-format).
+At most 5000 rules of each kind; every change applies at once.
+
+| Call | Effect |
+|---|---|
+| `GET {base}` | `{"rules":[…],"max":5000}` in the order they are tried |
+| `POST {base}` | Add a rule at the end; answer: all rules |
+| `PUT {base}/{id}`, `DELETE {base}/{id}` | Change or delete one rule |
+| `PUT {base}` `{"rules":[…]}` | Replace all rules in this order (as in 0.10 for the silent alarm) |
+| `POST {base}/move` `{"id","to"}` | Move a rule to position `to` (from 0) |
+| `POST {base}/delete` `{"ids":[…]}` | Delete several rules; answer contains `deleted` |
+| `GET {base}/export` | The rules as a file to download |
+| `POST {base}/import` `{"file","mode":"replace\|append","tag","apply"}` | Check an import, and with `"apply": true` store it if there is no problem. `file`: an exported file or the bare list. Answer: `applied`, `total`, `before`, `after`, `problems` (`index` from 0 in the file, `rule`, `error`) |
 
 ## Entra ID
 
