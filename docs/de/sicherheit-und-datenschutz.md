@@ -18,14 +18,14 @@ Telemetrie.
 |---|---|
 | **Transport** | Der Server spricht HTTP hinter einem TLS-Reverse-Proxy und lauscht standardmäßig nur auf `127.0.0.1`. Der Client verweigert Server ohne HTTPS (außer `localhost`). |
 | **Anmeldung an der Weboberfläche** | Mit `ADMIN_TOKEN` oder einem Verzeichniskonto aus `AD_ADMIN_GROUP`. Sitzungs-Cookie `Secure`, `HttpOnly`, `SameSite=Strict`, gültig `ADMIN_SESSION_HOURS`. Wegen `Secure` bleibt man nur über HTTPS angemeldet (Ausnahme in den meisten Browsern: `http://127.0.0.1` und `http://localhost`). Fehlgeschlagene Anmeldungen werden verzögert; es gibt keine Kontosperre. |
-| **Tokens** | `ADMIN_TOKEN` (alles) und `CLIENT_TOKEN` (Meldungen lesen, stillen Alarm auslösen) liegen in `.env`: zufällig, mindestens 32 Zeichen, verschieden. Integrations-Tokens werden einmal angezeigt und nur als SHA-256-Hash gespeichert; ein Integrations-Token kann nur seine eigenen Meldungen öffnen und entwarnen. |
+| **Tokens** | `ADMIN_TOKEN` (alles) und `CLIENT_TOKEN` (Meldungen lesen, stillen Alarm auslösen) liegen in `.env`: zufällig, mindestens 32 Zeichen, verschieden. Integrations-Tokens werden einmal angezeigt und nur als SHA-256-Hash gespeichert; ein Integrations-Token kann nur seine eigenen Meldungen öffnen und beenden. |
 | **Gemeinsamer Client-Token** | Alle Arbeitsplätze nutzen denselben `CLIENT_TOKEN`, lesbar für lokale Benutzer. Der Client meldet Benutzer- und Computernamen selbst. Empfänger steuern daher, **wem eine Meldung angezeigt wird**, nicht wer sie lesen **könnte**. Keine vertraulichen Inhalte in Meldungen. |
 | **Verzeichnis** | LDAP mit StartTLS oder LDAPS und Zertifikatsprüfung, nur lesendes Konto. Verschachtelte Gruppen zählen für Empfänger, nicht für die Admin-Anmeldung. |
 | **Entra ID** | Eigene App-Registrierung in deinem Tenant, nur lesende Rechte, Anmeldung mit Zertifikat statt Kennwort; der private Schlüssel bleibt auf dem Server. Welches Konto an einem PC sitzt, übernimmt der Server nicht vom Client, sondern prüft ein von Microsoft signiertes Token. Siehe [Entra ID](entra-id.md). |
 | **Container** | Schreibgeschütztes Dateisystem, keine Capabilities, `no-new-privileges`; beschreibbar ist nur `/data`. |
 | **Desktop-Client** | Läuft pro Benutzersitzung ohne Adminrechte. Er erzeugt und positioniert nur eigene Fenster (einzige Ausnahme: die ausdrücklich experimentelle Remotedesktop-Option). Signiere EXE und MSI vor der Verteilung. |
 | **Töne** | Nur Admins laden WAV-Dateien hoch (bis 1 MB, Prüfung auf RIFF/WAVE). Andere als die angebotenen Windows-Tonnamen werden verworfen. |
-| **Offline** | Ist der Server nicht erreichbar, zeigen Clients den letzten Stand weiter und erfinden nie eine Entwarnung. |
+| **Offline** | Ist der Server nicht erreichbar, zeigen Clients den letzten Stand weiter und melden nie von sich aus „Behoben“. |
 
 **Empfehlungen:** Weboberfläche per Netz oder Reverse-Proxy auf das Admin-Netz beschränken; nach außen höchstens
 `/api/hooks/` freigeben; `.env` mit Rechten `600` (macht `scripts/setup.sh`); Tokens bei Verdacht wechseln.
@@ -41,7 +41,7 @@ Alles liegt in einer SQLite-Datei auf deinem Server:
 
 | Daten | Inhalt | Aufbewahrung |
 |---|---|---|
-| Meldungen | Titel, Text, Dringlichkeit, Empfänger, Zeiten, wer angelegt/freigegeben/entwarnt hat (Benutzername, `api`, Integration, Dienstleister, `alarm:<benutzer>@<computer>`) | entwarnt: `RETENTION_DAYS` (Standard 90) Tage |
+| Meldungen | Titel, Text, Dringlichkeit, Empfänger, Zeiten, wer angelegt/freigegeben/beendet hat (Benutzername, `api`, Integration, Dienstleister, `alarm:<benutzer>@<computer>`) | beendet: `RETENTION_DAYS` (Standard 90) Tage |
 | Computer | Computername, zuletzt angemeldeter Benutzer, Client-Version, letzter Kontakt | angezeigt und gezählt 30 Tage; ein Eintrag je Computer bleibt gespeichert (derzeit ohne automatische Löschung) |
 | Sitzungen | Computername, Benutzer, letzter Kontakt, mit Entra ID auch die Objekt-ID des geprüften Kontos; nötig für den stillen Alarm auf Terminalservern | etwa 10 Minuten nach dem letzten Kontakt |
 | Einstellungen | Branding, Leiste, Töne, stiller Alarm, Benachrichtigungsgruppen, Integrationen (Token als Hash), Regeln | bis zur Änderung |

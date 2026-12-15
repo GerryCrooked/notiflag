@@ -31,11 +31,11 @@ Nichts wird gesperrt. Die Weboberfläche zeigt einen Hinweis, Meldungen funktion
 In etwa einer Sekunde. Die Clients halten eine offene Verbindung zum Server.
 
 **Was sehen Anwender, wenn der Server ausfällt?**
-Den letzten bekannten Stand. Der Client erfindet keine Entwarnung und verbindet sich neu, sobald der Server wieder
+Den letzten bekannten Stand. Der Client meldet nie von sich aus „Behoben“ und verbindet sich neu, sobald der Server wieder
 da ist.
 
 **Können Anwender die Leiste wegklicken?**
-Nein. Sie verschwindet, wenn die Meldung entwarnt ist.
+Nein. Sie verschwindet, wenn die Meldung behoben ist.
 
 **Verdeckt die Leiste meine Fenster?**
 Nein – sie ist eine echte Desktop-Leiste, maximierte Fenster rücken zur Seite. Über Vollbildfenstern legt sie sich
@@ -51,7 +51,7 @@ Ja, ab Version 0.9.0: Meldungen gehen an Entra-Gruppen und Entra-Benutzer, auf P
 mit dem Entra-Konto gibt es noch nicht.
 
 **Kann ich Meldungen planen?**
-Ja: *Anzeigen ab* und *Automatisch entwarnen um* bei jeder Meldung, z. B. für Wartungsfenster.
+Ja: *Anzeigen ab* und *Automatisch beenden um* bei jeder Meldung, z. B. für Wartungsfenster.
 
 **Welche Sprachen?**
 Zwölf eingebaut: Deutsch, Englisch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch, Portugiesisch

@@ -25,7 +25,7 @@ telemetry.
 | **Container** | Read-only file system, no capabilities, `no-new-privileges`; only `/data` is writable. |
 | **Desktop client** | Runs per user session without admin rights. It only creates and positions its own windows (the one exception: the explicitly experimental Remote Desktop option). Sign executable and MSI before distribution. |
 | **Sounds** | Only admins upload WAV files (up to 1 MB, checked for a RIFF/WAVE header). Values other than the offered Windows sound names are dropped. |
-| **Offline** | If the server is unreachable, clients keep the last state and never invent an all-clear. |
+| **Offline** | If the server is unreachable, clients keep the last state and never report "resolved" on their own. |
 
 **Recommendations:** restrict the web UI to the admin network through your network or reverse proxy; expose at most
 `/api/hooks/` to the outside; `.env` with permissions `600` (`scripts/setup.sh` does this); rotate tokens when in doubt.

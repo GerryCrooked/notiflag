@@ -110,10 +110,10 @@ the executable (handy for testing).
 - **The bar** sits at the top or bottom of the screen as a real desktop toolbar (AppBar): maximised windows move out
   of the way instead of being covered. New messages first appear taller, then shrink to the normal height.
 - **Content**: `Label: Title – Message` in white, for example "Outage: E-mail is disrupted – We are working on it."
-- **Colours**: red = outage, orange = degraded, blue = notice, green = all-clear, violet = silent alarm.
+- **Colours**: red = outage, orange = degraded, blue = notice, green = resolved, violet = silent alarm.
 - **Several messages** take turns every 7 seconds, outages first. An active silent alarm keeps the left part (40 %)
   while the others rotate on the right.
-- **All-clear**: the message turns green and disappears after the configured time (default 90 seconds).
+- **Resolved**: the message turns green and disappears after the configured time (default 90 seconds).
 - **Sounds**, when switched on: once per new message, for the most urgent one.
 - Users cannot dismiss the bar – it disappears when the message is resolved.
 
@@ -132,7 +132,7 @@ session; at the bottom, its taskbar. Switched off, full-screen windows cover the
 |---|---|
 | *Hide the bar on that monitor* (default) | The local bar steps aside on that monitor. The client on the session host shows the message inside the session. **Requires** the client on the session hosts too – without it, users in a full-screen session see nothing |
 | *Show the bar on top of it* | The bar overlays the session like other full-screen windows |
-| *Experimental: take the session out of full screen* | While a message is shown, a single-monitor session leaves full screen and is fitted next to the bar; after the all-clear it returns to full screen. Multi-monitor sessions are not touched |
+| *Experimental: take the session out of full screen* | While a message is shown, a single-monitor session leaves full screen and is fitted next to the bar; once the bar is gone it returns to full screen. Multi-monitor sessions are not touched |
 
 An active silent alarm is always visible, also over full screen and in mode *Hide*.
 
@@ -143,7 +143,7 @@ there like on a local desktop and shows the messages of the signed-in user.
 
 - The client holds a long-poll connection to the server; new messages appear in about a second.
 - If the server is unreachable, it keeps showing the last known state and retries with growing intervals. It never
-  invents an all-clear.
+  reports "resolved" on its own.
 - The client only talks HTTPS (except to `localhost`). The certificate must be valid for Windows.
 
 ## Log

@@ -56,7 +56,7 @@ Nach wenigen Sekunden steht der PC unter **Computer** mit Benutzer und Client-Ve
 ## 3. Die erste Meldung
 
 Unter **Meldungen → Neue Meldung**: Titel „Test“, Dringlichkeit *Hinweis*, **Veröffentlichen**. Die Leiste
-erscheint auf dem Test-PC. **Entwarnen** färbt sie grün, nach 90 Sekunden ist sie weg.
+erscheint auf dem Test-PC. **Als behoben markieren** färbt sie grün, nach 90 Sekunden ist sie weg.
 
 ## 4. Eine Meldung aus dem Monitoring
 
@@ -70,7 +70,7 @@ curl -X POST "$URL" -H 'Content-Type: application/json' \
 # {"events":["created"],"ok":true}  → die Leiste erscheint
 curl -X POST "$URL" -H 'Content-Type: application/json' \
   -d '{"status":"ok","host":"mail01","service":"SMTP"}'
-# {"events":["resolved"],"ok":true} → grüne Entwarnung
+# {"events":["resolved"],"ok":true} → grün: Behoben
 ```
 
 ## Wie es weitergeht

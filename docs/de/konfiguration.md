@@ -27,7 +27,7 @@ Notiflag hat zwei Orte für Einstellungen:
 | `CLIENT_TOKEN` | – (Pflicht) | Damit lesen die Clients ihre Meldungen. Zufällig, mindestens 32 Zeichen, anders als `ADMIN_TOKEN` |
 | `HTTP_PORT` | `8080` | Port, unter dem der Container auf dem Host erreichbar ist |
 | `BIND_ADDRESS` | `127.0.0.1` | Adresse auf dem Host. `127.0.0.1` = nur für einen Reverse-Proxy auf demselben Host |
-| `RETENTION_DAYS` | `90` | Wie lange entwarnte Meldungen in der Historie bleiben |
+| `RETENTION_DAYS` | `90` | Wie lange beendete Meldungen in der Historie bleiben |
 | `RUST_LOG` | `info` | Ausführlichkeit des Logs (`warn`, `info`, `debug`) |
 | `DATABASE_PATH` | `/data/notiflag.sqlite` | Datenbankdatei im Container |
 | `LOCALES_DIR` | `/data/locales` | Ordner für hochgeladene oder eigene Sprachdateien (siehe [Darstellung und Töne](darstellung.md#sprache)) |

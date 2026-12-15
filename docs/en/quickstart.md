@@ -69,7 +69,7 @@ curl -X POST "$URL" -H 'Content-Type: application/json' \
 # {"events":["created"],"ok":true}  → the bar appears
 curl -X POST "$URL" -H 'Content-Type: application/json' \
   -d '{"status":"ok","host":"mail01","service":"SMTP"}'
-# {"events":["resolved"],"ok":true} → green all-clear
+# {"events":["resolved"],"ok":true} → green: Resolved
 ```
 
 ## Next steps

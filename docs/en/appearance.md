@@ -33,7 +33,7 @@ redeployment.
 | *Height (px)* | 44 | 24–160 | Normal height, scaled per monitor DPI |
 | *Height when new (px)* | 88 | height – 300 | A new message first appears taller … |
 | *…for (s)* | 5 | | … and shrinks after this time |
-| *Show all-clear for (s)* | 90 | 0–3600 | How long the green all-clear stays |
+| *Show "Resolved" for (s)* | 90 | 0–3600 | How long the green "Resolved" bar stays |
 | *Show on every monitor* | on | | Off = primary monitor only |
 | *Stay visible above full-screen windows* | on | | See [Windows client](windows-client.md#full-screen-windows-and-remote-desktop) |
 | *When a Remote Desktop session fills a monitor* | Hide | | Hide, show on top, or (experimental) take out of full screen |
@@ -43,7 +43,7 @@ The preview at the top of the **Messages** page shows the bar with these setting
 
 ## Sounds
 
-**Settings → Sounds**: for each kind – silent alarm, outage, degraded, notice, all-clear – choose
+**Settings → Sounds**: for each kind – silent alarm, outage, degraded, notice, resolved – choose
 
 - *No sound* (default),
 - a Windows sound (`SystemHand`, `SystemExclamation`, `SystemAsterisk`, `SystemNotification`, `SystemDefault`,
@@ -52,8 +52,8 @@ The preview at the top of the **Messages** page shows the bar with these setting
 
 How it sounds on the desks:
 
-- One sound per new message: the one of the most urgent new kind. The all-clear for a message that was on screen plays
-  the all-clear sound.
+- One sound per new message: the one of the most urgent new kind. A message that was on screen and is resolved plays
+  the sound for "resolved".
 - Messages that are already there when the client starts make no sound.
 - Windows sounds follow the computer's sound scheme and volume – muted stays muted.
 - Own sounds are downloaded once and kept in `%LOCALAPPDATA%\Notiflag\sounds`.

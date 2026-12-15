@@ -31,3 +31,6 @@ the browser draws empty boxes and the widths it measures are wrong.
 
 `scripts/i18n-check.py` checks the language files themselves: same keys and placeholders as English,
 no empty texts, valid plural forms with the categories each language needs.
+
+`messages.spec.js` checks that a message ends as "Behoben" and a silent alarm with the "Entwarnung", each with
+its own button.
