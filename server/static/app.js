@@ -671,19 +671,25 @@ function ruleList(o) {
   const st = { rules: [], max: 5000, filter: '', page: 0 };
   const msg = h('div', { class: 'msg', role: 'status' });
   const filter = h('input', { type: 'search', class: 'rfilter', autocomplete: 'off',
-    placeholder: t('rules_filter', 'Filter: words or tag:keyword'), 'aria-label': t('rules_filter', 'Filter: words or tag:keyword'),
     oninput: () => { st.filter = filter.value; st.page = 0; draw(); } });
   const count = h('span', { class: 'hint' });
   const pager = h('div', { class: 'pager' });
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: '', onchange: () => pick() });
-  const deleteShown = h('button', { type: 'button', class: 'btn small danger', hidden: '', onclick: () => removeShown() },
-    t('rules_delete_shown', 'Delete all shown'));
+  const deleteShown = h('button', { type: 'button', class: 'btn small danger', hidden: '', onclick: () => removeShown() });
+  const exportButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => exportRules() });
+  const importButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => file.click() });
   const importBox = h('div', { class: 'importbox', hidden: '' });
   o.tools.replaceChildren(
-    h('div', { class: 'rtools' }, filter,
-      h('button', { type: 'button', class: 'btn small ghost', onclick: () => exportRules() }, t('rules_export', 'Export')),
-      h('button', { type: 'button', class: 'btn small ghost', onclick: () => file.click() }, t('rules_import', 'Import…')), file),
+    h('div', { class: 'rtools' }, filter, exportButton, importButton, file),
     h('div', { class: 'rtools' }, count, deleteShown), importBox, msg);
+  // The list is built before the language is loaded: its texts are set with every load.
+  const label = () => {
+    filter.placeholder = t('rules_filter', 'Filter: words or tag:keyword');
+    filter.setAttribute('aria-label', filter.placeholder);
+    exportButton.textContent = t('rules_export', 'Export');
+    importButton.textContent = t('rules_import', 'Import…');
+    deleteShown.textContent = t('rules_delete_shown', 'Delete all shown');
+  };
   o.box.after(pager);
 
   const fits = (r) => {
@@ -702,7 +708,7 @@ function ruleList(o) {
     st.page = Math.min(st.page, pages - 1);
     const part = list.slice(st.page * RULES_PAGE, (st.page + 1) * RULES_PAGE);
     o.box.replaceChildren(...(part.length ? part.map(([r, n]) => o.draw(r, n, api_)) : [h('div', { class: 'empty' },
-      st.rules.length ? t('rules_none_fit', 'No rule fits the filter.') : o.empty)]));
+      st.rules.length ? t('rules_none_fit', 'No rule fits the filter.') : o.empty())]));
     count.textContent = st.filter
       ? fill(t('rules_count_filtered', '{shown} of {total} rules'), { shown: list.length, total: st.rules.length })
       : fill(t('rules_count', '{total} of at most {max} rules'), { total: st.rules.length, max: st.max });
@@ -715,6 +721,7 @@ function ruleList(o) {
   }
 
   async function load() {
+    label();
     try { const d = await api('GET', o.base); st.max = d.max || st.max; set(d.rules); } catch (e) { alertError(e); }
   }
   async function save(rule) {
@@ -785,7 +792,7 @@ function ruleList(o) {
             p.index == null ? '' : fill(t('rules_import_at', 'Rule {n}'), { n: p.index + 1 }) + (p.rule ? ' (' + p.rule + ')' : '') + ': ',
             translateError(p.error)))),
           d.problems.length > 200 ? h('p', { class: 'hint' }, fill(t('rules_import_more', 'and {count} more'), { count: d.problems.length - 200 })) : null,
-        ] : [h('p', { class: 'msg good' }, t('rules_import_ok', 'No problems found. Apply stores the rules.'))]));
+        ].filter(Boolean) : [h('p', { class: 'msg good' }, t('rules_import_ok', 'No problems found. Apply stores the rules.'))]));
         apply.disabled = d.problems.length > 0 || d.total === 0;
       } catch (e) { result.replaceChildren(); fail(e); }
     }
@@ -1353,11 +1360,11 @@ document.addEventListener('DOMContentLoaded', () => {
     ruleSources: picker($('arSources'), false, false, true), ruleTargets: picker($('arTargets')), ruleFallback: picker($('arFallbackTargets')) };
   alarmSteps = stepsEditor($('sAlarmSteps'), $('sAlarmStepAdd'));
   alarmRules = ruleList({ box: $('alarmRules'), tools: $('alarmRulesTools'), base: '/api/admin/alarm/rules', draw: drawAlarmRule,
-    empty: t('alarm_rules_none', 'No rules yet: the standard settings apply to every alarm.'),
+    empty: () => t('alarm_rules_none', 'No rules yet: the standard settings apply to every alarm.'),
     text: (r) => [r.name, r.title || '', r.message || '', ...alarmRuleTargets(r), ...alarmRuleTargets(r).map(targetLabel)].join(' '),
     editing: () => editingAlarmRule, reset: resetAlarmRule });
   monitoringRules = ruleList({ box: $('rules'), tools: $('rulesTools'), base: '/api/admin/rules', draw: drawMonitoringRule,
-    empty: t('no_rules', 'No rules yet.'),
+    empty: () => t('no_rules', 'No rules yet.'),
     text: (r) => [r.pattern, r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
     editing: () => editingRule, reset: resetRule });
   ruleSteps = stepsEditor($('arSteps'), $('arStepAdd'));
