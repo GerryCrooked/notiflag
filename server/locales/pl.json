@@ -281,6 +281,7 @@
  "rdp_overlay": "Pokaż pasek na wierzchu",
  "rdp_windowed": "Eksperymentalne: wyprowadź sesję z pełnego ekranu na czas wyświetlania komunikatu",
  "recipients": "Odbiorcy",
+ "remove_entry": "Usuń {name}",
  "remove_logo": "Usuń logo",
  "resolve": "Rozwiąż",
  "resolved_at": "rozwiązano",

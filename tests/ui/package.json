@@ -1,0 +1,11 @@
+{
+  "name": "notiflag-ui-tests",
+  "private": true,
+  "description": "Click tests of the web UI against a freshly started server (see README.md)",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

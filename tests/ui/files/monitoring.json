@@ -1,0 +1,4 @@
+{"format":"notiflag-monitoring-rules","version":1,"rules":[
+ {"pattern":"mail*/*","title":"E-Mail ist gestört","message":"Senden und Empfangen kann ausfallen.","severity":"error","targets":[],"tags":["mail"]},
+ {"pattern":"*vpn*","title":"VPN fällt aus","message":"","severity":"warning","targets":["team:Empfang"],"tags":["vpn","homeoffice"]}
+]}

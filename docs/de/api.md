@@ -127,7 +127,7 @@ Nur mit `ENTRA_ENABLED=yes`, siehe [Entra ID](entra-id.md).
 | `GET /api/admin/license` | Zustand der Lizenz |
 | `GET /api/admin/uplink` | Zustand der Hub-Verbindung |
 | `GET /health` | `ok`, wenn der Server läuft |
-| `GET /api/meta` | Version, Name, Modus (`standalone` oder `directory`) |
+| `GET /api/meta` | Version, Name, Modus (`standalone` oder `directory`), `signed_in` für das mitgeschickte Sitzungs-Cookie |
 
 ## Für Clients
 

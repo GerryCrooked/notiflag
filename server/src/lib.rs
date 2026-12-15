@@ -386,7 +386,7 @@ async fn me(State(app): State<App>, headers: HeaderMap) -> Api {
 
 // ---- public metadata -------------------------------------------------------------
 
-async fn meta(State(app): State<App>) -> Api {
+async fn meta(State(app): State<App>, headers: HeaderMap) -> Api {
     let s = app.settings.read().unwrap().clone();
     let has_logo = {
         let db = app.db.lock().unwrap();
@@ -403,6 +403,8 @@ async fn meta(State(app): State<App>) -> Api {
         "uplink": app.cfg.uplink.is_some(),
         "extension": app.ext.as_ref().map(|e| e.name), "script": app.ext.as_ref().is_some_and(|e| !e.script.is_empty()),
         "product": app.ext.as_ref().map(|e| e.product), "product_version": app.ext.as_ref().map(|e| e.version),
+        // So the web UI knows without asking /api/me, whose 401 the browser logs as an error.
+        "signed_in": session_user(&app, &headers).is_ok(),
     })))
 }
 

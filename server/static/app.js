@@ -203,7 +203,7 @@ function picker(host, members, must, source) {
     const waiting = next ? [h('span', { class: 'chip pending', title: next }, targetLabel(next))] : [];
     chips.replaceChildren(...(state.length || next
       ? state.map((target, i) => h('span', { class: 'chip', title: target }, targetLabel(target),
-          h('button', { type: 'button', 'aria-label': 'remove', onclick: () => { state.splice(i, 1); draw(); } }, '×'))).concat(waiting)
+          h('button', { type: 'button', 'aria-label': fill(t('remove_entry', 'Remove {name}'), { name: targetLabel(target) }), onclick: () => { state.splice(i, 1); draw(); } }, '×'))).concat(waiting)
       : [h('span', { class: 'chip' }, members ? t('no_members', 'No members yet')
           : source ? t('alarm_rule_no_source', 'Nobody chosen yet')
           : required() ? t('no_recipient', 'No recipient chosen') : everyone())]));
@@ -1394,7 +1394,7 @@ async function boot(keepTab) {
   applyBrand();
   drawSeverity();
   if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(); }
-  try { await api('GET', '/api/me'); await enter(); } catch { showLogin(); }
+  if (meta.signed_in) await enter(); else showLogin();
 }
 
 document.addEventListener('DOMContentLoaded', () => {

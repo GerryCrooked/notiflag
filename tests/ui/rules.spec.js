@@ -1,0 +1,257 @@
+// The click test of the rule lists, for the silent alarm and for monitoring (A2).
+const fs = require('fs');
+const path = require('path');
+const { test, expect, signIn, checkPage } = require('./fixtures');
+
+const FILES = path.join(__dirname, 'files');
+const today = () => new Date().toISOString().slice(0, 10);
+
+// One rule list on its page: the toolbar (filter, export, import) and the list.
+function rules(page, kind) {
+  const tools = page.locator(kind === 'alarm' ? '#alarmRulesTools' : '#rulesTools');
+  const list = page.locator(kind === 'alarm' ? '#alarmRules' : '#rules');
+  const items = list.locator('.item');
+  return {
+    tools, list, items,
+    item: (text) => items.filter({ hasText: text }),
+    count: tools.locator('.hint').first(),
+    msg: tools.locator(':scope > .msg'),
+    filter: async (text) => { await tools.locator('.rfilter').fill(text); },
+    names: async () => (await items.locator(kind === 'alarm' ? 'strong' : 'code').allTextContents())
+      .map((s) => s.replace(/^\d+\.\s*/, '').trim()),
+    exportFile: async (testInfo) => {
+      const [download] = await Promise.all([page.waitForEvent('download'), tools.getByRole('button', { name: 'Exportieren' }).click()]);
+      const file = testInfo.outputPath(download.suggestedFilename());
+      await download.saveAs(file);
+      return file;
+    },
+    importBox: tools.locator('.importbox'),
+    choose: async (file) => { await tools.locator('input[type=file]').setInputFiles(file); },
+    apply: tools.locator('.importbox').getByRole('button', { name: 'Übernehmen' }),
+  };
+}
+
+async function openSettings(page, sub) {
+  await page.locator(`#nav [data-tab=settings]`).click();
+  await page.locator(`#settingsNav [data-sub=${sub}]`).click();
+}
+
+async function addAlarmRule(page, { name, tags, source }) {
+  await page.locator('#arName').fill(name);
+  await page.locator('#arTags').fill(tags);
+  const sources = page.locator('#arSources');
+  await sources.locator('select').selectOption('host');
+  await sources.locator('input[list]').fill(source);
+  await sources.locator('input[list]').press('Enter');
+  await page.locator('#arSave').click();
+  await expect(rules(page, 'alarm').item(name)).toHaveCount(1);
+}
+
+async function addMonitoringRule(page, { pattern, title, tags }) {
+  await page.locator('#rPattern').fill(pattern);
+  await page.locator('#rTitle').fill(title);
+  await page.locator('#rTags').fill(tags);
+  await page.locator('#rSave').click();
+  await expect(rules(page, 'monitoring').item(title)).toHaveCount(1);
+}
+
+test('silent alarm rules: create, keywords, filter, order, edit, export, import, delete', async ({ page, api, request }, testInfo) => {
+  await signIn(page);
+  await openSettings(page, 'alarm');
+  const r = rules(page, 'alarm');
+  await expect(r.count).toHaveText('Regeln: 0 von höchstens 5000');
+  await checkPage(page, request, 'empty alarm rules');
+
+  await addAlarmRule(page, { name: 'Klicktest A', tags: 'KlickTest standort-nord', source: 'PC-A' });
+  await addAlarmRule(page, { name: 'Klicktest B', tags: 'klicktest standort-sued kritis', source: 'PC-B' });
+  await addAlarmRule(page, { name: 'Klicktest C', tags: 'klicktest standort-nord kritis', source: 'PC-C' });
+  // Keywords are stored in small letters and shown as chips that name their keyword.
+  await expect(r.item('Klicktest A').locator('.chip.tag')).toHaveText(['klicktest', 'standort-nord']);
+  await expect(r.item('Klicktest A').getByRole('button', { name: 'Regeln mit dem Schlagwort klicktest zeigen' })).toBeVisible();
+  await checkPage(page, request, 'three alarm rules');
+
+  // An invalid keyword: a German message, nothing stored.
+  await page.locator('#arName').fill('Klicktest X');
+  await page.locator('#arTags').fill('ä!');
+  await page.locator('#arSources select').selectOption('host');
+  await page.locator('#arSources input[list]').fill('PC-X');
+  page.expectRefused();
+  await page.locator('#arSave').click();
+  await expect(page.locator('#arMsg')).toHaveText('Schlagwörter dürfen nur Kleinbuchstaben, Ziffern, - _ und Punkte enthalten (höchstens 40 Zeichen)');
+  await expect(r.items).toHaveCount(3);
+  await checkPage(page, request, 'invalid keyword');
+  await page.locator('#arName').fill('');
+  await page.locator('#arTags').fill('');
+
+  // Filter: keywords and words together, an empty filter shows all again.
+  await r.filter('tag:kritis');
+  await expect.poll(() => r.names()).toEqual(['Klicktest B', 'Klicktest C']);
+  await expect(r.count).toHaveText('Angezeigte Regeln: 2 von 3');
+  await r.filter('tag:kritis nord');
+  await expect.poll(() => r.names()).toEqual(['Klicktest C']);
+  await r.filter('');
+  await expect(r.items).toHaveCount(3);
+
+  // Order: C to the top; it stays there after a reload.
+  await r.item('Klicktest C').locator('button', { hasText: '↑' }).click();
+  await r.item('Klicktest C').locator('button', { hasText: '↑' }).click();
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B']);
+  await page.reload();
+  await expect(r.items).toHaveCount(3);
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B']);
+
+  // Edit, with the kind of the first source shown; cancel leaves the rule as it was.
+  await r.item('Klicktest B').getByRole('button', { name: 'Bearbeiten' }).click();
+  await expect(page.locator('#arName')).toHaveValue('Klicktest B');
+  await expect(page.locator('#arSources select')).toHaveValue('computer');
+  await page.locator('#arCancel').click();
+  await expect(page.locator('#arName')).toHaveValue('');
+  await r.item('Klicktest B').getByRole('button', { name: 'Bearbeiten' }).click();
+  await page.locator('#arName').fill('Klicktest B2');
+  await page.locator('#arSave').click();
+  await expect(r.item('Klicktest B2')).toHaveCount(1);
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
+  await checkPage(page, request, 'after editing');
+
+  // Export.
+  const file = await r.exportFile(testInfo);
+  expect(path.basename(file)).toBe(`notiflag-alarm-rules-${today()}.json`);
+  const exported = JSON.parse(fs.readFileSync(file, 'utf8'));
+  expect(exported.format).toBe('notiflag-alarm-rules');
+  expect(exported.rules.map((x) => x.name)).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
+
+  // Delete all shown, with the number in the question.
+  await r.filter('tag:klicktest');
+  await r.tools.getByRole('button', { name: 'Alle angezeigten löschen' }).click();
+  await expect(r.items).toHaveCount(0);
+  expect(page.dialogs.at(-1)).toBe('3 Regeln löschen? Das lässt sich nicht rückgängig machen.');
+  await expect(r.msg).toHaveText('3 Regeln gelöscht.');
+  await r.filter('');
+
+  // Import the same file: same rules, same order, plus the import keyword.
+  await r.choose(file);
+  await expect(r.importBox).toContainText('Keine Probleme gefunden');
+  await expect(r.importBox.locator('select')).toHaveValue('append');
+  await expect(r.importBox.locator('input')).toHaveValue(`import-${today()}`);
+  await checkPage(page, request, 'import preview');
+  await r.apply.click();
+  await expect(r.msg).toHaveText('3 Regeln importiert. Regeln insgesamt: 3.');
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
+  await expect(r.item('Klicktest A').locator('.chip.tag')).toHaveText(['klicktest', 'standort-nord', `import-${today()}`]);
+
+  // A broken file: exactly rules 1 and 2 are named, nothing can be applied, the list stays.
+  await r.choose(path.join(FILES, 'kaputt.json'));
+  await expect(r.importBox.locator('.problems li')).toHaveCount(2);
+  await expect(r.importBox.locator('.problems li').nth(0)).toContainText('Regel 1 (Kaputt 1)');
+  await expect(r.importBox.locator('.problems li').nth(1)).toContainText('Regel 2 (Kaputt 2)');
+  await expect(r.importBox).toContainText('2 Probleme:');
+  await expect(r.apply).toBeDisabled();
+  await checkPage(page, request, 'broken file');
+  await r.importBox.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B2']);
+
+  // A file of the other kind is refused.
+  await r.choose(path.join(FILES, 'monitoring.json'));
+  await expect(r.importBox).toContainText('Das sind Monitoring-Regeln. Hier werden Regeln für den stillen Alarm erwartet.');
+  await expect(r.apply).toBeDisabled();
+  await r.importBox.getByRole('button', { name: 'Abbrechen' }).click();
+
+  // Replacing everything asks with the number of rules that go.
+  await r.choose(file);
+  await r.importBox.locator('select').selectOption('replace');
+  await expect(r.apply).toBeEnabled();
+  await r.apply.click();
+  await expect(r.msg).toHaveText('3 Regeln importiert. Regeln insgesamt: 3.');
+  expect(page.dialogs.at(-1)).toBe('Alle Regeln ersetzen? 3 vorhandene Regeln werden gelöscht.');
+
+  // A single rule: the confirm question, then it is gone.
+  await r.item('Klicktest A').getByRole('button', { name: 'Löschen' }).click();
+  await expect(r.items).toHaveCount(2);
+  await checkPage(page, request, 'end of alarm rules');
+  expect((await (await api.get('/api/admin/alarm/rules')).json()).rules.map((x) => x.name)).toEqual(['Klicktest C', 'Klicktest B2']);
+});
+
+test('monitoring rules: create, edit, cancel, order, filter, export, import, wrong kind, delete', async ({ page, request }, testInfo) => {
+  await signIn(page);
+  await openSettings(page, 'monitoring');
+  const r = rules(page, 'monitoring');
+  await checkPage(page, request, 'empty monitoring rules');
+
+  await addMonitoringRule(page, { pattern: 'klicktest-mail*/*', title: 'E-Mail ist gestört', tags: 'klicktest mail' });
+  await addMonitoringRule(page, { pattern: '*klicktest-vpn*', title: 'VPN fällt aus', tags: 'Klicktest VPN' });
+  // A new rule comes last.
+  await expect.poll(() => r.names()).toEqual(['klicktest-mail*/*', '*klicktest-vpn*']);
+  await expect(r.item('VPN fällt aus').locator('.chip.tag')).toHaveText(['klicktest', 'vpn']);
+  await checkPage(page, request, 'two monitoring rules');
+
+  // Edit and cancel.
+  await r.item('VPN fällt aus').getByRole('button', { name: 'Bearbeiten' }).click();
+  await expect(page.locator('#ruleHeading')).toHaveText('Regel ändern');
+  await expect(page.locator('#rPattern')).toHaveValue('*klicktest-vpn*');
+  await page.locator('#rCancel').click();
+  await expect(page.locator('#rPattern')).toHaveValue('');
+  await r.item('VPN fällt aus').getByRole('button', { name: 'Bearbeiten' }).click();
+  await page.locator('#rTitle').fill('VPN ist gestört');
+  await page.locator('#rSave').click();
+  await expect(r.item('VPN ist gestört')).toHaveCount(1);
+
+  // Order and reload.
+  await r.item('VPN ist gestört').locator('button', { hasText: '↑' }).click();
+  await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*']);
+  await page.reload();
+  await expect(r.items).toHaveCount(2);
+  await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*']);
+
+  // Filter.
+  await r.filter('tag:vpn');
+  await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*']);
+  await r.filter('');
+
+  // Export, delete all shown, import the same file.
+  const file = await r.exportFile(testInfo);
+  expect(path.basename(file)).toBe(`notiflag-monitoring-rules-${today()}.json`);
+  expect(JSON.parse(fs.readFileSync(file, 'utf8')).format).toBe('notiflag-monitoring-rules');
+  await r.filter('tag:klicktest');
+  await r.tools.getByRole('button', { name: 'Alle angezeigten löschen' }).click();
+  await expect(r.items).toHaveCount(0);
+  expect(page.dialogs.at(-1)).toBe('2 Regeln löschen? Das lässt sich nicht rückgängig machen.');
+  await r.filter('');
+  await r.choose(file);
+  await expect(r.importBox).toContainText('Keine Probleme gefunden');
+  await r.apply.click();
+  await expect(r.msg).toHaveText('2 Regeln importiert. Regeln insgesamt: 2.');
+  await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*']);
+
+  // A prepared monitoring file (not tried by hand in the click test).
+  await r.choose(path.join(FILES, 'monitoring.json'));
+  await expect(r.importBox).toContainText('Keine Probleme gefunden');
+  await r.apply.click();
+  await expect(r.msg).toHaveText('2 Regeln importiert. Regeln insgesamt: 4.');
+  await expect(r.item('E-Mail ist gestört').first().locator('.chip.tag')).toContainText(['mail']);
+  await checkPage(page, request, 'monitoring import');
+
+  // An alarm file is refused here.
+  await r.choose(path.join(FILES, 'kaputt.json'));
+  await expect(r.importBox).toContainText('Das sind Regeln für den stillen Alarm. Hier werden Monitoring-Regeln erwartet.');
+  await expect(r.apply).toBeDisabled();
+  await r.importBox.getByRole('button', { name: 'Abbrechen' }).click();
+
+  // One rule deleted on its own.
+  await r.item('VPN fällt aus').getByRole('button', { name: 'Löschen' }).click();
+  await expect(r.items).toHaveCount(3);
+  await checkPage(page, request, 'end of monitoring rules');
+});
+
+test('the address switches tabs at once, with Back and Forward', async ({ page }) => {
+  await signIn(page);
+  await page.evaluate(() => { location.hash = '#settings/monitoring'; });
+  await expect(page.locator('#settingsNav [data-sub=monitoring]')).toHaveClass(/on/);
+  await page.locator('#settingsNav [data-sub=alarm]').click();
+  await expect(page).toHaveURL(/#settings\/alarm$/);
+  await page.goBack();
+  await expect(page.locator('#settingsNav [data-sub=monitoring]')).toHaveClass(/on/);
+  await page.goForward();
+  await expect(page.locator('#settingsNav [data-sub=alarm]')).toHaveClass(/on/);
+  await page.evaluate(() => { location.hash = '#incidents'; });
+  await expect(page.locator('#tab-incidents')).toBeVisible();
+});

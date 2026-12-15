@@ -281,6 +281,7 @@
  "rdp_overlay": "Show the bar on top of it",
  "rdp_windowed": "Experimental: take the session out of full screen while a message is shown",
  "recipients": "Recipients",
+ "remove_entry": "Remove {name}",
  "remove_logo": "Remove logo",
  "resolve": "Resolve",
  "resolved_at": "resolved",
