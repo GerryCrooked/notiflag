@@ -48,8 +48,10 @@ Das ersetzt keine Muttersprachler: `_meta.reviewed` bleibt `false`, bis ein Mens
 | Begriff | en | es | fr | it | ja | ko | nl | pl | pt-br | tr | zh-hans |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | stiller Alarm | Silent alarm | Alarma silenciosa | Alarme silencieuse | Allarme silenzioso | サイレントアラーム | 무음 경보 | Stil alarm | Cichy alarm | Alarme silencioso | Sessiz alarm | 静默警报 |
-| Entwarnung (Zustand, Beschriftung) | All-clear | Fin de alarma | Fin d’alerte | Cessato allarme | 解除 | 경보 해제 | Alles veilig | Odwołanie | Encerrado | Tehlike geçti | 解除警报 |
-| entwarnen (Aktion) | Resolve | Resolver | Résoudre | Risolvi | 解決 | 해결 | Oplossen | Rozwiąż | Resolver | Çöz | 解决 |
+| Entwarnung (nur stiller Alarm) | All-clear | Fin de alarma | Fin d’alerte | Cessato allarme | 解除 | 경보 해제 | Alles veilig | Odwołanie | Encerrado | Tehlike geçti | 解除警报 |
+| Behoben (Meldungen: Art, Leiste) | Resolved | Resuelto | Résolu | Risolto | 復旧 | 해결됨 | Opgelost | Rozwiązano | Resolvido | Çözüldü | 已恢复 |
+| Als behoben markieren (Knopf, Meldung) | Resolve | Resolver | Résoudre | Risolvi | 解決 | 해결 | Oplossen | Rozwiąż | Resolver | Çöz | 解决 |
+| Entwarnen (Knopf, stiller Alarm) | Give the all-clear | Enviar fin de alarma | Envoyer la fin d’alerte | Invia cessato allarme | 解除を送信 | 경보 해제 | Alles veilig melden | Odwołaj alarm | Encerrar alarme | Tehlikenin geçtiğini bildir | 解除警报 |
 | Leiste | Bar | Barra | Barre | Barra | バー | 표시줄 | Balk | Pasek | Barra | Çubuk | 通知栏 |
 | Störung | Outage | Interrupción | Panne | Guasto | 障害 | 장애 | Storing | Awaria | Indisponível | Kesinti | 故障 |
 | Einschränkung | Degraded | Degradado | Perturbation | Rallentamento | 一部障害 | 성능 저하 | Verstoring | Utrudnienia | Instável | Aksaklık | 服务降级 |
@@ -63,10 +65,11 @@ Das ersetzt keine Muttersprachler: `_meta.reviewed` bleibt `false`, bis ein Mens
 | Ich kümmere mich (Übernahme) | I'll take care of it | Me encargo yo | Je m’en occupe | Me ne occupo io | 対応します | 제가 처리하겠습니다 | Ik pak het op | Zajmę się tym | Eu cuido disso | Ben ilgileniyorum | 我来处理 |
 | Eskalation | escalation | escalado | escalade | escalation | エスカレーション | 단계적 확대 | escalatie | eskalacja | escalonamento | yükseltme | 逐级升级 |
 
-## Offene Frage zum Glossar
+## Entwarnung und Behoben
 
-Fast alle Prüfungen melden unabhängig voneinander: Das Wort für „Entwarnung“ passt zum stillen Alarm, klingt aber
-bei einer behobenen IT-Störung übertrieben (z. B. „Cessato allarme“, „Tehlike geçti“, „解除警报“). Dazu stehen für
-denselben Zustand oft zwei oder drei Wörter nebeneinander (Beschriftung der Leiste, Art in der Auswahl, Knopf).
-Möglich wäre: beim stillen Alarm das Alarmwort, bei Meldungen „Behoben“. Das ist noch nicht entschieden und daher
-nicht geändert.
+Fast alle Prüfungen meldeten unabhängig voneinander: Das Wort für „Entwarnung“ passt zum stillen Alarm, klang aber
+bei einer behobenen IT-Störung übertrieben (z. B. „Cessato allarme“, „Tehlike geçti“), und für denselben Zustand
+standen zwei oder drei Wörter nebeneinander. Seit 0.11 gilt in allen Sprachen:
+
+- **Meldungen** enden mit **Behoben** (Art, grüne Leiste, Töne, Anzeigedauer, Verlauf; Knopf *Als behoben markieren*).
+- **Der stille Alarm** endet mit der **Entwarnung** (Knopf *Entwarnen* in der Liste und auf der Leiste, „entwarnt“).

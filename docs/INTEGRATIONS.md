@@ -1,7 +1,7 @@
 # Monitoring integrations
 
 Notiflag turns alerts from your monitoring into messages on your users' screens, and takes them
-down again with a green all-clear when the system has recovered. This page explains how Notiflag
+down again with a green "Resolved" when the system has recovered. This page explains how Notiflag
 reads alerts. Each monitoring system has its own step-by-step guide:
 
 | Monitoring system | Guide | What you install | Tested with | Vendor docs |
@@ -59,7 +59,7 @@ replays all sample payloads from `integrations/` against your own server.
                 └─ no rule: integration policy ─► Hold for approval → "Waiting for approval"          "draft"
                                                   Publish as received → published as sent              "created"
                                                   Ignore → nothing                                    "ignored"
-             recovery ─► open message for this key? ─► published: green all-clear, then gone       "resolved"
+             recovery ─► open message for this key? ─► published: green "Resolved", then gone       "resolved"
                                                         draft or still in the delay: deleted silently "cancelled"
                                                         none: nothing                                 "ignored"
 ```
@@ -202,7 +202,7 @@ Examples:
 Monitoring tells users about outages it detects. A ticket system covers the rest: when IT knows about
 an outage – reported by users, by a supplier, found by an engineer – the ticket for it can put the message
 on every desktop. Users see "IT is on it" and do not open twenty more tickets; when the ticket is solved,
-the all-clear follows.
+the message is resolved.
 
 All ticket integrations work the same way:
 
@@ -273,7 +273,7 @@ A successful call answers `HTTP 200` with one outcome per recognised event:
 | `created` | message published (rule or *Publish as received*); visible after the delay |
 | `draft` | waiting for approval under *Messages → Waiting for approval* |
 | `duplicate` | a message for this key is already open; nothing changed |
-| `resolved` | the open message got its all-clear |
+| `resolved` | the open message was resolved |
 | `cancelled` | the recovery came while the message was a draft or still in its delay; deleted, nobody saw it |
 | `ignored` | recovery without open message, or problem without rule while the policy is *Ignore* |
 | `[]` (empty list) | the payload contained no problem or recovery (e.g. a test notification, an acknowledgement) |

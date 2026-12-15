@@ -29,7 +29,7 @@ Fehler antworten mit einem HTTP-Status und einem kurzen Text, z. B. `400 Title r
 |---|---|
 | `GET /api/admin/incidents` | Die letzten 200 Meldungen |
 | `POST /api/admin/incidents` | Meldung veröffentlichen |
-| `POST /api/admin/incidents/{id}/resolve` | Entwarnen |
+| `POST /api/admin/incidents/{id}/resolve` | Als behoben markieren (stiller Alarm: entwarnen) |
 | `POST /api/admin/incidents/{id}/publish` | Wartende Meldung freigeben |
 | `DELETE /api/admin/incidents/{id}` | Löschen bzw. wartende Meldung verwerfen |
 
@@ -49,7 +49,7 @@ curl -X POST https://status.example.com/api/admin/incidents \
 | `severity` | | `error` (Standard), `warning`, `info` |
 | `targets` | | Leer = alle. Sonst bis zu 50 Einträge `art:wert`: `host:<Muster>`, `team:<Benachrichtigungsgruppe>`, mit Active Directory `group:<DN>`, `ou:<DN>`, `user:<Anmeldename>`, mit Entra ID `entra-group:<Objekt-ID>`, `entra-user:<Objekt-ID>` |
 | `starts_at` | | Unix-Sekunden; erst ab dann anzeigen |
-| `ends_at` | | Unix-Sekunden; dann automatisch entwarnen |
+| `ends_at` | | Unix-Sekunden; dann automatisch beenden |
 
 Eine Meldung in der Antwort und in der Liste:
 

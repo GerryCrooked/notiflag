@@ -37,7 +37,7 @@ Jeder Kunde behält einen vollständigen eigenen Server; er arbeitet weiter, wen
   Kontakt, aktive Meldungen, freigegebene Benachrichtigungsgruppen; dazu die Summe der Computer aller Kunden (letzte 30 Tage).
 - **Meldungen an Kunden**: Empfänger *Kunde* wählen, dann den Kunden oder *Alle Kunden*, dann *Ganzer Kunde* oder eine
   der Benachrichtigungsgruppen, die der Kunde freigegeben hat. Ist der Kunde offline, steht dabei, von wann die
-  Gruppen sind. Pro Meldung sieht der Dienstleister, ob sie beim Kunden angezeigt wird, auf Freigabe wartet, entwarnt
+  Gruppen sind. Pro Meldung sieht der Dienstleister, ob sie beim Kunden angezeigt wird, auf Freigabe wartet, behoben
   oder verworfen wurde – und von wem – oder ob die Gruppe nicht freigegeben ist.
 - **Muster** lassen sich ins Kundenfeld tippen und über die API verwenden: `Praxis*` für alle Kunden, deren Name so
   beginnt, `*/Buchhaltung` für diese Gruppe bei jedem Kunden, `Name/Gruppe` für eine Gruppe eines Kunden.
@@ -84,7 +84,7 @@ Einen Kunden entfernen: im Hub *Löschen*. Sein Server kann sich danach nicht me
 | *Zur Freigabe vorhalten* | Sie warten unter *Wartet auf Freigabe*, bis ein Admin des Kunden sie veröffentlicht |
 | *Nicht annehmen* | Sie werden ignoriert |
 
-Ein Admin des Kunden kann eine Meldung vom Hub jederzeit entwarnen; sie bleibt dann beim Kunden entwarnt. Eine
+Ein Admin des Kunden kann eine Meldung vom Hub jederzeit als behoben markieren; sie bleibt dann beim Kunden behoben. Eine
 wartende Meldung kann er verwerfen; sie kommt nicht wieder. Jede Meldung vom Hub ist als *vom Dienstleister*
 gekennzeichnet.
 
@@ -98,7 +98,7 @@ Hub verbunden ist. Unter *Meldungen deines Dienstleisters* steht, welche Gruppen
 - Eine Meldung an eine Gruppe, die nicht freigegeben ist, wird niemandem angezeigt. Der Dienstleister sieht das bei der
   Meldung, erfährt aber nicht, ob es die Gruppe gibt. Geht die Meldung an mehrere Gruppen, bekommen sie die
   freigegebenen.
-- Die Freigabe zu entziehen gilt für neue Meldungen. Eine laufende bleibt bis zur Entwarnung sichtbar. Wird eine Gruppe
+- Die Freigabe zu entziehen gilt für neue Meldungen. Eine laufende bleibt sichtbar, bis sie behoben ist. Wird eine Gruppe
   freigegeben, erscheint eine Meldung an sie, die beim Dienstleister noch aktiv ist.
 - **Update von 0.9 oder älter:** War beim ersten Start von 0.10 ein Hub verbunden, bleiben alle vorhandenen Gruppen
   freigegeben, weil der Dienstleister sie bisher ansprechen konnte. Prüfe sie danach einmal. Ohne Hub ist keine
@@ -118,7 +118,7 @@ Wahl.
 - Titel, Dringlichkeit und Art (von Hand, Monitoring …) **aller** aktiven Meldungen, auch der eigenen des Kunden
 - Namen der **freigegebenen** Benachrichtigungsgruppen, nicht ihre Mitglieder
 - die Einstellung für Meldungen des Dienstleisters und pro Meldung des Dienstleisters ihr Zustand beim Kunden mit
-  dem Namen des lokalen Admins, der freigegeben, entwarnt oder verworfen hat
+  dem Namen des lokalen Admins, der freigegeben, als behoben markiert oder verworfen hat
 - mit Entra ID nur, wann der letzte Abgleich war und ob er veraltet ist – keine Gruppen, Mitglieder oder IDs
 - bei einem stillen Alarm zusätzlich Kennung, Uhrzeit, ob ihn jemand sieht und wer sich darum kümmert (Benutzer und
   Computer); sein Titel enthält meist Benutzer- und Computernamen

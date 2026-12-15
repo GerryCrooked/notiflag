@@ -7,6 +7,7 @@ process.env.UI_TEST_BASE = `http://127.0.0.1:${port}`;
 // Test tokens only: the server lives as long as the test run.
 process.env.UI_TEST_ADMIN = 'ui-test-admin-token-0123456789abcdef0123';
 const client = 'ui-test-client-token-0123456789abcdef012';
+process.env.UI_TEST_CLIENT = client;
 
 module.exports = defineConfig({
   testDir: '.',

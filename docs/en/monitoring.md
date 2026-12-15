@@ -95,7 +95,7 @@ see the Atera guide.
            └─ no rule: integration policy ─► Hold for approval                 "draft"
                                              Publish as received               "created"
                                              Ignore                            "ignored"
-        recovery ─► open message for this key? ─► published: green all-clear  "resolved"
+        recovery ─► open message for this key? ─► published: green "Resolved" "resolved"
                                                    draft or still in the delay: deleted silently  "cancelled"
                                                    none: nothing                "ignored"
 ```
@@ -190,7 +190,7 @@ Examples:
 
 Monitoring reports what it detects. A ticket system covers the rest: when IT knows about an outage – reported by
 users, by a supplier, found by an engineer – the ticket for it puts the message on every desk. Users see "IT is on it"
-and do not open twenty more tickets. When the ticket is solved, the all-clear follows.
+and do not open twenty more tickets. When the ticket is solved, the message is resolved.
 
 - **Only marked tickets**: a tag, a category, a queue, the highest priority or the system's major-incident flag.
 - **Ticket number = key.** Opening or marking sends a problem, solving/closing the recovery.

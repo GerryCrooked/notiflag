@@ -11,7 +11,7 @@ order: 1
 # Was ist Notiflag?
 
 Notiflag legt eine schmale farbige Leiste an den Rand der Windows-Desktops, sobald etwas gestört,
-eingeschränkt oder geplant ist – und nimmt sie mit einer grünen Entwarnung wieder weg, wenn es vorbei ist.
+eingeschränkt oder geplant ist – und nimmt sie mit einem grünen „Behoben“ wieder weg, wenn es vorbei ist.
 Die Anwender wissen Bescheid, bevor das Telefon klingelt.
 
 Meldungen kommen automatisch aus dem Monitoring (Zabbix, Checkmk, PRTG, Microsoft 365 und über 20 weitere
@@ -44,13 +44,13 @@ Systeme) oder per Klick von einem Admin.
 - **Selbst gehostet und klein.** Ein Server mit SQLite, ein Windows-Programm. Keine Cloud, keine Laufzeitumgebung
   auf den Arbeitsplätzen, kein Dienst mit Adminrechten.
 - **Sofort sichtbar.** Eine neue Meldung ist in etwa einer Sekunde auf allen Bildschirmen.
-- **Aus dem Monitoring.** Ein Problem öffnet eine Meldung, die Erholung entwarnt sie. Anleitungen für
+- **Aus dem Monitoring.** Ein Problem öffnet eine Meldung, die Erholung beendet sie. Anleitungen für
   Monitoring-Systeme, RMM-Werkzeuge, Ticketsysteme und Microsoft 365: [Monitoring anbinden](monitoring.md).
 - **Verständlich.** Regeln machen aus `mail01/SMTP CRITICAL` die Meldung „E-Mail ist gestört. Wir arbeiten daran.“
   Was keine Regel hat, wartet auf eine Freigabe per Klick.
 - **Gezielt.** An alle, an Computer nach Namensmuster (`PC-BUCHHALTUNG-*`) oder – mit Active Directory – an
   Gruppen, OUs und Benutzer. Benachrichtigungsgruppen fassen das unter einem Namen zusammen.
-- **Nachvollziehbar.** Jede Meldung hält fest, wer sie veröffentlicht, freigegeben und entwarnt hat.
+- **Nachvollziehbar.** Jede Meldung hält fest, wer sie veröffentlicht, freigegeben und beendet hat.
 - **Unaufdringlich.** Eine echte Desktop-Leiste: maximierte Fenster rücken zur Seite statt verdeckt zu werden.
   Mehrere Monitore, hohe DPI und Terminalserver werden unterstützt.
 - **Deine Marke.** Name, Farbe, Logo, Sprache und alle Texte auf der Leiste legst du fest.
@@ -66,7 +66,7 @@ Systeme) oder per Klick von einem Admin.
    optionalen Wartezeit gegen kurze Aussetzer. Ohne Regel wartet sie auf Freigabe (oder wird je nach Einstellung
    direkt veröffentlicht oder ignoriert).
 3. Die Clients der ausgewählten Empfänger zeigen die Leiste.
-4. Die Erholung aus dem Monitoring, ein Klick auf *Entwarnen* oder das geplante Ende entwarnt die Meldung: Die
+4. Die Erholung aus dem Monitoring, ein Klick auf *Als behoben markieren* oder das geplante Ende beendet die Meldung: Die
    Leiste wird grün und verschwindet nach kurzer Zeit.
 
 ## Wo es weitergeht

@@ -11,7 +11,7 @@ order: 1
 # What is Notiflag?
 
 Notiflag puts a slim coloured bar at the edge of your users' Windows desktops when something is down, degraded or
-planned – and takes it away with a green all-clear when it is over. Users know before the phones start ringing.
+planned – and takes it away with a green "Resolved" when it is over. Users know before the phones start ringing.
 
 Messages come from your monitoring automatically (Zabbix, Checkmk, PRTG, Microsoft 365 and more than 20 other
 systems) or from an admin with one click.

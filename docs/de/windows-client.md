@@ -117,12 +117,12 @@ neben der EXE (praktisch zum Testen).
   Höhe.
 - **Inhalt**: `Bezeichnung: Titel – Nachricht` in weißer Schrift, zum Beispiel „Störung: E-Mail ist gestört – Wir
   arbeiten daran.“
-- **Farben**: Rot = Störung, Orange = Einschränkung, Blau = Hinweis, Grün = Entwarnung, Violett = stiller Alarm.
+- **Farben**: Rot = Störung, Orange = Einschränkung, Blau = Hinweis, Grün = Behoben, Violett = stiller Alarm.
 - **Mehrere Meldungen** wechseln sich alle 7 Sekunden ab, Störungen zuerst. Ein aktiver stiller Alarm behält das
   linke Feld (40 %), die anderen Meldungen wechseln rechts.
-- **Entwarnung**: Die Meldung wird grün und verschwindet nach der eingestellten Zeit (Standard 90 Sekunden).
+- **Behoben**: Die Meldung wird grün und verschwindet nach der eingestellten Zeit (Standard 90 Sekunden).
 - **Töne**, wenn eingeschaltet: einmal pro neuer Meldung, für die dringendste.
-- Die Leiste lässt sich nicht wegklicken – sie verschwindet, wenn die Meldung entwarnt ist.
+- Die Leiste lässt sich nicht wegklicken – sie verschwindet, wenn die Meldung beendet ist.
 
 Mehrere Monitore, unterschiedliche DPI, Monitorwechsel, Auflösungsänderungen und Neustarts des Explorers
 werden berücksichtigt.
@@ -141,7 +141,7 @@ Vollbildfenster die Leiste.
 |---|---|
 | *Leiste auf diesem Monitor ausblenden* (Standard) | Die lokale Leiste tritt auf diesem Monitor zur Seite. Der Client auf dem Terminalserver zeigt die Meldung in der Sitzung. **Voraussetzung:** Client auch auf den Terminalservern installiert – sonst sehen Anwender in der Vollbildsitzung nichts |
 | *Leiste darüber anzeigen* | Die Leiste liegt über der Sitzung wie bei anderen Vollbildfenstern |
-| *Experimentell: Sitzung aus dem Vollbild nehmen* | Solange eine Meldung angezeigt wird, verlässt eine Sitzung auf einem Monitor das Vollbild und wird neben die Leiste gesetzt; nach der Entwarnung kehrt sie ins Vollbild zurück. Sitzungen über mehrere Monitore bleiben unberührt |
+| *Experimentell: Sitzung aus dem Vollbild nehmen* | Solange eine Meldung angezeigt wird, verlässt eine Sitzung auf einem Monitor das Vollbild und wird neben die Leiste gesetzt; verschwindet die Leiste, kehrt sie ins Vollbild zurück. Sitzungen über mehrere Monitore bleiben unberührt |
 
 Ein aktiver stiller Alarm ist immer sichtbar, auch über Vollbild und im Modus *Ausblenden*.
 
@@ -152,7 +152,7 @@ reserviert dort Platz wie auf einem lokalen Desktop und zeigt die Meldungen des 
 
 - Der Client hält eine Long-Poll-Verbindung zum Server; neue Meldungen erscheinen in etwa einer Sekunde.
 - Ist der Server nicht erreichbar, zeigt er den letzten bekannten Stand weiter und versucht es mit wachsenden
-  Abständen erneut. Er erfindet nie eine Entwarnung.
+  Abständen erneut. Er meldet nie von sich aus „Behoben“.
 - Der Client spricht nur HTTPS (außer mit `localhost`). Das Zertifikat muss für Windows gültig sein.
 
 ## Log

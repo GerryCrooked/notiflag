@@ -49,7 +49,7 @@ the client token could read it (see [Security and privacy](security-and-privacy.
 | **Outage** | Red | Something does not work: e-mail, ERP, internet |
 | **Degraded** | Orange | Works, but slowly or partly |
 | **Notice** | Blue | Planned maintenance, information |
-| **All-clear** | Green | Shown automatically when a message is resolved |
+| **Resolved** | Green | Shown automatically when a message is resolved |
 | **Silent alarm** | Violet | Only for [silent alarms](silent-alarm.md) |
 
 The labels in front of the title ("Outage", "Notice" …) can be changed under *Settings → Bar on the desktops →
@@ -79,7 +79,7 @@ If the recovery arrives before anyone approved, the message disappears by itself
 ## Resolve
 
 **Resolve** on an active message: the bar turns green with the message's title and disappears after the configured
-time (*Show all-clear for*, default 90 seconds). Monitoring resolves its own messages as soon as the problem is
+time (*Show "Resolved" for*, default 90 seconds). Monitoring resolves its own messages as soon as the problem is
 fixed; you can still resolve them by hand at any time.
 
 ## Who did what?
@@ -105,5 +105,5 @@ curl -X POST https://status.example.com/api/admin/incidents \
   -d '{"title":"Maintenance tonight","message":"ERP offline 8-9 pm","severity":"info","targets":["host:PC-ACC-*"]}'
 ```
 
-Monitoring systems have their own webhooks with all-clear – see [Connect your monitoring](monitoring.md). All fields:
+Monitoring systems have their own webhooks that resolve messages too – see [Connect your monitoring](monitoring.md). All fields:
 [API](api.md).

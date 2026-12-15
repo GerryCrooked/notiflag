@@ -381,7 +381,8 @@ function incidentRow(i, now) {
     i.approved_by ? t('approved', 'approved') + by(i.approved_by) : null,
     waiting ? t('starts', 'Show from') + ' ' + when(i.starts_at) : null,
     i.ends_at && !done ? t('until', 'until') + ' ' + when(i.ends_at) : null,
-    done && i.resolved_at ? (discarded ? t('discarded_at', 'discarded') : t('resolved_at', 'resolved')) + ' ' + when(i.resolved_at)
+    done && i.resolved_at ? (discarded ? t('discarded_at', 'discarded')
+      : i.source === 'alarm' ? t('alarm_cleared_at', 'all-clear given') : t('resolved_at', 'resolved')) + ' ' + when(i.resolved_at)
       + by(i.resolved_by) : null,
     // For a discarded hub message, ends_at is when the provider resolved it too.
     discarded && i.ends_at ? t('provider_resolved', 'resolved by the service provider') + ' ' + when(i.ends_at) : null,
@@ -394,7 +395,8 @@ function incidentRow(i, now) {
                        act(t('discard', 'Discard'), 'ghost', () => change('DELETE', i.id)));
   else if (!done) {
     if (i.source === 'alarm' && i.alarm && !i.alarm.claimed_by && !waiting) acts.push(act(t('claim', "I'll take care of it"), 'ghost', () => change('POST', i.id + '/claim')));
-    acts.push(act(t('resolve', 'Resolve'), '', () => change('POST', i.id + '/resolve')));
+    // A silent alarm ends with the all-clear; any other message is resolved.
+    acts.push(act(i.source === 'alarm' ? t('alarm_clear', 'Give the all-clear') : t('resolve', 'Resolve'), '', () => change('POST', i.id + '/resolve')));
   }
   return h('div', { class: 'item ' + (draft ? 'draft' : discarded ? 'done discarded ' + i.severity + (i.ends_at ? ' over' : '') : done ? 'done ' + i.severity : i.severity) },
     h('div', { class: 'body' }, h('strong', {}, i.title), i.message && i.message !== i.title ? h('p', {}, i.message) : null,

@@ -33,7 +33,7 @@ auf allen Clients – ohne Neuverteilung.
 | *Höhe (px)* | 44 | 24–160 | Normale Höhe, wird pro Monitor nach DPI skaliert |
 | *Höhe bei neuer Meldung (px)* | 88 | Höhe – 300 | Eine neue Meldung erscheint zuerst größer … |
 | *…für (s)* | 5 | | … und schrumpft nach dieser Zeit |
-| *Entwarnung anzeigen für (s)* | 90 | 0–3600 | So lange bleibt die grüne Entwarnung sichtbar |
+| *„Behoben“ anzeigen für (s)* | 90 | 0–3600 | So lange bleibt die grüne Leiste „Behoben“ sichtbar |
 | *Auf jedem Monitor anzeigen* | an | | Aus = nur auf dem Hauptmonitor |
 | *Über Vollbildfenstern sichtbar bleiben* | an | | Siehe [Windows-Client](windows-client.md#vollbild-und-remotedesktop) |
 | *Wenn eine Remotedesktop-Sitzung einen Monitor ausfüllt* | Ausblenden | | Ausblenden, darüber anzeigen oder (experimentell) aus dem Vollbild nehmen |
@@ -46,7 +46,7 @@ gespeichert; unveränderte Werte werden beim Update geleert und folgen danach eb
 
 ## Töne
 
-**Einstellungen → Töne**: Für jede Art – stiller Alarm, Störung, Einschränkung, Hinweis, Entwarnung – wählst du
+**Einstellungen → Töne**: Für jede Art – stiller Alarm, Störung, Einschränkung, Hinweis, Behoben – wählst du
 
 - *Kein Ton* (Standard),
 - einen Windows-Ton (`SystemHand`, `SystemExclamation`, `SystemAsterisk`, `SystemNotification`, `SystemDefault`,
@@ -55,8 +55,8 @@ gespeichert; unveränderte Werte werden beim Update geleert und folgen danach eb
 
 So klingt es an den Arbeitsplätzen:
 
-- Ein Ton pro neuer Meldung, und zwar der der dringendsten neuen Art. Die Entwarnung einer Meldung, die gerade zu
-  sehen war, spielt den Entwarnungston.
+- Ein Ton pro neuer Meldung, und zwar der der dringendsten neuen Art. Wird eine Meldung behoben, die gerade zu
+  sehen war, spielt der Ton für „Behoben“.
 - Meldungen, die beim Start des Clients schon da sind, bleiben stumm.
 - Windows-Töne folgen dem Soundschema und der Lautstärke des Computers – stummgeschaltet bleibt stumm.
 - Eigene Töne lädt der Client einmal herunter und legt sie in `%LOCALAPPDATA%\Notiflag\sounds` ab.

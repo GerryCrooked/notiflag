@@ -10,7 +10,7 @@ order: 11
 
 # Monitoring anbinden
 
-Ein Problem im Monitoring öffnet eine Meldung, die Erholung entwarnt sie. Dazwischen entscheiden Regeln, mit
+Ein Problem im Monitoring öffnet eine Meldung, die Erholung beendet sie. Dazwischen entscheiden Regeln, mit
 welchen Worten und an wen – und alles ohne Regel wartet auf eine Freigabe per Klick.
 
 ## Unterstützte Systeme
@@ -45,7 +45,7 @@ Die Schritt-für-Schritt-Anleitungen pro System liegen im Repository und sind de
 | curl, Skripte, Backup-Jobs | [curl](https://github.com/GerryCrooked/notiflag/blob/main/integrations/curl/README.md) | `curl` oder `notiflag-notify.sh` | bash, dash, busybox |
 
 „Getestet“ heißt: Problem und Erholung kamen aus dem echten System an einem Testserver an, die Meldung erschien und
-wurde entwarnt. „Nur nach Doku“ heißt: Die Daten folgen der Dokumentation des Herstellers und sind gegen Notiflag
+wurde beendet. „Nur nach Doku“ heißt: Die Daten folgen der Dokumentation des Herstellers und sind gegen Notiflag
 getestet, aber nicht vom Produkt selbst gesendet. Systeme ohne eigene Anleitung binden sich mit dem [allgemeinen
 Format](#allgemeines-format) an.
 
@@ -96,7 +96,7 @@ Die Doku von ConnectWise und die API-Referenz von Atera liegen hinter einem Logi
            └─ keine Regel: Integration ─► Zur Freigabe vorhalten                  „draft“
                                           Unverändert veröffentlichen             „created“
                                           Ignorieren                              „ignored“
-        Erholung ─► offene Meldung zu diesem Schlüssel? ─► veröffentlicht: Entwarnung    „resolved“
+        Erholung ─► offene Meldung zu diesem Schlüssel? ─► veröffentlicht: Behoben       „resolved“
                                                             Entwurf oder in der Wartezeit: still gelöscht  „cancelled“
                                                             keine: nichts             „ignored“
 ```
@@ -136,7 +136,7 @@ Testnachrichten ohne Zustand werden ignoriert.
 | Wert (Groß-/Kleinschreibung egal) | Bedeutung |
 |---|---|
 | `problem` `down` `critical` `crit` `warning` `warn` `unknown` `unreachable` `firing` `error` `fail` `failed` `failure` `alerting` `1` | **Problem**: Meldung öffnen |
-| `ok` `up` `resolved` `recovery` `recovered` `resolve` `normal` `0` | **Erholung**: Meldung entwarnen |
+| `ok` `up` `resolved` `recovery` `recovered` `resolve` `normal` `0` | **Erholung**: Meldung als behoben beenden |
 | alles andere (`ACKNOWLEDGEMENT`, `pending`, …) | ignoriert |
 
 **Dringlichkeit** – bestimmt die Farbe:
@@ -158,7 +158,7 @@ Nagios, den Fingerprint bei Alertmanager und Grafana).
 
 Solange zu einem Schlüssel eine Meldung offen ist (veröffentlicht, in der Wartezeit oder wartend auf Freigabe),
 werden weitere Probleme mit `duplicate` beantwortet – Wiederholungen, Eskalationen und der Wechsel von *Warning*
-zu *Critical* erzeugen keine zweite Meldung. Nach Entwarnen oder Verwerfen ist der Schlüssel wieder frei.
+zu *Critical* erzeugen keine zweite Meldung. Nach Beheben oder Verwerfen ist der Schlüssel wieder frei.
 
 ## Regeln
 
@@ -193,8 +193,8 @@ Beispiele:
 
 Monitoring meldet, was es erkennt. Ein Ticketsystem deckt den Rest ab: Weiß die IT von einer Störung – gemeldet von
 Anwendern, einem Lieferanten, gefunden von einem Techniker –, bringt das Ticket die Meldung auf alle Bildschirme.
-Anwender sehen „Die IT ist dran“ und eröffnen keine zwanzig weiteren Tickets. Ist das Ticket gelöst, folgt die
-Entwarnung.
+Anwender sehen „Die IT ist dran“ und eröffnen keine zwanzig weiteren Tickets. Ist das Ticket gelöst, wird die
+Meldung beendet.
 
 - **Nur markierte Tickets**: ein Tag, eine Kategorie, eine Queue, die höchste Priorität oder das Major-Incident-Merkmal
   des Systems.
@@ -264,7 +264,7 @@ curl -sS -X POST 'https://status.example.com/api/hooks/<token>' -H 'Content-Type
 | `draft`, aber nichts zu sehen | So gewollt: *Zur Freigabe vorhalten*. Freigeben oder eine Regel anlegen |
 | `created`, aber noch nichts zu sehen | Die Wartezeit läuft |
 | Meldung verschwindet nicht | Die Erholung kam nie an (im Monitoring abgeschaltet) oder mit anderem Schlüssel |
-| `ignored` bei einer Erholung | Keine offene Meldung zu diesem Schlüssel: schon entwarnt, verworfen oder an eine andere Integration geschickt |
+| `ignored` bei einer Erholung | Keine offene Meldung zu diesem Schlüssel: schon behoben, verworfen oder an eine andere Integration geschickt |
 | Verworfener Alarm kommt wieder | Das Monitoring wiederholt Benachrichtigungen; nach *Verwerfen* ist der Schlüssel frei. An der Quelle stoppen |
 | Regel passt nicht | Muster müssen den ganzen Text treffen: `mail01/*` statt `mail01`, `*/SMTP` statt `SMTP` |
 

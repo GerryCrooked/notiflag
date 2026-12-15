@@ -31,7 +31,7 @@ Nothing is blocked. The web UI shows a notice, messages keep working.
 In about a second. The clients keep an open connection to the server.
 
 **What do users see when the server is down?**
-The last known state. The client does not invent an all-clear and reconnects as soon as the server is back.
+The last known state. The client never reports "resolved" on its own and reconnects as soon as the server is back.
 
 **Can users dismiss the bar?**
 No. It disappears when the message is resolved.
