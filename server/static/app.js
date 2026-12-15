@@ -342,7 +342,7 @@ function drawPreview() {
     }
     const unseen = onScreen.every((i) => i.status === 'active' && i.alarm && i.alarm.unseen && !i.alarm.claimed_by);
     $('stageTitle').textContent = unseen ? t('alarm_unseen', 'Nobody online sees this alarm!') : onScreen.length === 1 ? t('stage_one', 'One message is on screen')
-      : onScreen.length + ' ' + t('stage_many', 'messages are on screen');
+      : fill(t('stage_many', '{count} messages are on screen', onScreen.length), { count: onScreen.length });
     $('stageNote').textContent = unseen ? t('stage_unseen_note', 'Recipients get this bar as soon as one of them is online.')
       : t('stage_live_note', 'Desks show this bar right now. Several messages take turns.');
   } else {
@@ -585,8 +585,8 @@ async function loadComputers() {
   // Clients older than the installer this server hands out are marked; without one, older than the newest client.
   const reference = d.msi_version || latest;
   const connected = d.computers.filter((c) => d.now - c.last_seen < 90).length;
-  $('cCount').textContent = d.computers.length + ' ' + t('computers_30d', 'computers in the last 30 days') + ' \u00b7 '
-    + connected + ' ' + t('connected_now', 'connected right now')
+  $('cCount').textContent = fill(t('computers_30d', '{count} computers in the last 30 days', d.computers.length), { count: d.computers.length }) + ' \u00b7 '
+    + fill(t('connected_now', '{count} connected right now', connected), { count: connected })
     + (d.msi_version ? ' \u00b7 ' + t('installer_version', 'installer on the server') + ' ' + d.msi_version
       : latest ? ' \u00b7 ' + t('newest_client', 'newest client') + ' ' + latest : '')
     + (d.entra_min_version ? ' \u00b7 ' + fill(t('entra_count', '{n} with a verified Entra ID account'),

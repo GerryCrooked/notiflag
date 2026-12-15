@@ -12,9 +12,9 @@ const ENGLISH_ALLOWED = new Set([
 
 // Words of the English texts that German never uses: their appearance means an untranslated text.
 let englishOnly = null;
-// German texts as written in the language file: an input may show one as its placeholder, such as
-// the standard title "Stiller Alarm von {user} an {computer}" that is filled in when sending.
-let germanTemplates = new Set();
+// Texts as written in the language files: an input may show one as its placeholder, such as the
+// standard title "Stiller Alarm von {user} an {computer}" that is filled in when sending.
+let templates = new Set();
 async function englishWords(request) {
   if (englishOnly) return englishOnly;
   const words = (texts) => {
@@ -30,7 +30,11 @@ async function englishWords(request) {
   const en = words(await (await request.get('/api/locales/en')).json());
   const deTexts = await (await request.get('/api/locales/de')).json();
   const de = words(deTexts);
-  for (const [key, v] of Object.entries(deTexts)) if (key !== '_meta') for (const f of typeof v === 'string' ? [v] : Object.values(v)) germanTemplates.add(f);
+  // Standard texts of every language: the language tests show them as placeholders as well.
+  for (const code of ['de', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-br', 'tr', 'zh-hans']) {
+    const texts = code === 'de' ? deTexts : await (await request.get('/api/locales/' + code)).json();
+    for (const [key, v] of Object.entries(texts)) if (key !== '_meta') for (const f of typeof v === 'string' ? [v] : Object.values(v)) templates.add(f);
+  }
   englishOnly = new Set([...en].filter((w) => !de.has(w) && !ENGLISH_ALLOWED.has(w)));
   return englishOnly;
 }
@@ -64,12 +68,13 @@ async function visibleTexts(page) {
 // Data the tests themselves enter (rule names, keywords, patterns) is not UI text.
 const TEST_DATA = /^(klicktest|kaputt|kasse|empfang|edv|standort|kritis|mail|vpn|homeoffice|import-|pc-|host:|team:|\*|e-mail ist|vpn fällt)/i;
 
-async function checkPage(page, request, step) {
-  const english = await englishWords(request);
+// english: false for other languages than German (they are checked by scripts/i18n-check.py and review).
+async function checkPage(page, request, step, { english: checkEnglish = true } = {}) {
+  const english = checkEnglish ? await englishWords(request) : new Set();
   const problems = [];
   for (const { text, staticText, where } of await visibleTexts(page)) {
     if (/\b(null|undefined|NaN)\b/.test(text)) problems.push(`${where}: "${text}" shows null/undefined`);
-    const template = where.endsWith('[placeholder]') && germanTemplates.has(text);
+    const template = where.endsWith('[placeholder]') && templates.has(text);
     if (!staticText && !template && /\{[a-z_]+\}/.test(text)) problems.push(`${where}: "${text}" has an unfilled placeholder`);
     if (TEST_DATA.test(text)) continue;
     const found = (text.replace(/\{\w+\}|[\w.-]+\.json/g, " ").match(/[A-Za-zÄÖÜäöüß]{3,}/g) || []).filter((w) => english.has(w.toLowerCase()));
