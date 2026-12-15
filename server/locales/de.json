@@ -281,6 +281,7 @@
  "rdp_overlay": "Leiste darüber anzeigen",
  "rdp_windowed": "Experimentell: Sitzung aus dem Vollbild nehmen, solange eine Meldung angezeigt wird",
  "recipients": "Empfänger",
+ "remove_entry": "{name} entfernen",
  "remove_logo": "Logo entfernen",
  "resolve": "Entwarnen",
  "resolved_at": "entwarnt",

@@ -1,4 +1,4 @@
-# Proposes updates as pull requests: actions (pinned to commits), the base images of the server
+# Proposes updates as pull requests: actions (pinned to commits), Playwright for the UI tests, the base images of the server
 # image (pinned by digest). Rust crates are updated on purpose by hand (Cargo.lock).
 version: 2
 updates:
@@ -9,6 +9,10 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /tests/ui
+    schedule:
+      interval: weekly
   - package-ecosystem: docker
     directory: /server
     schedule:

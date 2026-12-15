@@ -281,6 +281,7 @@
  "rdp_overlay": "Afficher la barre par-dessus",
  "rdp_windowed": "Expérimental : sortir la session du plein écran pendant l’affichage d’un message",
  "recipients": "Destinataires",
+ "remove_entry": "Retirer {name}",
  "remove_logo": "Supprimer le logo",
  "resolve": "Résoudre",
  "resolved_at": "résolu",

@@ -281,6 +281,7 @@
  "rdp_overlay": "표시줄을 위에 표시",
  "rdp_windowed": "실험적: 메시지가 표시되는 동안 세션의 전체 화면 해제",
  "recipients": "수신자",
+ "remove_entry": "{name} 제거",
  "remove_logo": "로고 삭제",
  "resolve": "해결",
  "resolved_at": "해결됨",

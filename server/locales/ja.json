@@ -281,6 +281,7 @@
  "rdp_overlay": "バーを上に表示",
  "rdp_windowed": "試験的：メッセージ表示中はセッションの全画面を解除",
  "recipients": "受信者",
+ "remove_entry": "{name} を削除",
  "remove_logo": "ロゴを削除",
  "resolve": "解決",
  "resolved_at": "解決",

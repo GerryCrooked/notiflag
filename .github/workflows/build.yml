@@ -51,6 +51,26 @@ jobs:
         run: scripts/alarm-test.sh server/target/release/notiflag-server
       - name: Web UI scripts parse
         run: node --check server/static/app.js
+      # The click test of the rule pages in a real browser, against a server with an empty database:
+      # browser errors, null/undefined, unfilled {placeholders} and English in the German UI fail it.
+      - name: Web UI click tests (Playwright)
+        working-directory: tests/ui
+        env:
+          NOTIFLAG_SERVER: ${{ github.workspace }}/server/target/release/notiflag-server
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Screenshots and traces of failed click tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-test-results
+          path: |
+            tests/ui/test-results/
+            tests/ui/playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Versions agree (Cargo, installer, compose.yaml, tag)
         run: |
           fail() { echo "::error::$1"; exit 1; }

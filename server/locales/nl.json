@@ -281,6 +281,7 @@
  "rdp_overlay": "De balk erboven tonen",
  "rdp_windowed": "Experimenteel: de sessie uit volledig scherm halen zolang er een melding wordt getoond",
  "recipients": "Ontvangers",
+ "remove_entry": "{name} verwijderen",
  "remove_logo": "Logo verwijderen",
  "resolve": "Oplossen",
  "resolved_at": "opgelost",

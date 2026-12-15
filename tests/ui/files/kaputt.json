@@ -1,0 +1,5 @@
+{"format":"notiflag-alarm-rules","version":1,"rules":[
+ {"name":"Kaputt 1","enabled":true,"sources":["team:GibtEsNicht"]},
+ {"name":"Kaputt 2","enabled":true,"sources":[]},
+ {"name":"Kaputt 3","enabled":true,"sources":["host:PC-TEST"]}
+]}
