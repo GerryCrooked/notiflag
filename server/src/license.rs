@@ -225,7 +225,7 @@ pub fn load(app: &App) {
 async fn check(app: &App, client: &reqwest::Client, cfg: &LicenseConfig) -> Result<(Answer, Value), String> {
     let instance = app.license.lock().unwrap().instance.clone();
     let body = json!({
-        "key": cfg.key, "instance": instance, "kind": kind(), "version": env!("CARGO_PKG_VERSION"),
+        "key": cfg.key, "instance": instance, "kind": kind(), "version": crate::VERSION,
         "name": app.settings.read().unwrap().name.clone(), "computers": computers(app),
     });
     let response = client.post(&cfg.url).json(&body).send().await.map_err(|e| format!("portal not reachable: {e}"))?;

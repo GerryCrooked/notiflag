@@ -48,9 +48,14 @@ pub fn parse(v: &str) -> Option<[u64; 3]> {
     parts.next().is_none().then_some(out)
 }
 
-/// Whether `candidate` is a newer version than `current`.
+/// Whether `candidate` is a newer version than `current`. `current` may carry a suffix
+/// (`0.11.0-rc.1`, `-edge`, `-dev`): the final release of the same version is newer than it.
 pub fn newer(candidate: &str, current: &str) -> bool {
-    matches!((parse(candidate), parse(current)), (Some(a), Some(b)) if a > b)
+    let (base, pre) = current.split_once('-').map_or((current, false), |(b, _)| (b, true));
+    match (parse(candidate), parse(base)) {
+        (Some(a), Some(b)) => a > b || (a == b && pre),
+        _ => false,
+    }
 }
 
 /// The release from GitHub's answer, if it is a usable final release.
@@ -97,8 +102,8 @@ pub async fn update_loop(app: App, hours: u64) {
         match found {
             Ok(latest) => {
                 failures = 0;
-                if let Some((version, _)) = latest.as_ref().filter(|(v, _)| newer(v, env!("CARGO_PKG_VERSION"))) {
-                    info!("Notiflag {version} is available (this server: {})", env!("CARGO_PKG_VERSION"));
+                if let Some((version, _)) = latest.as_ref().filter(|(v, _)| newer(v, crate::VERSION)) {
+                    info!("Notiflag {version} is available (this server: {})", crate::VERSION);
                 }
                 let mut state = app.update.lock().unwrap();
                 state.latest = latest;
@@ -119,7 +124,7 @@ pub async fn update_loop(app: App, hours: u64) {
 /// For signed-in admins only: whether a newer release exists.
 pub async fn update_status(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
-    let current = env!("CARGO_PKG_VERSION");
+    let current = crate::VERSION;
     let state = app.update.lock().unwrap();
     let available = state.latest.as_ref().filter(|(v, _)| newer(v, current));
     Ok(Json(json!({
@@ -145,6 +150,9 @@ mod tests {
         assert!(!newer("0.9", "0.8.0"));
         assert!(!newer("0.9.0.1", "0.8.0"));
         assert!(!newer("", "0.8.0"));
+        assert!(newer("0.11.0", "0.11.0-rc.1"), "the release follows its candidate");
+        assert!(newer("0.11.0", "0.11.0-dev") && newer("0.11.0", "0.11.0-edge"));
+        assert!(!newer("0.10.1", "0.11.0-rc.1") && !newer("0.11.0", "0.11.1-rc.1"));
     }
 
     #[test]

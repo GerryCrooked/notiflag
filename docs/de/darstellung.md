@@ -108,6 +108,17 @@ Platzhalter wie `{user}`, `{computer}` oder `{n}` genau wie im Englischen lassen
 dem sie abweichen. Schlüssel, die Notiflag nicht kennt, werden ignoriert; eine Datei für eine neuere Version lädt
 also trotzdem.
 
+**Texte mit einer Zahl** dürfen statt einer Zeichenkette die Mehrzahlformen deiner Sprache enthalten. `other` ist
+Pflicht, die übrigen sind die Kategorien der Sprache (`zero`, `one`, `two`, `few`, `many`); eine Form darf die Zahl
+weglassen:
+
+```json
+"rules_deleted": { "one": "{count} regel raderad.", "other": "{count} regler raderade." }
+```
+
+Eine einfache Zeichenkette funktioniert weiter und gilt für jede Zahl. Dateien mit Mehrzahlformen brauchen Notiflag 0.11
+oder neuer.
+
 **Übersetzung teilen:** ein [Übersetzungs-Issue](https://github.com/GerryCrooked/notiflag/issues/new?template=translation.yml)
 mit deinen Korrekturen oder der angehängten JSON-Datei anlegen; Pull Requests werden nicht angenommen (siehe
 `CONTRIBUTING.md`). Der Autor übernimmt die Texte; die Tests prüfen, dass jede eingebaute Sprache alle Texte mit

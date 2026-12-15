@@ -421,6 +421,8 @@ jobs:
         run: |
           cp "$(find artifact -name Notiflag.msi)" server/dist/Notiflag.msi
           version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' server/Cargo.toml | head -1)
+          # A tag names the release, release candidates included (0.11.0-rc.1); anything else is edge.
+          case "$GITHUB_REF" in refs/tags/v*) version="${GITHUB_REF_NAME#v}" ;; *) version="$version-edge" ;; esac
           docker buildx create --use --name notiflag >/dev/null
           docker buildx build server \
             --build-arg SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}" --build-arg VERSION="$version" \

@@ -211,6 +211,13 @@ pub fn internal(e: impl std::fmt::Display) -> HttpError {
 }
 /// 400 with the English text of `key` (see `err_*` in locales/en.json); the web UI shows it in
 /// its own language. Any other text is sent as it is.
+/// The version this server shows and reports: the release from the pipeline (`0.11.0`,
+/// `0.11.0-rc.1`, `0.11.0-edge`), else the crate version marked as a build of its own.
+pub const VERSION: &str = match option_env!("NOTIFLAG_VERSION") {
+    Some(v) if !v.is_empty() => v,
+    _ => concat!(env!("CARGO_PKG_VERSION"), "-dev"),
+};
+
 pub fn bad(key: &str) -> HttpError {
     (StatusCode::BAD_REQUEST, i18n::en(key))
 }
@@ -389,7 +396,7 @@ async fn meta(State(app): State<App>) -> Api {
     i18n::locales().reload();
     let languages = i18n::locales().menu();
     Ok(Json(json!({
-        "version": env!("CARGO_PKG_VERSION"),
+        "version": VERSION,
         "mode": if app.cfg.ad.is_some() { "directory" } else { "standalone" },
         "name": s.name, "subtitle": i18n::or_standard(&s.subtitle, &s.language, "brand_subtitle_default"), "color": s.color, "language": s.language,
         "has_logo": has_logo, "languages": languages,
@@ -1037,7 +1044,7 @@ async fn computers(State(app): State<App>, headers: HeaderMap) -> Api {
     let t = now();
     let list = { store::computers(&app.db.lock().unwrap(), t - uplink::ACTIVE_WINDOW) }.map_err(internal)?;
     Ok(Json(json!({
-        "computers": list, "now": t, "server_version": env!("CARGO_PKG_VERSION"), "msi_version": msi_version(&app),
+        "computers": list, "now": t, "server_version": VERSION, "msi_version": msi_version(&app),
         "entra_min_version": app.cfg.entra.as_ref().map(|_| entra::CLIENT_MIN),
     })))
 }
@@ -1586,7 +1593,7 @@ pub async fn run(ext: Option<Extension>) {
         std::process::exit(0);
     });
 
-    info!("notiflag-server {} listening on {addr}", env!("CARGO_PKG_VERSION"));
+    info!("notiflag-server {} listening on {addr}", VERSION);
     let listener = tokio::net::TcpListener::bind(addr).await.expect("bind");
     axum::serve(listener, router).await.expect("serve");
 }

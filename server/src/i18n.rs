@@ -9,6 +9,11 @@
 //!
 //! A language file is a flat JSON object `"key": "text"` plus an optional `_meta` object:
 //! `{"_meta": {"code": "sv", "name": "Svenska", "author": "…", "reviewed": false}, "save": "Spara", …}`.
+//!
+//! A text with a number may instead hold the plural forms of the language (CLDR categories, as
+//! `Intl.PluralRules` names them), `other` required: `"rules_deleted": {"one": "{count} regel
+//! raderad.", "other": "{count} regler raderade."}`. A plain string serves every number, so files
+//! written before plural forms existed keep working.
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -37,6 +42,28 @@ pub const MAX_FILE: usize = 256 * 1024;
 const MAX_TEXT: usize = 4000;
 
 pub type Texts = Map<String, Value>;
+
+/// Plural categories a text may hold, in the order of CLDR.
+pub const PLURAL: &[&str] = &["zero", "one", "two", "few", "many", "other"];
+
+/// All forms of a text: the string itself, or every plural form. None if it is neither.
+pub fn forms(v: &Value) -> Option<Vec<&str>> {
+    match v {
+        Value::String(s) => Some(vec![s.as_str()]),
+        Value::Object(o) if o.contains_key("other") => {
+            o.iter().map(|(k, v)| if PLURAL.contains(&k.as_str()) { v.as_str() } else { None }).collect()
+        }
+        _ => None,
+    }
+}
+
+/// The text to use without a number: the string, or its `other` form.
+pub fn plain(v: &Value) -> Option<&str> {
+    match v {
+        Value::Object(o) => o.get("other").and_then(Value::as_str),
+        v => v.as_str(),
+    }
+}
 
 /// A language code: lower case letters, digits and dashes, like `fr` or `pt-br`.
 pub fn valid_code(s: &str) -> bool {
@@ -118,15 +145,14 @@ pub fn check_builtin(files: &[(&str, &str)]) -> Vec<String> {
             if k == "_meta" {
                 continue;
             }
-            let Some(theirs) = english.get(k).and_then(Value::as_str) else {
+            let Some(theirs) = english.get(k) else {
                 problems.push(format!("{code}: {k} unknown"));
                 continue;
             };
-            let mine = v.as_str().unwrap_or("");
-            if mine.trim().is_empty() {
+            if forms(v).unwrap_or_default().iter().any(|f| f.trim().is_empty()) {
                 problems.push(format!("{code}: {k} is empty"));
             }
-            if placeholders(mine) != placeholders(theirs) {
+            if value_placeholders(v) != value_placeholders(theirs) {
                 problems.push(format!("{code}: {k} placeholders differ"));
             }
         }
@@ -137,7 +163,7 @@ pub fn check_builtin(files: &[(&str, &str)]) -> Vec<String> {
 /// The English text of `key`, for messages the server writes itself (API errors).
 /// Unknown keys come back as they are, so a typo shows up instead of an empty text.
 pub fn en(key: &str) -> String {
-    english().get(key).and_then(Value::as_str).unwrap_or(key).to_string()
+    english().get(key).and_then(plain).unwrap_or(key).to_string()
 }
 
 /// Checks a language file. Keys English does not know are dropped (they may come from a
@@ -171,11 +197,13 @@ pub fn parse(body: &str) -> Result<Texts, String> {
         if !valid_key(&key) {
             return Err(format!("invalid key {key:?}"));
         }
-        let Value::String(text) = value else { return Err(format!("{key}: text must be a string")) };
-        if text.chars().count() > MAX_TEXT {
+        let Some(texts) = forms(&value) else {
+            return Err(format!("{key}: text must be a string or plural forms with \"other\""));
+        };
+        if texts.iter().any(|t| t.chars().count() > MAX_TEXT) {
             return Err(format!("{key}: text longer than {MAX_TEXT} characters"));
         }
-        out.insert(key, Value::String(text));
+        out.insert(key, value);
     }
     Ok(out)
 }
@@ -189,14 +217,23 @@ fn placeholders(text: &str) -> Vec<&str> {
     found
 }
 
+/// Placeholders of a text, over all its plural forms: one form may leave out the number
+/// ("Eine Regel"), as long as the forms together use what English uses.
+fn value_placeholders(v: &Value) -> Vec<&str> {
+    let mut all: Vec<&str> = forms(v).unwrap_or_default().into_iter().flat_map(placeholders).collect();
+    all.sort_unstable();
+    all.dedup();
+    all
+}
+
 /// Texts whose placeholders differ from English: such a text would show `{user}` literally or
 /// lose the name. Reported on upload, not refused.
 pub fn placeholder_problems(texts: &Texts) -> Vec<String> {
     texts
         .iter()
         .filter_map(|(k, v)| {
-            let (mine, theirs) = (v.as_str()?, english().get(k)?.as_str()?);
-            (placeholders(mine) != placeholders(theirs)).then(|| k.clone())
+            let theirs = english().get(k)?;
+            (k != "_meta" && value_placeholders(v) != value_placeholders(theirs)).then(|| k.clone())
         })
         .collect()
 }
@@ -327,7 +364,7 @@ impl Locales {
 
     /// One text in `code`; English if the language is unknown.
     pub fn text(&self, code: &str, key: &str) -> String {
-        self.get(code).and_then(|t| t.get(key).and_then(Value::as_str).map(str::to_owned)).unwrap_or_else(|| en(key))
+        self.get(code).and_then(|t| t.get(key).and_then(plain).map(str::to_owned)).unwrap_or_else(|| en(key))
     }
 
     /// For the language menu: code and own name.
@@ -416,7 +453,7 @@ mod tests {
             assert_eq!(placeholder_problems(&texts), Vec::<String>::new(), "{code}.json: placeholders differ");
             for (k, v) in &texts {
                 if k != "_meta" {
-                    assert!(!v.as_str().unwrap().trim().is_empty(), "{code}.json: {k} is empty");
+                    assert!(forms(v).unwrap().iter().all(|f| !f.trim().is_empty()), "{code}.json: {k} is empty");
                 }
             }
             let name = texts["_meta"]["name"].as_str().unwrap_or("");
@@ -432,6 +469,23 @@ mod tests {
         assert!(parse("{\"Save\": \"x\"}").is_err());
         assert!(parse("{\"_meta\": \"x\"}").is_err());
         assert!(parse("{\"save\": \"Spara\", \"_meta\": {\"name\": \"Svenska\", \"evil\": 1}}").is_ok());
+    }
+
+    /// Plural forms: `other` is required, only CLDR categories, only strings.
+    #[test]
+    fn plural_forms_are_read_and_checked() {
+        let ok =
+            parse(r#"{"rules_deleted": {"one": "1 regel raderad.", "other": "{count} regler raderade."}}"#).unwrap();
+        assert_eq!(plain(&ok["rules_deleted"]), Some("{count} regler raderade."));
+        assert!(parse(r#"{"rules_deleted": {"one": "x"}}"#).is_err(), "other is missing");
+        assert!(parse(r#"{"rules_deleted": {"some": "x", "other": "y"}}"#).is_err(), "no CLDR category");
+        assert!(parse(r#"{"rules_deleted": {"one": 1, "other": "y"}}"#).is_err());
+        // One form may leave out the number, as long as the forms together use what English uses.
+        assert!(placeholder_problems(&ok).is_empty());
+        let lost = parse(r#"{"rules_deleted": {"one": "En regel raderad.", "other": "Regler raderade."}}"#).unwrap();
+        assert_eq!(placeholder_problems(&lost), vec!["rules_deleted".to_string()]);
+        // Without a number (server texts, the desktops) the other form is used.
+        assert_eq!(en("rules_deleted"), "{count} rules deleted.");
     }
 
     #[test]

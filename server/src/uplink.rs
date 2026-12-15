@@ -243,17 +243,7 @@ fn report(app: &App) -> Report {
         .entra
         .as_ref()
         .map(|_| ReportEntra { last_sync: app.entra.read().unwrap().last_sync, stale: crate::entra::stale(app) });
-    Report {
-        version: env!("CARGO_PKG_VERSION").into(),
-        name,
-        clients,
-        incidents,
-        teams,
-        computers,
-        accepts,
-        states,
-        entra,
-    }
+    Report { version: crate::VERSION.into(), name, clients, incidents, teams, computers, accepts, states, entra }
 }
 
 /// Ends the silent alarms the provider asked to end. Only alarms, whatever the setting for hub
@@ -382,7 +372,7 @@ pub async fn uplink_loop(app: App, url: String, token: String) {
     let endpoint = format!("{}/api/hub/sync", url.trim_end_matches('/'));
     let http = match reqwest::Client::builder()
         .timeout(Duration::from_secs(45))
-        .user_agent(concat!("notiflag-server/", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("notiflag-server/{}", crate::VERSION))
         .build()
     {
         Ok(http) => http,
