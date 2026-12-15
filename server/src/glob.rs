@@ -2,15 +2,23 @@
 //! Dependency-free on purpose; used for host targets and monitoring rules.
 
 pub fn matches(pattern: &str, text: &str) -> bool {
+    // Host and service names are nearly always ASCII: compare the bytes without copying them.
+    if pattern.is_ascii() && text.is_ascii() {
+        return wild(pattern.as_bytes(), text.as_bytes(), |p, t| p.eq_ignore_ascii_case(t), b'*', b'?');
+    }
     let p: Vec<char> = pattern.chars().flat_map(char::to_lowercase).collect();
     let t: Vec<char> = text.chars().flat_map(char::to_lowercase).collect();
+    wild(&p, &t, |p, t| p == t, '*', '?')
+}
+
+fn wild<T: Copy + PartialEq>(p: &[T], t: &[T], same: impl Fn(&T, &T) -> bool, any: T, one: T) -> bool {
     let (mut pi, mut ti) = (0usize, 0usize);
     let (mut star, mut mark) = (None::<usize>, 0usize);
     while ti < t.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == t[ti]) {
+        if pi < p.len() && (p[pi] == one || (p[pi] != any && same(&p[pi], &t[ti]))) {
             pi += 1;
             ti += 1;
-        } else if pi < p.len() && p[pi] == '*' {
+        } else if pi < p.len() && p[pi] == any {
             star = Some(pi);
             mark = ti;
             pi += 1;
@@ -22,7 +30,7 @@ pub fn matches(pattern: &str, text: &str) -> bool {
             return false;
         }
     }
-    while pi < p.len() && p[pi] == '*' {
+    while pi < p.len() && p[pi] == any {
         pi += 1;
     }
     pi == p.len()
@@ -49,5 +57,12 @@ mod tests {
         assert!(matches("a*b*c", "aXXbYYbZZc"));
         assert!(!matches("a*b*c", "aXXbYY"));
         assert!(matches("*.example.local/*", "db1.example.local/"));
+        assert!(matches("*", "*") && matches("a?c", "a*c"), "wildcards in the text are plain characters");
+    }
+    #[test]
+    fn beyond_ascii() {
+        assert!(matches("büro-*", "BÜRO-07"));
+        assert!(matches("pc-?", "pc-ä"));
+        assert!(!matches("büro", "buro"));
     }
 }

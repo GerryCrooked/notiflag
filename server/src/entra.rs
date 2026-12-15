@@ -386,17 +386,17 @@ pub fn used(app: &App) -> Result<HashSet<String>, String> {
         for step in &s.alarm_escalation {
             all.extend(step.targets.iter().cloned());
         }
-        for rule in &s.alarm_rules {
-            all.extend(crate::alarm::rule_targets(rule).cloned());
-        }
+    }
+    for rule in app.alarm_rules.read().unwrap().iter() {
+        all.extend(crate::alarm::rule_targets(rule).cloned());
+    }
+    for r in app.monitoring_rules.read().unwrap().iter() {
+        all.extend(r.targets.iter().cloned());
     }
     {
         let db = app.db.lock().unwrap();
         for i in store::integrations(&db).map_err(|e| e.to_string())? {
             all.extend(i.targets);
-        }
-        for r in store::rules(&db).map_err(|e| e.to_string())? {
-            all.extend(r.targets);
         }
     }
     Ok(all

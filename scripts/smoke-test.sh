@@ -62,6 +62,19 @@ expect "invalid change is refused" "$(curl -s -o /dev/null -w '%{http_code}' -H 
 expect "changing an unknown integration is refused" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -X PUT "$BASE/api/admin/integrations/nope" -d '{}')" "404"
 expect "unknown token is rejected" "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/hooks/sb_0000000000000000000000000000" -d '{}')" "401"
 
+# Monitoring rules (0.11): the order decides, rules can be changed and exported.
+wide=$(admin -X POST "$BASE/api/admin/rules" -d '{"pattern":"smoke-*","title":"Something is disrupted","tags":["Smoke"]}' | field id)
+expect "a new rule comes last" "$(admin "$BASE/api/admin/rules" | jq -c '[.rules[].pattern]')" '\["smoke-mail\*/\*","smoke-\*"\]'
+expect "keywords are stored in lower case" "$(admin "$BASE/api/admin/rules" | jq -c '.rules[1].tags')" '\["smoke"\]'
+admin -X POST "$BASE/api/admin/rules/move" -d "{\"id\":\"$wide\",\"to\":0}" >/dev/null
+expect "moved first, the wide rule applies" "$(hook '{"status":"CRIT","host":"smoke-mail03","service":"SMTP"}'; client)" "Something is disrupted"
+hook '{"status":"OK","host":"smoke-mail03","service":"SMTP"}' >/dev/null
+admin -X PUT "$BASE/api/admin/rules/$wide" -d '{"pattern":"smoke-*","title":"Changed text"}' >/dev/null
+expect "a changed rule applies at once" "$(hook '{"status":"CRIT","host":"smoke-web1","service":"HTTP"}'; client)" "Changed text"
+hook '{"status":"OK","host":"smoke-web1","service":"HTTP"}' >/dev/null
+expect "the export names its format" "$(admin "$BASE/api/admin/rules/export" | jq -r '.format')" '^notiflag-monitoring-rules$'
+admin -X DELETE "$BASE/api/admin/rules/$wide" >/dev/null
+
 sleep 3
 expect "computer list shows desktops with their client version" "$(admin "$BASE/api/admin/computers")" '"version":"9.9.9"'
 expect "connected computers are offered as recipients" "$(admin "$BASE/api/admin/targets")" '"PC-TEST-01"'

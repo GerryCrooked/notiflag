@@ -143,19 +143,21 @@ pub struct Settings {
     pub alarm_fallback: String,
     pub alarm_fallback_targets: Vec<String>,
     /// While nobody takes care of an alarm, it widens step by step (ascending minutes).
+    /// Rules with other recipients depending on who raises the alarm are kept in a table of
+    /// their own (see [`alarm_rules`]); they were part of the settings before 0.11.
     pub alarm_escalation: Vec<EscalationStep>,
-    /// Other recipients, escalation and texts depending on who raises the alarm. The first
-    /// enabled rule that fits wins; without one, the values above apply.
-    pub alarm_rules: Vec<AlarmRule>,
 }
 
-/// One rule of the silent alarm. `None` means: as in the standard settings.
+/// One rule of the silent alarm. `None` means: as in the standard settings. The first enabled
+/// rule that fits whoever raises the alarm wins; without one, the standard settings apply.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct AlarmRule {
     pub id: String,
     pub name: String,
     pub enabled: bool,
+    /// Keywords for finding rules again (`standort-nord`, `import-2026-12-15`).
+    pub tags: Vec<String>,
     /// Who raises the alarm, written like recipients (never empty).
     pub sources: Vec<String>,
     /// Recipients as for messages; empty means everyone.
@@ -220,7 +222,6 @@ impl Default for Settings {
             alarm_fallback: "all".into(),
             alarm_fallback_targets: Vec::new(),
             alarm_escalation: Vec::new(),
-            alarm_rules: Vec::new(),
         }
     }
 }
@@ -237,7 +238,10 @@ pub struct Integration {
     pub events: i64,
 }
 
-#[derive(Serialize, Clone, Debug)]
+/// A rule for monitoring events: the first whose pattern fits an event decides its text,
+/// severity and recipients.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
 pub struct Rule {
     pub id: String,
     pub pattern: String,
@@ -245,6 +249,8 @@ pub struct Rule {
     pub message: String,
     pub severity: String,
     pub targets: Vec<String>,
+    /// Keywords for finding rules again.
+    pub tags: Vec<String>,
 }
 
 const COLS: &str = "id,title,message,severity,targets,status,source,ext_key,created_at,starts_at,ends_at,resolved_at,\
@@ -306,6 +312,8 @@ CREATE TABLE IF NOT EXISTS entra_members(
 CREATE TABLE IF NOT EXISTS rules(
   id TEXT PRIMARY KEY, pattern TEXT NOT NULL, title TEXT NOT NULL, message TEXT NOT NULL,
   severity TEXT NOT NULL, targets TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS alarm_rules(
+  id TEXT PRIMARY KEY, position INTEGER NOT NULL, rule TEXT NOT NULL);
 ";
 
 #[cfg(test)]
@@ -321,8 +329,10 @@ pub fn open_for(path: &str, hub: bool) -> DbResult<Connection> {
     let mut conn = Connection::open(path)?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
     let tx = conn.transaction()?;
-    let had_sessions: bool =
-        tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='sessions')", [], |r| r.get(0))?;
+    let exists = |table: &str| -> DbResult<bool> {
+        tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name=?1)", [table], |r| r.get(0))
+    };
+    let (had_sessions, had_alarm_rules) = (exists("sessions")?, exists("alarm_rules")?);
     tx.execute_batch(SCHEMA)?;
     // Columns added to existing databases after their tables were created.
     for (table, column, definition) in [
@@ -333,6 +343,8 @@ pub fn open_for(path: &str, hub: bool) -> DbResult<Connection> {
         ("incidents", "alarm", "TEXT"),
         ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
         ("teams", "shared", "INTEGER NOT NULL DEFAULT 0"),
+        ("rules", "position", "INTEGER NOT NULL DEFAULT 0"),
+        ("rules", "tags", "TEXT NOT NULL DEFAULT '[]'"),
     ] {
         let present: i64 =
             tx.query_row("SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2", params![table, column], |r| {
@@ -343,7 +355,18 @@ pub fn open_for(path: &str, hub: bool) -> DbResult<Connection> {
             if hub && (table, column) == ("teams", "shared") {
                 tx.execute("UPDATE teams SET shared=1", [])?;
             }
+            if (table, column) == ("rules", "position") {
+                // Keep the order that applied so far: oldest first.
+                tx.execute(
+                    "UPDATE rules SET position=(SELECT COUNT(*) FROM rules AS o
+                       WHERE o.created_at < rules.created_at OR (o.created_at = rules.created_at AND o.id < rules.id))",
+                    [],
+                )?;
+            }
         }
+    }
+    if !had_alarm_rules {
+        move_alarm_rules(&tx)?;
     }
     if !had_sessions {
         // So that an alarm open during the update still finds its recipients online.
@@ -817,8 +840,11 @@ pub fn touch_integration(conn: &Connection, id: &str, events: i64) -> DbResult<(
 
 // ---- rules -----------------------------------------------------------------
 
+/// Rules for monitoring events, in the order they are tried.
 pub fn rules(conn: &Connection) -> DbResult<Vec<Rule>> {
-    let mut st = conn.prepare("SELECT id,pattern,title,message,severity,targets FROM rules ORDER BY created_at, id")?;
+    let mut st = conn.prepare(
+        "SELECT id,pattern,title,message,severity,targets,tags FROM rules ORDER BY position, created_at, id",
+    )?;
     let rows = st.query_map([], |r| {
         Ok(Rule {
             id: r.get(0)?,
@@ -827,19 +853,85 @@ pub fn rules(conn: &Connection) -> DbResult<Vec<Rule>> {
             message: r.get(3)?,
             severity: r.get(4)?,
             targets: list_json(r.get(5)?),
+            tags: list_json(r.get(6)?),
         })
     })?;
     rows.collect()
 }
-pub fn insert_rule(conn: &Connection, r: &Rule) -> DbResult<()> {
-    conn.execute(
-        "INSERT INTO rules(id,pattern,title,message,severity,targets,created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-        params![r.id, r.pattern, r.title, r.message, r.severity, to_json(&r.targets), now()],
-    )?;
+
+/// Stores the rules for monitoring events as the complete list, in this order. Rules that are
+/// kept keep their creation time.
+pub fn save_rules(conn: &Connection, rules: &[Rule]) -> DbResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("CREATE TEMP TABLE IF NOT EXISTS kept(id TEXT PRIMARY KEY)", [])?;
+    tx.execute("DELETE FROM kept", [])?;
+    {
+        let mut keep = tx.prepare("INSERT OR IGNORE INTO kept(id) VALUES (?1)")?;
+        for r in rules {
+            keep.execute([&r.id])?;
+        }
+    }
+    tx.execute("DELETE FROM rules WHERE id NOT IN (SELECT id FROM kept)", [])?;
+    {
+        let t = now();
+        let mut put = tx.prepare(
+            "INSERT INTO rules(id,pattern,title,message,severity,targets,tags,position,created_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)
+             ON CONFLICT(id) DO UPDATE SET pattern=excluded.pattern, title=excluded.title, message=excluded.message,
+               severity=excluded.severity, targets=excluded.targets, tags=excluded.tags, position=excluded.position",
+        )?;
+        for (n, r) in rules.iter().enumerate() {
+            put.execute(params![
+                r.id,
+                r.pattern,
+                r.title,
+                r.message,
+                r.severity,
+                to_json(&r.targets),
+                to_json(&r.tags),
+                n as i64,
+                t
+            ])?;
+        }
+    }
+    tx.execute("DROP TABLE kept", [])?;
+    tx.commit()
+}
+
+/// Rules of the silent alarm, in the order they are tried.
+pub fn alarm_rules(conn: &Connection) -> DbResult<Vec<AlarmRule>> {
+    let mut st = conn.prepare("SELECT rule FROM alarm_rules ORDER BY position, id")?;
+    let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+    rows.map(|raw| raw.map(|raw| serde_json::from_str(&raw).unwrap_or_default())).collect()
+}
+
+/// Stores the rules of the silent alarm as the complete list, in this order.
+pub fn save_alarm_rules(conn: &Connection, rules: &[AlarmRule]) -> DbResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    write_alarm_rules(&tx, rules)?;
+    tx.commit()
+}
+
+fn write_alarm_rules(conn: &Connection, rules: &[AlarmRule]) -> DbResult<()> {
+    conn.execute("DELETE FROM alarm_rules", [])?;
+    let mut put = conn.prepare("INSERT INTO alarm_rules(id, position, rule) VALUES (?1, ?2, ?3)")?;
+    for (n, r) in rules.iter().enumerate() {
+        put.execute(params![r.id, n as i64, serde_json::to_string(r).unwrap_or_default()])?;
+    }
     Ok(())
 }
-pub fn delete_rule(conn: &Connection, id: &str) -> DbResult<usize> {
-    conn.execute("DELETE FROM rules WHERE id=?1", [id])
+
+/// Before 0.11 the rules of the silent alarm were part of the settings: move them to their table.
+fn move_alarm_rules(conn: &Connection) -> DbResult<()> {
+    let Some(serde_json::Value::Object(mut settings)) = load_settings_raw(conn)? else { return Ok(()) };
+    let Some(old) = settings.remove("alarm_rules") else { return Ok(()) };
+    let rules: Vec<AlarmRule> = serde_json::from_value(old).unwrap_or_default();
+    write_alarm_rules(conn, &rules)?;
+    conn.execute(
+        "UPDATE kv SET value=?1 WHERE key='settings'",
+        [serde_json::to_string(&settings).unwrap_or_default()],
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -880,6 +972,77 @@ mod tests {
             drop(conn);
             std::fs::remove_dir_all(dir).unwrap();
         }
+    }
+
+    fn temp_db() -> (std::path::PathBuf, String) {
+        let dir = std::env::temp_dir().join(format!("notiflag-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("db.sqlite").to_str().unwrap().to_string();
+        (dir, path)
+    }
+
+    /// 0.10 kept the alarm rules in the settings and had no order or keywords for monitoring rules.
+    #[test]
+    fn rules_from_0_10_are_moved_and_keep_their_order() {
+        let (dir, path) = temp_db();
+        {
+            let old = Connection::open(&path).unwrap();
+            old.execute_batch(
+                r#"CREATE TABLE kv(key TEXT PRIMARY KEY, value BLOB NOT NULL);
+                   INSERT INTO kv VALUES('settings','{"name":"Acme","alarm_rules":[
+                     {"id":"r1","name":"Council","enabled":true,"sources":["host:*"]},
+                     {"id":"r2","name":"Front","enabled":false,"sources":["user:x"]}]}');
+                   CREATE TABLE rules(id TEXT PRIMARY KEY, pattern TEXT NOT NULL, title TEXT NOT NULL,
+                     message TEXT NOT NULL, severity TEXT NOT NULL, targets TEXT NOT NULL, created_at INTEGER NOT NULL);
+                   INSERT INTO rules VALUES('b','db*','DB','','','[]',20),('a','mail*','Mail','','','[]',10),
+                     ('c','web*','Web','','','[]',20);"#,
+            )
+            .unwrap();
+        }
+        {
+            let conn = open(&path).unwrap();
+            let moved = alarm_rules(&conn).unwrap();
+            assert_eq!(moved.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["Council", "Front"]);
+            assert!(moved[0].enabled && !moved[1].enabled && moved[0].tags.is_empty());
+            let settings = load_settings_raw(&conn).unwrap().unwrap();
+            assert!(settings.get("alarm_rules").is_none() && settings["name"] == "Acme");
+            let order: Vec<String> = rules(&conn).unwrap().into_iter().map(|r| r.id).collect();
+            assert_eq!(order, ["a", "b", "c"], "oldest first, as before");
+            save_alarm_rules(&conn, &moved[1..]).unwrap();
+        }
+        // Only the first start moves them: later starts keep what was stored since.
+        let conn = open(&path).unwrap();
+        assert_eq!(alarm_rules(&conn).unwrap().len(), 1);
+        drop(conn);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn rule_lists_are_stored_in_their_order() {
+        let conn = open(":memory:").unwrap();
+        let rule = |id: &str| Rule {
+            id: id.into(),
+            pattern: id.into(),
+            title: "t".into(),
+            tags: vec![id.into()],
+            ..Default::default()
+        };
+        save_rules(&conn, &[rule("a"), rule("b"), rule("c")]).unwrap();
+        let created: Vec<i64> = {
+            let mut st = conn.prepare("SELECT created_at FROM rules ORDER BY id").unwrap();
+            st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+        save_rules(&conn, &[rule("c"), rule("a")]).unwrap();
+        let stored = rules(&conn).unwrap();
+        assert_eq!(stored.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["c", "a"]);
+        assert_eq!(stored[0].tags, ["c"]);
+        let kept: i64 = conn.query_row("SELECT created_at FROM rules WHERE id='a'", [], |r| r.get(0)).unwrap();
+        assert_eq!(kept, created[0], "a rule that stays keeps its creation time");
+        let alarm = |name: &str| AlarmRule { id: name.into(), name: name.into(), ..Default::default() };
+        save_alarm_rules(&conn, &[alarm("y"), alarm("x")]).unwrap();
+        assert_eq!(alarm_rules(&conn).unwrap().iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["y", "x"]);
+        save_alarm_rules(&conn, &[]).unwrap();
+        assert!(alarm_rules(&conn).unwrap().is_empty());
     }
 
     #[test]

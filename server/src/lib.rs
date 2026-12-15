@@ -15,6 +15,7 @@ pub mod i18n;
 pub mod license;
 mod m365;
 mod mst;
+pub mod rulesets;
 pub mod sound;
 pub mod store;
 mod update;
@@ -40,7 +41,7 @@ use std::{
     sync::{Arc, Mutex, RwLock},
     time::Duration,
 };
-use store::{now, Incident, Integration, Rule, Settings};
+use store::{now, Incident, Integration, Settings};
 use subtle::ConstantTimeEq;
 use tokio::sync::{watch, Notify};
 use tracing::{error, info, warn};
@@ -106,6 +107,11 @@ pub struct Inner {
     uplink_wake: Notify,
     /// Notification groups (`team:<name>`), kept in memory for fast matching.
     pub teams: RwLock<Vec<store::Team>>,
+    /// Rules of the silent alarm and rules for monitoring events, in their order. Kept in memory
+    /// so that an alarm or an event does not read thousands of rules from the database; replaced
+    /// as a whole whenever they change.
+    pub alarm_rules: RwLock<Arc<Vec<store::AlarmRule>>>,
+    pub monitoring_rules: RwLock<Arc<Vec<store::Rule>>>,
     /// Kinds of message with an uploaded sound -> short hash of the file.
     pub sounds: RwLock<HashMap<String, String>>,
     /// Microsoft Graph with the customer's app registration (Entra ID recipients).
@@ -614,7 +620,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
 
 // ---- incidents (admin) ---------------------------------------------------------------
 
-fn check_targets(app: &App, targets: &[String]) -> Result<Vec<String>, HttpError> {
+pub(crate) fn check_targets(app: &App, targets: &[String]) -> Result<Vec<String>, HttpError> {
     if targets.len() > 50 {
         return Err(bad("err_targets_max"));
     }
@@ -651,7 +657,7 @@ fn check_targets(app: &App, targets: &[String]) -> Result<Vec<String>, HttpError
     Ok(out)
 }
 
-fn check_severity(raw: Option<&str>) -> Result<String, HttpError> {
+pub(crate) fn check_severity(raw: Option<&str>) -> Result<String, HttpError> {
     let s = raw.unwrap_or("error").to_ascii_lowercase();
     if ["error", "warning", "info"].contains(&s.as_str()) {
         Ok(s)
@@ -813,19 +819,11 @@ async fn get_settings(State(app): State<App>, headers: HeaderMap) -> Api {
     Ok(Json(json!(*app.settings.read().unwrap())))
 }
 
-/// The settings as sent. The rules of the silent alarm have a form and an address of their own:
-/// without them here they stay as they are.
-#[derive(Deserialize)]
-struct SettingsForm {
-    alarm_rules: Option<Vec<store::AlarmRule>>,
-    #[serde(flatten)]
-    settings: Settings,
-}
-
-async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(form): Json<SettingsForm>) -> Api {
+/// The rules of the silent alarm have an address of their own (`/api/admin/alarm/rules`); a
+/// list sent along here, as the web UI before 0.11 did, is ignored.
+async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(form): Json<Settings>) -> Api {
     admin(&app, &headers)?;
-    let mut s = sanitize(form.settings)?;
-    s.alarm_rules = form.alarm_rules.unwrap_or_else(|| app.settings.read().unwrap().alarm_rules.clone());
+    let mut s = sanitize(form)?;
     alarm::check_settings(&app, &mut s)?;
     store_settings(&app, &s)?;
     Ok(Json(json!(s)))
@@ -1092,11 +1090,19 @@ fn save_team(app: &App, id: String, form: TeamForm) -> Api {
         store::save_team(&db, &team).map_err(internal)?;
     }
     reload_teams(app)?;
-    // The silent alarm keeps reaching a group that got another name.
+    // The silent alarm and the monitoring rules keep reaching a group that got another name.
     if let Some(old) = before.filter(|old| old.name != team.name) {
         let mut s = app.settings.read().unwrap().clone();
         if alarm::rename_team(&mut s, &old.name, &team.name) {
             store_settings(app, &s)?;
+        }
+        let mut rules = (**app.alarm_rules.read().unwrap()).clone();
+        if alarm::rename_team_in_rules(&mut rules, &old.name, &team.name) {
+            <rulesets::Alarm as rulesets::Kind>::store(app, rules)?;
+        }
+        let mut rules = (**app.monitoring_rules.read().unwrap()).clone();
+        if alarm::rename_team_in_monitoring(&mut rules, &old.name, &team.name) {
+            <rulesets::Monitoring as rulesets::Kind>::store(app, rules)?;
         }
     }
     Ok(Json(json!(team)))
@@ -1123,11 +1129,19 @@ async fn update_team(
 async fn delete_team(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
     admin(&app, &headers)?;
     let name = app.teams.read().unwrap().iter().find(|t| t.id == id).map(|t| t.name.clone());
-    if let Some(place) = name.and_then(|name| alarm::team_used(&app.settings.read().unwrap(), &name)) {
+    let used = name.and_then(|name| {
+        let (alarm_rules, monitoring) =
+            (app.alarm_rules.read().unwrap().clone(), app.monitoring_rules.read().unwrap().clone());
+        alarm::team_used(&app.settings.read().unwrap(), &alarm_rules, &monitoring, &name)
+    });
+    if let Some(place) = used {
         // Deleting it would leave an alarm without recipients, or a rule that never applies.
         return Err(match place {
             alarm::Place::Settings => (StatusCode::CONFLICT, i18n::en("err_team_in_alarm")),
             alarm::Place::Rule(rule) => (StatusCode::CONFLICT, format!("{}: {rule}", i18n::en("err_team_in_rule"))),
+            alarm::Place::Monitoring(rule) => {
+                (StatusCode::CONFLICT, format!("{}: {rule}", i18n::en("err_team_in_monitoring_rule")))
+            }
         });
     }
     let n = { store::delete_team(&app.db.lock().unwrap(), &id) }.map_err(internal)?;
@@ -1153,8 +1167,7 @@ async fn list_integrations(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
     let db = app.db.lock().unwrap();
     let integrations = store::integrations(&db).map_err(internal)?;
-    let rules = store::rules(&db).map_err(internal)?;
-    Ok(Json(json!({"integrations": integrations, "rules": rules})))
+    Ok(Json(json!({"integrations": integrations})))
 }
 
 async fn create_integration(State(app): State<App>, headers: HeaderMap, Json(form): Json<NewIntegration>) -> Api {
@@ -1233,49 +1246,6 @@ async fn delete_integration(State(app): State<App>, headers: HeaderMap, Path(id)
     ok()
 }
 
-#[derive(Deserialize)]
-struct NewRule {
-    pattern: String,
-    title: String,
-    #[serde(default)]
-    message: String,
-    #[serde(default)]
-    severity: String,
-    #[serde(default)]
-    targets: Vec<String>,
-}
-
-async fn create_rule(State(app): State<App>, headers: HeaderMap, Json(form): Json<NewRule>) -> Api {
-    admin(&app, &headers)?;
-    let rule = Rule {
-        id: uuid::Uuid::new_v4().to_string(),
-        pattern: clean(&form.pattern, 200),
-        title: clean(&form.title, 120),
-        message: clean(&form.message, 1500),
-        severity: if form.severity.trim().is_empty() {
-            String::new()
-        } else {
-            check_severity(Some(form.severity.trim()))?
-        },
-        targets: check_targets(&app, &form.targets)?,
-    };
-    if rule.pattern.is_empty() || rule.title.is_empty() {
-        return Err(bad("err_rule"));
-    }
-    let db = app.db.lock().unwrap();
-    store::insert_rule(&db, &rule).map_err(internal)?;
-    Ok(Json(json!(rule)))
-}
-
-async fn delete_rule(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
-    admin(&app, &headers)?;
-    let n = { store::delete_rule(&app.db.lock().unwrap(), &id) }.map_err(internal)?;
-    if n == 0 {
-        return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found")));
-    }
-    ok()
-}
-
 // ---- monitoring webhooks ----------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -1298,7 +1268,7 @@ fn run_hook(app: &App, token: &str, body: &[u8]) -> Api {
     {
         let db = app.db.lock().unwrap();
         let integration = store::integration_by_hash(&db, &sha256_hex(token)).map_err(internal)?.ok_or_else(denied)?;
-        let rules = store::rules(&db).map_err(internal)?;
+        let rules = app.monitoring_rules.read().unwrap().clone();
         for e in &events {
             let outcome = hooks::apply(&db, &integration, &rules, e).map_err(internal)?;
             info!(integration = %integration.name, key = %e.key, problem = e.problem, outcome, "monitoring event");
@@ -1475,6 +1445,8 @@ pub async fn run(ext: Option<Extension>) {
     store::save_settings(&conn, &settings).expect("store settings");
     let live = store::live_incidents(&conn, settings.resolved_seconds).expect("load incidents");
     let teams = store::teams(&conn).expect("load notification groups");
+    let alarm_rules = store::alarm_rules(&conn).expect("load silent alarm rules");
+    let monitoring_rules = store::rules(&conn).expect("load monitoring rules");
     let ad_cfg = cfg.ad.clone();
     let entra_snapshot = entra::load(&conn).expect("load Entra ID recipients");
     let entra_graph = cfg.entra.as_ref().map(|c| Arc::new(entra::connect(c)));
@@ -1496,6 +1468,8 @@ pub async fn run(ext: Option<Extension>) {
         msi_version: Mutex::new(None),
         uplink_wake: Notify::new(),
         teams: RwLock::new(teams),
+        alarm_rules: RwLock::new(Arc::new(alarm_rules)),
+        monitoring_rules: RwLock::new(Arc::new(monitoring_rules)),
         sounds: RwLock::new(HashMap::new()),
         graph: entra_graph,
         entra: RwLock::new(entra_snapshot),
@@ -1523,6 +1497,7 @@ pub async fn run(ext: Option<Extension>) {
         tokio::spawn(update::update_loop(app.clone(), hours));
     }
 
+    use rulesets::{Alarm, Monitoring};
     let mut router = Router::new()
         .route("/", get(index))
         .route("/app.js", get(app_js))
@@ -1547,7 +1522,15 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/incidents/{id}/claim", post(alarm::claim_from_admin))
         .route("/api/admin/alarm/test", get(alarm::get_test_mode).post(alarm::set_test_mode))
         .route("/api/admin/alarm/test/raise", post(alarm::raise_test))
-        .route("/api/admin/alarm/rules", put(alarm::put_rules))
+        .route(
+            "/api/admin/alarm/rules",
+            get(rulesets::list::<Alarm>).put(rulesets::replace::<Alarm>).post(rulesets::create::<Alarm>),
+        )
+        .route("/api/admin/alarm/rules/export", get(rulesets::export::<Alarm>))
+        .route("/api/admin/alarm/rules/import", post(rulesets::import::<Alarm>))
+        .route("/api/admin/alarm/rules/move", post(rulesets::move_one::<Alarm>))
+        .route("/api/admin/alarm/rules/delete", post(rulesets::delete_many::<Alarm>))
+        .route("/api/admin/alarm/rules/{id}", put(rulesets::update::<Alarm>).delete(rulesets::delete_one::<Alarm>))
         .route("/api/admin/alarm/rule", get(alarm::which_rule))
         .route("/api/admin/settings", get(get_settings).put(put_settings))
         .route("/api/admin/logo", put(put_logo).delete(delete_logo))
@@ -1565,8 +1548,15 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/client-package.zip", get(client_package))
         .route("/api/admin/integrations", get(list_integrations).post(create_integration))
         .route("/api/admin/integrations/{id}", put(update_integration).delete(delete_integration))
-        .route("/api/admin/rules", post(create_rule))
-        .route("/api/admin/rules/{id}", delete(delete_rule))
+        .route(
+            "/api/admin/rules",
+            get(rulesets::list::<Monitoring>).put(rulesets::replace::<Monitoring>).post(rulesets::create::<Monitoring>),
+        )
+        .route("/api/admin/rules/export", get(rulesets::export::<Monitoring>))
+        .route("/api/admin/rules/import", post(rulesets::import::<Monitoring>))
+        .route("/api/admin/rules/move", post(rulesets::move_one::<Monitoring>))
+        .route("/api/admin/rules/delete", post(rulesets::delete_many::<Monitoring>))
+        .route("/api/admin/rules/{id}", put(rulesets::update::<Monitoring>).delete(rulesets::delete_one::<Monitoring>))
         .route("/api/admin/uplink", get(uplink::uplink_status))
         .route("/api/admin/license", get(license::license_status))
         .route("/api/admin/m365", get(m365::m365_status))

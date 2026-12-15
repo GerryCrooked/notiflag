@@ -166,6 +166,14 @@ code,pre{font:.83rem/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace}
 pre{background:var(--sunk);border:1px solid var(--line);padding:12px 14px;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0}
 .token{border:1px solid var(--green);border-radius:10px;padding:14px;margin-top:16px}
 details{margin-top:14px}
+.rtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.rtools .rfilter{flex:1 1 220px;min-width:0}
+.pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:10px}
+.tags{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:8px;vertical-align:middle}
+.chip.tag{cursor:pointer;font:inherit;font-size:.78rem}
+.importbox{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.importbox h3{margin:0 0 4px;font-size:1rem}
+.problems{margin:6px 0 0;padding-left:20px;max-height:260px;overflow:auto;font-size:.87rem}
 summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 
 @media(max-width:900px){
@@ -432,8 +440,8 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <h2 data-i18n="alarm_rules">Rules for the silent alarm</h2>
       <p class="hint" data-i18n="alarm_rules_hint">With a rule, an alarm goes to other recipients depending on who raises it. The first rule that fits applies, from top to bottom; without one, the settings above apply. Changes here take effect at once, but never for alarms that are already open.</p>
       <p class="msg bad" id="alarmRulesOff" data-i18n="alarm_rules_off" hidden>The silent alarm is switched off: rules only take effect once it is switched on above and saved.</p>
+      <div id="alarmRulesTools"></div>
       <div id="alarmRules"></div>
-      <div class="msg" id="alarmRulesMsg" role="status"></div>
       <h2 data-i18n="alarm_which">Which rule applies?</h2>
       <p class="hint" data-i18n="alarm_which_hint">Nothing is sent. Without a user, the one seen last at the computer counts.</p>
       <div class="row">
@@ -448,6 +456,8 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <h2 data-i18n="alarm_rule_edit">Create or change a rule</h2>
       <form id="alarmRuleForm">
         <label for="arName" data-i18n="name">Name</label><input id="arName" maxlength="60" required>
+        <label for="arTags" data-i18n="rule_tags">Keywords</label><input id="arTags" maxlength="440" autocomplete="off" placeholder="standort-nord kritis">
+        <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
         <label data-i18n="alarm_rule_sources">Who raises the alarm</label>
         <div id="arSources"></div>
         <p class="hint" data-i18n="alarm_rule_sources_hint">Recommended: user groups. Computer names do not help on terminal servers, because the client reports the name of the server there.</p>
@@ -538,10 +548,11 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <div class="panel">
         <h2 data-i18n="rules">Rules</h2>
         <p class="hint" data-i18n="rules_hint">Translate technical alerts into words your users understand. The first matching rule wins and is published without approval.</p>
+        <div id="rulesTools"></div>
         <div id="rules"></div>
       </div>
       <div class="panel">
-        <h2 data-i18n="add_rule">Add rule</h2>
+        <h2 id="ruleHeading" data-i18n="add_rule">Add rule</h2>
         <form id="ruleForm">
           <label for="rPattern" data-i18n="pattern">When host/service matches</label><input id="rPattern" maxlength="200" placeholder="mail*/*" required>
           <p class="hint" data-i18n="pattern_hint">Wildcards: * and ?. Compared with "host/service", the alert key and its title.</p>
@@ -557,7 +568,10 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
           </select>
           <label data-i18n="recipients">Recipients</label>
           <div id="rTargets"></div>
-          <button class="btn" data-i18n="create">Create</button>
+          <label for="rTags" data-i18n="rule_tags">Keywords</label><input id="rTags" maxlength="440" autocomplete="off" placeholder="mail exchange">
+          <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
+          <button class="btn" id="rSave" data-i18n="create">Create</button>
+          <button type="button" class="btn ghost" id="rCancel" data-i18n="cancel" hidden>Cancel</button>
           <div class="msg" id="ruleMsg" role="status"></div>
         </form>
       </div>

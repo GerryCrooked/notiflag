@@ -726,6 +726,7 @@ mod tests {
             message: "We are working on it ({host}).".into(),
             severity: String::new(),
             targets: vec![],
+            tags: vec![],
         }];
         let e = parse(&json!({"status":"down","host":"MAIL01","service":"SMTP"})).remove(0);
         let r = find_rule(&rules, &e).expect("rule");

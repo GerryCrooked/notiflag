@@ -177,7 +177,7 @@ fn poll_result(app: &App, cfg: &M365Config, issues: Vec<Value>) -> Result<(), St
             .into_iter()
             .find(|i| i.name.eq_ignore_ascii_case(&cfg.integration))
             .ok_or_else(|| format!("no integration named \"{}\" – create it under Monitoring", cfg.integration))?;
-        let rules = store::rules(&db).map_err(|e| e.to_string())?;
+        let rules = app.monitoring_rules.read().unwrap().clone();
         let changed = sync(&db, &integration, &rules, cfg, &issues).map_err(|e| e.to_string())?;
         for (key, outcome) in &changed {
             info!(integration = %integration.name, key = %key, outcome, "monitoring event");
