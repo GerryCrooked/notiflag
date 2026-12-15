@@ -67,9 +67,25 @@ unknown notification group, a rule name that exists twice or a recipient kind th
 
 | Option | Meaning |
 |---|---|
-| **Replace all rules** (default) | The file becomes the complete list. Rules with an `id` keep it |
+| **Update existing rules, add new ones at the end** (default) | Rules the file names are updated and keep their place; new ones go to the end; all others stay as they are |
+| **Also delete rules that are not in the file** | Only with the update, off. The preview names them first |
 | **Add after the existing rules** | The rules of the file are added at the end, with new ids. Names must not exist yet |
-| **Keyword for every imported rule** | Proposed: `import-<date>`. Find the imported rules again with `tag:import-…` |
+| **Replace all rules** | The file becomes the complete list. Rules with an `id` keep it. Asks first, with the number of rules that go |
+| **Keyword for every imported rule** | Proposed: `import-<date>`. Find the imported rules again with `tag:import-…`. With the update only new rules get it |
+
+### Updating from a file
+
+How to bring in a revised file without building the list again:
+
+- **Matching**: silent alarm rules by **name**, monitoring rules by **pattern**, both without case. The `id` does not
+  count. A name or pattern that is there more than once – in the list or in the file – is a problem: which rule is meant
+  is not guessed.
+- **Preview**: "x new, x changed, x unchanged, x dropped". *What changes* shows each field of each rule with its old and
+  new value, *Not in the file* the rules the file does not name.
+- **Keywords**: an updated rule gets the keywords of the file. Keywords of earlier imports (`import-…` and the keyword of
+  this import) stay. That is why importing the same file a second time reports "0 new, 0 changed" and changes nothing.
+- **Changed in between**: if someone changed the list after the preview, *Apply* stores nothing; the preview is made again
+  for you to look at.
 
 **Apply** is only possible when there is no problem: an import is stored completely or not at all. Changes apply at once
 to new alarms and events; open alarms keep the rule they were raised with.

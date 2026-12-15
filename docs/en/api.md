@@ -103,7 +103,7 @@ At most 5000 rules of each kind; every change applies at once.
 | `POST {base}/move` `{"id","to"}` | Move a rule to position `to` (from 0) |
 | `POST {base}/delete` `{"ids":[…]}` | Delete several rules; answer contains `deleted` |
 | `GET {base}/export` | The rules as a file to download |
-| `POST {base}/import` `{"file","mode":"replace\|append","tag","apply"}` | Check an import, and with `"apply": true` store it if there is no problem. `file`: an exported file or the bare list. Answer: `applied`, `total`, `before`, `after`, `problems` (`index` from 0 in the file, `rule`, `error`) |
+| `POST {base}/import` `{"file","mode":"replace\|append\|sync","delete_missing","tag","base","apply"}` | Check an import, and with `"apply": true` store it if there is no problem. `file`: an exported file or the bare list. Answer: `applied`, `total`, `before`, `after`, `problems` (`index` from 0 in the file, `rule`, `error`), `new`, `changed` (`index`, `rule`, `fields` with `field`, `old`, `new`), `unchanged`, `missing`, `base`. Without `mode`: `replace`. `sync` matches by name or pattern; `base` from the preview: if the list changed since, 409 and nothing is stored |
 
 ## Entra ID
 

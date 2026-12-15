@@ -777,6 +777,9 @@ function ruleList(o) {
     } catch (e) { fail(e); }
   }
 
+  // A value of a rule as the import preview shows it.
+  const valueText = (v) => (v == null || v === '' || (Array.isArray(v) && !v.length) ? '–' : typeof v === 'string' ? v : JSON.stringify(v));
+
   // Import: read the file here, let the server check it, store only after "Apply".
   let parsed = null;
   async function pick() {
@@ -786,17 +789,23 @@ function ruleList(o) {
     try { parsed = JSON.parse(await f.text()); } catch (e) {
       say(msg, t('rules_import_not_json', 'The file is not valid JSON:') + ' ' + e.message); return;
     }
-    // Appending changes nothing that is there, so it comes first; replacing asks before it deletes.
+    // Syncing updates what the file names and deletes nothing unless asked, so it comes first;
+    // replacing asks before it deletes.
     const mode = h('select', { onchange: () => check() },
+      h('option', { value: 'sync' }, t('rules_import_sync', 'Update existing rules, add new ones at the end')),
       h('option', { value: 'append' }, t('rules_import_append', 'Add after the existing rules')),
       h('option', { value: 'replace' }, t('rules_import_replace', 'Replace all rules')));
+    const deleteMissing = h('input', { type: 'checkbox', onchange: () => check() });
+    const deleteRow = h('label', { class: 'check' }, deleteMissing, h('span', {}, t('rules_import_delete_missing', 'Also delete rules that are not in the file')));
+    // The state of the list the preview was made for: if it changed, nothing is stored.
+    let base = '';
     const tag = h('input', { maxlength: '40', value: 'import-' + today(), onchange: () => check() });
     const result = h('div', { role: 'status' });
     const apply = h('button', { type: 'button', class: 'btn', disabled: '', onclick: () => check(true) }, t('rules_import_apply', 'Apply'));
     const close = () => { importBox.hidden = true; importBox.replaceChildren(); parsed = null; };
     importBox.replaceChildren(
       h('h3', {}, fill(t('rules_import_title', 'Import “{file}”'), { file: f.name })),
-      h('label', {}, t('rules_import_mode', 'What happens with the existing rules')), mode,
+      h('label', {}, t('rules_import_mode', 'What happens with the existing rules')), mode, deleteRow,
       h('label', {}, t('rules_import_tag', 'Keyword for every imported rule (optional)')), tag,
       h('p', { class: 'hint' }, t('rules_import_tag_hint', 'With it you find the imported rules again with tag:keyword, and can delete them all at once.')),
       result,
@@ -809,14 +818,31 @@ function ruleList(o) {
       if (store && mode.value === 'replace' && gone
         && !confirm(fill(t('rules_import_replace_confirm', 'Replace all rules? {count} existing rules will be deleted.', gone), { count: gone }))) return;
       apply.disabled = true;
+      const sync = mode.value === 'sync';
+      deleteRow.hidden = !sync;
       try {
-        const d = await api('POST', o.base + '/import', { file: parsed, mode: mode.value, tag: tag.value.trim(), apply: !!store });
+        const d = await api('POST', o.base + '/import', { file: parsed, mode: mode.value, tag: tag.value.trim(),
+          delete_missing: sync && deleteMissing.checked, base: store ? base : '', apply: !!store });
+        const counts = { new: d.new, changed: (d.changed || []).length, unchanged: d.unchanged,
+          gone: d.delete_missing ? d.missing.length : 0, after: d.after };
         if (d.applied) {
           close(); o.reset(); await load();
-          return say(msg, fill(t('rules_imported', '{count} rules imported. Rules in total: {after}.', d.total), { count: d.total, after: d.after }), true);
+          return say(msg, sync ? fill(t('rules_synced', '{new} new, {changed} changed, {gone} dropped. Rules in total: {after}.'), counts)
+            : fill(t('rules_imported', '{count} rules imported. Rules in total: {after}.', d.total), { count: d.total, after: d.after }), true);
         }
+        base = d.base;
         const summary = fill(t('rules_import_summary', 'Rules in the file: {total}. After the import: {after} (now {before}).'), d);
-        result.replaceChildren(h('p', {}, summary), ...(d.problems.length ? [
+        // With sync: what each rule of the list gets, and which rules the file does not name.
+        const details = sync ? [
+          h('p', {}, fill(t('rules_import_sync_summary', '{new} new, {changed} changed, {unchanged} unchanged, {gone} dropped'), counts)),
+          d.changed.length ? h('details', { class: 'changes' }, h('summary', {}, t('rules_import_changes', 'What changes')),
+            h('ul', {}, ...d.changed.slice(0, 200).map((c) => h('li', {},
+              fill(t('rules_import_at', 'Rule {n}'), { n: c.index + 1 }) + ' (' + c.rule + ')',
+              h('ul', {}, ...c.fields.map((f) => h('li', {}, h('code', {}, f.field), ': ', valueText(f.old), ' → ', valueText(f.new)))))))) : null,
+          d.missing.length ? h('details', { class: 'changes' }, h('summary', {}, t('rules_import_missing', 'Not in the file:') + ' ' + d.missing.length),
+            h('ul', {}, ...d.missing.slice(0, 200).map((m) => h('li', {}, m)))) : null,
+        ].filter(Boolean) : [];
+        result.replaceChildren(h('p', {}, summary), ...details, ...(d.problems.length ? [
           h('p', { class: 'msg bad' }, fill(t('rules_import_problems', '{count} problems: nothing is stored until the file is fixed.', d.problems.length), { count: d.problems.length })),
           h('ul', { class: 'problems' }, ...d.problems.slice(0, 200).map((p) => h('li', {},
             p.index == null ? '' : fill(t('rules_import_at', 'Rule {n}'), { n: p.index + 1 }) + (p.rule ? ' (' + p.rule + ')' : '') + ': ',
@@ -824,7 +850,11 @@ function ruleList(o) {
           d.problems.length > 200 ? h('p', { class: 'hint' }, fill(t('rules_import_more', 'and {count} more'), { count: d.problems.length - 200 })) : null,
         ].filter(Boolean) : [h('p', { class: 'msg good' }, t('rules_import_ok', 'No problems found. Apply stores the rules.'))]));
         apply.disabled = d.problems.length > 0 || d.total === 0;
-      } catch (e) { result.replaceChildren(); fail(e); }
+      } catch (e) {
+        // The list changed since the preview: show the new preview and say why.
+        if (e.status === 409) { await check(); return say(msg, e.message); }
+        result.replaceChildren(); fail(e);
+      }
     }
     check();
   }

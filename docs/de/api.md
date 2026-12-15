@@ -103,7 +103,7 @@ Höchstens 5000 Regeln je Art; jede Änderung gilt sofort.
 | `POST {basis}/move` `{"id","to"}` | Regel an Position `to` (ab 0) verschieben |
 | `POST {basis}/delete` `{"ids":[…]}` | Mehrere Regeln löschen; Antwort enthält `deleted` |
 | `GET {basis}/export` | Die Regeln als Datei zum Herunterladen |
-| `POST {basis}/import` `{"file","mode":"replace\|append","tag","apply"}` | Import prüfen und mit `"apply": true` speichern, wenn es kein Problem gibt. `file`: exportierte Datei oder bloße Liste. Antwort: `applied`, `total`, `before`, `after`, `problems` (`index` ab 0 in der Datei, `rule`, `error`) |
+| `POST {basis}/import` `{"file","mode":"replace\|append\|sync","delete_missing","tag","base","apply"}` | Import prüfen und mit `"apply": true` speichern, wenn es kein Problem gibt. `file`: exportierte Datei oder bloße Liste. Antwort: `applied`, `total`, `before`, `after`, `problems` (`index` ab 0 in der Datei, `rule`, `error`), `new`, `changed` (`index`, `rule`, `fields` mit `field`, `old`, `new`), `unchanged`, `missing`, `base`. Ohne `mode`: `replace`. `sync` ordnet über Name bzw. Muster zu; `base` aus der Vorschau: Hat sich die Liste seither geändert, 409 und nichts wird gespeichert |
 
 ## Entra ID
 

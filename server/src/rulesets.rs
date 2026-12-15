@@ -13,7 +13,7 @@ use axum::{
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tracing::info;
 
@@ -65,6 +65,9 @@ pub trait Kind: Send + Sync + 'static {
     fn unique(r: &Self::R) -> Option<String>;
     /// How a rule is named in messages: its name or its pattern.
     fn label(r: &Self::R) -> String;
+    /// What matches a rule of a file to one in the list when importing with `sync`: the name of a
+    /// silent alarm rule, the pattern of a monitoring rule (both without case).
+    fn key(r: &Self::R) -> String;
     fn tags(r: &mut Self::R) -> &mut Vec<String>;
     /// Every recipient the rule names, for the display names in exported files.
     fn targets(r: &Self::R) -> Vec<String>;
@@ -96,6 +99,9 @@ impl Kind for Alarm {
     }
     fn label(r: &AlarmRule) -> String {
         r.name.clone()
+    }
+    fn key(r: &AlarmRule) -> String {
+        r.name.trim().to_lowercase()
     }
     fn tags(r: &mut AlarmRule) -> &mut Vec<String> {
         &mut r.tags
@@ -134,6 +140,9 @@ impl Kind for Monitoring {
     }
     fn label(r: &Rule) -> String {
         r.pattern.clone()
+    }
+    fn key(r: &Rule) -> String {
+        r.pattern.trim().to_lowercase()
     }
     fn tags(r: &mut Rule) -> &mut Vec<String> {
         &mut r.tags
@@ -358,9 +367,16 @@ pub async fn export<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Resu
 pub struct ImportForm {
     /// The file as it was read: an exported file, or just the list of rules.
     file: Value,
-    /// `replace` (the default) or `append`.
+    /// `replace` (the default), `append`, or `sync`: update the rules of the list that the file
+    /// names, add the new ones at the end and leave the others alone.
     #[serde(default)]
     mode: String,
+    /// With `sync`: also delete the rules of the list that the file does not name.
+    #[serde(default)]
+    delete_missing: bool,
+    /// The `base` of the preview. When the list has changed since, nothing is stored.
+    #[serde(default)]
+    base: String,
     /// A keyword for every imported rule, to find (and delete) them again.
     #[serde(default)]
     tag: String,
@@ -397,30 +413,150 @@ pub fn read_file<K: Kind>(file: &Value) -> Result<Vec<Result<K::R, String>>, Str
     Ok(list.iter().map(|v| serde_json::from_value::<K::R>(v.clone()).map_err(|e| e.to_string())).collect())
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Replace,
+    Append,
+    Sync,
+}
+
+/// A rule of the file that updates one of the list: where it is in the file, and each field that changes.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Change {
+    pub index: usize,
+    pub rule: String,
+    pub fields: Vec<FieldChange>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct FieldChange {
+    pub field: String,
+    pub old: Value,
+    pub new: Value,
+}
+
+/// A short fingerprint of a list, so an import can tell whether the list changed since its preview.
+pub fn fingerprint<T: Serialize>(rules: &[T]) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    serde_json::to_string(rules).unwrap_or_default().hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// The fields in which two rules differ (the id does not count).
+fn changed_fields<T: Serialize>(old: &T, new: &T) -> Vec<FieldChange> {
+    let (Ok(Value::Object(old)), Ok(Value::Object(new))) = (serde_json::to_value(old), serde_json::to_value(new))
+    else {
+        return Vec::new();
+    };
+    let mut fields: Vec<&String> = old.keys().chain(new.keys()).filter(|k| k.as_str() != "id").collect();
+    fields.sort();
+    fields.dedup();
+    fields
+        .into_iter()
+        .filter_map(|f| {
+            let (o, n) = (old.get(f).cloned().unwrap_or(Value::Null), new.get(f).cloned().unwrap_or(Value::Null));
+            (o != n).then(|| FieldChange { field: f.clone(), old: o, new: n })
+        })
+        .collect()
+}
+
+/// Keywords that imports gave a rule (the standard `import-<date>`, and the keyword of this
+/// import): a sync keeps them, so the same file imported twice changes nothing.
+fn import_tags<'a>(tags: &'a [String], this: Option<&'a str>) -> impl Iterator<Item = &'a String> {
+    tags.iter().filter(move |t| t.starts_with("import-") || Some(t.as_str()) == this)
+}
+
 pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<ImportForm>) -> Api {
     let by = actor(&app, &headers)?;
-    let append = match form.mode.as_str() {
-        "" | "replace" => false,
-        "append" => true,
+    let mode = match form.mode.as_str() {
+        "" | "replace" => Mode::Replace,
+        "append" => Mode::Append,
+        "sync" => Mode::Sync,
         _ => return Err(bad("err_import_mode")),
     };
     let tag = clean_tags(std::slice::from_ref(&form.tag))?.pop();
     let current = K::current(&app);
-    let answer = |problems: Vec<Problem>, total: usize, after: usize, applied: bool| {
-        Json(json!({
-            "applied": applied, "mode": if append { "append" } else { "replace" },
-            "total": total, "before": current.len(), "after": after, "problems": problems,
-        }))
-    };
+    let base = fingerprint(&current);
+    if form.apply && !form.base.is_empty() && form.base != base {
+        return Err((StatusCode::CONFLICT, crate::i18n::en("err_import_stale")));
+    }
     let parsed = match read_file::<K>(&form.file) {
         Ok(parsed) => parsed,
         Err(error) => {
-            return Ok(answer(vec![Problem { index: None, rule: String::new(), error }], 0, current.len(), false))
+            let problem = Problem { index: None, rule: String::new(), error };
+            return Ok(Json(json!({
+                "applied": false, "mode": form.mode, "total": 0, "before": current.len(), "after": current.len(),
+                "problems": [problem], "new": 0, "changed": [], "unchanged": 0, "missing": [], "delete_missing": false,
+                "base": base,
+            })));
         }
     };
+    let outcome = plan::<K>(&app, &current, parsed, mode, tag.as_deref(), form.delete_missing);
+    let Plan { rules, mut problems, total, new, changes, unchanged, missing, skipped } = outcome;
+    // Every rule in the file counts, also those with problems: they are meant to be fixed.
+    let after = rules.len() + skipped;
+    if after > MAX_RULES {
+        problems.push(Problem { index: None, rule: String::new(), error: too_many().1 });
+    }
+    problems.sort_by_key(|p| p.index);
+    let applied = form.apply && problems.is_empty();
+    let count = rules.len();
+    if applied {
+        K::store(&app, rules)?;
+        info!(by = %by, kind = K::LABEL, imported = total, rules = count, mode = %form.mode, "rules imported");
+    }
+    Ok(Json(json!({
+        "applied": applied, "mode": if form.mode.is_empty() { "replace" } else { form.mode.as_str() },
+        "total": total, "before": current.len(), "after": if applied { count } else { after }, "problems": problems,
+        "new": new, "changed": changes, "unchanged": unchanged, "missing": missing,
+        "delete_missing": mode == Mode::Sync && form.delete_missing, "base": base,
+    })))
+}
+
+/// What an import makes of the list.
+struct Plan<R> {
+    rules: Vec<R>,
+    problems: Vec<Problem>,
+    total: usize,
+    /// Rules of the file that are added.
+    new: usize,
+    /// Rules of the list that the file updates (sync only).
+    changes: Vec<Change>,
+    unchanged: usize,
+    /// Rules of the list the file does not name: deleted when replacing, or with `delete_missing`.
+    missing: Vec<String>,
+    /// Rules of the file left out because of a problem.
+    skipped: usize,
+}
+
+fn plan<K: Kind>(
+    app: &App,
+    current: &[K::R],
+    parsed: Vec<Result<K::R, String>>,
+    mode: Mode,
+    tag: Option<&str>,
+    delete_missing: bool,
+) -> Plan<K::R> {
     let total = parsed.len();
     let mut problems = Vec::new();
-    let mut imported: Vec<(usize, K::R)> = Vec::new();
+    // Each rule of the list by its key, to find the one a rule of the file updates.
+    let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
+    if mode == Mode::Sync {
+        for (at, r) in current.iter().enumerate() {
+            by_key.entry(K::key(r)).or_default().push(at);
+        }
+    }
+    let mut in_file: HashMap<String, usize> = HashMap::new();
+    if mode == Mode::Sync {
+        for r in parsed.iter().flatten() {
+            *in_file.entry(K::key(r)).or_default() += 1;
+        }
+    }
+    let mut updates: HashMap<usize, K::R> = HashMap::new();
+    let mut changes = Vec::new();
+    let mut unchanged = 0;
+    let mut added: Vec<(usize, K::R)> = Vec::new();
     for (n, rule) in parsed.into_iter().enumerate() {
         let mut rule = match rule {
             Ok(rule) => rule,
@@ -430,40 +566,96 @@ pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(fo
                 continue;
             }
         };
-        if let Some(tag) = &tag {
-            if !K::tags(&mut rule).contains(tag) {
-                K::tags(&mut rule).push(tag.clone());
+        let key = K::key(&rule);
+        let target = match mode {
+            Mode::Sync => match by_key.get(&key).map(Vec::as_slice) {
+                _ if in_file.get(&key).copied().unwrap_or(0) > 1 => {
+                    problems.push(Problem {
+                        index: Some(n),
+                        rule: K::label(&rule),
+                        error: crate::i18n::en("err_import_ambiguous"),
+                    });
+                    continue;
+                }
+                Some([one]) => Some(*one),
+                Some([_, _, ..]) => {
+                    problems.push(Problem {
+                        index: Some(n),
+                        rule: K::label(&rule),
+                        error: crate::i18n::en("err_import_ambiguous"),
+                    });
+                    continue;
+                }
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(at) = target {
+            let old = &current[at];
+            K::set_id(&mut rule, K::id(old).to_string());
+            let mut earlier = old.clone();
+            let kept: Vec<String> = import_tags(K::tags(&mut earlier), tag).cloned().collect();
+            for t in kept {
+                if !K::tags(&mut rule).contains(&t) {
+                    K::tags(&mut rule).push(t);
+                }
+            }
+            if let Err((_, error)) = K::check(app, &mut rule) {
+                problems.push(Problem { index: Some(n), rule: K::label(&rule), error });
+                continue;
+            }
+            let fields = changed_fields(old, &rule);
+            if fields.is_empty() {
+                unchanged += 1;
+            } else {
+                changes.push(Change { index: n, rule: K::label(&rule), fields });
+                updates.insert(at, rule);
+            }
+            continue;
+        }
+        if let Some(tag) = tag {
+            if !K::tags(&mut rule).iter().any(|t| t == tag) {
+                K::tags(&mut rule).push(tag.to_string());
             }
         }
-        if append {
+        if mode != Mode::Replace {
             K::set_id(&mut rule, String::new());
         }
-        match K::check(&app, &mut rule) {
-            Ok(()) => imported.push((n, rule)),
+        match K::check(app, &mut rule) {
+            Ok(()) => added.push((n, rule)),
             Err((_, error)) => problems.push(Problem { index: Some(n), rule: K::label(&rule), error }),
         }
     }
-    let kept = if append { current.len() } else { 0 };
-    let mut rules: Vec<K::R> = if append { (*current).clone() } else { Vec::new() };
-    let positions: Vec<usize> = imported.iter().map(|(n, _)| *n).collect();
-    rules.extend(imported.into_iter().map(|(_, r)| r));
+    let new = added.len();
+    let mut missing = Vec::new();
+    let mut rules: Vec<K::R> = Vec::new();
+    match mode {
+        Mode::Replace => missing.extend(current.iter().map(K::label)),
+        Mode::Append => rules.extend(current.iter().cloned()),
+        Mode::Sync => {
+            for (at, r) in current.iter().enumerate() {
+                if let Some(updated) = updates.remove(&at) {
+                    rules.push(updated);
+                } else if in_file.contains_key(&K::key(r)) {
+                    rules.push(r.clone());
+                } else {
+                    missing.push(K::label(r));
+                    if !delete_missing {
+                        rules.push(r.clone());
+                    }
+                }
+            }
+        }
+    }
+    let kept = rules.len();
+    let positions: Vec<usize> = added.iter().map(|(n, _)| *n).collect();
+    rules.extend(added.into_iter().map(|(_, r)| r));
     for (at, (_, error)) in tidy_list::<K>(&mut rules) {
         let index = at.checked_sub(kept).map(|i| positions[i]);
         problems.push(Problem { index, rule: K::label(&rules[at]), error });
     }
-    // Every rule in the file counts, also those with problems: they are meant to be fixed.
-    let after = kept + total;
-    if after > MAX_RULES {
-        problems.push(Problem { index: None, rule: String::new(), error: too_many().1 });
-    }
-    problems.sort_by_key(|p| p.index);
-    if !form.apply || !problems.is_empty() {
-        return Ok(answer(problems, total, after, false));
-    }
-    let count = rules.len();
-    K::store(&app, rules)?;
-    info!(by = %by, kind = K::LABEL, imported = total, rules = count, append, "rules imported");
-    Ok(answer(problems, total, count, true))
+    let skipped = total - new - changes.len() - unchanged;
+    Plan { rules, problems, total, new, changes, unchanged, missing, skipped }
 }
 
 fn not_found() -> HttpError {
@@ -503,6 +695,28 @@ mod tests {
         assert_eq!(tags(&[&"x".repeat(41)]).unwrap_err().1, crate::i18n::en("err_rule_tag"));
         let many: Vec<String> = (0..=MAX_TAGS).map(|n| format!("t{n}")).collect();
         assert_eq!(clean_tags(&many).unwrap_err().1, crate::i18n::en("err_rule_tags_max"));
+    }
+
+    #[test]
+    fn sync_compares_fields_keys_and_lists() {
+        let old = Rule { id: "1".into(), pattern: "Mail*".into(), title: "Mail".into(), ..Default::default() };
+        let mut new = Rule { id: "other".into(), ..old.clone() };
+        assert!(changed_fields(&old, &new).is_empty(), "the id does not count");
+        new.title = "Mail is down".into();
+        let fields = changed_fields(&old, &new);
+        assert_eq!(fields.len(), 1);
+        assert_eq!(
+            (fields[0].field.as_str(), &fields[0].old, &fields[0].new),
+            ("title", &json!("Mail"), &json!("Mail is down"))
+        );
+        assert_eq!(Monitoring::key(&old), "mail*");
+        assert_eq!(Alarm::key(&AlarmRule { name: " Empfang ".into(), ..Default::default() }), "empfang");
+        // The fingerprint follows the content of the list.
+        assert_eq!(fingerprint(std::slice::from_ref(&old)), fingerprint(std::slice::from_ref(&old)));
+        assert_ne!(fingerprint(std::slice::from_ref(&old)), fingerprint(std::slice::from_ref(&new)));
+        let tags: Vec<String> = ["kritis", "import-2026-12-15", "ci"].map(String::from).into();
+        assert_eq!(import_tags(&tags, Some("ci")).collect::<Vec<_>>(), ["import-2026-12-15", "ci"]);
+        assert_eq!(import_tags(&tags, None).collect::<Vec<_>>(), ["import-2026-12-15"]);
     }
 
     #[test]
