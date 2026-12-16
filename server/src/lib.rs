@@ -20,6 +20,7 @@ pub mod rulesets;
 mod shadow;
 pub mod sound;
 pub mod store;
+mod suggest;
 mod update;
 mod uplink;
 mod zip;
@@ -1684,6 +1685,8 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/rules/import", post(rulesets::import::<Monitoring>))
         .route("/api/admin/rules/move", post(rulesets::move_one::<Monitoring>))
         .route("/api/admin/rules/delete", post(rulesets::delete_many::<Monitoring>))
+        .route("/api/admin/rules/suggest", get(suggest::suggest))
+        .route("/api/admin/rules/trial", post(suggest::try_pattern))
         .route("/api/admin/rules/snapshots", get(rulesets::snapshots::<Monitoring>))
         .route("/api/admin/rules/snapshots/{id}/restore", post(rulesets::restore::<Monitoring>))
         .route("/api/admin/rules/{id}", put(rulesets::update::<Monitoring>).delete(rulesets::delete_one::<Monitoring>))

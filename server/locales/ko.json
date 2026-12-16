@@ -525,5 +525,18 @@
  "err_team_in_rule": "이 그룹은 무음 경보 규칙에서 사용 중입니다",
  "alarm_rules_off": "무음 경보가 꺼져 있습니다. 위에서 켜고 저장해야 규칙이 적용됩니다.",
  "stage_unseen_note": "수신자 중 한 명이 온라인이 되면 이 표시줄이 나타납니다.",
- "alarm_test_as": "{user}(으)로 확인됨"
+ "alarm_test_as": "{user}(으)로 확인됨",
+ "rule_from": "이 항목으로 규칙 만들기",
+ "rule_from_scope": "규칙 적용 대상",
+ "rule_from_exact": "이 호스트의 이 서비스만",
+ "rule_from_host": "이 호스트의 모든 서비스",
+ "rule_from_service": "모든 호스트의 이 서비스",
+ "rule_from_title": "이 제목의 이벤트",
+ "rule_from_what": "{integration}의 이벤트를 바탕으로 한 제안: {what}. 규칙을 만들기 전에는 아무것도 저장되지 않습니다.",
+ "rule_from_what_plain": "이 이벤트를 바탕으로 한 제안: {what}. 규칙을 만들기 전에는 아무것도 저장되지 않습니다.",
+ "rule_trial": "수신 로그의 최근 이벤트 {checked}개 중 {matched}개와 일치했을 것입니다.",
+ "rule_trial_earlier": "그중 {earlier}개에는 목록에서 더 위에 있는 규칙이 먼저 적용됩니다(처음 일치한 규칙이 적용됨).",
+ "rule_trial_none": "수신 로그에 아직 비교할 이벤트가 없습니다.",
+ "rule_trial_off": "수신 로그가 꺼져 있습니다. 비교할 이전 이벤트가 없습니다.",
+ "err_rule_from_nothing": "이 항목에는 호스트, 서비스, 제목, 키가 모두 없어 패턴을 제안할 수 없습니다."
 }

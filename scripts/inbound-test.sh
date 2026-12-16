@@ -75,6 +75,28 @@ e=$(newest)
 expect "and logged without integration" "$(printf '%s' "$e" | jq -c '[.result,.reason,.integration]')" '^\["rejected","token",""\]$'
 refuse "its data without the password" "$(detail "$(printf '%s' "$e" | jq -r .id)" | jq -r .payload)" 'pw-1'
 
+# ---- "make a rule from it" (0.12, B2): proposals and the trial; nothing is saved ----
+sug() { inst "$INST/api/admin/rules/suggest?$1"; }
+id_of() { inst "$INST/api/admin/inbound?limit=500$1" | jq -r '.entries[0].id'; }
+expect "proposals need the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/rules/suggest?inbound=1")" 401
+expect "from an entry with host and service: three ways" "$(sug "inbound=$(id_of '&result=rule&q=mail01')" | jq -c '[.from,.host,.service,.title,.integration_name,[.choices[]|.kind+"="+.pattern]]')" \
+  '^\["inbound","mail01","SMTP","SMTP down","Zabbix",\["exact=mail01/SMTP","host=mail01/\*","service=\*/SMTP"\]\]$'
+expect "from a dropped alert with a host only" "$(sug "inbound=$(id_of '&result=dropped')" | jq -c '[.title,.severity,[.choices[]|.kind+"="+.pattern]]')" '^\["Toner low","error",\["host=printer3/\*"\]\]$'
+expect "not from a refused request" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $IA" "$INST/api/admin/rules/suggest?inbound=$(id_of '&result=rejected')")" 404
+hook "$held" '{"status":"DOWN","host":"nas1","service":"RAID","title":"RAID degraded","severity":"warning"}' >/dev/null
+draft=$(newest | jq -r .incident)
+expect "from a message waiting for approval: via its log entry" "$(sug "incident=$draft" | jq -c '[.from,.severity,.choices[0].pattern]')" '^\["inbound","warning","nas1/RAID"\]$'
+manual=$(inst -X POST "$INST/api/admin/incidents" -d '{"title":"Wartung","message":"heute","severity":"info","targets":[]}' | jq -r .id)
+expect "not from a message written by hand" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $IA" "$INST/api/admin/rules/suggest?incident=$manual")" 404
+trial() { inst -X POST "$INST/api/admin/rules/trial" -d "$1" | jq -c '[.checked,.matched,.earlier,.position]'; }
+problems=$(python3 -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT COUNT(*) FROM inbound_log WHERE problem=1").fetchone()[0])' "$work/server.sqlite")
+expect "trial: the latest problem events" "$(trial '{"pattern":"printer3/*"}')" "^\[$problems,1,0,2\]$"
+expect "trial: what a rule further up takes first" "$(trial '{"pattern":"*/SMTP"}')" "^\[$problems,2,2,2\]$"
+expect "trial: changing rule 1 itself, nothing is above it" "$(trial "{\"pattern\":\"*/SMTP\",\"id\":\"$rule\"}")" "^\[$problems,2,0,1\]$"
+expect "trial: key and title count too" "$(trial '{"pattern":"RAID degraded"}')" "^\[$problems,1,0,2\]$"
+expect "trial: an empty pattern is refused" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $IA" -H 'Content-Type: application/json' "$INST/api/admin/rules/trial" -d '{"pattern":" "}')" 400
+expect "proposals and trials save nothing" "$(inst "$INST/api/admin/rules" | jq '.rules|length')" '^1$'
+
 # ---- floods and repeats: counted on one entry ----
 before=$(inst "$INST/api/admin/inbound?limit=500" | jq '.entries|length')
 for i in $(seq 1 40); do curl -s -o /dev/null -X POST "$INST/api/hooks/flood-$i-0123456789abcdefghijklmn" -d "{\"n\":$i}"; done
@@ -104,6 +126,10 @@ inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$s" | jq -c '.inbound_
 seq=$(inst "$INST/api/admin/inbound" | jq .seq)
 hook "$quiet" '{"status":"DOWN","host":"off1"}' >/dev/null
 expect "with the log off, nothing is kept" "$(inst "$INST/api/admin/inbound?since=$seq" | jq '.entries|length')" '^0$'
+hook "$held" '{"status":"DOWN","host":"off2","title":"Disk full"}' >/dev/null
+offdraft=$(inst "$INST/api/admin/incidents" | jq -r '[.incidents[]|select(.status=="draft" and .title=="Disk full")][0].id')
+expect "a waiting message without log entry: proposed from its title" "$(sug "incident=$offdraft" | jq -c '[.from,[.choices[]|.kind+"="+.pattern]]')" '^\["incident",\["title=Disk full"\]\]$'
+expect "trial with the log off says so" "$(inst -X POST "$INST/api/admin/rules/trial" -d '{"pattern":"x"}' | jq -c '[.days]')" '^\[0\]$'
 inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$s" | jq -c '.inbound_log_days=500|.inbound_log_max=5')" >/dev/null
 expect "limits are kept in range" "$(inst "$INST/api/admin/settings" | jq -c '[.inbound_log_days,.inbound_log_max]')" '^\[90,100\]$'
 expect "the log can be emptied" "$(inst -X DELETE "$INST/api/admin/inbound" | jq '.deleted>0') $(inst "$INST/api/admin/inbound" | jq '.entries|length')" '^true 0$'

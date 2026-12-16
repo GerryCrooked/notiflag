@@ -49,7 +49,8 @@ async function visibleTexts(page) {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement, text = n.textContent.trim();
       if (!text || !shown(el) || el.closest('script,style,code,pre,textarea')) continue;
-      out.push({ text, staticText: !!el.closest('[data-i18n]'), where: el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') });
+      // data-template: a text an admin wrote with placeholders, such as the title of a rule.
+      out.push({ text, staticText: !!el.closest('[data-i18n],[data-template]'), where: el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') });
     }
     for (const el of document.querySelectorAll('[placeholder],[aria-label],[title]')) {
       if (!shown(el)) continue;

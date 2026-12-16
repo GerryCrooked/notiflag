@@ -525,5 +525,18 @@
  "err_team_in_rule": "Questo gruppo è usato in una regola dell'allarme silenzioso",
  "alarm_rules_off": "L'allarme silenzioso è disattivato: le regole hanno effetto solo dopo averlo attivato sopra e salvato.",
  "stage_unseen_note": "I destinatari ricevono questa barra appena uno di loro è online.",
- "alarm_test_as": "controllato per l'utente {user}"
+ "alarm_test_as": "controllato per l'utente {user}",
+ "rule_from": "Crea una regola da questa voce",
+ "rule_from_scope": "La regola vale per",
+ "rule_from_exact": "esattamente questo servizio su questo host",
+ "rule_from_host": "tutti i servizi di questo host",
+ "rule_from_service": "questo servizio su tutti gli host",
+ "rule_from_title": "eventi con questo titolo",
+ "rule_from_what": "Proposta basata su un evento di {integration}: {what}. Non viene salvato nulla finché non crei la regola.",
+ "rule_from_what_plain": "Proposta basata su questo evento: {what}. Non viene salvato nulla finché non crei la regola.",
+ "rule_trial": {"one": "Avrebbe corrisposto a {matched} di {checked} evento nel registro in entrata.", "other": "Avrebbe corrisposto a {matched} degli ultimi {checked} eventi nel registro in entrata."},
+ "rule_trial_earlier": {"one": "Una regola più in alto ne intercetta già {earlier} (vince la prima regola corrispondente).", "other": "Regole più in alto ne intercettano già {earlier} (vince la prima regola corrispondente)."},
+ "rule_trial_none": "Il registro in entrata non contiene ancora eventi con cui confrontare.",
+ "rule_trial_off": "Il registro in entrata è disattivato: non ci sono eventi precedenti con cui confrontare.",
+ "err_rule_from_nothing": "Non è possibile proporre uno schema per questa voce: non ha host, servizio, titolo né chiave."
 }

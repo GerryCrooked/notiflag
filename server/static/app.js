@@ -400,6 +400,9 @@ function incidentRow(i, now) {
     // A silent alarm ends with the all-clear; any other message is resolved.
     acts.push(act(i.source === 'alarm' ? t('alarm_clear', 'Give the all-clear') : t('resolve', 'Resolve'), '', () => change('POST', i.id + '/resolve')));
   }
+  // A monitoring alert without a rule waits here: a rule for it saves approving the next one.
+  if (draft && i.ext_key && !['alarm', 'hub', 'manual'].includes(i.source))
+    acts.push(act(t('rule_from', 'Make a rule from it'), 'ghost', () => ruleFrom.open({ incident: i.id })));
   return h('div', { class: 'item ' + (draft ? 'draft' : discarded ? 'done discarded ' + i.severity + (i.ends_at ? ' over' : '') : done ? 'done ' + i.severity : i.severity) },
     h('div', { class: 'body' }, h('strong', {}, i.title), i.message && i.message !== i.title ? h('p', {}, i.message) : null,
       h('div', { class: 'meta' }, metaLine)),
@@ -620,6 +623,8 @@ const inbound = (() => {
     const rule = e.rule && ruleName(e.rule);
     if (rule) links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => monitoringRules.jump(e.rule) }, fill(t('inbound_show_rule', 'Show rule {n}'), rule)));
     if (e.incident && e.result !== 'cancelled') links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => showTab('incidents') }, t('inbound_show_message', 'Show messages')));
+    if (!['rejected', 'unrecognized'].includes(e.result) && (e.host || e.service || e.title || e.key))
+      links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => ruleFrom.open({ inbound: e.id }) }, t('rule_from', 'Make a rule from it')));
     return h('div', {},
       d.format ? h('p', { class: 'hint' }, fill(t('inbound_format', 'Recognised as: {format}'), { format: d.format })) : null,
       d.path && d.path.length ? [h('strong', {}, t('inbound_path', 'How it was decided')), h('ol', {}, d.path.map((s) => h('li', {}, stepText(s))))] : null,
@@ -1150,8 +1155,9 @@ function ruleList(o) {
 let editingRule = null;
 function drawMonitoringRule(r, n, list) {
   return h('div', { class: 'item ' + (r.severity || '') },
-    h('div', { class: 'body' }, h('strong', {}, (n + 1) + '. ', h('code', {}, r.pattern), '  →  ' + r.title), list.tagChips(r),
-      r.message ? h('p', {}, r.message) : null,
+    // Title and message are templates: {host} and the like are filled in per event.
+    h('div', { class: 'body' }, h('strong', {}, (n + 1) + '. ', h('code', {}, r.pattern), h('span', { 'data-template': '' }, '  →  ' + r.title)), list.tagChips(r),
+      r.message ? h('p', { 'data-template': '' }, r.message) : null,
       h('div', { class: 'meta' }, r.targets.length ? r.targets.map(targetLabel).join(', ') : everyone())),
     h('div', { class: 'acts' }, ...list.moveButtons(r, n),
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => editRule(r) }, t('edit', 'Edit')),
@@ -1167,13 +1173,95 @@ function editRule(r) {
   $('rSave').textContent = t('save', 'Save'); $('rCancel').hidden = false;
   $('ruleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
   $('rPattern').focus({ preventScroll: true });
+  ruleFrom.close(); ruleTrial.run();
 }
 
 function resetRule() {
   editingRule = null; $('ruleForm').reset(); pickers.rule.clear(); say('ruleMsg', '');
   $('ruleHeading').textContent = t('add_rule', 'Add rule');
   $('rSave').textContent = t('create', 'Create'); $('rCancel').hidden = true;
+  ruleFrom.close(); ruleTrial.clear();
 }
+
+// "Would have fitted x of the last y events": the pattern tried on the inbound log, the way the
+// server decides (the first fitting rule wins). Nothing is saved or sent.
+const ruleTrial = (() => {
+  let timer, last = null, asked = 0;
+  function draw() {
+    const box = $('rTrial');
+    if (!last) return box.replaceChildren();
+    const r = last;
+    let text;
+    if (!r.checked) text = r.days ? t('rule_trial_none', 'The inbound log holds no events yet to compare with.')
+      : t('rule_trial_off', 'The inbound log is switched off: there are no earlier events to compare with.');
+    else {
+      text = fill(t('rule_trial', 'Would have fitted {matched} of the last {checked} events.', r.checked), r);
+      // Chinese and Japanese put no space between sentences.
+      if (r.earlier) text += (/^(ja|zh)/.test(meta.language || '') ? '' : ' ') + fill(t('rule_trial_earlier', 'A rule further up takes {earlier} of them first (the first fitting rule wins).', r.earlier), r);
+    }
+    box.replaceChildren(text);
+  }
+  async function run() {
+    clearTimeout(timer);
+    const pattern = $('rPattern').value.trim(), n = ++asked;
+    if (!pattern) { last = null; return draw(); }
+    try {
+      const r = await api('POST', '/api/admin/rules/trial', { pattern, id: editingRule || '' });
+      if (n === asked) { last = r; draw(); }
+    } catch { if (n === asked) { last = null; draw(); } }
+  }
+  return { run, redraw: draw, clear: () => { clearTimeout(timer); asked++; last = null; draw(); },
+    later: () => { clearTimeout(timer); timer = setTimeout(run, 300); } };
+})();
+
+// "Make a rule from it": the rule form filled from an inbound log entry or a waiting message.
+// Saved only when the admin clicks save.
+const ruleFrom = (() => {
+  let ev = null, kind = '', title = '';
+  const titleFor = (k) => {
+    if (k === 'exact' || k === 'title') return ev.title || ev.key || (ev.host + '/' + ev.service);
+    return ev.title ? '{title}' : '{host}: {service}';
+  };
+  function pick(k, first) {
+    kind = k;
+    const c = ev.choices.find((x) => x.kind === k);
+    $('rPattern').value = c.pattern;
+    // The title follows the choice as long as it is still the proposed one.
+    const next = titleFor(k);
+    if (first || $('rTitle').value === title) $('rTitle').value = next;
+    title = next;
+    ruleTrial.run();
+  }
+  function draw() {
+    if (!ev) return;
+    const what = [ev.host && ev.service ? ev.host + ' / ' + ev.service : ev.host || ev.service, ev.title].filter(Boolean).join(' – ') || ev.key;
+    $('rFromWhat').textContent = fill(t(ev.integration_name ? 'rule_from_what' : 'rule_from_what_plain', 'From: {integration}, {what}'),
+      { integration: ev.integration_name, what });
+    $('rChoices').replaceChildren(h('legend', {}, t('rule_from_scope', 'The rule applies to')),
+      ...ev.choices.map((c) => {
+        const input = h('input', { type: 'radio', name: 'rScope', value: c.kind, onchange: () => pick(c.kind) });
+        input.checked = c.kind === kind;
+        return h('label', { class: 'check' }, input, h('span', {}, t('rule_from_' + c.kind, c.kind), h('code', {}, c.pattern)));
+      }));
+    $('rFrom').hidden = false;
+  }
+  async function open(q) {
+    let d;
+    try { d = await api('GET', '/api/admin/rules/suggest?' + new URLSearchParams(q)); } catch (e) { return refused(e); }
+    sub = 'monitoring'; showTab('settings');
+    resetRule();
+    ev = d;
+    $('rSeverity').value = ['error', 'warning', 'info'].includes(d.severity) ? d.severity : '';
+    $('rMessage').value = '{message}';
+    pick(d.choices[0].kind, true);
+    draw();
+    $('rCancel').hidden = false;
+    $('ruleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('rFrom').querySelector('input:checked').focus({ preventScroll: true });
+  }
+  function close() { ev = null; kind = ''; title = ''; $('rFrom').hidden = true; $('rChoices').replaceChildren(); $('rFromWhat').textContent = ''; }
+  return { open, close, redraw: draw };
+})();
 
 // ---- rules of the silent alarm --------------------------------------------------------------
 
@@ -1690,6 +1778,7 @@ async function boot(keepTab) {
   }
   applyBrand();
   drawSeverity();
+  if (before && before !== meta.language) { ruleFrom.redraw(); ruleTrial.redraw(); }
   if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(); }
   if (meta.signed_in) await enter(); else showLogin();
 }
@@ -1778,6 +1867,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) { say('ruleMsg', e.message); }
   });
   $('rCancel').addEventListener('click', resetRule);
+  $('rPattern').addEventListener('input', ruleTrial.later);
 
   document.addEventListener('click', async (e) => {
     const id = e.target.dataset && e.target.dataset.copy;

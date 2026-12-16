@@ -525,5 +525,18 @@
  "err_team_in_rule": "Diese Gruppe wird in einer Regel des stillen Alarms verwendet",
  "alarm_rules_off": "Der stille Alarm ist ausgeschaltet: Regeln wirken erst, wenn er oben eingeschaltet und gespeichert ist.",
  "stage_unseen_note": "Die Empfänger bekommen diese Leiste, sobald einer von ihnen online ist.",
- "alarm_test_as": "geprüft als {user}"
+ "alarm_test_as": "geprüft als {user}",
+ "rule_from": "Regel daraus machen",
+ "rule_from_scope": "Die Regel gilt für",
+ "rule_from_exact": "genau diesen Dienst auf diesem Host",
+ "rule_from_host": "alle Dienste dieses Hosts",
+ "rule_from_service": "diesen Dienst auf allen Hosts",
+ "rule_from_title": "Ereignisse mit diesem Titel",
+ "rule_from_what": "Vorschlag aus einem Ereignis von {integration}: {what}. Gespeichert wird erst, wenn du die Regel anlegst.",
+ "rule_from_what_plain": "Vorschlag aus diesem Ereignis: {what}. Gespeichert wird erst, wenn du die Regel anlegst.",
+ "rule_trial": {"one": "Hätte auf {matched} von {checked} Ereignis im Eingangsprotokoll gepasst.", "other": "Hätte auf {matched} der letzten {checked} Ereignisse im Eingangsprotokoll gepasst."},
+ "rule_trial_earlier": {"one": "{earlier} davon fängt schon eine Regel weiter oben ab (die erste passende Regel gewinnt).", "other": "{earlier} davon fangen schon Regeln weiter oben ab (die erste passende Regel gewinnt)."},
+ "rule_trial_none": "Im Eingangsprotokoll gibt es noch keine Ereignisse zum Vergleichen.",
+ "rule_trial_off": "Das Eingangsprotokoll ist ausgeschaltet: Es gibt keine früheren Ereignisse zum Vergleichen.",
+ "err_rule_from_nothing": "Für diesen Eintrag lässt sich kein Muster vorschlagen: Er hat weder Host, Dienst, Titel noch Schlüssel."
 }

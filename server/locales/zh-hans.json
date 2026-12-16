@@ -525,5 +525,18 @@
  "err_team_in_rule": "该组正用于静默警报的一条规则",
  "alarm_rules_off": "静默警报已关闭：只有在上方开启并保存后，规则才会生效。",
  "stage_unseen_note": "只要有一位接收者上线，就会看到此通知栏。",
- "alarm_test_as": "已按 {user} 的身份检查"
+ "alarm_test_as": "已按 {user} 的身份检查",
+ "rule_from": "据此创建规则",
+ "rule_from_scope": "规则适用于",
+ "rule_from_exact": "仅此主机上的此服务",
+ "rule_from_host": "此主机的所有服务",
+ "rule_from_service": "所有主机上的此服务",
+ "rule_from_title": "具有此标题的事件",
+ "rule_from_what": "根据 {integration} 的一条事件生成的建议：{what}。在您创建规则之前，不会保存任何内容。",
+ "rule_from_what_plain": "根据此事件生成的建议：{what}。在您创建规则之前，不会保存任何内容。",
+ "rule_trial": "在接收日志最近的 {checked} 条事件中，本应匹配其中 {matched} 条。",
+ "rule_trial_earlier": "其中 {earlier} 条已被列表中更靠上的规则先行匹配（第一条匹配的规则生效）。",
+ "rule_trial_none": "接收日志中还没有可供比较的事件。",
+ "rule_trial_off": "接收日志已关闭：没有可供比较的历史事件。",
+ "err_rule_from_nothing": "无法为此条目建议模式：它没有主机、服务、标题或键。"
 }

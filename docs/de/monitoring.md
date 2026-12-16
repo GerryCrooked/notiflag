@@ -181,6 +181,27 @@ hinter einem weiter gefassten Muster ist mit [*Greift nie*](regeln-import-export
 Eine Meldung aus einer Regel wird **ohne Freigabe** veröffentlicht (nach der Wartezeit). Die übliche Einrichtung:
 Regeln für die Alarme, über die du nachgedacht hast, *Zur Freigabe vorhalten* für alles andere.
 
+Unter dem Muster steht, auf wie viele der letzten Ereignisse im [Eingangsprotokoll](#eingangsprotokoll) die Regel
+gepasst hätte und wie viele davon schon eine Regel weiter oben abfängt. Verglichen wird mit bis zu 1000 Problemen,
+genau so, wie Notiflag im Ernstfall entscheidet.
+
+### Regel daraus machen
+
+Ab 0.12. Aus einem Eintrag im Eingangsprotokoll oder aus einer Meldung, die zur Freigabe wartet, wird mit
+**Regel daraus machen** eine Regel. Das Formular ist dann vorausgefüllt: Muster, Titel und Dringlichkeit aus dem Alarm,
+als Nachricht `{message}`. Für das Muster wählst du:
+
+| Auswahl | Muster | passt auf |
+|---|---|---|
+| genau diesen Dienst auf diesem Host | `mail01/SMTP` | nur diesen Alarm |
+| alle Dienste dieses Hosts | `mail01/*` | alles von `mail01` |
+| diesen Dienst auf allen Hosts | `*/SMTP` | SMTP auf jedem Host |
+
+Bei den beiden weiter gefassten Mustern schlägt Notiflag `{title}` als Titel vor, damit jeder Alarm seinen eigenen
+Titel behält. Einen Titel, den du selbst geschrieben hast, ändert die Auswahl nicht mehr. Gespeichert wird erst, wenn
+du **Anlegen** klickst; neue Regeln kommen ans Ende der Liste. Hat ein Alarm weder Host noch Dienst, wird der Titel
+zum Muster.
+
 Beispiele:
 
 | Muster | Titel | Nachricht | passt auf |
@@ -252,7 +273,8 @@ nützlich, wenn ein Alarm ohne passende Regel verworfen wurde: Solche Einträge 
 
 Jeder Eintrag zeigt Zeitpunkt, Integration, Host/Dienst, Titel, Dringlichkeit und Ergebnis. Aufgeklappt siehst du,
 wie entschieden wurde (welche Regel passte oder dass keine passte, welche Einstellung der Integration galt, die
-Wartezeit) und die empfangenen Daten. Mit **Regel … zeigen** springst du zur Regel.
+Wartezeit) und die empfangenen Daten. Mit **Regel … zeigen** springst du zur Regel, mit
+[**Regel daraus machen**](#regel-daraus-machen) legst du eine an.
 
 | Ergebnis | Bedeutung |
 |---|---|

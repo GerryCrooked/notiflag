@@ -525,5 +525,18 @@
  "err_team_in_rule": "This group is used in a rule of the silent alarm",
  "alarm_rules_off": "The silent alarm is switched off: rules only take effect once it is switched on above and saved.",
  "stage_unseen_note": "Recipients get this bar as soon as one of them is online.",
- "alarm_test_as": "checked as {user}"
+ "alarm_test_as": "checked as {user}",
+ "rule_from": "Make a rule from it",
+ "rule_from_scope": "The rule applies to",
+ "rule_from_exact": "Exactly this service on this host",
+ "rule_from_host": "All services of this host",
+ "rule_from_service": "This service on all hosts",
+ "rule_from_title": "Events with this title",
+ "rule_from_what": "Proposed from an event of {integration}: {what}. Nothing is saved until you create the rule.",
+ "rule_from_what_plain": "Proposed from this event: {what}. Nothing is saved until you create the rule.",
+ "rule_trial": {"one": "Would have fitted {matched} of the last {checked} event in the inbound log.", "other": "Would have fitted {matched} of the last {checked} events in the inbound log."},
+ "rule_trial_earlier": {"one": "A rule further up takes {earlier} of them first (the first fitting rule wins).", "other": "Rules further up take {earlier} of them first (the first fitting rule wins)."},
+ "rule_trial_none": "The inbound log holds no events yet to compare with.",
+ "rule_trial_off": "The inbound log is switched off: there are no earlier events to compare with.",
+ "err_rule_from_nothing": "No pattern can be proposed for this entry: it has no host, service, title or key."
 }

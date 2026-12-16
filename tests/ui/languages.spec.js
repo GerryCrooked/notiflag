@@ -94,6 +94,10 @@ test.describe('rule pages in every language', () => {
           await expect(entries).toHaveCount(3);
           for (const d of await entries.all()) await d.locator('summary').click();
           await expect(page.locator('#inbound .iblist pre')).toHaveCount(3);
+          // "Make a rule from it" (B2): the proposal with its three ways and the trial.
+          await page.locator('#inbound details.rule .acts button').last().click();
+          await expect(page.locator('#rChoices input')).toHaveCount(3);
+          await expect(page.locator('#rTrial')).not.toBeEmpty();
         }
         await checkPage(page, request, `${lang} ${sub}`, { english: lang === 'de' });
         problems.push(...(await layoutProblems(page)).map((p) => `${sub}: ${p}`));

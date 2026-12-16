@@ -178,6 +178,26 @@ wider pattern is marked [*Never applies*](rules-import-export.md#rules-that-neve
 A message created by a rule is published **without approval** (after the delay). The usual set-up: rules for the
 alerts you have thought about, *Hold for approval* for everything else.
 
+Below the pattern you see how many of the latest events in the [inbound log](#inbound-log) the rule would have fitted,
+and how many of them a rule further up takes first. It compares with up to 1000 problems, exactly the way Notiflag
+decides when it counts.
+
+### Make a rule from it
+
+From 0.12. **Make a rule from it** turns an entry of the inbound log, or a message waiting for approval, into a rule.
+The form is filled in: pattern, title and severity from the alert, `{message}` as the message. For the pattern you
+choose:
+
+| Choice | Pattern | fits |
+|---|---|---|
+| Exactly this service on this host | `mail01/SMTP` | only this alert |
+| All services of this host | `mail01/*` | everything from `mail01` |
+| This service on all hosts | `*/SMTP` | SMTP on every host |
+
+For the two wider patterns Notiflag proposes `{title}` as the title, so that every alert keeps its own. A title you
+wrote yourself stays when you change the choice. Nothing is saved until you click **Create**; new rules go to the end
+of the list. If an alert has neither host nor service, its title becomes the pattern.
+
 Examples:
 
 | Pattern | Title | Message | Matches |
@@ -247,7 +267,7 @@ rule fitted: such entries are marked red.
 
 Each entry shows time, integration, host/service, title, severity and result. Opened, it shows how it was decided
 (which rule fitted, or that none did, which setting of the integration applied, the waiting time) and the received
-data. **Show rule …** takes you to the rule.
+data. **Show rule …** takes you to the rule, [**Make a rule from it**](#make-a-rule-from-it) creates one.
 
 | Result | Meaning |
 |---|---|
