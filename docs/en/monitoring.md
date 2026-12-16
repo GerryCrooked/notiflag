@@ -198,6 +198,16 @@ For the two wider patterns Notiflag proposes `{title}` as the title, so that eve
 wrote yourself stays when you change the choice. Nothing is saved until you click **Create**; new rules go to the end
 of the list. If an alert has neither host nor service, its title becomes the pattern.
 
+### Which rule applies?
+
+From 0.12. Below the list of rules, enter integration, host, service, title, message and severity and click **Check**.
+Notiflag shows which rule would apply (or what the integration does without a fitting rule), who would get the message,
+how the bar would read with the placeholders filled in, the waiting time and the steps of the decision. **Which rule
+applies?** on an entry of the [inbound log](#inbound-log) takes an event as it came in, with its integration.
+
+Nothing is stored or sent. The trial uses the same evaluation as a real alert. If a message for the alert is open right
+now, it says so: a real alert would then only count as a repeat.
+
 Examples:
 
 | Pattern | Title | Message | Matches |
@@ -267,7 +277,8 @@ rule fitted: such entries are marked red.
 
 Each entry shows time, integration, host/service, title, severity and result. Opened, it shows how it was decided
 (which rule fitted, or that none did, which setting of the integration applied, the waiting time) and the received
-data. **Show rule …** takes you to the rule, [**Make a rule from it**](#make-a-rule-from-it) creates one.
+data. **Show rule …** takes you to the rule, [**Make a rule from it**](#make-a-rule-from-it) creates one, [**Which rule applies?**](#which-rule-applies) tries the
+event against the current rules.
 
 | Result | Meaning |
 |---|---|

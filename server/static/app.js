@@ -573,6 +573,7 @@ async function loadMonitoring() {
     : [h('div', { class: 'empty' }, t('no_integrations', 'No integration yet.'))]));
   await monitoringRules.load();
   inbound.start(data.integrations);
+  ruleCheck.integrations(data.integrations);
 }
 
 // ---- inbound log -----------------------------------------------------------------
@@ -624,7 +625,9 @@ const inbound = (() => {
     if (rule) links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => monitoringRules.jump(e.rule) }, fill(t('inbound_show_rule', 'Show rule {n}'), rule)));
     if (e.incident && e.result !== 'cancelled') links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => showTab('incidents') }, t('inbound_show_message', 'Show messages')));
     if (!['rejected', 'unrecognized'].includes(e.result) && (e.host || e.service || e.title || e.key))
-      links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => ruleFrom.open({ inbound: e.id }) }, t('rule_from', 'Make a rule from it')));
+      links.push(h('button', { type: 'button', class: 'btn small ghost', 'data-act': 'rule-from', onclick: () => ruleFrom.open({ inbound: e.id }) }, t('rule_from', 'Make a rule from it')));
+    if (e.problem !== null && e.problem !== undefined)
+      links.push(h('button', { type: 'button', class: 'btn small ghost', 'data-act': 'check', onclick: () => ruleCheck.fromLog(e.id) }, t('alarm_which', 'Which rule applies?')));
     return h('div', {},
       d.format ? h('p', { class: 'hint' }, fill(t('inbound_format', 'Recognised as: {format}'), { format: d.format })) : null,
       d.path && d.path.length ? [h('strong', {}, t('inbound_path', 'How it was decided')), h('ol', {}, d.path.map((s) => h('li', {}, stepText(s))))] : null,
@@ -721,7 +724,7 @@ const inbound = (() => {
       st.details.clear(); fetchEntries(true);
     } catch (e) { say('ibMsg', e.message); }
   });
-  return { start, redraw: () => { if (st.entries.size || !$('inbound').hidden) draw(); } };
+  return { start, stepText, redraw: () => { if (st.entries.size || !$('inbound').hidden) draw(); } };
 })();
 
 // ---- computers -------------------------------------------------------------------
@@ -1263,6 +1266,63 @@ const ruleFrom = (() => {
   return { open, close, redraw: draw };
 })();
 
+// "Which rule applies?" for monitoring: the event typed in or taken from the inbound log, run by
+// the server through the same evaluation as a real alert. Nothing is stored or sent.
+const ruleCheck = (() => {
+  let last = null;
+  const RESULTS = {
+    rule: (r) => fill(t('check_result_rule', 'Rule {n} “{rule}” applies: the message would be published without approval.'), { n: r.rule.position, rule: r.rule.pattern }),
+    published: () => t('check_result_published', 'No rule applies: the message would be published as received.'),
+    draft: () => t('check_result_draft', 'No rule applies: the message would be held for approval.'),
+    dropped: () => t('check_result_dropped', 'No rule applies: the alert would be dropped, nobody sees it.'),
+  };
+  function draw() {
+    const box = $('mcResult');
+    if (!last) return box.replaceChildren();
+    const r = last, i = r.incident;
+    const line = (name, text) => h('div', { class: 'line' }, h('strong', {}, name + ': '), text);
+    box.replaceChildren(...[
+      h('strong', {}, (RESULTS[r.result] || (() => r.result))(r)),
+      i ? [
+        line(t('recipients', 'Recipients'), i.targets.length ? i.targets.map(targetLabel).join(', ') : everyone()),
+        h('div', { class: 'line' }, h('strong', {}, (i.status === 'draft' ? t('check_bar_after_approval', 'The bar after approval') : t('check_bar', 'The bar would read')) + ':')),
+        h('div', { class: 'bar ' + i.severity }, barText(barLabel(i.severity), i.title, i.message)),
+        i.delay_seconds > 0 && i.status !== 'draft' ? h('p', { class: 'hint' }, fill(t('check_delay', 'Shown after {seconds} s, unless it has recovered by then.'), { seconds: i.delay_seconds })) : null,
+      ] : null,
+      r.open ? h('p', { class: 'warn' }, t('check_open', 'A message for this alert is open right now: a real alert would only count as a repeat of it.')) : null,
+      h('div', { class: 'line' }, h('strong', {}, t('check_path', 'How it would be decided'))),
+      h('ol', {}, r.path.map((s) => h('li', {}, inbound.stepText(s)))),
+    ].flat().filter(Boolean));
+  }
+  async function run(body) {
+    say('mcMsg', '');
+    try { last = await api('POST', '/api/admin/rules/check', body); draw(); return last; } catch (e) { last = null; draw(); say('mcMsg', e.message); }
+  }
+  const typed = () => run({ integration: $('mcIntegration').value, host: $('mcHost').value, service: $('mcService').value,
+    title: $('mcTitle').value, message: $('mcMessage').value, severity: $('mcSeverity').value });
+  async function fromLog(id) {
+    sub = 'monitoring'; showTab('settings');
+    const r = await run({ inbound: id });
+    if (r) {
+      $('mcIntegration').value = r.integration.id;
+      $('mcHost').value = r.event.host; $('mcService').value = r.event.service;
+      $('mcTitle').value = r.event.title; $('mcMessage').value = r.event.message;
+      $('mcSeverity').value = ['error', 'warning', 'info'].includes(r.event.severity) ? r.event.severity : 'error';
+    }
+    $('mcHeading').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function integrations(list) {
+    const pick = $('mcIntegration'), was = pick.value;
+    pick.replaceChildren(...(list.length ? list.map((g) => h('option', { value: g.id }, g.name))
+      : [h('option', { value: '' }, t('check_no_integration', 'Create an integration first'))]));
+    pick.value = list.some((g) => g.id === was) ? was : (list[0] ? list[0].id : '');
+    $('mcCheck').disabled = !list.length;
+  }
+  $('mcCheck').addEventListener('click', typed);
+  for (const id of ['mcHost', 'mcService', 'mcTitle']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); typed(); } });
+  return { fromLog, integrations, redraw: draw };
+})();
+
 // ---- rules of the silent alarm --------------------------------------------------------------
 
 let editingAlarmRule = null;
@@ -1778,7 +1838,7 @@ async function boot(keepTab) {
   }
   applyBrand();
   drawSeverity();
-  if (before && before !== meta.language) { ruleFrom.redraw(); ruleTrial.redraw(); }
+  if (before && before !== meta.language) { ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); }
   if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(); }
   if (meta.signed_in) await enter(); else showLogin();
 }

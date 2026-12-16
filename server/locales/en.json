@@ -538,5 +538,20 @@
  "rule_trial_earlier": {"one": "A rule further up takes {earlier} of them first (the first fitting rule wins).", "other": "Rules further up take {earlier} of them first (the first fitting rule wins)."},
  "rule_trial_none": "The inbound log holds no events yet to compare with.",
  "rule_trial_off": "The inbound log is switched off: there are no earlier events to compare with.",
- "err_rule_from_nothing": "No pattern can be proposed for this entry: it has no host, service, title or key."
+ "err_rule_from_nothing": "No pattern can be proposed for this entry: it has no host, service, title or key.",
+ "monitoring_which_hint": "Nothing is stored or sent. The event is evaluated exactly like a real alert to the chosen integration.",
+ "check_host": "Host",
+ "check_service": "Service",
+ "check_result_rule": "Rule {n} “{rule}” applies: the message would be published without approval.",
+ "check_result_published": "No rule applies: the message would be published as received.",
+ "check_result_draft": "No rule applies: the message would be held for approval.",
+ "check_result_dropped": "No rule applies: the alert would be dropped, nobody sees it.",
+ "check_bar": "The bar would read",
+ "check_bar_after_approval": "The bar after approval",
+ "check_delay": "Shown after {seconds} s, unless it has recovered by then.",
+ "check_open": "A message for this alert is open right now: a real alert would only count as a repeat of it.",
+ "check_path": "How it would be decided",
+ "check_no_integration": "Create an integration first",
+ "err_check_event": "Enter a host, a service or a title.",
+ "err_check_integration": "Choose an integration."
 }

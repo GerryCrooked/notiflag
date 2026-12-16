@@ -16,6 +16,7 @@ pub(crate) mod inbound;
 pub mod license;
 mod m365;
 mod mst;
+mod probe;
 pub mod rulesets;
 mod shadow;
 pub mod sound;
@@ -1686,6 +1687,7 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/rules/move", post(rulesets::move_one::<Monitoring>))
         .route("/api/admin/rules/delete", post(rulesets::delete_many::<Monitoring>))
         .route("/api/admin/rules/suggest", get(suggest::suggest))
+        .route("/api/admin/rules/check", post(probe::check))
         .route("/api/admin/rules/trial", post(suggest::try_pattern))
         .route("/api/admin/rules/snapshots", get(rulesets::snapshots::<Monitoring>))
         .route("/api/admin/rules/snapshots/{id}/restore", post(rulesets::restore::<Monitoring>))

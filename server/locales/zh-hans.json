@@ -538,5 +538,20 @@
  "rule_trial_earlier": "其中 {earlier} 条已被列表中更靠上的规则先行匹配（第一条匹配的规则生效）。",
  "rule_trial_none": "接收日志中还没有可供比较的事件。",
  "rule_trial_off": "接收日志已关闭：没有可供比较的历史事件。",
- "err_rule_from_nothing": "无法为此条目建议模式：它没有主机、服务、标题或键。"
+ "err_rule_from_nothing": "无法为此条目建议模式：它没有主机、服务、标题或键。",
+ "monitoring_which_hint": "不会保存或发送任何内容。该事件的评估方式与所选集成收到的真实告警完全相同。",
+ "check_host": "主机",
+ "check_service": "服务",
+ "check_result_rule": "规则 {n}“{rule}”生效：该消息将无需批准直接发布。",
+ "check_result_published": "没有规则生效：该消息将按收到的原样发布。",
+ "check_result_draft": "没有规则生效：该消息将等待批准。",
+ "check_result_dropped": "没有规则生效：该告警将被丢弃，没有人会看到。",
+ "check_bar": "通知栏预览",
+ "check_bar_after_approval": "批准后的通知栏",
+ "check_delay": "将在 {seconds} 秒后显示，除非在此之前已恢复。",
+ "check_open": "此告警目前有一条未关闭的消息：真实告警只会计为重复。",
+ "check_path": "判定过程",
+ "check_no_integration": "请先创建集成",
+ "err_check_event": "请输入主机、服务或标题。",
+ "err_check_integration": "请选择集成。"
 }

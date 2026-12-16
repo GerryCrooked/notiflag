@@ -77,6 +77,7 @@ A message in the answer and in the list:
 | `GET /api/admin/inbound/{id}` | One entry with `format`, `path` (steps of the decision) and `payload` (received data, cleaned) |
 | `DELETE /api/admin/inbound` | Empty the inbound log: `{"deleted"}` |
 | `GET /api/admin/rules/suggest?inbound={id}` or `?incident={id}` | [Make a rule from it](monitoring.md#make-a-rule-from-it) (from 0.12): the alert (`host`, `service`, `title`, `key`, `severity`, `integration_name`) and `choices` with `kind` (`exact`, `host`, `service`, `title`) and `pattern`. Saves nothing |
+| `POST /api/admin/rules/check` | [Which rule applies?](monitoring.md#which-rule-applies) (from 0.12): `{"integration","host","service","title","message","severity"}` or `{"inbound":id,"integration"?}`. Answer: `event`, `integration`, `result`, `rule` (`position`, `pattern`), `path`, `incident` (`title`, `message`, `severity`, `targets`, `status`, `delay_seconds`; `null` when dropped), `open`. The same evaluation as a real alert; stores and sends nothing |
 | `POST /api/admin/rules/trial` | `{"pattern","id"?}`: how many of the latest (up to 1000) problems in the inbound log the pattern would have fitted: `{"checked","matched","earlier","position","days"}`. A rule further up takes `earlier` of them first; with `id` at the place of that rule, else at the end. Saves and sends nothing |
 | `GET /api/admin/m365` | State of Microsoft 365 service health |
 

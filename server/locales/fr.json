@@ -538,5 +538,20 @@
  "rule_trial_earlier": {"one": "Une règle située plus haut en intercepte déjà {earlier} (la première règle correspondante l’emporte).", "other": "Des règles situées plus haut en interceptent déjà {earlier} (la première règle correspondante l’emporte)."},
  "rule_trial_none": "Le journal de réception ne contient encore aucun événement à comparer.",
  "rule_trial_off": "Le journal de réception est désactivé : il n’y a pas d’événements antérieurs à comparer.",
- "err_rule_from_nothing": "Impossible de proposer un motif pour cette entrée : elle n’a ni hôte, ni service, ni titre, ni clé."
+ "err_rule_from_nothing": "Impossible de proposer un motif pour cette entrée : elle n’a ni hôte, ni service, ni titre, ni clé.",
+ "monitoring_which_hint": "Rien n’est enregistré ni envoyé. L’événement est évalué exactement comme une vraie alerte reçue par l’intégration choisie.",
+ "check_host": "Hôte",
+ "check_service": "Service",
+ "check_result_rule": "La règle {n} « {rule} » s’applique : le message serait publié sans approbation.",
+ "check_result_published": "Aucune règle ne s’applique : le message serait publié tel quel.",
+ "check_result_draft": "Aucune règle ne s’applique : le message serait mis en attente d’approbation.",
+ "check_result_dropped": "Aucune règle ne s’applique : l’alerte serait ignorée, personne ne la verrait.",
+ "check_bar": "Aperçu de la barre",
+ "check_bar_after_approval": "Aperçu de la barre après approbation",
+ "check_delay": "S’afficherait après {seconds} s, sauf si le problème est résolu d’ici là.",
+ "check_open": "Un message est actuellement ouvert pour cette alerte : une vraie alerte ne compterait que comme une répétition.",
+ "check_path": "Comment la décision serait prise",
+ "check_no_integration": "Créez d’abord une intégration",
+ "err_check_event": "Indiquez un hôte, un service ou un titre.",
+ "err_check_integration": "Choisissez une intégration."
 }

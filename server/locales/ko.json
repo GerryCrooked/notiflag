@@ -538,5 +538,20 @@
  "rule_trial_earlier": "그중 {earlier}개에는 목록에서 더 위에 있는 규칙이 먼저 적용됩니다(처음 일치한 규칙이 적용됨).",
  "rule_trial_none": "수신 로그에 아직 비교할 이벤트가 없습니다.",
  "rule_trial_off": "수신 로그가 꺼져 있습니다. 비교할 이전 이벤트가 없습니다.",
- "err_rule_from_nothing": "이 항목에는 호스트, 서비스, 제목, 키가 모두 없어 패턴을 제안할 수 없습니다."
+ "err_rule_from_nothing": "이 항목에는 호스트, 서비스, 제목, 키가 모두 없어 패턴을 제안할 수 없습니다.",
+ "monitoring_which_hint": "아무것도 저장하거나 보내지 않습니다. 선택한 연동으로 들어오는 실제 알림과 똑같은 방식으로 평가합니다.",
+ "check_host": "호스트",
+ "check_service": "서비스",
+ "check_result_rule": "규칙 {n} “{rule}”이(가) 적용될 것입니다. 실제 알림이라면 메시지는 승인 없이 게시됩니다.",
+ "check_result_published": "적용될 규칙이 없습니다. 실제 알림이라면 메시지는 받은 그대로 게시됩니다.",
+ "check_result_draft": "적용될 규칙이 없습니다. 실제 알림이라면 메시지는 승인 대기 상태가 됩니다.",
+ "check_result_dropped": "적용될 규칙이 없습니다. 실제 알림이라면 무시되어 아무도 보지 못합니다.",
+ "check_bar": "표시줄 미리 보기",
+ "check_bar_after_approval": "승인 후 표시줄",
+ "check_delay": "{seconds}초 후에 표시됩니다(그 전에 복구되면 표시되지 않음).",
+ "check_open": "이 알림에 대해 지금 열려 있는 메시지가 있습니다. 지금 실제 알림이 들어오면 반복으로만 집계됩니다.",
+ "check_path": "판정 과정",
+ "check_no_integration": "먼저 연동을 만드세요",
+ "err_check_event": "호스트, 서비스 또는 제목을 입력하세요.",
+ "err_check_integration": "연동을 선택하세요."
 }

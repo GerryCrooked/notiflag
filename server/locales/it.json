@@ -538,5 +538,20 @@
  "rule_trial_earlier": {"one": "Una regola più in alto ne intercetta già {earlier} (vince la prima regola corrispondente).", "other": "Regole più in alto ne intercettano già {earlier} (vince la prima regola corrispondente)."},
  "rule_trial_none": "Il registro in entrata non contiene ancora eventi con cui confrontare.",
  "rule_trial_off": "Il registro in entrata è disattivato: non ci sono eventi precedenti con cui confrontare.",
- "err_rule_from_nothing": "Non è possibile proporre uno schema per questa voce: non ha host, servizio, titolo né chiave."
+ "err_rule_from_nothing": "Non è possibile proporre uno schema per questa voce: non ha host, servizio, titolo né chiave.",
+ "monitoring_which_hint": "Non viene salvato né inviato nulla. L’evento viene valutato esattamente come una vera segnalazione ricevuta dall’integrazione scelta.",
+ "check_host": "Host",
+ "check_service": "Servizio",
+ "check_result_rule": "Si applica la regola {n} «{rule}»: il messaggio verrebbe pubblicato senza approvazione.",
+ "check_result_published": "Non si applica nessuna regola: il messaggio verrebbe pubblicato così com’è.",
+ "check_result_draft": "Non si applica nessuna regola: il messaggio resterebbe in attesa di approvazione.",
+ "check_result_dropped": "Non si applica nessuna regola: la segnalazione verrebbe scartata, nessuno la vedrebbe.",
+ "check_bar": "Così apparirebbe la barra",
+ "check_bar_after_approval": "La barra dopo l’approvazione",
+ "check_delay": "Verrebbe mostrato dopo {seconds} s, a meno che nel frattempo il problema non sia rientrato.",
+ "check_open": "Per questa segnalazione c’è ora un messaggio aperto: una segnalazione reale conterebbe solo come ripetizione.",
+ "check_path": "Come verrebbe deciso",
+ "check_no_integration": "Crea prima un’integrazione",
+ "err_check_event": "Indica un host, un servizio o un titolo.",
+ "err_check_integration": "Scegli un’integrazione."
 }

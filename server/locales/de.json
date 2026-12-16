@@ -538,5 +538,20 @@
  "rule_trial_earlier": {"one": "{earlier} davon fängt schon eine Regel weiter oben ab (die erste passende Regel gewinnt).", "other": "{earlier} davon fangen schon Regeln weiter oben ab (die erste passende Regel gewinnt)."},
  "rule_trial_none": "Im Eingangsprotokoll gibt es noch keine Ereignisse zum Vergleichen.",
  "rule_trial_off": "Das Eingangsprotokoll ist ausgeschaltet: Es gibt keine früheren Ereignisse zum Vergleichen.",
- "err_rule_from_nothing": "Für diesen Eintrag lässt sich kein Muster vorschlagen: Er hat weder Host, Dienst, Titel noch Schlüssel."
+ "err_rule_from_nothing": "Für diesen Eintrag lässt sich kein Muster vorschlagen: Er hat weder Host, Dienst, Titel noch Schlüssel.",
+ "monitoring_which_hint": "Es wird nichts gespeichert oder gesendet. Ausgewertet wird genau wie ein echter Alarm an die gewählte Integration.",
+ "check_host": "Host",
+ "check_service": "Dienst",
+ "check_result_rule": "Regel {n} „{rule}“ greift: Die Meldung würde ohne Freigabe veröffentlicht.",
+ "check_result_published": "Keine Regel greift: Die Meldung würde unverändert veröffentlicht.",
+ "check_result_draft": "Keine Regel greift: Die Meldung würde zur Freigabe vorgehalten.",
+ "check_result_dropped": "Keine Regel greift: Der Alarm würde verworfen, niemand sieht ihn.",
+ "check_bar": "So sähe die Leiste aus",
+ "check_bar_after_approval": "Die Leiste nach der Freigabe",
+ "check_delay": "Angezeigt nach {seconds} s, falls es sich bis dahin nicht erholt hat.",
+ "check_open": "Zu diesem Alarm ist gerade eine Meldung offen: Ein echter Alarm zählte jetzt nur als Wiederholung.",
+ "check_path": "So würde entschieden",
+ "check_no_integration": "Lege zuerst eine Integration an",
+ "err_check_event": "Gib einen Host, einen Dienst oder einen Titel an.",
+ "err_check_integration": "Wähle eine Integration."
 }
