@@ -13,7 +13,8 @@ function rules(page, kind) {
   const items = list.locator('.item');
   return {
     tools, list, items,
-    item: (text) => items.filter({ hasText: text }),
+    // By its heading only: a warning in another entry may name the rule too.
+    item: (text) => items.filter({ has: page.locator('.body > strong', { hasText: text }) }),
     count: tools.locator('.hint').first(),
     msg: tools.locator(':scope > .msg'),
     filter: async (text) => { await tools.locator('.rfilter').fill(text); },
@@ -340,4 +341,45 @@ test('the address switches tabs at once, with Back and Forward', async ({ page }
   await expect(page.locator('#settingsNav [data-sub=alarm]')).toHaveClass(/on/);
   await page.evaluate(() => { location.hash = '#incidents'; });
   await expect(page.locator('#tab-incidents')).toBeVisible();
+});
+
+test('rules that never apply: warning at the rule, jump, after saving, in the import preview', async ({ page, api, request }, testInfo) => {
+  for (const rule of [
+    { name: 'Empfang', enabled: true, sources: ['host:PC-EMPFANG-*'] },
+    { name: 'Empfang 1', enabled: true, sources: ['host:PC-EMPFANG-01'] },
+  ]) expect((await api.post('/api/admin/alarm/rules', { data: rule })).ok()).toBeTruthy();
+  await signIn(page);
+  await openSettings(page, 'alarm');
+  const r = rules(page, 'alarm');
+  const note = r.item('Empfang 1').locator('.never');
+  await expect(note).toHaveText('Greift nie: Regel 1 „Empfang“ kommt vorher. Regel 1 zeigen');
+  await expect(r.items.first().locator('.never')).toHaveCount(0);
+  await checkPage(page, request, 'never applies');
+  await note.getByRole('button', { name: 'Regel 1 zeigen' }).click();
+  await expect(r.items.first()).toHaveClass(/flash/);
+
+  // Saving such a rule works, and says so.
+  await page.locator('#arName').fill('Empfang 2');
+  const sources = page.locator('#arSources');
+  await sources.locator('select').selectOption('host');
+  await sources.locator('input[list]').fill('PC-EMPFANG-02');
+  await sources.locator('input[list]').press('Enter');
+  await page.locator('#arSave').click();
+  await expect(page.locator('#arMsg')).toHaveText('Gespeichert. Greift nie: Regel 1 „Empfang“ kommt vorher.');
+  await expect(r.items.locator('.never')).toHaveCount(2);
+  // Switched off, the first rule hides nothing.
+  await r.items.first().getByRole('button', { name: 'Ausschalten' }).click();
+  await expect(r.items.locator('.never')).toHaveCount(0);
+
+  // Monitoring: the import preview names the rules that would never apply, and still allows Apply.
+  await openSettings(page, 'monitoring');
+  const m = rules(page, 'monitoring');
+  const file = testInfo.outputPath('greift-nie.json');
+  fs.writeFileSync(file, JSON.stringify([{ pattern: '*', title: 'Alles' }, { pattern: 'mail*', title: 'Mail' }]));
+  await m.choose(file);
+  await expect(m.importBox.locator('.never-list summary')).toHaveText('1 Regel würde nie greifen');
+  await m.importBox.locator('.never-list summary').click();
+  await expect(m.importBox.locator('.never-list li')).toHaveText(['Regel 2 (mail*): Greift nie: Regel 1 „*“ kommt vorher.']);
+  await checkPage(page, request, 'never applies in the import preview');
+  await expect(m.apply).toBeEnabled();
 });

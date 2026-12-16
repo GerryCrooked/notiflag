@@ -16,6 +16,7 @@ pub mod license;
 mod m365;
 mod mst;
 pub mod rulesets;
+mod shadow;
 pub mod sound;
 pub mod store;
 mod update;

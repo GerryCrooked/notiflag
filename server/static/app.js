@@ -694,7 +694,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 function ruleList(o) {
   // o: { box, tools, base, empty, draw(rule, position, list), text(rule) for the filter, editing(), reset() }
-  const st = { rules: [], max: 5000, filter: '', page: 0 };
+  // never: the rules that never apply, by id, with the earlier rule that takes their place.
+  const st = { rules: [], never: new Map(), max: 5000, filter: '', page: 0 };
   const msg = h('div', { class: 'msg', role: 'status' });
   const filter = h('input', { type: 'search', class: 'rfilter', autocomplete: 'off',
     oninput: () => { st.filter = filter.value; st.page = 0; draw(); } });
@@ -728,7 +729,30 @@ function ruleList(o) {
     return words.every((w) => (w.startsWith('tag:') ? (r.tags || []).includes(w.slice(4)) : text.includes(w)));
   };
   const shown = () => st.rules.map((r, n) => [r, n]).filter(([r]) => fits(r));
-  const set = (rules) => { st.rules = rules; draw(); };
+  const set = (rules, never) => { st.rules = rules; st.never = new Map((never || []).map((x) => [x.id, x])); draw(); };
+  // "Never applies: rule 1 "Reception" comes first."
+  const neverText = (x) => fill(t('rules_never', 'Never applies: rule {position} “{rule}” comes first.'), { position: x.by_position, rule: x.by_rule });
+  // Shows a rule wherever it is: without the filter, on its page, marked for a moment.
+  function jump(id) {
+    const at = st.rules.findIndex((r) => r.id === id);
+    if (at < 0) return;
+    filter.value = st.filter = ''; st.page = Math.floor(at / RULES_PAGE); draw();
+    const el = o.box.querySelector(`[data-rule="${CSS.escape(id)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' }); el.classList.add('flash');
+    const focus = el.querySelector('button'); if (focus) focus.focus({ preventScroll: true });
+    setTimeout(() => el.classList.remove('flash'), 2000);
+  }
+  // A rule's entry, with the warning when an earlier rule takes its place.
+  function entry(r, n) {
+    const el = o.draw(r, n, api_);
+    el.dataset.rule = r.id;
+    const x = st.never.get(r.id);
+    if (x) el.querySelector('.body').append(h('div', { class: 'never' }, neverText(x), ' ',
+      h('button', { type: 'button', class: 'btn small ghost', onclick: () => jump(x.by_id) },
+        fill(t('rules_never_show', 'Show rule {position}'), { position: x.by_position }))));
+    return el;
+  }
   const fail = (e) => { alertError(e); say(msg, e.message); };
   // A change that deleted or replaced rules: say so, with a button that puts the list back.
   const done = (text, snapshot) => {
@@ -742,7 +766,7 @@ function ruleList(o) {
     const pages = Math.max(1, Math.ceil(list.length / RULES_PAGE));
     st.page = Math.min(st.page, pages - 1);
     const part = list.slice(st.page * RULES_PAGE, (st.page + 1) * RULES_PAGE);
-    o.box.replaceChildren(...(part.length ? part.map(([r, n]) => o.draw(r, n, api_)) : [h('div', { class: 'empty' },
+    o.box.replaceChildren(...(part.length ? part.map(([r, n]) => entry(r, n)) : [h('div', { class: 'empty' },
       st.rules.length ? t('rules_none_fit', 'No rule fits the filter.') : o.empty())]));
     count.textContent = st.filter
       ? fill(t('rules_count_filtered', 'Rules shown: {shown} of {total}'), { shown: list.length, total: st.rules.length })
@@ -757,14 +781,17 @@ function ruleList(o) {
 
   async function load() {
     label();
-    try { const d = await api('GET', o.base); st.max = d.max || st.max; set(d.rules); } catch (e) { alertError(e); }
+    try { const d = await api('GET', o.base); st.max = d.max || st.max; set(d.rules, d.never); } catch (e) { alertError(e); }
   }
+  // Returns the warning when the saved rule never applies (it is saved all the same).
   async function save(rule) {
     const d = rule.id ? await api('PUT', o.base + '/' + encodeURIComponent(rule.id), rule) : await api('POST', o.base, rule);
-    set(d.rules);
+    set(d.rules, d.never);
+    const x = st.never.get(d.id);
+    return x ? neverText(x) : '';
   }
   async function move(r, to) {
-    try { set((await api('POST', o.base + '/move', { id: r.id, to })).rules); say(msg, ''); } catch (e) { fail(e); }
+    try { const d = await api('POST', o.base + '/move', { id: r.id, to }); set(d.rules, d.never); say(msg, ''); } catch (e) { fail(e); }
   }
   async function removeShown() {
     const ids = shown().map(([r]) => r.id);
@@ -772,7 +799,7 @@ function ruleList(o) {
     try {
       const d = await api('POST', o.base + '/delete', { ids });
       if (ids.includes(o.editing())) o.reset();
-      set(d.rules); done(fill(t('rules_deleted', '{count} rules deleted.', d.deleted), { count: d.deleted }), d.snapshot);
+      set(d.rules, d.never); done(fill(t('rules_deleted', '{count} rules deleted.', d.deleted), { count: d.deleted }), d.snapshot);
     } catch (e) { fail(e); }
   }
 
@@ -789,7 +816,7 @@ function ruleList(o) {
     try {
       const d = await api('POST', o.base + '/snapshots/' + id + '/restore');
       if (!d.restored) return restoreRefused(d);
-      o.reset(); set(d.rules);
+      o.reset(); set(d.rules, d.never);
       done(fill(t('rules_restored', 'Earlier state restored: {count} rules.', d.rules.length), { count: d.rules.length }), d.snapshot);
     } catch (e) { fail(e); }
   }
@@ -900,7 +927,12 @@ function ruleList(o) {
           d.missing.length ? h('details', { class: 'changes' }, h('summary', {}, t('rules_import_missing', 'Not in the file:') + ' ' + d.missing.length),
             h('ul', {}, ...d.missing.slice(0, 200).map((m) => h('li', {}, m)))) : null,
         ].filter(Boolean) : [];
-        result.replaceChildren(h('p', {}, summary), ...details, ...(d.problems.length ? [
+        // Rules that would never apply after the import: a warning, it blocks nothing.
+        const never = (d.never || []).length ? [h('details', { class: 'changes never-list' },
+          h('summary', {}, fill(t('rules_import_never', '{count} rules would never apply', d.never.length), { count: d.never.length })),
+          h('ul', {}, ...d.never.slice(0, 200).map((x) => h('li', {},
+            fill(t('rules_import_at', 'Rule {n}'), { n: x.position }) + ' (' + x.rule + '): ' + neverText(x)))))] : [];
+        result.replaceChildren(h('p', {}, summary), ...details, ...never, ...(d.problems.length ? [
           h('p', { class: 'msg bad' }, fill(t('rules_import_problems', '{count} problems: nothing is stored until the file is fixed.', d.problems.length), { count: d.problems.length })),
           h('ul', { class: 'problems' }, ...d.problems.slice(0, 200).map((p) => h('li', {},
             p.index == null ? '' : fill(t('rules_import_at', 'Rule {n}'), { n: p.index + 1 }) + (p.rule ? ' (' + p.rule + ')' : '') + ': ',
@@ -919,7 +951,7 @@ function ruleList(o) {
 
   // What a rule's own entry uses.
   const api_ = {
-    save: async (rule) => { try { await save(rule); say(msg, ''); } catch (e) { fail(e); } },
+    save: async (rule) => { try { say(msg, await save(rule)); } catch (e) { fail(e); } },
     moveButtons: (r, n) => [
       h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_up', 'Move up'), title: t('alarm_rule_up', 'Move up'),
         disabled: n === 0 ? '' : null, onclick: () => move(r, n - 1) }, '↑'),
@@ -930,7 +962,7 @@ function ruleList(o) {
       try {
         const d = await api('DELETE', o.base + '/' + encodeURIComponent(r.id));
         if (o.editing() === r.id) o.reset();
-        set(st.rules.filter((x) => x.id !== r.id)); done(t('rule_deleted', 'Rule deleted.'), d.snapshot);
+        set(d.rules, d.never); done(t('rule_deleted', 'Rule deleted.'), d.snapshot);
       } catch (e) { fail(e); }
     } }, t('delete', 'Delete')),
     // A keyword filters the list by it.
@@ -1049,9 +1081,9 @@ async function submitAlarmRule(ev) {
       escalation: $('arEscalation').value === 'own' ? ruleSteps.get() : null,
       fallback, fallback_targets: fallback === 'targets' ? pickers.ruleFallback.get() : [],
       title: $('arTitle').value.trim() || null, message: $('arMessage').value.trim() || null };
-    await alarmRules.save(rule);
+    const warning = await alarmRules.save(rule);
     resetAlarmRule();
-    say('arMsg', t('saved', 'Saved.'), true);
+    say('arMsg', warning ? t('saved', 'Saved.') + ' ' + warning : t('saved', 'Saved.'), !warning);
   } catch (e) { say('arMsg', e.message); }
 }
 
@@ -1565,9 +1597,9 @@ document.addEventListener('DOMContentLoaded', () => {
   $('ruleForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
-      await monitoringRules.save({ id: editingRule || '', pattern: $('rPattern').value, title: $('rTitle').value,
+      const warning = await monitoringRules.save({ id: editingRule || '', pattern: $('rPattern').value, title: $('rTitle').value,
         message: $('rMessage').value, severity: $('rSeverity').value, targets: pickers.rule.get(), tags: parseTags($('rTags').value) });
-      resetRule(); say('ruleMsg', t('saved', 'Saved.'), true);
+      resetRule(); say('ruleMsg', warning ? t('saved', 'Saved.') + ' ' + warning : t('saved', 'Saved.'), !warning);
     } catch (e) { say('ruleMsg', e.message); }
   });
   $('rCancel').addEventListener('click', resetRule);

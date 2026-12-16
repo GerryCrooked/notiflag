@@ -172,7 +172,8 @@ That is what rules are for. **Settings → Monitoring → Add rule**:
 
 Rules apply to every integration and are tried from top to bottom: the first that fits wins. Change the order with ↑ and
 ↓, change a rule with **Edit**. From 0.11.0 there can be up to 5000 rules, and they can be
-[exported and imported as JSON](rules-import-export.md), for example prepared with an AI assistant.
+[exported and imported as JSON](rules-import-export.md), for example prepared with an AI assistant. A rule behind a
+wider pattern is marked [*Never applies*](rules-import-export.md#rules-that-never-apply).
 
 A message created by a rule is published **without approval** (after the delay). The usual set-up: rules for the
 alerts you have thought about, *Hold for approval* for everything else.

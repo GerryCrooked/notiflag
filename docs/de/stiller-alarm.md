@@ -81,7 +81,8 @@ Geschäftsleitung.
 
 - Es gilt die **erste passende** eingeschaltete Regel von oben nach unten; die Reihenfolge änderst du mit ↑ und ↓. Passt
   keine, gelten die Standard-Einstellungen. Höchstens 5000 Regeln; Schlagwörter und ein Filter halten große Listen
-  übersichtlich, und Regeln lassen sich [als JSON exportieren und importieren](regeln-import-export.md) (ab 0.11.0).
+  übersichtlich, und Regeln lassen sich [als JSON exportieren und importieren](regeln-import-export.md) (ab 0.11.0). Eine Regel hinter einer weiter gefassten ist
+  mit [*Greift nie*](regeln-import-export.md#regeln-die-nie-greifen) markiert.
 - **Empfohlen: Benutzergruppen.** Computernamen helfen auf Terminalservern nicht, dort meldet der Client den Namen des
   Servers.
 - Ein offener Alarm behält die Empfänger, Eskalation und Ersatzempfänger, mit denen er ausgelöst wurde – auch wenn du die

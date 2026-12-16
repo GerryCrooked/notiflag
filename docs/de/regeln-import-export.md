@@ -33,6 +33,24 @@ Regeln auf einmal vor: mit einer Tabelle, einem Skript oder einem KI-Assistenten
 - Listen mit mehr als 50 Regeln haben Seiten. Die Reihenfolge änderst du mit ↑ und ↓; für große Umbauten exportieren,
   bearbeiten und wieder importieren.
 
+## Regeln, die nie greifen
+
+Es gilt die erste passende Regel. Eine Regel weiter unten greift nie, wenn eine eingeschaltete Regel darüber schon alles
+nimmt, was sie nehmen würde. Die Liste zeigt dann an dieser Regel: *Greift nie: Regel 1 „Empfang“ kommt vorher*, mit einem
+Knopf, der zu Regel 1 springt. Dieselbe Warnung erscheint nach dem Speichern und in der Importvorschau. Sie blockiert
+nichts: Vielleicht soll die Reihenfolge als Nächstes geändert werden.
+
+Gemeldet werden nur sichere Fälle:
+
+- **Monitoring**: Ein früheres Muster passt auf alles, worauf ein späteres passt, etwa dasselbe Muster, `*` vor allem
+  anderen oder `mail*` vor `mail01/*`.
+- **Stiller Alarm**: Jeder Auslöser der späteren Regel ist durch einen Auslöser der früheren abgedeckt: derselbe Benutzer,
+  dieselbe AD-Gruppe, Entra-ID-Gruppe oder derselbe Entra-ID-Benutzer, eine OU oder eine darüber, oder ein Rechnermuster,
+  das das spätere einschließt (`PC-EMPFANG-*` vor `PC-EMPFANG-01`). Benachrichtigungsgruppen zählen mit ihren Mitgliedern.
+  Ausgeschaltete Regeln bleiben außen vor.
+- Hängt es davon ab, wer zu einer Verzeichnisgruppe gehört (eine AD- oder Entra-ID-Gruppe vor einem einzelnen Benutzer),
+  gibt es keine Warnung: Das kann Notiflag nicht sicher wissen.
+
 ## Exportieren
 
 **Einstellungen → Stiller Alarm** bzw. **Einstellungen → Monitoring → Exportieren** lädt

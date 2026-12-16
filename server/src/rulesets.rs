@@ -78,6 +78,8 @@ pub trait Kind: Send + Sync + 'static {
     fn current(app: &App) -> Arc<Vec<Self::R>>;
     /// Stores the complete list and puts it in place for matching.
     fn store(app: &App, rules: Vec<Self::R>) -> Result<(), HttpError>;
+    /// The rules of the list that never apply, because an earlier one takes their place.
+    fn never(app: &App, rules: &[Self::R]) -> Vec<crate::shadow::Never>;
 }
 
 pub struct Alarm;
@@ -123,6 +125,9 @@ impl Kind for Alarm {
         *app.alarm_rules.write().unwrap() = Arc::new(rules);
         Ok(())
     }
+    fn never(app: &App, rules: &[AlarmRule]) -> Vec<crate::shadow::Never> {
+        crate::shadow::alarm(rules, &app.teams.read().unwrap())
+    }
 }
 
 impl Kind for Monitoring {
@@ -166,6 +171,9 @@ impl Kind for Monitoring {
         store::save_rules(&app.db.lock().unwrap(), &rules).map_err(internal)?;
         *app.monitoring_rules.write().unwrap() = Arc::new(rules);
         Ok(())
+    }
+    fn never(_: &App, rules: &[Rule]) -> Vec<crate::shadow::Never> {
+        crate::shadow::monitoring(rules)
     }
 }
 
@@ -229,6 +237,28 @@ fn store_undoable<K: Kind>(app: &App, trigger: &str, by: &str, rules: Vec<K::R>)
     Ok(snapshot)
 }
 
+/// The rules that never apply, for the web UI: each with its place (from 1), and the earlier rule
+/// that takes its place. It blocks nothing.
+fn never<K: Kind>(app: &App, rules: &[K::R]) -> Value {
+    let list: Vec<Value> = K::never(app, rules)
+        .into_iter()
+        .map(|n| {
+            let (r, by) = (&rules[n.rule], &rules[n.by]);
+            json!({
+                "id": K::id(r), "position": n.rule + 1, "rule": K::label(r),
+                "by_id": K::id(by), "by_position": n.by + 1, "by_rule": K::label(by),
+            })
+        })
+        .collect();
+    Value::Array(list)
+}
+
+/// The list as it is now, with the rules that never apply.
+fn listed<K: Kind>(app: &App) -> (Value, Value) {
+    let rules = K::current(app);
+    (json!(*rules), never::<K>(app, &rules))
+}
+
 fn too_many() -> HttpError {
     (StatusCode::BAD_REQUEST, format!("{}: {MAX_RULES}", crate::i18n::en("err_rules_max")))
 }
@@ -237,7 +267,8 @@ fn too_many() -> HttpError {
 
 pub async fn list<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
-    Ok(Json(json!({"rules": *K::current(&app), "max": MAX_RULES})))
+    let (rules, never) = listed::<K>(&app);
+    Ok(Json(json!({"rules": rules, "never": never, "max": MAX_RULES})))
 }
 
 /// Adds a rule at the end, or changes the rule with this id in place.
@@ -267,7 +298,7 @@ async fn put_one<K: Kind>(app: &App, by: &str, id: Option<String>, mut rule: K::
     let mut answer = serde_json::to_value(&rules[at]).map_err(internal)?;
     K::store(app, rules)?;
     info!(by = %by, kind = K::LABEL, "rule saved");
-    answer["rules"] = json!(*K::current(app));
+    (answer["rules"], answer["never"]) = listed::<K>(app);
     Ok(Json(answer))
 }
 
@@ -296,7 +327,8 @@ pub async fn delete_one<K: Kind>(State(app): State<App>, headers: HeaderMap, Pat
     }
     let snapshot = store_undoable::<K>(&app, "delete", &by, rules)?;
     info!(by = %by, kind = K::LABEL, "rule deleted");
-    Ok(Json(json!({"ok": true, "snapshot": snapshot})))
+    let (rules, never) = listed::<K>(&app);
+    Ok(Json(json!({"ok": true, "snapshot": snapshot, "rules": rules, "never": never})))
 }
 
 #[derive(Deserialize)]
@@ -314,7 +346,8 @@ pub async fn delete_many<K: Kind>(State(app): State<App>, headers: HeaderMap, Js
     let deleted = before - rules.len();
     let snapshot = store_undoable::<K>(&app, "delete_shown", &by, rules)?;
     info!(by = %by, kind = K::LABEL, deleted, "rules deleted");
-    Ok(Json(json!({"deleted": deleted, "rules": *K::current(&app), "snapshot": snapshot})))
+    let (rules, never) = listed::<K>(&app);
+    Ok(Json(json!({"deleted": deleted, "rules": rules, "never": never, "snapshot": snapshot})))
 }
 
 #[derive(Deserialize)]
@@ -332,7 +365,8 @@ pub async fn move_one<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(
     rules.insert(form.to.min(rules.len()), rule);
     K::store(&app, rules)?;
     info!(by = %by, kind = K::LABEL, "rule moved");
-    Ok(Json(json!({"rules": *K::current(&app)})))
+    let (rules, never) = listed::<K>(&app);
+    Ok(Json(json!({"rules": rules, "never": never})))
 }
 
 #[derive(Deserialize)]
@@ -356,7 +390,8 @@ pub async fn replace<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(f
     let count = rules.len();
     let snapshot = store_undoable::<K>(&app, "replace", &by, rules)?;
     info!(by = %by, kind = K::LABEL, rules = count, "rules replaced");
-    Ok(Json(json!({"rules": *K::current(&app), "snapshot": snapshot})))
+    let (rules, never) = listed::<K>(&app);
+    Ok(Json(json!({"rules": rules, "never": never, "snapshot": snapshot})))
 }
 
 /// The rules as a file to keep, edit and import again.
@@ -517,7 +552,7 @@ pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(fo
             return Ok(Json(json!({
                 "applied": false, "mode": form.mode, "total": 0, "before": current.len(), "after": current.len(),
                 "problems": [problem], "new": 0, "changed": [], "unchanged": 0, "missing": [], "delete_missing": false,
-                "base": base,
+                "base": base, "never": [],
             })));
         }
     };
@@ -531,6 +566,8 @@ pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(fo
     problems.sort_by_key(|p| p.index);
     let applied = form.apply && problems.is_empty();
     let count = rules.len();
+    // Rules of the list after the import that would never apply: a warning, it blocks nothing.
+    let never = never::<K>(&app, &rules);
     let mut snapshot = None;
     if applied {
         snapshot = store_undoable::<K>(&app, "import", &by, rules)?;
@@ -541,6 +578,7 @@ pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(fo
         "total": total, "before": current.len(), "after": if applied { count } else { after }, "problems": problems,
         "new": new, "changed": changes, "unchanged": unchanged, "missing": missing,
         "delete_missing": mode == Mode::Sync && form.delete_missing, "base": base, "snapshot": snapshot,
+        "never": never,
     })))
 }
 
@@ -599,7 +637,8 @@ pub async fn restore<K: Kind>(State(app): State<App>, headers: HeaderMap, Path(i
     let count = rules.len();
     let snapshot = store_undoable::<K>(&app, "restore", &by, rules)?;
     info!(by = %by, kind = K::LABEL, state = id, rules = count, "rules restored");
-    Ok(Json(json!({"restored": true, "rules": *K::current(&app), "snapshot": snapshot})))
+    let (rules, never) = listed::<K>(&app);
+    Ok(Json(json!({"restored": true, "rules": rules, "never": never, "snapshot": snapshot})))
 }
 
 /// What an import makes of the list.
@@ -914,5 +953,19 @@ mod timing {
             assert!(crate::alarm::pick_rule(&alarm, &desk, &teams).is_none());
         }
         println!("silent alarm against {MAX_RULES} rules: {:?}", start.elapsed() / 100);
+
+        // Rules that never apply (A6): every pair is compared when nothing is covered.
+        let start = Instant::now();
+        assert!(crate::shadow::monitoring(&monitoring).is_empty());
+        println!("never applies, {MAX_RULES} monitoring rules with a literal start: {:?}", start.elapsed());
+        let wild: Vec<Rule> = (0..MAX_RULES)
+            .map(|n| Rule { pattern: format!("*srv-{n:05}*/svc*"), title: "t".into(), ..Default::default() })
+            .collect();
+        let start = Instant::now();
+        assert!(crate::shadow::monitoring(&wild).is_empty());
+        println!("never applies, {MAX_RULES} monitoring rules starting with *: {:?}", start.elapsed());
+        let start = Instant::now();
+        assert!(crate::shadow::alarm(&alarm, &teams).is_empty());
+        println!("never applies, {MAX_RULES} silent alarm rules: {:?}", start.elapsed());
     }
 }

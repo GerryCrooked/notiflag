@@ -85,3 +85,9 @@ Die neuen Texte für „Rückgängig“ und „Frühere Stände“ wurden wie ob
 - Mehrzahlformen für den Hinweis mit der Zahl der Stände und für die Meldung über gelöschte Gruppen (eine oder mehrere).
 - Glattere Sätze in Japanisch, Koreanisch, Polnisch und Türkisch; „hace referencia a“ / „fa riferimento a“ /
   „faz referência a“ statt „erwähnt“.
+
+## Greift nie (0.11, A6)
+
+Die drei neuen Texte wurden blind zurückübersetzt. Eingearbeitet: Französisch „est placée avant“ statt „passe avant“
+(las sich als Vorrang statt als Platz in der Liste), in Italienisch, Polnisch und Türkisch ebenso der Platz in der Liste
+statt „früher“; in Japanisch und Koreanisch die Überschrift der Importvorschau ohne „nicht mehr“.

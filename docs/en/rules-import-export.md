@@ -31,6 +31,23 @@ for this.
   [Undo](#undo-and-earlier-states).
 - Lists longer than 50 rules have pages. Change the order with ↑ and ↓; for big changes export, edit and import again.
 
+## Rules that never apply
+
+The first rule that fits wins. A rule further down never applies when an enabled rule above it already takes everything
+it would take. The list then shows at that rule: *Never applies: rule 1 “Reception” comes first*, with a button to jump to
+rule 1. The same warning appears after saving and in the import preview. It blocks nothing: maybe the order is meant to
+change next.
+
+Only certain cases are reported:
+
+- **Monitoring**: an earlier pattern matches everything a later one matches, for example the same pattern, `*` before
+  everything else, or `mail*` before `mail01/*`.
+- **Silent alarm**: every source of the later rule is covered by a source of the earlier one: the same user, AD group,
+  Entra ID group or user, an OU or one above it, or a computer pattern that includes the later one (`PC-RECEPTION-*`
+  before `PC-RECEPTION-01`). Notification groups count with their members. Switched off rules are left out.
+- Where it depends on who belongs to a directory group (an AD or Entra ID group before a single user), there is no
+  warning: Notiflag cannot know for certain.
+
 ## Export
 
 **Settings → Silent alarm** or **Settings → Monitoring → Export** downloads
