@@ -73,6 +73,9 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – Antwort enthält einmalig `token` |
 | `PUT /api/admin/integrations/{id}` | Dieselben Felder ändern; weggelassene behalten ihren Wert, der Token bleibt |
 | `DELETE /api/admin/integrations/{id}` | Integration löschen |
+| `GET /api/admin/inbound` | [Eingangsprotokoll](monitoring.md#eingangsprotokoll) (ab 0.12), zuletzt Geändertes zuerst: `{"entries","seq","days","max"}`. Filter: `integration`, `result` (mit Kommas, z. B. `dropped,draft`), `q` (Text), `limit` (bis 500); `since={seq}` liefert nur, was sich seitdem geändert hat |
+| `GET /api/admin/inbound/{id}` | Ein Eintrag mit `format`, `path` (Schritte der Entscheidung) und `payload` (empfangene Daten, bereinigt) |
+| `DELETE /api/admin/inbound` | Eingangsprotokoll leeren: `{"deleted"}` |
 | `GET /api/admin/m365` | Zustand von Microsoft 365 Service Health |
 
 ## Einstellungen, Gruppen, Töne

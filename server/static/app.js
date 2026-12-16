@@ -568,8 +568,156 @@ async function loadMonitoring() {
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => editIntegration(g) }, t('edit', 'Edit')),
         del('/api/admin/integrations/', g.id))))
     : [h('div', { class: 'empty' }, t('no_integrations', 'No integration yet.'))]));
-  monitoringRules.load();
+  await monitoringRules.load();
+  inbound.start(data.integrations);
 }
+
+// ---- inbound log -----------------------------------------------------------------
+// What the integrations sent and what became of it. New entries come in every 2 seconds while the
+// page is open and not paused; the server counts repeats on one entry. Received data is shown as
+// text only (h() never parses HTML).
+
+const INBOUND_RESULTS = ['rule', 'published', 'draft', 'dropped', 'cancelled', 'duplicate', 'resolved', 'recovery_none', 'rejected', 'unrecognized'];
+const inbound = (() => {
+  const st = { entries: new Map(), seq: 0, paused: false, timer: null, open: new Set(), details: new Map(), days: 7, max: 5000, busy: false };
+  let shown = false;
+  const resultText = (e) => {
+    const text = t('inbound_result_' + e.result, e.result);
+    return e.result === 'rejected' && e.reason ? text + ': ' + t('inbound_reason_' + e.reason, e.reason) : text;
+  };
+  const time = (ts) => {
+    const d = new Date(ts * 1000), today = new Date().toDateString() === d.toDateString();
+    return d.toLocaleString(meta.language || undefined, today ? { timeStyle: 'medium' } : { dateStyle: 'short', timeStyle: 'medium' });
+  };
+  const ruleName = (id) => {
+    const all = monitoringRules.all(), at = all.findIndex((r) => r.id === id);
+    return at < 0 ? null : { n: at + 1, rule: all[at].pattern };
+  };
+  const query = (since) => {
+    const p = new URLSearchParams({ limit: '200' });
+    if (since) p.set('since', since);
+    if ($('ibIntegration').value) p.set('integration', $('ibIntegration').value);
+    const result = $('ibDropped').checked ? 'dropped' : $('ibResult').value;
+    if (result) p.set('result', result);
+    if ($('ibText').value.trim()) p.set('q', $('ibText').value.trim());
+    return '/api/admin/inbound?' + p;
+  };
+  function stepText(s) {
+    switch (s.step) {
+      case 'problem': case 'recovery': return fill(t('inbound_step_' + s.step, s.step + ' ({key})'), { key: s.key });
+      case 'open': return t('inbound_step_open_' + s.status, s.status);
+      case 'none_open': return t('inbound_step_none_open', 'No open message for it');
+      case 'rule': return fill(t('inbound_step_rule', 'Rule {n} “{rule}” fits the {on}'), { n: s.position, rule: s.pattern, on: t('inbound_on_' + s.on, s.on) });
+      case 'no_rule': return s.checked ? fill(t('inbound_step_no_rule', 'None of the {count} rules fits.', s.checked), { count: s.checked }) : t('inbound_step_no_rules', 'There are no rules.');
+      case 'unmatched': return fill(t('inbound_step_unmatched', 'Set for alerts without a matching rule: {setting}'), { setting: t('unmatched_' + s.setting, s.setting) });
+      case 'delay': return fill(t('inbound_step_delay', 'Shown after waiting {seconds} s'), { seconds: s.seconds });
+      default: return s.step;
+    }
+  }
+  function body(e, d) {
+    if (!d) return h('p', { class: 'hint' }, '…');
+    const links = [];
+    const rule = e.rule && ruleName(e.rule);
+    if (rule) links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => monitoringRules.jump(e.rule) }, fill(t('inbound_show_rule', 'Show rule {n}'), rule)));
+    if (e.incident && e.result !== 'cancelled') links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => showTab('incidents') }, t('inbound_show_message', 'Show messages')));
+    return h('div', {},
+      d.format ? h('p', { class: 'hint' }, fill(t('inbound_format', 'Recognised as: {format}'), { format: d.format })) : null,
+      d.path && d.path.length ? [h('strong', {}, t('inbound_path', 'How it was decided')), h('ol', {}, d.path.map((s) => h('li', {}, stepText(s))))] : null,
+      links.length ? h('div', { class: 'acts' }, links) : null,
+      h('strong', {}, t('inbound_received', 'Received data')),
+      h('pre', {}, d.payload || ''));
+  }
+  function entry(e) {
+    const what = [e.host && e.service ? e.host + ' / ' + e.service : e.host || e.service, e.title].filter(Boolean).join(' – ');
+    const rule = e.result === 'rule' && e.rule ? ruleName(e.rule) : null;
+    const box = h('details', { class: e.result, 'data-entry': e.id },
+      h('summary', {},
+        h('span', { class: 'hint', title: when(e.at) }, time(e.last_at)),
+        h('strong', {}, e.integration_name || t('inbound_unknown_integration', 'unknown integration')),
+        h('span', { class: 'what' }, what || e.key || '–'),
+        e.severity && e.problem ? h('span', { class: 'chip' }, t('sev_' + e.severity, e.severity)) : null,
+        h('span', { class: 'res' }, rule ? fill(t('inbound_result_rule_named', 'Rule {n} “{rule}” applied, published'), rule) : resultText(e)),
+        e.count > 1 ? h('span', { class: 'chip' }, fill(t('inbound_count', '{count} times, first {first}', e.count), { count: e.count, first: time(e.at) })) : null),
+      body(e, st.details.get(e.id)));
+    if (st.open.has(e.id)) box.open = true;
+    box.addEventListener('toggle', async () => {
+      if (!box.open) return st.open.delete(e.id);
+      st.open.add(e.id);
+      if (st.details.get(e.id)?.seq === e.seq) return;
+      try {
+        const d = await api('GET', '/api/admin/inbound/' + e.id);
+        st.details.set(e.id, d);
+        box.replaceChildren(box.firstChild, body(e, d));
+      } catch (err) { box.replaceChildren(box.firstChild, h('p', { class: 'hint' }, err.message)); }
+    });
+    return box;
+  }
+  function draw() {
+    const list = [...st.entries.values()].sort((a, b) => b.seq - a.seq).slice(0, 200);
+    const filtered = $('ibIntegration').value || $('ibResult').value || $('ibDropped').checked || $('ibText').value.trim();
+    $('ibList').replaceChildren(...(list.length ? list.map(entry)
+      : [h('div', { class: 'empty' }, st.days ? (filtered ? t('inbound_none_filtered', 'No entries for this filter.') : t('inbound_none', 'Nothing received yet.')) : t('inbound_off', 'The inbound log is switched off.'))]));
+    $('ibHint').textContent = fill(t('inbound_hint', 'What the integrations sent and what became of it. Kept {days} days, at most {max} entries; only admins see it.', st.days), { days: st.days, max: st.max });
+    $('ibState').textContent = st.paused ? t('inbound_paused', 'Paused') : t('inbound_live', 'Live');
+    $('ibPause').textContent = st.paused ? t('inbound_resume', 'Resume') : t('inbound_pause', 'Pause');
+  }
+  async function fetchEntries(reset) {
+    // A change of filter during a request: fetched again right after it, with the new filter.
+    if (st.busy) { st.again = st.again || reset; return; }
+    st.busy = true; st.again = false;
+    try {
+      const d = await api('GET', query(reset ? 0 : st.seq));
+      if (reset) st.entries.clear();
+      for (const e of d.entries) st.entries.set(e.id, e);
+      st.seq = d.seq; st.days = d.days; st.max = d.max;
+      if (reset || d.entries.length) draw();
+    } catch (e) { $('ibState').textContent = e.message; } finally { st.busy = false; }
+    if (st.again) fetchEntries(true);
+  }
+  function tick() {
+    clearTimeout(st.timer);
+    shown = !$('inbound').hidden && !$('tab-settings').hidden;
+    if (!shown) return;
+    if (!st.paused && !document.hidden) fetchEntries(false);
+    st.timer = setTimeout(tick, 2000);
+  }
+  function start(integrations) {
+    const pick = $('ibIntegration'), chosen = pick.value;
+    pick.replaceChildren(h('option', { value: '' }, t('inbound_all_integrations', 'All integrations')),
+      ...integrations.map((g) => h('option', { value: g.id }, g.name)));
+    pick.value = integrations.some((g) => g.id === chosen) ? chosen : '';
+    const result = $('ibResult'), was = result.value;
+    result.replaceChildren(h('option', { value: '' }, t('inbound_all_results', 'All results')),
+      ...INBOUND_RESULTS.map((r) => h('option', { value: r }, t('inbound_result_' + r, r))));
+    result.value = was;
+    $('ibDays').value = settings.inbound_log_days ?? 7; $('ibMax').value = settings.inbound_log_max ?? 5000;
+    fetchEntries(true).then(tick);
+  }
+  let typing;
+  const refilter = () => { st.open.clear(); fetchEntries(true); };
+  $('ibIntegration').addEventListener('change', refilter);
+  $('ibResult').addEventListener('change', () => { $('ibDropped').checked = false; refilter(); });
+  $('ibDropped').addEventListener('change', () => { if ($('ibDropped').checked) $('ibResult').value = ''; refilter(); });
+  $('ibText').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(refilter, 300); });
+  $('ibPause').addEventListener('click', () => { st.paused = !st.paused; draw(); if (!st.paused) fetchEntries(false); });
+  $('ibSave').addEventListener('click', async () => {
+    try {
+      settings = await api('PUT', '/api/admin/settings', { ...settings, inbound_log_days: Number($('ibDays').value), inbound_log_max: Number($('ibMax').value) });
+      $('ibDays').value = settings.inbound_log_days; $('ibMax').value = settings.inbound_log_max;
+      say('ibMsg', t('saved', 'Saved.'), true);
+      fetchEntries(true);
+    } catch (e) { say('ibMsg', e.message); }
+  });
+  $('ibClear').addEventListener('click', async () => {
+    if (!confirm(t('inbound_clear_confirm', 'Delete all entries of the inbound log?'))) return;
+    try {
+      const d = await api('DELETE', '/api/admin/inbound');
+      say('ibMsg', fill(t('inbound_cleared', '{count} entries deleted.', d.deleted), { count: d.deleted }), true);
+      st.details.clear(); fetchEntries(true);
+    } catch (e) { say('ibMsg', e.message); }
+  });
+  return { start, redraw: () => { if (st.entries.size || !$('inbound').hidden) draw(); } };
+})();
 
 // ---- computers -------------------------------------------------------------------
 
@@ -995,7 +1143,7 @@ function ruleList(o) {
         title: fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
         onclick: () => { filter.value = st.filter = 'tag:' + tag; st.page = 0; draw(); } }, tag))) : null),
   };
-  return { load, save, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules };
+  return { load, save, jump, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules };
 }
 
 // Rules for monitoring events: the first whose pattern fits decides text, severity and recipients.

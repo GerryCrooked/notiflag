@@ -130,21 +130,22 @@ pub fn issue_event(issue: &Value) -> Option<Event> {
 
 /// Applies one poll result: a problem for every selected issue, the all-clear for every open
 /// Microsoft 365 message of the integration that is no longer among them.
-/// Returns (key, outcome) for everything that changed something.
+/// Returns the event and its decision for everything that changed something (a repeat of an
+/// open issue at every poll does not).
 pub fn sync(
     conn: &Connection,
     integration: &Integration,
     rules: &[Rule],
     cfg: &M365Config,
     issues: &[Value],
-) -> store::DbResult<Vec<(String, &'static str)>> {
+) -> store::DbResult<Vec<(Event, hooks::Decision)>> {
     let mut changed = Vec::new();
     let mut current = HashSet::new();
     for e in issues.iter().filter(|i| selected(cfg, i)).filter_map(issue_event) {
         current.insert(e.key.clone());
-        let outcome = hooks::apply(conn, integration, rules, &e)?;
-        if outcome != "duplicate" {
-            changed.push((e.key, outcome));
+        let decision = hooks::apply(conn, integration, rules, &e)?;
+        if decision.outcome != "duplicate" {
+            changed.push((e, decision));
         }
     }
     for key in store::open_keys(conn, &integration.id, KEY_PREFIX)? {
@@ -160,7 +161,8 @@ pub fn sync(
             host: "Microsoft 365".into(),
             service: String::new(),
         };
-        changed.push((key, hooks::apply(conn, integration, rules, &e)?));
+        let decision = hooks::apply(conn, integration, rules, &e)?;
+        changed.push((e, decision));
     }
     Ok(changed)
 }
@@ -179,8 +181,25 @@ fn poll_result(app: &App, cfg: &M365Config, issues: Vec<Value>) -> Result<(), St
             .ok_or_else(|| format!("no integration named \"{}\" – create it under Monitoring", cfg.integration))?;
         let rules = app.monitoring_rules.read().unwrap().clone();
         let changed = sync(&db, &integration, &rules, cfg, &issues).map_err(|e| e.to_string())?;
-        for (key, outcome) in &changed {
-            info!(integration = %integration.name, key = %key, outcome, "monitoring event");
+        for (e, decision) in &changed {
+            info!(integration = %integration.name, key = %e.key, outcome = decision.outcome, "monitoring event");
+            // What was read from Graph, as the inbound log shows it.
+            let received = json!({"key": e.key, "service": e.service, "title": e.title, "message": e.message,
+                                  "severity": e.severity, "resolved": !e.problem});
+            crate::log_inbound(
+                app,
+                &db,
+                &crate::inbound::New {
+                    integration: &integration.id,
+                    integration_name: &integration.name,
+                    result: decision.result,
+                    reason: "",
+                    format: "microsoft-365",
+                    event: Some(e),
+                    decision: Some(decision),
+                    payload: &crate::inbound::clean_json(&received, ""),
+                },
+            );
         }
         if !changed.is_empty() {
             store::touch_integration(&db, &integration.id, changed.len() as i64).map_err(|e| e.to_string())?;
@@ -301,11 +320,17 @@ mod tests {
         };
         let c = cfg("", "incident");
         let issues = fixture("test-issues.json");
-        let first = sync(&conn, &integration, &[], &c, &issues).unwrap();
+        let keys = |changed: Vec<(Event, hooks::Decision)>| {
+            changed.into_iter().map(|(e, d)| (e.key, d.outcome)).collect::<Vec<_>>()
+        };
+        let first = keys(sync(&conn, &integration, &[], &c, &issues).unwrap());
         assert_eq!(first, [("m365-EX1234567".to_string(), "created"), ("m365-TM7654321".to_string(), "created")]);
         assert!(sync(&conn, &integration, &[], &c, &issues).unwrap().is_empty(), "repeat poll changes nothing");
         // Exchange issue resolved: it disappears from the open list.
         let later: Vec<Value> = issues.into_iter().filter(|i| i["id"] != "EX1234567").collect();
-        assert_eq!(sync(&conn, &integration, &[], &c, &later).unwrap(), [("m365-EX1234567".to_string(), "resolved")]);
+        assert_eq!(
+            keys(sync(&conn, &integration, &[], &c, &later).unwrap()),
+            [("m365-EX1234567".to_string(), "resolved")]
+        );
     }
 }

@@ -179,6 +179,21 @@ details{margin-top:14px}
 .never{margin-top:6px;padding:4px 0 4px 10px;border-left:3px solid var(--amber);font-size:.87rem}
 .never .btn{margin-left:4px}
 .item.flash{outline:2px solid var(--amber);outline-offset:2px}
+.ibtools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
+.ibtools select,.ibtools input[type=search]{width:auto;flex:1 1 160px;margin:0}
+.iblist{display:flex;flex-direction:column;gap:6px}
+.iblist details{border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.iblist details.dropped,.iblist details.rejected{border-left:4px solid var(--red)}
+.iblist summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.iblist summary{list-style:none}.iblist summary::-webkit-details-marker{display:none}
+.iblist summary::before{content:'▸';color:var(--soft)}.iblist details[open]>summary::before{content:'▾'}
+.iblist summary .what{flex:1 1 260px;overflow-wrap:anywhere}
+.iblist summary .res{font-size:.87rem}
+.iblist .dropped .res,.iblist .rejected .res{color:var(--red);font-weight:600}
+.iblist pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:var(--sunk);padding:8px;border-radius:6px;font-size:.8rem}
+.iblist ol{margin:6px 0 6px 20px;padding:0;font-size:.9rem}
+.ibkeep{margin-top:14px}
+.ibkeep summary{cursor:pointer}
 .problems{margin:6px 0 0;padding-left:20px;max-height:260px;overflow:auto;font-size:.87rem}
 summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 
@@ -582,6 +597,30 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         </form>
       </div>
     </div>
+  </div>
+  <div class="panel" id="inbound" data-sub="monitoring" hidden>
+    <h2 data-i18n="inbound_title">Inbound log</h2>
+    <p class="hint" id="ibHint"></p>
+    <div class="ibtools">
+      <select id="ibIntegration" data-i18n-aria="inbound_integration" aria-label="Integration"></select>
+      <select id="ibResult" data-i18n-aria="inbound_result" aria-label="Result"></select>
+      <input id="ibText" type="search" data-i18n-placeholder="filter" placeholder="Filter" aria-label="Filter">
+      <label class="check"><input id="ibDropped" type="checkbox"><span data-i18n="inbound_only_dropped">Only dropped</span></label>
+      <button type="button" class="btn small ghost" id="ibPause" data-i18n="inbound_pause">Pause</button>
+      <span class="hint" id="ibState" role="status"></span>
+    </div>
+    <div id="ibList" class="iblist"></div>
+    <details class="ibkeep">
+      <summary data-i18n="inbound_keep">Keeping entries</summary>
+      <div class="row">
+        <div><label for="ibDays" data-i18n="inbound_keep_days">Days</label><input id="ibDays" type="number" min="0" max="90"></div>
+        <div><label for="ibMax" data-i18n="inbound_keep_max">At most entries</label><input id="ibMax" type="number" min="100" max="50000" step="100"></div>
+      </div>
+      <p class="hint" data-i18n="inbound_keep_hint">With 0 days nothing is logged. Entries can contain names and other personal data from the monitoring.</p>
+      <button type="button" class="btn small" id="ibSave" data-i18n="save">Save</button>
+      <button type="button" class="btn small danger" id="ibClear" data-i18n="inbound_clear">Empty the log</button>
+      <div class="msg" id="ibMsg" role="status"></div>
+    </details>
   </div>
 </section>
 

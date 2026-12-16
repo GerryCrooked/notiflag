@@ -17,7 +17,7 @@ async function layoutProblems(page) {
       const clips = style.overflow !== 'visible' || style.textOverflow === 'ellipsis' || el.tagName === 'SELECT' || el.tagName === 'BUTTON';
       if (clips && el.scrollWidth > el.clientWidth + 2) out.push(`cut off: ${name(el)} (${el.scrollWidth} > ${el.clientWidth})`);
     }
-    for (const row of document.querySelectorAll('main .rtools, main .acts, main .row, #nav, #settingsNav')) {
+    for (const row of document.querySelectorAll('main .rtools, main .acts, main .row, main .ibtools, #nav, #settingsNav')) {
       if (!shown(row)) continue;
       const kids = [...row.children].filter(shown).map((el) => [el, el.getBoundingClientRect()]);
       for (let i = 0; i < kids.length; i++) {
@@ -47,6 +47,15 @@ test.describe('rule pages in every language', () => {
       { pattern: '*vpn*', title: 'VPN fällt aus', severity: 'warning', targets: ['team:Empfang'], tags: ['vpn', 'homeoffice'] },
       { pattern: 'mail01.example.local/*', title: 'Mailserver 1', severity: 'error' },
     ]) expect((await api.post('/api/admin/rules', { data: rule })).ok()).toBeTruthy();
+    // The inbound log (B1) with an entry of each kind of step: a rule with waiting time, no rule
+    // and dropped, refused for its token.
+    for (const g of (await (await api.get('/api/admin/integrations')).json()).integrations) await api.delete('/api/admin/integrations/' + g.id);
+    expect((await api.delete('/api/admin/inbound')).ok()).toBeTruthy();
+    const made = await (await api.post('/api/admin/integrations', { data: { name: 'Klicktest Zabbix', unmatched: 'ignore', delay_seconds: 60 } })).json();
+    for (const data of [{ status: 'CRIT', host: 'mail02', service: 'SMTP', title: 'SMTP' }, { status: 'DOWN', host: 'klicktest-drucker3', title: 'Toner' }]) {
+      expect((await api.post('/api/hooks/' + made.token, { data })).ok()).toBeTruthy();
+    }
+    await api.post('/api/hooks/wrong-token-0123456789abcdefghijkl', { data: {} });
     // A rule deleted again, so each list has an earlier state to show.
     for (const [base, rule] of [['/api/admin/alarm/rules', { name: 'Weg', sources: ['host:X'] }], ['/api/admin/rules', { pattern: 'weg', title: 'Weg' }]]) {
       const { id } = await (await api.post(base, { data: rule })).json();
@@ -55,6 +64,8 @@ test.describe('rule pages in every language', () => {
   });
 
   test.afterEach(async ({ api }) => {
+    // The rule of the inbound log opened a message: it would show up in other tests.
+    for (const i of (await (await api.get('/api/admin/incidents')).json()).incidents) await api.delete('/api/admin/incidents/' + i.id);
     const settings = await (await api.get('/api/admin/settings')).json();
     await api.put('/api/admin/settings', { data: { ...settings, language: 'de' } });
   });
@@ -77,6 +88,13 @@ test.describe('rule pages in every language', () => {
         // And the earlier states of the list (A5), with their longest texts.
         await tools.locator('button[aria-expanded]').click();
         await expect(tools.locator('.histbox .snapshots li').first()).toBeVisible();
+        if (sub === 'monitoring') {
+          // Every entry of the inbound log opened: steps of the decision and received data.
+          const entries = page.locator('#inbound .iblist details');
+          await expect(entries).toHaveCount(3);
+          for (const d of await entries.all()) await d.locator('summary').click();
+          await expect(page.locator('#inbound .iblist pre')).toHaveCount(3);
+        }
         await checkPage(page, request, `${lang} ${sub}`, { english: lang === 'de' });
         problems.push(...(await layoutProblems(page)).map((p) => `${sub}: ${p}`));
         const shot = testInfo.outputPath(`${lang}-${sub}.png`);
