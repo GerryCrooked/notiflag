@@ -662,8 +662,9 @@ const inbound = (() => {
     $('ibPause').textContent = st.paused ? t('inbound_resume', 'Resume') : t('inbound_pause', 'Pause');
   }
   async function fetchEntries(reset) {
-    if (st.busy) return;
-    st.busy = true;
+    // A change of filter during a request: fetched again right after it, with the new filter.
+    if (st.busy) { st.again = st.again || reset; return; }
+    st.busy = true; st.again = false;
     try {
       const d = await api('GET', query(reset ? 0 : st.seq));
       if (reset) st.entries.clear();
@@ -671,6 +672,7 @@ const inbound = (() => {
       st.seq = d.seq; st.days = d.days; st.max = d.max;
       if (reset || d.entries.length) draw();
     } catch (e) { $('ibState').textContent = e.message; } finally { st.busy = false; }
+    if (st.again) fetchEntries(true);
   }
   function tick() {
     clearTimeout(st.timer);

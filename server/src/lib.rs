@@ -1308,8 +1308,8 @@ fn run_hook(app: &App, token: &str, body: &[u8]) -> Api {
         return Err(denied());
     };
     // JSON, or flat XML from tools that can send nothing else (N-able N-central).
-    let (payload, xml) = match serde_json::from_slice(body) {
-        Ok(v) => (v, false),
+    let (payload, xml) = match Json::<Value>::from_bytes(body) {
+        Ok(Json(v)) => (v, false),
         Err(_) => match hooks::xml_fields(body) {
             Some(v) => (v, true),
             None => {
