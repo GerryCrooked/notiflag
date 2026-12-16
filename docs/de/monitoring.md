@@ -175,7 +175,8 @@ Dafür gibt es Regeln. **Einstellungen → Monitoring → Regel hinzufügen**:
 
 Regeln gelten für alle Integrationen und werden von oben nach unten probiert: Die erste passende gewinnt. Die Reihenfolge
 änderst du mit ↑ und ↓, eine Regel mit **Bearbeiten**. Ab 0.11.0 sind bis zu 5000 Regeln möglich, und sie lassen sich
-[als JSON exportieren und importieren](regeln-import-export.md), etwa mit einem KI-Assistenten vorbereitet.
+[als JSON exportieren und importieren](regeln-import-export.md), etwa mit einem KI-Assistenten vorbereitet. Eine Regel
+hinter einem weiter gefassten Muster ist mit [*Greift nie*](regeln-import-export.md#regeln-die-nie-greifen) markiert.
 
 Eine Meldung aus einer Regel wird **ohne Freigabe** veröffentlicht (nach der Wartezeit). Die übliche Einrichtung:
 Regeln für die Alarme, über die du nachgedacht hast, *Zur Freigabe vorhalten* für alles andere.

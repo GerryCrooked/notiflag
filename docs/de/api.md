@@ -107,6 +107,10 @@ Höchstens 5000 Regeln je Art; jede Änderung gilt sofort.
 | `GET {basis}/export` | Die Regeln als Datei zum Herunterladen |
 | `POST {basis}/import` `{"file","mode":"replace\|append\|sync","delete_missing","tag","base","apply"}` | Import prüfen und mit `"apply": true` speichern, wenn es kein Problem gibt. `file`: exportierte Datei oder bloße Liste. Antwort: `applied`, `total`, `before`, `after`, `problems` (`index` ab 0 in der Datei, `rule`, `error`), `new`, `changed` (`index`, `rule`, `fields` mit `field`, `old`, `new`), `unchanged`, `missing`, `base`. Ohne `mode`: `replace`. `sync` ordnet über Name bzw. Muster zu; `base` aus der Vorschau: Hat sich die Liste seither geändert, 409 und nichts wird gespeichert |
 
+Jede Antwort mit der Liste der Regeln und die Importvorschau enthalten außerdem `never`: die Regeln, die nie greifen, weil
+eine frühere alles nimmt, was sie nehmen würden (`id`, `position` ab 1, `rule`, `by_id`, `by_position`, `by_rule`). Das
+blockiert nichts.
+
 Löschen, Ersetzen, `delete` und ein übernommener Import antworten mit `snapshot`: der id des vorher gesicherten Stands,
 zum Rückgängigmachen (`null`, wenn sich die Liste nicht geändert hat).
 

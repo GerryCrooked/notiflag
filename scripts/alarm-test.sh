@@ -138,6 +138,23 @@ expect "and the list stays as it is" "$(whole)" "^$(printf '%s' "$now" | sed 's/
 expect "a state of the other list is not found" "$(try -X POST "$INST/api/admin/rules/snapshots/$withgroup/restore")" '\[404\]'
 expect "states need the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$AR/snapshots")" 401
 
+# ---- rules that never apply: warned about, never blocked ----
+saved=$(inst "$AR" | jq -c .rules)
+rules '{"name":"Front desk","enabled":true,"sources":["team:Front"]},{"name":"Front 1","enabled":true,"sources":["host:pc-front-1"]},{"name":"Other","enabled":true,"sources":["host:PC-OTHER"]}' >/dev/null
+expect "a rule behind a wider one is named, with the one before it" "$(inst "$AR" | jq -c '[.never[]|[.position,.rule,.by_position,.by_rule]]')" '^\[\[2,"Front 1",1,"Front desk"\]\]$'
+expect "it still applies nowhere else: the wider one wins" "$(which_rule carl PC-FRONT-1 | jq -r .plan.rule)" '^Front desk$'
+expect "saving such a rule works and says so" "$(inst -X POST "$AR" -d '{"name":"Front 2","enabled":true,"sources":["host:PC-FRONT-2"]}' | jq -c '[.name,[.never[].rule]]')" '^\["Front 2",\["Front 1","Front 2"\]\]$'
+first=$(inst "$AR" | jq -r '.rules[0].id')
+expect "switched off, the wider one no longer hides them" "$(inst -X PUT "$AR/$first" -d '{"name":"Front desk","enabled":false,"sources":["team:Front"]}' | jq -c '.never')" '^\[\]$'
+expect "a user is not taken for a computer pattern" "$(rules '{"name":"G","enabled":true,"sources":["host:PC-*"]},{"name":"U","enabled":true,"sources":["host:PC-1","user:anna"]}' >/dev/null; inst "$AR" | jq -c '.never')" '^\[\]$'
+pre=$(import '{"file":[{"name":"All","enabled":true,"sources":["host:*"]},{"name":"Late","enabled":true,"sources":["host:PC-9"]}],"mode":"replace"}' | jq -c '[.applied,(.problems|length),[.never[]|[.position,.by_rule]]]')
+expect "the import preview warns as well, and blocks nothing" "$pre" '^\[false,0,\[\[2,"All"\]\]\]$'
+MR="$INST/api/admin/rules"
+inst -X PUT "$MR" -d '{"rules":[{"pattern":"mail*","title":"Mail"},{"pattern":"MAIL01/*","title":"Mail 1"},{"pattern":"vpn*","title":"VPN"}]}' >/dev/null
+expect "monitoring: a pattern inside an earlier one is named" "$(inst "$MR" | jq -c '[.never[]|[.rule,.by_rule]]')" '^\[\["MAIL01/\*","mail\*"\]\]$'
+inst -X PUT "$MR" -d '{"rules":[]}' >/dev/null
+rules "$(printf '%s' "$saved" | jq -c '.[]' | paste -sd, -)" >/dev/null
+
 # ---- an alarm under a rule, and the rule deleted while it is open ----
 expect "test alarms use the rules" "$(inst -X POST "$INST/api/admin/alarm/test/raise" -d '{"computer":"PC-FIN-1"}' >/dev/null; alarm api@PC-FIN-1)" '"rule":"Finance"'
 expect "and say whose rule was used" "$(alarm api@PC-FIN-1 | jq -r .alarm.test_as)" '^fred$'

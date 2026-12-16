@@ -39,10 +39,13 @@ test.describe('rule pages in every language', () => {
     for (const rule of [
       { name: 'Empfang Erdgeschoss Hauptgebäude', enabled: true, sources: ['host:PC-EMPFANG-01'], targets: ['team:EDV'], tags: ['standort-nord', 'kritis', 'import-2026-12-15'] },
       { name: 'Kasse', enabled: false, sources: ['team:Empfang'], targets: [], fallback: 'off', tags: ['kasse'] },
+      // Behind the first rule: it shows the warning that it never applies (A6).
+      { name: 'Empfang Erdgeschoss Hauptgebäude Kopie', enabled: true, sources: ['host:PC-EMPFANG-01'], targets: ['team:EDV'] },
     ]) expect((await api.post('/api/admin/alarm/rules', { data: rule })).ok()).toBeTruthy();
     for (const rule of [
       { pattern: 'mail*/*', title: 'E-Mail ist gestört', message: 'Senden und Empfangen kann ausfallen.', severity: 'error', tags: ['mail'] },
       { pattern: '*vpn*', title: 'VPN fällt aus', severity: 'warning', targets: ['team:Empfang'], tags: ['vpn', 'homeoffice'] },
+      { pattern: 'mail01.example.local/*', title: 'Mailserver 1', severity: 'error' },
     ]) expect((await api.post('/api/admin/rules', { data: rule })).ok()).toBeTruthy();
     // A rule deleted again, so each list has an earlier state to show.
     for (const [base, rule] of [['/api/admin/alarm/rules', { name: 'Weg', sources: ['host:X'] }], ['/api/admin/rules', { pattern: 'weg', title: 'Weg' }]]) {
@@ -66,7 +69,8 @@ test.describe('rule pages in every language', () => {
         await page.goto(`/#settings/${sub}`);
         await page.reload();
         const tools = page.locator(sub === 'alarm' ? '#alarmRulesTools' : '#rulesTools');
-        await expect(page.locator(sub === 'alarm' ? '#alarmRules .item' : '#rules .item')).toHaveCount(2);
+        await expect(page.locator(sub === 'alarm' ? '#alarmRules .item' : '#rules .item')).toHaveCount(3);
+        await expect(page.locator(sub === 'alarm' ? '#alarmRules .never' : '#rules .never')).toHaveCount(1);
         // The import preview with problems shows the longest texts of the page.
         await tools.locator('input[type=file]').setInputFiles(path.join(__dirname, 'files', sub === 'alarm' ? 'kaputt.json' : 'monitoring.json'));
         await expect(tools.locator('.importbox [role=status]')).not.toBeEmpty();

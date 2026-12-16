@@ -79,7 +79,8 @@ recipients depending on who raises it – for example from the HR department onl
 
 - The **first** switched-on rule that fits applies, from top to bottom; change the order with ↑ and ↓. Without a match, the
   standard settings apply. At most 5000 rules; keywords and a filter keep large lists manageable, and rules can be
-  [exported and imported as JSON](rules-import-export.md) (from 0.11.0).
+  [exported and imported as JSON](rules-import-export.md) (from 0.11.0). A rule behind a wider one is marked
+  [*Never applies*](rules-import-export.md#rules-that-never-apply).
 - **Recommended: user groups.** Computer names do not help on terminal servers, because the client reports the name of the
   server there.
 - An open alarm keeps the recipients, escalation and fallback it was raised with, even if you change or delete the rule
