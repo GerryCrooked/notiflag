@@ -116,7 +116,8 @@ kein anderes Programm belegt. Zeichen wie `Ü` gibt es nur auf passenden Tastatu
   die anderen wechseln rechts.
 - Sie erscheint auch über Vollbildfenstern und über einer Remotedesktop-Sitzung im Modus *Ausblenden*.
 - Anwender können sie nicht wegklicken. Sie endet, wenn ein Admin sie unter **Meldungen** entwarnt, der
-  Dienstleister sie im Hub beendet oder die eingestellte Zeit abläuft.
+  Dienstleister sie im Hub beendet oder die eingestellte Zeit abläuft. Danach zeigt die Leiste kurz grün
+  **Entwarnung** (Windows-Client ab 0.11.0; ältere zeigen „Behoben“).
 
 ## Ich kümmere mich
 

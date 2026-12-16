@@ -83,6 +83,12 @@ test.describe('rule pages in every language', () => {
         await page.screenshot({ path: shot, fullPage: true });
         await testInfo.attach(`${lang}-${sub}.png`, { path: shot, contentType: 'image/png' });
       }
+      // "Sign out" on one line and inside the side bar (click test rc.2: Japanese broke it inside the word).
+      const out = await page.locator('#logout').evaluate((el) => {
+        const r = el.getBoundingClientRect(), side = el.closest('#side').getBoundingClientRect();
+        return { oneLine: r.height < parseFloat(getComputedStyle(el).fontSize) * 1.8, inside: r.right <= side.right + 1 };
+      });
+      expect(out, `sign out in ${lang}`).toEqual({ oneLine: true, inside: true });
       expect(problems, `layout in ${lang}`).toEqual([]);
     });
   }

@@ -181,6 +181,8 @@ mod win {
         warning: String,
         info: String,
         resolved: String,
+        /// A silent alarm that got the all-clear. Empty from servers before 0.11: "resolved" then.
+        all_clear: String,
         alarm: String,
         /// Claiming a silent alarm. Empty from servers that cannot do it: clicks then do nothing.
         claim_hint: String,
@@ -199,6 +201,7 @@ mod win {
                 warning: "Degraded".into(),
                 info: "Notice".into(),
                 resolved: "Resolved".into(),
+                all_clear: String::new(),
                 alarm: "Silent alarm".into(),
                 claim_hint: String::new(),
                 claim_title: String::new(),
@@ -1467,7 +1470,9 @@ mod win {
     unsafe fn paint_part(hdc: HDC, mut rect: RECT, i: &Incident, labels: &Labels) {
         // COLORREF is 0x00BBGGRR.
         let alarm = i.status == "active" && i.severity == "alarm";
-        let (color, label) = if i.status == "resolved" {
+        let (color, label) = if i.status == "resolved" && i.severity == "alarm" && !labels.all_clear.is_empty() {
+            (0x004F7D2C, &labels.all_clear)
+        } else if i.status == "resolved" {
             (0x004F7D2C, &labels.resolved)
         } else if alarm && !i.claimed_by.is_empty() {
             // Someone is on it: calmer violet.

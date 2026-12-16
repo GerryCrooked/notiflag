@@ -112,8 +112,9 @@ Characters such as `Ü` exist only on matching keyboard layouts.
 - It stays visible: with other messages at the same time the alarm keeps the left part of the bar (40 %), the others
   rotate on the right.
 - It also shows over full-screen windows and over a Remote Desktop session in mode *Hide*.
-- Users cannot dismiss it. It ends when an admin resolves it under **Messages**, the service provider ends it in the
-  hub, or the configured time runs out.
+- Users cannot dismiss it. It ends when an admin gives the all-clear under **Messages**, the service provider ends it in
+  the hub, or the configured time runs out. The bar then briefly shows **All-clear** in green (Windows client from
+  0.11.0; older ones show "Resolved").
 
 ## I'll take care of it
 

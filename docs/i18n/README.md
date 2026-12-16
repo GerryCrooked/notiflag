@@ -91,3 +91,10 @@ Die neuen Texte für „Rückgängig“ und „Frühere Stände“ wurden wie ob
 Die drei neuen Texte wurden blind zurückübersetzt. Eingearbeitet: Französisch „est placée avant“ statt „passe avant“
 (las sich als Vorrang statt als Platz in der Liste), in Italienisch, Polnisch und Türkisch ebenso der Platz in der Liste
 statt „früher“; in Japanisch und Koreanisch die Überschrift der Importvorschau ohne „nicht mehr“.
+
+## Klicktest rc.2
+
+Neu: das Wort auf der Leiste nach der Entwarnung (`bar_label_all_clear`), ein Hinweis bei veraltetem „Rückgängig“ und
+Löschrückfragen mit Namen. Blind zurückübersetzt. Auf der Leiste steht das Wort allein, deshalb dort ausdrücklich
+„Alarm“: Japanisch „警報解除“, Polnisch „Odwołanie alarmu“, Portugiesisch „Alarme encerrado“ (das Glossarwort allein las
+sich als „aufgehoben“, „Absage“ bzw. „geschlossen“).

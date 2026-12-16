@@ -312,7 +312,8 @@ test('monitoring rules: create, edit, cancel, order, filter, export, import, wro
   await r.apply.click();
   await expect(r.msg).toHaveText('Die Regeln haben sich seit der Vorschau geändert. Die Vorschau wurde neu erstellt: Sieh sie dir noch einmal an.');
   await expect(r.importBox).toContainText('Nicht in der Datei: 3');
-  await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*', 'mail*/*', '*vpn*']);
+  // The list shows the change from in between at once (click test rc.2, B2), and after a reload too.
+  await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*', 'mail*/*', '*vpn*', 'klicktest-dazwischen*']);
   await r.importBox.getByRole('button', { name: 'Abbrechen' }).click();
   await page.reload();
   await expect.poll(() => r.names()).toEqual(['*klicktest-vpn*', 'klicktest-mail*/*', 'mail*/*', '*vpn*', 'klicktest-dazwischen*']);
@@ -382,4 +383,66 @@ test('rules that never apply: warning at the rule, jump, after saving, in the im
   await expect(m.importBox.locator('.never-list li')).toHaveText(['Regel 2 (mail*): Greift nie: Regel 1 „*“ kommt vorher.']);
   await checkPage(page, request, 'never applies in the import preview');
   await expect(m.apply).toBeEnabled();
+});
+
+// Findings of the click test of 0.11.0-rc.2.
+test('click test rc.2: undo ends with the next change, stale preview reloads the list, messages in view', async ({ page, api, request }) => {
+  for (const name of ['Klicktest A', 'Klicktest B', 'Klicktest C'])
+    expect((await api.post('/api/admin/alarm/rules', { data: { name, enabled: name !== 'Klicktest C', sources: ['host:PC-' + name.slice(-1)] } })).ok()).toBeTruthy();
+  await signIn(page);
+  await openSettings(page, 'alarm');
+  const r = rules(page, 'alarm');
+
+  // The question names the rule; Undo is gone once another rule is added (B1).
+  await r.item('Klicktest B').getByRole('button', { name: 'Löschen' }).click();
+  expect(page.dialogs.at(-1)).toBe('Regel 2 „Klicktest B“ löschen?');
+  await expect(r.undo).toBeVisible();
+  await addAlarmRule(page, { name: 'Klicktest D', tags: '', source: 'PC-D' });
+  await expect(r.undo).toHaveCount(0);
+  // An Undo of another tab, after the list changed, is refused and changes nothing.
+  const d = await (await api.delete('/api/admin/alarm/rules/' + (await r.item('Klicktest D').getAttribute('data-rule')))).json();
+  await api.post('/api/admin/alarm/rules', { data: { name: 'Klicktest E', enabled: true, sources: ['host:PC-E'] } });
+  const refused = await api.post(`/api/admin/alarm/rules/snapshots/${d.snapshot}/restore`, { data: { base: d.base } });
+  expect(refused.status()).toBe(409);
+
+  // A stale preview reloads the list as well (B2).
+  await page.reload();
+  const file = path.join(test.info().outputPath('c.json'));
+  fs.writeFileSync(file, JSON.stringify([{ name: 'Klicktest C', enabled: false, sources: ['host:PC-C'] }]));
+  await r.choose(file);
+  await expect(r.importBox).toContainText('0 neu, 0 geändert, 1 unverändert');
+  const c = (await (await api.get('/api/admin/alarm/rules')).json()).rules.find((x) => x.name === 'Klicktest C');
+  await api.put('/api/admin/alarm/rules/' + c.id, { data: { ...c, enabled: true } });
+  page.expectRefused();
+  await r.apply.click();
+  await expect(r.msg).toHaveText('Die Regeln haben sich seit der Vorschau geändert. Die Vorschau wurde neu erstellt: Sieh sie dir noch einmal an.');
+  await expect(r.item('Klicktest C').locator('.chip', { hasText: 'aus' })).toHaveCount(0);
+  await expect(r.importBox).toContainText('1 geändert');
+  await r.importBox.getByRole('button', { name: 'Abbrechen' }).click();
+
+  // The answer of a restore stands right above the earlier states, not below them (B3).
+  await r.openHistory();
+  const msgBox = await r.msg.boundingBox(), historyBox = await r.history.boundingBox();
+  expect(msgBox.y).toBeLessThan(historyBox.y);
+  await checkPage(page, request, 'click test rc.2');
+});
+
+test('click test rc.2: a change of language closes the open import', async ({ page, api, request }) => {
+  await api.post('/api/admin/alarm/rules', { data: { name: 'Klicktest A', enabled: true, sources: ['host:PC-A'] } });
+  await signIn(page);
+  await openSettings(page, 'alarm');
+  const r = rules(page, 'alarm');
+  await r.choose(path.join(FILES, 'kaputt.json'));
+  await expect(r.importBox).toBeVisible();
+  // The language changes (as from the settings): the import built in German closes (B5).
+  const settings = await (await api.get('/api/admin/settings')).json();
+  await api.put('/api/admin/settings', { data: { ...settings, language: 'en' } });
+  try {
+    await page.reload();
+    await openSettings(page, 'alarm');
+    await expect(rules(page, 'alarm').importBox).toBeHidden();
+  } finally {
+    await api.put('/api/admin/settings', { data: { ...settings, language: 'de' } });
+  }
+
 });
