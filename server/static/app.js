@@ -910,7 +910,8 @@ function ruleList(o) {
     const tag = h('input', { maxlength: '40', value: 'import-' + today(), onchange: () => check() });
     const result = h('div', { role: 'status' });
     const apply = h('button', { type: 'button', class: 'btn', disabled: '', onclick: () => check(true) }, t('rules_import_apply', 'Apply'));
-    const close = () => { importBox.hidden = true; importBox.replaceChildren(); parsed = null; };
+    // Closing also takes away what was said about this preview (e.g. that it was made again).
+    const close = () => { importBox.hidden = true; importBox.replaceChildren(); parsed = null; say(msg, ''); };
     importBox.replaceChildren(
       h('h3', {}, fill(t('rules_import_title', 'Import “{file}”'), { file: f.name })),
       h('label', {}, t('rules_import_mode', 'What happens with the existing rules')), mode, deleteRow,
@@ -1521,7 +1522,10 @@ async function enter() {
 }
 
 async function boot(keepTab) {
+  const before = meta && meta.language;
   meta = await api('GET', '/api/meta');
+  // A new language: messages still on screen were written in the old one (the caller says its own after this).
+  if (before && before !== meta.language) document.querySelectorAll('.msg').forEach((el) => say(el, ''));
   try { strings = await api('GET', '/api/locales/' + meta.language); } catch { strings = {}; }
   try {
     const en = meta.language === 'en' ? strings : await api('GET', '/api/locales/en');

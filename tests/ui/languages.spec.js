@@ -89,6 +89,12 @@ test.describe('rule pages in every language', () => {
         return { oneLine: r.height < parseFloat(getComputedStyle(el).fontSize) * 1.8, inside: r.right <= side.right + 1 };
       });
       expect(out, `sign out in ${lang}`).toEqual({ oneLine: true, inside: true });
+      // Nachtest B7: in a narrow window as well.
+      const size = page.viewportSize();
+      await page.setViewportSize({ width: 820, height: size.height });
+      const narrow = await page.locator('#logout').evaluate((el) => el.getBoundingClientRect().height < parseFloat(getComputedStyle(el).fontSize) * 1.8);
+      await page.setViewportSize(size);
+      expect(narrow, `sign out in a narrow window in ${lang}`).toBe(true);
       expect(problems, `layout in ${lang}`).toEqual([]);
     });
   }
