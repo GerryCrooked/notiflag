@@ -525,5 +525,18 @@
  "err_team_in_rule": "Este grupo é usado em uma regra do alarme silencioso",
  "alarm_rules_off": "O alarme silencioso está desativado: as regras só têm efeito depois de ativá-lo acima e salvar.",
  "stage_unseen_note": "Os destinatários recebem esta barra assim que um deles estiver online.",
- "alarm_test_as": "verificado como {user}"
+ "alarm_test_as": "verificado como {user}",
+ "rule_from": "Criar uma regra a partir desta entrada",
+ "rule_from_scope": "A regra vale para",
+ "rule_from_exact": "exatamente este serviço neste host",
+ "rule_from_host": "todos os serviços deste host",
+ "rule_from_service": "este serviço em todos os hosts",
+ "rule_from_title": "eventos com este título",
+ "rule_from_what": "Sugestão com base em um evento de {integration}: {what}. Nada é salvo até você criar a regra.",
+ "rule_from_what_plain": "Sugestão com base neste evento: {what}. Nada é salvo até você criar a regra.",
+ "rule_trial": {"one": "Teria correspondido a {matched} de {checked} evento no registro de recebimento.", "other": "Teria correspondido a {matched} dos últimos {checked} eventos no registro de recebimento."},
+ "rule_trial_earlier": {"one": "Uma regra mais acima já captura {earlier} deles (vale a primeira regra correspondente).", "other": "Regras mais acima já capturam {earlier} deles (vale a primeira regra correspondente)."},
+ "rule_trial_none": "O registro de recebimento ainda não tem eventos para comparar.",
+ "rule_trial_off": "O registro de recebimento está desativado: não há eventos anteriores para comparar.",
+ "err_rule_from_nothing": "Não é possível sugerir um padrão para esta entrada: ela não tem host, serviço, título nem chave."
 }

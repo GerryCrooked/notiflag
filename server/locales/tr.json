@@ -525,5 +525,18 @@
  "err_team_in_rule": "Bu grup sessiz alarmın bir kuralında kullanılıyor",
  "alarm_rules_off": "Sessiz alarm kapalı: kurallar ancak yukarıdan açılıp kaydedildiğinde geçerli olur.",
  "stage_unseen_note": "Alıcılardan biri çevrimiçi olur olmaz bu çubuğu görür.",
- "alarm_test_as": "{user} olarak denetlendi"
+ "alarm_test_as": "{user} olarak denetlendi",
+ "rule_from": "Bundan kural oluştur",
+ "rule_from_scope": "Kuralın geçerli olduğu kapsam",
+ "rule_from_exact": "Yalnızca bu ana bilgisayardaki bu hizmet",
+ "rule_from_host": "Bu ana bilgisayarın tüm hizmetleri",
+ "rule_from_service": "Tüm ana bilgisayarlardaki bu hizmet",
+ "rule_from_title": "Bu başlığa sahip olaylar",
+ "rule_from_what": "{integration} entegrasyonundan gelen bir olaya dayalı öneri: {what}. Kuralı oluşturana kadar hiçbir şey kaydedilmez.",
+ "rule_from_what_plain": "Bu olaya dayalı öneri: {what}. Kuralı oluşturana kadar hiçbir şey kaydedilmez.",
+ "rule_trial": "Gelen olaylar günlüğündeki son {checked} olaydan {matched} tanesiyle eşleşirdi.",
+ "rule_trial_earlier": "Bunlardan {earlier} tanesini listede daha yukarıdaki kurallar zaten yakalıyor (eşleşen ilk kural geçerlidir).",
+ "rule_trial_none": "Gelen olaylar günlüğünde henüz karşılaştırılacak olay yok.",
+ "rule_trial_off": "Gelen olaylar günlüğü kapalı: karşılaştırılacak önceki olay yok.",
+ "err_rule_from_nothing": "Bu kayıt için desen önerilemiyor: ana bilgisayar, hizmet, başlık veya anahtar içermiyor."
 }

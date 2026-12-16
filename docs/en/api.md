@@ -76,6 +76,8 @@ A message in the answer and in the list:
 | `GET /api/admin/inbound` | [Inbound log](monitoring.md#inbound-log) (from 0.12), last changed first: `{"entries","seq","days","max"}`. Filters: `integration`, `result` (comma-separated, e.g. `dropped,draft`), `q` (text), `limit` (up to 500); `since={seq}` returns only what changed since |
 | `GET /api/admin/inbound/{id}` | One entry with `format`, `path` (steps of the decision) and `payload` (received data, cleaned) |
 | `DELETE /api/admin/inbound` | Empty the inbound log: `{"deleted"}` |
+| `GET /api/admin/rules/suggest?inbound={id}` or `?incident={id}` | [Make a rule from it](monitoring.md#make-a-rule-from-it) (from 0.12): the alert (`host`, `service`, `title`, `key`, `severity`, `integration_name`) and `choices` with `kind` (`exact`, `host`, `service`, `title`) and `pattern`. Saves nothing |
+| `POST /api/admin/rules/trial` | `{"pattern","id"?}`: how many of the latest (up to 1000) problems in the inbound log the pattern would have fitted: `{"checked","matched","earlier","position","days"}`. A rule further up takes `earlier` of them first; with `id` at the place of that rule, else at the end. Saves and sends nothing |
 | `GET /api/admin/m365` | State of Microsoft 365 service health |
 
 ## Settings, groups, sounds

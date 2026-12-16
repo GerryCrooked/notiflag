@@ -525,5 +525,18 @@
  "err_team_in_rule": "Ta grupa jest używana w regule cichego alarmu",
  "alarm_rules_off": "Cichy alarm jest wyłączony: reguły zadziałają dopiero po włączeniu go powyżej i zapisaniu.",
  "stage_unseen_note": "Odbiorcy zobaczą ten pasek, gdy tylko jeden z nich będzie online.",
- "alarm_test_as": "sprawdzono jako {user}"
+ "alarm_test_as": "sprawdzono jako {user}",
+ "rule_from": "Utwórz regułę na tej podstawie",
+ "rule_from_scope": "Reguła dotyczy",
+ "rule_from_exact": "dokładnie tej usługi na tym hoście",
+ "rule_from_host": "wszystkich usług tego hosta",
+ "rule_from_service": "tej usługi na wszystkich hostach",
+ "rule_from_title": "zdarzeń o tym tytule",
+ "rule_from_what": "Propozycja na podstawie zdarzenia z integracji {integration}: {what}. Nic nie zostanie zapisane, dopóki nie utworzysz reguły.",
+ "rule_from_what_plain": "Propozycja na podstawie tego zdarzenia: {what}. Nic nie zostanie zapisane, dopóki nie utworzysz reguły.",
+ "rule_trial": "Pasowałaby do {matched} z {checked} ostatnich wpisów w dzienniku zdarzeń przychodzących.",
+ "rule_trial_earlier": "Liczba z nich przechwytywana już przez reguły wyżej na liście: {earlier} (wygrywa pierwsza pasująca reguła).",
+ "rule_trial_none": "Dziennik zdarzeń przychodzących nie zawiera jeszcze zdarzeń do porównania.",
+ "rule_trial_off": "Dziennik zdarzeń przychodzących jest wyłączony: brak wcześniejszych zdarzeń do porównania.",
+ "err_rule_from_nothing": "Nie można zaproponować wzorca dla tego wpisu: nie ma hosta, usługi, tytułu ani klucza."
 }

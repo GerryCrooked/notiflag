@@ -525,5 +525,18 @@
  "err_team_in_rule": "Deze groep wordt gebruikt in een regel van het stille alarm",
  "alarm_rules_off": "Het stille alarm is uitgeschakeld: regels werken pas als het hierboven is ingeschakeld en opgeslagen.",
  "stage_unseen_note": "Ontvangers krijgen deze balk zodra een van hen online is.",
- "alarm_test_as": "gecontroleerd als {user}"
+ "alarm_test_as": "gecontroleerd als {user}",
+ "rule_from": "Regel maken op basis hiervan",
+ "rule_from_scope": "De regel geldt voor",
+ "rule_from_exact": "precies deze dienst op deze host",
+ "rule_from_host": "alle diensten van deze host",
+ "rule_from_service": "deze dienst op alle hosts",
+ "rule_from_title": "gebeurtenissen met deze titel",
+ "rule_from_what": "Voorstel op basis van een gebeurtenis van {integration}: {what}. Er wordt pas iets opgeslagen als je de regel aanmaakt.",
+ "rule_from_what_plain": "Voorstel op basis van deze gebeurtenis: {what}. Er wordt pas iets opgeslagen als je de regel aanmaakt.",
+ "rule_trial": {"one": "Zou van toepassing zijn geweest op {matched} van {checked} gebeurtenis in het ontvangstlogboek.", "other": "Zou van toepassing zijn geweest op {matched} van de laatste {checked} gebeurtenissen in het ontvangstlogboek."},
+ "rule_trial_earlier": {"one": "Een regel hoger in de lijst vangt er al {earlier} van af (de eerste passende regel wint).", "other": "Regels hoger in de lijst vangen er al {earlier} van af (de eerste passende regel wint)."},
+ "rule_trial_none": "Het ontvangstlogboek bevat nog geen gebeurtenissen om mee te vergelijken.",
+ "rule_trial_off": "Het ontvangstlogboek is uitgeschakeld: er zijn geen eerdere gebeurtenissen om mee te vergelijken.",
+ "err_rule_from_nothing": "Voor dit item kan geen patroon worden voorgesteld: er is geen host, dienst, titel of sleutel."
 }

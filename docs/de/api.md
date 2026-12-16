@@ -76,6 +76,8 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | `GET /api/admin/inbound` | [Eingangsprotokoll](monitoring.md#eingangsprotokoll) (ab 0.12), zuletzt Geändertes zuerst: `{"entries","seq","days","max"}`. Filter: `integration`, `result` (mit Kommas, z. B. `dropped,draft`), `q` (Text), `limit` (bis 500); `since={seq}` liefert nur, was sich seitdem geändert hat |
 | `GET /api/admin/inbound/{id}` | Ein Eintrag mit `format`, `path` (Schritte der Entscheidung) und `payload` (empfangene Daten, bereinigt) |
 | `DELETE /api/admin/inbound` | Eingangsprotokoll leeren: `{"deleted"}` |
+| `GET /api/admin/rules/suggest?inbound={id}` oder `?incident={id}` | [Regel daraus machen](monitoring.md#regel-daraus-machen) (ab 0.12): der Alarm (`host`, `service`, `title`, `key`, `severity`, `integration_name`) und `choices` mit `kind` (`exact`, `host`, `service`, `title`) und `pattern`. Speichert nichts |
+| `POST /api/admin/rules/trial` | `{"pattern","id"?}`: Auf wie viele der letzten (bis 1000) Probleme im Eingangsprotokoll das Muster gepasst hätte: `{"checked","matched","earlier","position","days"}`. `earlier` fängt schon eine Regel weiter oben ab; mit `id` an der Stelle dieser Regel, sonst am Ende. Speichert und sendet nichts |
 | `GET /api/admin/m365` | Zustand von Microsoft 365 Service Health |
 
 ## Einstellungen, Gruppen, Töne

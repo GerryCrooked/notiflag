@@ -525,5 +525,18 @@
  "err_team_in_rule": "Ce groupe est utilisé dans une règle de l’alarme silencieuse",
  "alarm_rules_off": "L’alarme silencieuse est désactivée : les règles ne prennent effet qu’une fois l’alarme activée ci-dessus et enregistrée.",
  "stage_unseen_note": "Les destinataires reçoivent cette barre dès que l’un d’eux est en ligne.",
- "alarm_test_as": "vérifiée en tant que {user}"
+ "alarm_test_as": "vérifiée en tant que {user}",
+ "rule_from": "Créer une règle à partir de cette entrée",
+ "rule_from_scope": "La règle s’applique à",
+ "rule_from_exact": "exactement ce service sur cet hôte",
+ "rule_from_host": "tous les services de cet hôte",
+ "rule_from_service": "ce service sur tous les hôtes",
+ "rule_from_title": "les événements portant ce titre",
+ "rule_from_what": "Proposition établie à partir d’un événement de {integration} : {what}. Rien n’est enregistré tant que vous n’avez pas créé la règle.",
+ "rule_from_what_plain": "Proposition établie à partir de cet événement : {what}. Rien n’est enregistré tant que vous n’avez pas créé la règle.",
+ "rule_trial": {"one": "Aurait correspondu à {matched} sur {checked} événement du journal de réception.", "other": "Aurait correspondu à {matched} des {checked} derniers événements du journal de réception."},
+ "rule_trial_earlier": {"one": "Une règle située plus haut en intercepte déjà {earlier} (la première règle correspondante l’emporte).", "other": "Des règles situées plus haut en interceptent déjà {earlier} (la première règle correspondante l’emporte)."},
+ "rule_trial_none": "Le journal de réception ne contient encore aucun événement à comparer.",
+ "rule_trial_off": "Le journal de réception est désactivé : il n’y a pas d’événements antérieurs à comparer.",
+ "err_rule_from_nothing": "Impossible de proposer un motif pour cette entrée : elle n’a ni hôte, ni service, ni titre, ni clé."
 }

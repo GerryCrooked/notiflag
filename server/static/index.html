@@ -85,7 +85,7 @@ h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
 label{display:block;font-weight:600;font-size:.87rem;margin:16px 0 5px}
 input,textarea,select{width:100%;padding:9px 11px;border:1px solid var(--field);border-radius:8px;font:inherit;background:var(--surface);color:inherit}
 input:focus-visible,textarea:focus-visible,select:focus-visible,.seg button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
-input[type=checkbox]{width:auto;flex:none;margin:.3em 9px 0 0;accent-color:var(--blue)}
+input[type=checkbox],input[type=radio]{width:auto;flex:none;margin:.3em 9px 0 0;accent-color:var(--blue)}
 input[type=color]{width:64px;height:38px;padding:3px}
 textarea{min-height:76px;resize:vertical}
 .row{display:flex;gap:10px;flex-wrap:wrap}
@@ -178,6 +178,12 @@ details{margin-top:14px}
 .msg .undo{margin-left:6px}
 .never{margin-top:6px;padding:4px 0 4px 10px;border-left:3px solid var(--amber);font-size:.87rem}
 .never .btn{margin-left:4px}
+.fromevent{border:1px solid var(--blue);border-radius:10px;padding:10px 14px;margin:4px 0 6px}
+.fromevent .hint{margin:0}
+.fromevent fieldset{border:0;margin:6px 0 0;padding:0}
+.fromevent legend{font-weight:600;font-size:.87rem;padding:0;margin-bottom:2px}
+.fromevent .check{margin:4px 0}.fromevent .check code{margin-left:6px;color:var(--soft);overflow-wrap:anywhere}
+.trial{min-height:1.3em}.trial:empty{display:none}
 .item.flash{outline:2px solid var(--amber);outline-offset:2px}
 .ibtools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
 .ibtools select,.ibtools input[type=search]{width:auto;flex:1 1 160px;margin:0}
@@ -575,8 +581,13 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <div class="panel">
         <h2 id="ruleHeading" data-i18n="add_rule">Add rule</h2>
         <form id="ruleForm">
-          <label for="rPattern" data-i18n="pattern">When host/service matches</label><input id="rPattern" maxlength="200" placeholder="mail*/*" required>
+          <div class="fromevent" id="rFrom" hidden>
+            <p class="hint" id="rFromWhat"></p>
+            <fieldset id="rChoices"><legend data-i18n="rule_from_scope">The rule applies to</legend></fieldset>
+          </div>
+          <label for="rPattern" data-i18n="pattern">When host/service matches</label><input id="rPattern" maxlength="200" placeholder="mail*/*" required aria-describedby="rTrial">
           <p class="hint" data-i18n="pattern_hint">Wildcards: * and ?. Compared with "host/service", the alert key and its title.</p>
+          <p class="hint trial" id="rTrial" role="status" aria-live="polite"></p>
           <label for="rTitle" data-i18n="rule_title">Show this title</label><input id="rTitle" maxlength="120" required>
           <label for="rMessage" data-i18n="rule_message">And this message</label><textarea id="rMessage" maxlength="1500"></textarea>
           <p class="hint" data-i18n="placeholders_hint">Placeholders: {host} {service} {title} {message}</p>
