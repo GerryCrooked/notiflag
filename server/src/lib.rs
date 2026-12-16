@@ -613,6 +613,8 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
             "over_fullscreen": s.over_fullscreen, "rdp_mode": s.rdp_mode,
             "labels": {"error": std(&s.label_error, "bar_label_error"), "warning": std(&s.label_warning, "bar_label_warning"),
                        "info": std(&s.label_info, "bar_label_info"), "resolved": std(&s.label_resolved, "bar_label_resolved"),
+                       // A silent alarm that got the all-clear (clients from 0.11.0 on; older ones show "resolved").
+                       "all_clear": std("", "bar_label_all_clear"),
                        "alarm": std(&s.label_alarm, "bar_label_alarm"),
                        "claim_hint": std(&s.label_claim_hint, "claim_hint_default"),
                        "claim_question": std(&s.label_claim_question, "claim_question_default"),

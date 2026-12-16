@@ -31,3 +31,27 @@ test('a message is resolved, a silent alarm gets the all-clear', async ({ page, 
   await expect(history.locator('.item.done', { hasText: 'klicktest' }).filter({ hasNotText: 'Drucker' })).toContainText('entwarnt');
   await checkPage(page, request, 'after resolving');
 });
+
+// Click test of 0.11.0-rc.2: after the all-clear the preview said "Behoben", as the desktops did.
+test('the bar preview names a silent alarm after the all-clear "Entwarnung"', async ({ page, api, playwright, request }) => {
+  // Only this alarm on screen: messages of other tests would take turns in the preview.
+  for (const i of (await (await api.get('/api/admin/incidents')).json()).incidents) await api.delete('/api/admin/incidents/' + i.id);
+  const client = await playwright.request.newContext({
+    baseURL: process.env.UI_TEST_BASE,
+    extraHTTPHeaders: { Authorization: 'Bearer ' + process.env.UI_TEST_CLIENT },
+  });
+  expect((await client.get('/api/client/state?user=vorschau&computer=PC-VORSCHAU-01&version=0.11.0')).ok()).toBeTruthy();
+  expect((await client.post('/api/client/alarm', { data: { user: 'vorschau', computer: 'PC-VORSCHAU-01' } })).ok()).toBeTruthy();
+  const state = await (await client.get('/api/client/state?user=other&computer=PC-OTHER-01&version=0.11.0')).json();
+  expect(state.display.labels.all_clear).toBe('Entwarnung');
+  await client.dispose();
+
+  await signIn(page);
+  await page.goto('/#incidents');
+  await page.reload();
+  const alarm = page.locator('#tab-incidents .item', { hasText: 'vorschau' });
+  await alarm.getByRole('button', { name: 'Entwarnen' }).click();
+  await expect(page.locator('#preview')).toContainText('Entwarnung: ');
+  await expect(page.locator('#preview')).not.toContainText('Behoben: ');
+  await checkPage(page, request, 'preview after the all-clear');
+});

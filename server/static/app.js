@@ -328,7 +328,9 @@ function drawPreview() {
     $('stageNote').textContent = t('stage_draft_note', 'Nobody sees it until you publish.');
   } else if (onScreen.length) {
     const kindOf = (i) => (i.status === 'resolved' ? 'resolved' : i.severity);
-    const part = (i) => h('span', { class: 'part ' + kindOf(i) }, barText(barLabel(kindOf(i)), i.title, i.message));
+    // A silent alarm after the all-clear: green like resolved, with its own word (as the desktops show it).
+    const labelOf = (i) => (i.status === 'resolved' && i.severity === 'alarm' ? t('bar_label_all_clear', 'All-clear') : barLabel(kindOf(i)));
+    const part = (i) => h('span', { class: 'part ' + kindOf(i) }, barText(labelOf(i), i.title, i.message));
     // An active silent alarm keeps the left part of the bar while other messages take turns on the right.
     const alarms = onScreen.filter((i) => i.status === 'active' && i.severity === 'alarm');
     const others = onScreen.filter((i) => !alarms.includes(i));
@@ -338,7 +340,7 @@ function drawPreview() {
     } else {
       const i = alarms[0] || onScreen[0];
       bar.className = 'bar ' + kindOf(i);
-      bar.textContent = barText(barLabel(kindOf(i)), i.title, i.message);
+      bar.textContent = barText(labelOf(i), i.title, i.message);
     }
     const unseen = onScreen.every((i) => i.status === 'active' && i.alarm && i.alarm.unseen && !i.alarm.claimed_by);
     $('stageTitle').textContent = unseen ? t('alarm_unseen', 'Nobody online sees this alarm!') : onScreen.length === 1 ? t('stage_one', 'One message is on screen')
@@ -695,7 +697,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 function ruleList(o) {
   // o: { box, tools, base, empty, draw(rule, position, list), text(rule) for the filter, editing(), reset() }
   // never: the rules that never apply, by id, with the earlier rule that takes their place.
-  const st = { rules: [], never: new Map(), max: 5000, filter: '', page: 0 };
+  // base: fingerprint of the list as shown, sent with an undo; lang: language of the last load.
+  const st = { rules: [], never: new Map(), base: '', lang: null, max: 5000, filter: '', page: 0 };
   const msg = h('div', { class: 'msg', role: 'status' });
   const filter = h('input', { type: 'search', class: 'rfilter', autocomplete: 'off',
     oninput: () => { st.filter = filter.value; st.page = 0; draw(); } });
@@ -710,7 +713,7 @@ function ruleList(o) {
   const historyBox = h('div', { class: 'histbox', hidden: '' });
   o.tools.replaceChildren(
     h('div', { class: 'rtools' }, filter, exportButton, importButton, historyButton, file),
-    h('div', { class: 'rtools' }, count, deleteShown), importBox, historyBox, msg);
+    h('div', { class: 'rtools' }, count, deleteShown), importBox, msg, historyBox);
   // The list is built before the language is loaded: its texts are set with every load.
   const label = () => {
     filter.placeholder = t('rules_filter', 'Filter: words or tag:keyword');
@@ -729,7 +732,12 @@ function ruleList(o) {
     return words.every((w) => (w.startsWith('tag:') ? (r.tags || []).includes(w.slice(4)) : text.includes(w)));
   };
   const shown = () => st.rules.map((r, n) => [r, n]).filter(([r]) => fits(r));
-  const set = (rules, never) => { st.rules = rules; st.never = new Map((never || []).map((x) => [x.id, x])); draw(); };
+  // Every change of the list ends the offer to undo the one before: that undo would throw it away.
+  const set = (rules, never, base) => {
+    if ((base || '') !== st.base) for (const b of msg.querySelectorAll('.undo')) b.remove();
+    st.rules = rules; st.never = new Map((never || []).map((x) => [x.id, x])); st.base = base || '';
+    draw();
+  };
   // "Never applies: rule 1 "Reception" comes first."
   const neverText = (x) => fill(t('rules_never', 'Never applies: rule {position} “{rule}” comes first.'), { position: x.by_position, rule: x.by_rule });
   // Shows a rule wherever it is: without the filter, on its page, marked for a moment.
@@ -757,8 +765,12 @@ function ruleList(o) {
   // A change that deleted or replaced rules: say so, with a button that puts the list back.
   const done = (text, snapshot) => {
     say(msg, text, true);
-    if (snapshot != null) msg.append(' ', h('button', { type: 'button', class: 'btn small ghost undo', onclick: () => restore(snapshot) }, t('rules_undo', 'Undo')));
+    if (snapshot != null) {
+      const base = st.base;
+      msg.append(' ', h('button', { type: 'button', class: 'btn small ghost undo', onclick: () => restore(snapshot, null, base) }, t('rules_undo', 'Undo')));
+    }
     if (!historyBox.hidden) showHistory();
+    msg.scrollIntoView({ block: 'nearest' });
   };
 
   function draw() {
@@ -781,17 +793,23 @@ function ruleList(o) {
 
   async function load() {
     label();
-    try { const d = await api('GET', o.base); st.max = d.max || st.max; set(d.rules, d.never); } catch (e) { alertError(e); }
+    // After a change of language, open parts were built in the old one: close or rebuild them.
+    if (st.lang !== null && st.lang !== meta.language) {
+      importBox.hidden = true; importBox.replaceChildren(); say(msg, '');
+    }
+    st.lang = meta.language;
+    try { const d = await api('GET', o.base); st.max = d.max || st.max; set(d.rules, d.never, d.base); } catch (e) { alertError(e); }
+    if (!historyBox.hidden) showHistory();
   }
   // Returns the warning when the saved rule never applies (it is saved all the same).
   async function save(rule) {
     const d = rule.id ? await api('PUT', o.base + '/' + encodeURIComponent(rule.id), rule) : await api('POST', o.base, rule);
-    set(d.rules, d.never);
+    set(d.rules, d.never, d.base);
     const x = st.never.get(d.id);
     return x ? neverText(x) : '';
   }
   async function move(r, to) {
-    try { const d = await api('POST', o.base + '/move', { id: r.id, to }); set(d.rules, d.never); say(msg, ''); } catch (e) { fail(e); }
+    try { const d = await api('POST', o.base + '/move', { id: r.id, to }); set(d.rules, d.never, d.base); say(msg, ''); } catch (e) { fail(e); }
   }
   async function removeShown() {
     const ids = shown().map(([r]) => r.id);
@@ -799,7 +817,7 @@ function ruleList(o) {
     try {
       const d = await api('POST', o.base + '/delete', { ids });
       if (ids.includes(o.editing())) o.reset();
-      set(d.rules, d.never); done(fill(t('rules_deleted', '{count} rules deleted.', d.deleted), { count: d.deleted }), d.snapshot);
+      set(d.rules, d.never, d.base); done(fill(t('rules_deleted', '{count} rules deleted.', d.deleted), { count: d.deleted }), d.snapshot);
     } catch (e) { fail(e); }
   }
 
@@ -811,14 +829,19 @@ function ruleList(o) {
     replace: t('rules_trigger_replace', 'before the list was replaced via the API'),
     restore: t('rules_trigger_restore', 'before an earlier state was restored'),
   });
-  async function restore(id, ask) {
+  // base: from the Undo of a message; the server refuses when the list changed since.
+  async function restore(id, ask, base) {
     if (ask && !confirm(fill(t('rules_restore_confirm', 'Restore this state with {count} rules? The current list is kept as an earlier state first.', ask.count), ask))) return;
     try {
-      const d = await api('POST', o.base + '/snapshots/' + id + '/restore');
-      if (!d.restored) return restoreRefused(d);
-      o.reset(); set(d.rules, d.never);
+      const d = await api('POST', o.base + '/snapshots/' + id + '/restore', base ? { base } : undefined);
+      if (!d.restored) { restoreRefused(d); return msg.scrollIntoView({ block: 'nearest' }); }
+      o.reset(); set(d.rules, d.never, d.base);
       done(fill(t('rules_restored', 'Earlier state restored: {count} rules.', d.rules.length), { count: d.rules.length }), d.snapshot);
-    } catch (e) { fail(e); }
+    } catch (e) {
+      fail(e);
+      // The list changed since: show it as it is now (the message stays).
+      if (e.status === 409) { const text = msg.textContent; await load(); say(msg, text); }
+    }
   }
   // The state names something that is gone since: say what, and that nothing changed.
   function restoreRefused(d) {
@@ -942,7 +965,7 @@ function ruleList(o) {
         apply.disabled = d.problems.length > 0 || d.total === 0;
       } catch (e) {
         // The list changed since the preview: show the new preview and say why.
-        if (e.status === 409) { await check(); return say(msg, e.message); }
+        if (e.status === 409) { await load(); await check(); return say(msg, e.message); }
         result.replaceChildren(); fail(e);
       }
     }
@@ -958,11 +981,11 @@ function ruleList(o) {
       h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_down', 'Move down'), title: t('alarm_rule_down', 'Move down'),
         disabled: n === st.rules.length - 1 ? '' : null, onclick: () => move(r, n + 1) }, '↓')],
     deleteButton: (r) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
-      if (!confirm(t('confirm_delete', 'Delete?'))) return;
+      if (!confirm(fill(t('rule_delete_confirm', 'Delete rule {n} “{rule}”?'), { n: st.rules.indexOf(r) + 1, rule: o.name(r) }))) return;
       try {
         const d = await api('DELETE', o.base + '/' + encodeURIComponent(r.id));
         if (o.editing() === r.id) o.reset();
-        set(d.rules, d.never); done(t('rule_deleted', 'Rule deleted.'), d.snapshot);
+        set(d.rules, d.never, d.base); done(t('rule_deleted', 'Rule deleted.'), d.snapshot);
       } catch (e) { fail(e); }
     } }, t('delete', 'Delete')),
     // A keyword filters the list by it.
@@ -1145,7 +1168,7 @@ async function loadTeams() {
           $('teamSave').textContent = t('save', 'Save'); $('teamCancel').hidden = false; $('tName').focus();
         } }, t('edit', 'Edit')),
         h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
-          if (!confirm(t('confirm_delete', 'Delete?'))) return;
+          if (!confirm(fill(t('team_delete_confirm', 'Delete the notification group “{name}”?'), { name: team.name }))) return;
           say('teamsMsg', '');
           try {
             await api('DELETE', '/api/admin/teams/' + team.id);
@@ -1528,11 +1551,11 @@ document.addEventListener('DOMContentLoaded', () => {
   alarmRules = ruleList({ box: $('alarmRules'), tools: $('alarmRulesTools'), base: '/api/admin/alarm/rules', draw: drawAlarmRule,
     empty: () => t('alarm_rules_none', 'No rules yet: the standard settings apply to every alarm.'),
     text: (r) => [r.name, r.title || '', r.message || '', ...alarmRuleTargets(r), ...alarmRuleTargets(r).map(targetLabel)].join(' '),
-    editing: () => editingAlarmRule, reset: resetAlarmRule });
+    name: (r) => r.name, editing: () => editingAlarmRule, reset: resetAlarmRule });
   monitoringRules = ruleList({ box: $('rules'), tools: $('rulesTools'), base: '/api/admin/rules', draw: drawMonitoringRule,
     empty: () => t('no_rules', 'No rules yet.'),
     text: (r) => [r.pattern, r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
-    editing: () => editingRule, reset: resetRule });
+    name: (r) => r.pattern, editing: () => editingRule, reset: resetRule });
   ruleSteps = stepsEditor($('arSteps'), $('arStepAdd'));
   for (const id of ['arEscalation', 'arFallback']) $(id).addEventListener('change', syncAlarmRule);
   $('alarmRuleForm').addEventListener('submit', submitAlarmRule);

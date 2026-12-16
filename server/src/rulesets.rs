@@ -253,10 +253,11 @@ fn never<K: Kind>(app: &App, rules: &[K::R]) -> Value {
     Value::Array(list)
 }
 
-/// The list as it is now, with the rules that never apply.
-fn listed<K: Kind>(app: &App) -> (Value, Value) {
+/// The list as it is now, with the rules that never apply and its fingerprint: an undo sends it
+/// back, so it only happens while the list is still as it was after the change.
+fn listed<K: Kind>(app: &App) -> (Value, Value, String) {
     let rules = K::current(app);
-    (json!(*rules), never::<K>(app, &rules))
+    (json!(*rules), never::<K>(app, &rules), fingerprint(&rules))
 }
 
 fn too_many() -> HttpError {
@@ -267,8 +268,8 @@ fn too_many() -> HttpError {
 
 pub async fn list<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
-    let (rules, never) = listed::<K>(&app);
-    Ok(Json(json!({"rules": rules, "never": never, "max": MAX_RULES})))
+    let (rules, never, base) = listed::<K>(&app);
+    Ok(Json(json!({"rules": rules, "never": never, "base": base, "max": MAX_RULES})))
 }
 
 /// Adds a rule at the end, or changes the rule with this id in place.
@@ -298,7 +299,8 @@ async fn put_one<K: Kind>(app: &App, by: &str, id: Option<String>, mut rule: K::
     let mut answer = serde_json::to_value(&rules[at]).map_err(internal)?;
     K::store(app, rules)?;
     info!(by = %by, kind = K::LABEL, "rule saved");
-    (answer["rules"], answer["never"]) = listed::<K>(app);
+    let (rules, never, base) = listed::<K>(app);
+    (answer["rules"], answer["never"], answer["base"]) = (rules, never, json!(base));
     Ok(Json(answer))
 }
 
@@ -327,8 +329,8 @@ pub async fn delete_one<K: Kind>(State(app): State<App>, headers: HeaderMap, Pat
     }
     let snapshot = store_undoable::<K>(&app, "delete", &by, rules)?;
     info!(by = %by, kind = K::LABEL, "rule deleted");
-    let (rules, never) = listed::<K>(&app);
-    Ok(Json(json!({"ok": true, "snapshot": snapshot, "rules": rules, "never": never})))
+    let (rules, never, base) = listed::<K>(&app);
+    Ok(Json(json!({"ok": true, "snapshot": snapshot, "rules": rules, "never": never, "base": base})))
 }
 
 #[derive(Deserialize)]
@@ -346,8 +348,8 @@ pub async fn delete_many<K: Kind>(State(app): State<App>, headers: HeaderMap, Js
     let deleted = before - rules.len();
     let snapshot = store_undoable::<K>(&app, "delete_shown", &by, rules)?;
     info!(by = %by, kind = K::LABEL, deleted, "rules deleted");
-    let (rules, never) = listed::<K>(&app);
-    Ok(Json(json!({"deleted": deleted, "rules": rules, "never": never, "snapshot": snapshot})))
+    let (rules, never, base) = listed::<K>(&app);
+    Ok(Json(json!({"deleted": deleted, "rules": rules, "never": never, "base": base, "snapshot": snapshot})))
 }
 
 #[derive(Deserialize)]
@@ -365,8 +367,8 @@ pub async fn move_one<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(
     rules.insert(form.to.min(rules.len()), rule);
     K::store(&app, rules)?;
     info!(by = %by, kind = K::LABEL, "rule moved");
-    let (rules, never) = listed::<K>(&app);
-    Ok(Json(json!({"rules": rules, "never": never})))
+    let (rules, never, base) = listed::<K>(&app);
+    Ok(Json(json!({"rules": rules, "never": never, "base": base})))
 }
 
 #[derive(Deserialize)]
@@ -390,8 +392,8 @@ pub async fn replace<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(f
     let count = rules.len();
     let snapshot = store_undoable::<K>(&app, "replace", &by, rules)?;
     info!(by = %by, kind = K::LABEL, rules = count, "rules replaced");
-    let (rules, never) = listed::<K>(&app);
-    Ok(Json(json!({"rules": rules, "never": never, "snapshot": snapshot})))
+    let (rules, never, base) = listed::<K>(&app);
+    Ok(Json(json!({"rules": rules, "never": never, "base": base, "snapshot": snapshot})))
 }
 
 /// The rules as a file to keep, edit and import again.
@@ -577,7 +579,9 @@ pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(fo
         "applied": applied, "mode": if form.mode.is_empty() { "replace" } else { form.mode.as_str() },
         "total": total, "before": current.len(), "after": if applied { count } else { after }, "problems": problems,
         "new": new, "changed": changes, "unchanged": unchanged, "missing": missing,
-        "delete_missing": mode == Mode::Sync && form.delete_missing, "base": base, "snapshot": snapshot,
+        "delete_missing": mode == Mode::Sync && form.delete_missing, "snapshot": snapshot,
+        // Applied: the fingerprint of the new list, for the undo. Otherwise the one of the preview.
+        "base": if applied { fingerprint(&K::current(&app)) } else { base },
         "never": never,
     })))
 }
@@ -615,8 +619,26 @@ fn missing_teams<T: Serialize>(rule: &T, teams: &[store::Team], out: &mut Vec<St
 /// Puts a kept state back in place, order, keywords and on/off included. The list as it is now is
 /// kept first, so the restore itself can be undone. When the state names something that is gone
 /// since (a group deleted, the directory switched off), nothing changes and the answer says what.
-pub async fn restore<K: Kind>(State(app): State<App>, headers: HeaderMap, Path(id): Path<i64>) -> Api {
+#[derive(Deserialize, Default)]
+pub struct RestoreForm {
+    /// The fingerprint of the list right after the change to undo. When the list changed since,
+    /// nothing is restored: the undo of that change would throw away what came after it.
+    #[serde(default)]
+    base: String,
+}
+
+pub async fn restore<K: Kind>(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    body: axum::body::Bytes,
+) -> Api {
     let by = actor(&app, &headers)?;
+    // Without a body (a state chosen from the list of earlier states) nothing is compared.
+    let form: RestoreForm = serde_json::from_slice(&body).unwrap_or_default();
+    if !form.base.is_empty() && form.base != fingerprint(&K::current(&app)) {
+        return Err((StatusCode::CONFLICT, crate::i18n::en("err_undo_stale")));
+    }
     let raw =
         { store::snapshot_rules(&app.db.lock().unwrap(), K::NAME, id) }.map_err(internal)?.ok_or_else(not_found)?;
     let mut rules: Vec<K::R> = serde_json::from_str(&raw).map_err(internal)?;
@@ -637,8 +659,8 @@ pub async fn restore<K: Kind>(State(app): State<App>, headers: HeaderMap, Path(i
     let count = rules.len();
     let snapshot = store_undoable::<K>(&app, "restore", &by, rules)?;
     info!(by = %by, kind = K::LABEL, state = id, rules = count, "rules restored");
-    let (rules, never) = listed::<K>(&app);
-    Ok(Json(json!({"restored": true, "rules": rules, "never": never, "snapshot": snapshot})))
+    let (rules, never, base) = listed::<K>(&app);
+    Ok(Json(json!({"restored": true, "rules": rules, "never": never, "base": base, "snapshot": snapshot})))
 }
 
 /// What an import makes of the list.
@@ -653,7 +675,7 @@ struct Plan<R> {
     unchanged: usize,
     /// Rules of the list the file does not name: deleted when replacing, or with `delete_missing`.
     missing: Vec<String>,
-    /// Rules of the file left out because of a problem.
+    /// Rules of the file left out because of a problem that would be added once it is fixed.
     skipped: usize,
 }
 
@@ -684,12 +706,17 @@ fn plan<K: Kind>(
     let mut changes = Vec::new();
     let mut unchanged = 0;
     let mut added: Vec<(usize, K::R)> = Vec::new();
+    // Rules of the file left out because of a problem that would be added once it is fixed: a name
+    // twice in the file counts once, an update of a rule of the list not at all.
+    let mut skipped = 0;
+    let mut twice: HashSet<String> = HashSet::new();
     for (n, rule) in parsed.into_iter().enumerate() {
         let mut rule = match rule {
             Ok(rule) => rule,
             Err(error) => {
                 let error = format!("{}: {error}", crate::i18n::en("err_import_rule_json"));
                 problems.push(Problem { index: Some(n), rule: String::new(), error });
+                skipped += 1;
                 continue;
             }
         };
@@ -697,6 +724,9 @@ fn plan<K: Kind>(
         let target = match mode {
             Mode::Sync => match by_key.get(&key).map(Vec::as_slice) {
                 _ if in_file.get(&key).copied().unwrap_or(0) > 1 => {
+                    if !by_key.contains_key(&key) && twice.insert(key.clone()) {
+                        skipped += 1;
+                    }
                     problems.push(Problem {
                         index: Some(n),
                         rule: K::label(&rule),
@@ -750,7 +780,10 @@ fn plan<K: Kind>(
         }
         match K::check(app, &mut rule) {
             Ok(()) => added.push((n, rule)),
-            Err((_, error)) => problems.push(Problem { index: Some(n), rule: K::label(&rule), error }),
+            Err((_, error)) => {
+                skipped += 1;
+                problems.push(Problem { index: Some(n), rule: K::label(&rule), error });
+            }
         }
     }
     let new = added.len();
@@ -781,7 +814,6 @@ fn plan<K: Kind>(
         let index = at.checked_sub(kept).map(|i| positions[i]);
         problems.push(Problem { index, rule: K::label(&rules[at]), error });
     }
-    let skipped = total - new - changes.len() - unchanged;
     Plan { rules, problems, total, new, changes, unchanged, missing, skipped }
 }
 

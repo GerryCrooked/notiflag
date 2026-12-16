@@ -138,6 +138,26 @@ expect "and the list stays as it is" "$(whole)" "^$(printf '%s' "$now" | sed 's/
 expect "a state of the other list is not found" "$(try -X POST "$INST/api/admin/rules/snapshots/$withgroup/restore")" '\[404\]'
 expect "states need the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$AR/snapshots")" 401
 
+# ---- undo only while the list is as it was after the change (click test of rc.2) ----
+gone=$(inst -X DELETE "$AR/$(inst "$AR" | jq -r '.rules[0].id')")
+inst -X POST "$AR" -d '{"name":"Added later","enabled":true,"sources":["host:PC-LATER"]}' >/dev/null
+expect "an undo after a later change is refused" "$(try -X POST "$AR/snapshots/$(printf '%s' "$gone" | jq -r .snapshot)/restore" -d "{\"base\":\"$(printf '%s' "$gone" | jq -r .base)\"}")" 'changed since.* \[409\]'
+expect "and the later rule stays" "$(names)" '"Added later"'
+latest=$(inst "$AR" | jq -r .base)
+later=$(inst -X DELETE "$AR/$(inst "$AR" | jq -r '.rules[]|select(.name=="Added later").id')")
+expect "right after the change it works" "$(restore_with() { inst -X POST "$AR/snapshots/$1/restore" -d "{\"base\":\"$2\"}"; }; restore_with "$(printf '%s' "$later" | jq -r .snapshot)" "$(printf '%s' "$later" | jq -r .base)" | jq -c '[.restored,([.rules[].name]|index("Added later")!=null)]')" '^\[true,true\]$'
+expect "the list's fingerprint comes with it" "$latest" '^[0-9a-f]\{16\}$'
+# A name twice in the file counts once in the total after the import.
+dup=$(import '{"file":[{"name":"Dup","enabled":true,"sources":["host:A"]},{"name":"dup","enabled":true,"sources":["host:B"]}],"mode":"sync"}' | jq -c '[.after-.before,(.problems|length)]')
+expect "a name twice in the file counts once" "$dup" '^\[1,2\]$'
+# Another day: the keyword of the day before stays, so the same file changes nothing.
+day1='[{"name":"Daily","enabled":true,"sources":["host:PC-DAY"]}]'
+import "{\"file\":$day1,\"mode\":\"sync\",\"tag\":\"import-2026-12-16\",\"apply\":true}" >/dev/null
+day2=$(inst "$AR/export" | jq -c '.rules')
+expect "a day later the exported file is unchanged" "$(import "{\"file\":$day2,\"mode\":\"sync\",\"tag\":\"import-2026-12-17\"}" | jq -c '[.new,(.changed|length)]')" '^\[0,0\]$'
+expect "and the file as written then as well" "$(import "{\"file\":$day1,\"mode\":\"sync\",\"tag\":\"import-2026-12-17\"}" | jq -c '[.new,(.changed|length)]')" '^\[0,0\]$'
+expect "the desktops get a word for the all-clear" "$(desktop carl PC-FRONT-1 | jq -r .display.labels.all_clear)" '^All-clear$'
+
 # ---- rules that never apply: warned about, never blocked ----
 saved=$(inst "$AR" | jq -c .rules)
 rules '{"name":"Front desk","enabled":true,"sources":["team:Front"]},{"name":"Front 1","enabled":true,"sources":["host:pc-front-1"]},{"name":"Other","enabled":true,"sources":["host:PC-OTHER"]}' >/dev/null
