@@ -12,6 +12,7 @@ pub mod glob;
 mod graph;
 mod hooks;
 pub mod i18n;
+pub(crate) mod inbound;
 pub mod license;
 mod m365;
 mod mst;
@@ -823,6 +824,8 @@ fn sanitize(mut s: Settings) -> Result<Settings, HttpError> {
     }
     s.alarm_cooldown_seconds = s.alarm_cooldown_seconds.clamp(0, 86_400);
     s.alarm_minutes = s.alarm_minutes.clamp(0, 7 * 24 * 60);
+    s.inbound_log_days = s.inbound_log_days.clamp(0, 90);
+    s.inbound_log_max = s.inbound_log_max.clamp(100, 50_000);
     Ok(s)
 }
 
@@ -1265,31 +1268,128 @@ struct HookQuery {
     token: Option<String>,
 }
 
+/// Writes to the inbound log. A failure there never stops the alert: it is only logged.
+pub(crate) fn log_inbound(app: &App, db: &Connection, entry: &inbound::New) {
+    let (days, max) = {
+        let s = app.settings.read().unwrap();
+        (s.inbound_log_days, s.inbound_log_max)
+    };
+    if let Err(e) = inbound::record(db, days, max, entry) {
+        warn!("inbound log: {e}");
+    }
+}
+
 fn run_hook(app: &App, token: &str, body: &[u8]) -> Api {
     let denied = || (StatusCode::UNAUTHORIZED, "Unknown integration token".to_string());
-    if token.len() < 20 {
-        return Err(denied());
-    }
-    // JSON, or flat XML from tools that can send nothing else (N-able N-central).
-    let payload: Value = match serde_json::from_slice(body) {
-        Ok(v) => v,
-        Err(_) => hooks::xml_fields(body).ok_or_else(|| bad("JSON body required"))?,
+    let db = app.db.lock().unwrap();
+    let integration =
+        if token.len() < 20 { None } else { store::integration_by_hash(&db, &sha256_hex(token)).map_err(internal)? };
+    // Refused or not understood: in the log too (one entry per minute and reason, see inbound).
+    let refused = |integration: Option<&Integration>, result, reason, format| {
+        let (id, name) = integration.map(|i| (i.id.as_str(), i.name.as_str())).unwrap_or_default();
+        let payload = inbound::clean_body(body, token);
+        log_inbound(
+            app,
+            &db,
+            &inbound::New {
+                integration: id,
+                integration_name: name,
+                result,
+                reason,
+                format,
+                event: None,
+                decision: None,
+                payload: &payload,
+            },
+        );
     };
+    let Some(integration) = integration else {
+        refused(None, "rejected", "token", "");
+        return Err(denied());
+    };
+    // JSON, or flat XML from tools that can send nothing else (N-able N-central).
+    let (payload, xml) = match serde_json::from_slice(body) {
+        Ok(v) => (v, false),
+        Err(_) => match hooks::xml_fields(body) {
+            Some(v) => (v, true),
+            None => {
+                refused(Some(&integration), "rejected", "unreadable", "");
+                return Err(bad("JSON body required"));
+            }
+        },
+    };
+    let format = if xml { "xml" } else { hooks::format_of(&payload) };
     let events = hooks::parse(&payload);
+    if events.is_empty() {
+        refused(Some(&integration), "unrecognized", "no_event", format);
+    }
+    let received = inbound::clean_json(&payload, token);
     let mut results: Vec<&str> = Vec::new();
     {
-        let db = app.db.lock().unwrap();
-        let integration = store::integration_by_hash(&db, &sha256_hex(token)).map_err(internal)?.ok_or_else(denied)?;
         let rules = app.monitoring_rules.read().unwrap().clone();
         for e in &events {
-            let outcome = hooks::apply(&db, &integration, &rules, e).map_err(internal)?;
+            let decision = hooks::apply(&db, &integration, &rules, e).map_err(internal)?;
+            let outcome = decision.outcome;
             info!(integration = %integration.name, key = %e.key, problem = e.problem, outcome, "monitoring event");
+            log_inbound(
+                app,
+                &db,
+                &inbound::New {
+                    integration: &integration.id,
+                    integration_name: &integration.name,
+                    result: decision.result,
+                    reason: "",
+                    format,
+                    event: Some(e),
+                    decision: Some(&decision),
+                    payload: &received,
+                },
+            );
             results.push(outcome);
         }
         store::touch_integration(&db, &integration.id, events.len() as i64).map_err(internal)?;
     }
+    drop(db);
     refresh(app);
     Ok(Json(json!({"ok": true, "events": results})))
+}
+
+// ---- inbound log --------------------------------------------------------------------------
+
+#[derive(Deserialize, Default)]
+struct InboundQuery {
+    since: Option<i64>,
+    integration: Option<String>,
+    /// Results, separated by commas.
+    result: Option<String>,
+    q: Option<String>,
+    limit: Option<usize>,
+}
+
+async fn inbound_list(State(app): State<App>, headers: HeaderMap, Query(q): Query<InboundQuery>) -> Api {
+    admin(&app, &headers)?;
+    let filter = inbound::Filter {
+        since: q.since.unwrap_or(0).max(0),
+        integration: q.integration.filter(|i| !i.is_empty()),
+        results: q.result.unwrap_or_default().split(',').filter(|r| !r.is_empty()).map(str::to_string).collect(),
+        text: q.q.unwrap_or_default(),
+        limit: q.limit.unwrap_or(200),
+    };
+    let (entries, seq) = { inbound::list(&app.db.lock().unwrap(), &filter) }.map_err(internal)?;
+    let s = app.settings.read().unwrap().clone();
+    Ok(Json(json!({"entries": entries, "seq": seq, "days": s.inbound_log_days, "max": s.inbound_log_max})))
+}
+
+async fn inbound_detail(State(app): State<App>, headers: HeaderMap, Path(id): Path<i64>) -> Api {
+    admin(&app, &headers)?;
+    let entry = { inbound::detail(&app.db.lock().unwrap(), id) }.map_err(internal)?;
+    entry.map(Json).ok_or_else(|| (StatusCode::NOT_FOUND, i18n::en("err_not_found")))
+}
+
+async fn inbound_clear(State(app): State<App>, headers: HeaderMap) -> Api {
+    admin(&app, &headers)?;
+    let deleted = { inbound::clear(&app.db.lock().unwrap()) }.map_err(internal)?;
+    Ok(Json(json!({"deleted": deleted})))
 }
 
 async fn hook_header(State(app): State<App>, headers: HeaderMap, Query(q): Query<HookQuery>, body: Bytes) -> Api {
@@ -1404,7 +1504,19 @@ async fn housekeeping_loop(app: App) {
         seen.sort_by_key(|c| c.seen);
         let result = {
             let db = app.db.lock().unwrap();
-            store::record_clients(&db, &seen).and_then(|_| store::housekeeping(&db, app.cfg.retention_days))
+            store::record_clients(&db, &seen).and_then(|_| store::housekeeping(&db, app.cfg.retention_days)).and_then(
+                |_| {
+                    // The inbound log once a minute: after a change of the settings, at the latest then.
+                    static TRIMMED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+                    let last = TRIMMED.load(std::sync::atomic::Ordering::Relaxed);
+                    if now() - last >= 60 {
+                        TRIMMED.store(now(), std::sync::atomic::Ordering::Relaxed);
+                        let s = app.settings.read().unwrap();
+                        inbound::trim(&db, s.inbound_log_days, s.inbound_log_max)?;
+                    }
+                    Ok(())
+                },
+            )
         };
         if let Err(e) = result {
             error!("housekeeping failed: {e}");
@@ -1561,6 +1673,8 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/client.mst", get(client_mst))
         .route("/api/admin/client-package.zip", get(client_package))
         .route("/api/admin/integrations", get(list_integrations).post(create_integration))
+        .route("/api/admin/inbound", get(inbound_list).delete(inbound_clear))
+        .route("/api/admin/inbound/{id}", get(inbound_detail))
         .route("/api/admin/integrations/{id}", put(update_integration).delete(delete_integration))
         .route(
             "/api/admin/rules",

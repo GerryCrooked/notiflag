@@ -239,9 +239,47 @@ Answer: `{"ok": true, "events": ["created"]}` – per recognised event one of `c
 | Bearer header | `POST /api/hooks` with `Authorization: Bearer <token>` | keeps the token out of URLs and logs |
 | Query parameter | `POST /api/hooks?token=<token>` | tools that can neither change the path nor set headers |
 
+## Inbound log
+
+From 0.12. Under **Settings → Monitoring → Inbound log** you see what the integrations sent and what became of it. New
+entries appear within a few seconds, without reloading the page. This helps most when an alert was dropped because no
+rule fitted: such entries are marked red.
+
+Each entry shows time, integration, host/service, title, severity and result. Opened, it shows how it was decided
+(which rule fitted, or that none did, which setting of the integration applied, the waiting time) and the received
+data. **Show rule …** takes you to the rule.
+
+| Result | Meaning |
+|---|---|
+| Rule applied, published | The first matching rule sets text, severity and recipients |
+| No rule, published as received | Setting *Publish as received* |
+| No rule, held for approval | Setting *Hold for approval*: the message waits under **Messages** |
+| No rule, dropped | Setting *Ignore*: nothing was shown |
+| Recovered before it was shown | The recovery came within the waiting time or before approval |
+| Repeat of an open message | A message for this key is already open |
+| OK again, message resolved | The recovery ended the open message |
+| OK again, no open message | Nothing was open that could have ended |
+| Refused | Invalid token or data not readable |
+| Nothing recognised | Readable data without a problem or recovery, e.g. an acknowledgement |
+
+Filter by integration, result and text; **Only dropped** shows the dropped alerts. **Pause** freezes the list, for
+example while you read an entry. The same thing again within a minute is counted on its entry ("3 times") instead of
+adding a line, so many invalid requests from outside stay one line as well.
+
+**Privacy:** received data can contain names and other personal data. Therefore:
+
+- Entries are deleted after 7 days, and there are at most 5000. Set both under **Keeping entries**; with 0 days
+  Notiflag logs nothing. **Empty the log** deletes all entries at once.
+- Tokens, passwords, `Authorization` values and similar fields are removed before anything is stored; request headers
+  are never stored.
+- Only admins see the log. It is not transferred to a service provider's hub.
+- If logging fails, the alert is processed all the same.
+
 ## Troubleshooting
 
-Quickest: one manual call from the monitoring server itself – it tests network, TLS, token and policy in one go:
+Look at the [inbound log](#inbound-log) first: it says whether something arrived and what became of it.
+
+Quickest from outside: one manual call from the monitoring server itself – it tests network, TLS, token and policy in one go:
 
 ```bash
 curl -sS -X POST 'https://status.example.com/api/hooks/<token>' -H 'Content-Type: application/json' \

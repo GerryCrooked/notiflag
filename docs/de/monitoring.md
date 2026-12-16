@@ -244,9 +244,48 @@ Antwort: `{"ok": true, "events": ["created"]}` – pro erkanntem Ereignis eines 
 | Bearer-Header | `POST /api/hooks` mit `Authorization: Bearer <token>` | hält den Token aus URLs und Logs |
 | Abfrageparameter | `POST /api/hooks?token=<token>` | Werkzeuge, die weder Pfad noch Header ändern können |
 
+## Eingangsprotokoll
+
+Ab 0.12. Unter **Einstellungen → Monitoring → Eingangsprotokoll** siehst du, was die Integrationen gesendet haben und
+was daraus wurde. Neue Einträge erscheinen nach wenigen Sekunden, ohne dass du die Seite neu lädst. Das ist vor allem
+nützlich, wenn ein Alarm ohne passende Regel verworfen wurde: Solche Einträge sind rot markiert.
+
+Jeder Eintrag zeigt Zeitpunkt, Integration, Host/Dienst, Titel, Dringlichkeit und Ergebnis. Aufgeklappt siehst du,
+wie entschieden wurde (welche Regel passte oder dass keine passte, welche Einstellung der Integration galt, die
+Wartezeit) und die empfangenen Daten. Mit **Regel … zeigen** springst du zur Regel.
+
+| Ergebnis | Bedeutung |
+|---|---|
+| Regel hat gegriffen, veröffentlicht | Die erste passende Regel bestimmt Text, Dringlichkeit und Empfänger |
+| Keine Regel, unverändert veröffentlicht | Einstellung *Unverändert veröffentlichen* |
+| Keine Regel, zur Freigabe vorgehalten | Einstellung *Zur Freigabe vorhalten*: Die Meldung wartet unter **Meldungen** |
+| Keine Regel, verworfen | Einstellung *Ignorieren*: Es wurde nichts angezeigt |
+| Erholt, bevor es angezeigt wurde | Die Erholung kam in der Wartezeit oder vor der Freigabe |
+| Wiederholung einer offenen Meldung | Zu diesem Schlüssel ist schon eine Meldung offen |
+| Wieder in Ordnung, Meldung behoben | Die Erholung hat die offene Meldung beendet |
+| Wieder in Ordnung, keine offene Meldung | Es war nichts offen, was hätte enden können |
+| Abgelehnt | Token ungültig oder Daten nicht lesbar |
+| Nichts erkannt | Lesbare Daten ohne Problem oder Erholung, z. B. eine Bestätigung |
+
+Filtern kannst du nach Integration, Ergebnis und Text; **Nur verworfene** zeigt die verworfenen Alarme.
+**Anhalten** friert die Liste ein, zum Beispiel, während du einen Eintrag liest. Kommt dasselbe innerhalb einer
+Minute noch einmal, zählt der Eintrag mit („3-mal“), statt eine neue Zeile anzulegen. So bleiben auch viele ungültige
+Anfragen von außen eine Zeile.
+
+**Datenschutz:** Empfangene Daten können Namen und andere personenbezogene Angaben enthalten. Deshalb:
+
+- Einträge werden nach 7 Tagen gelöscht, und es gibt höchstens 5000. Beides stellst du unter **Aufbewahrung** ein;
+  mit 0 Tagen protokolliert Notiflag nichts. **Protokoll leeren** löscht alle Einträge sofort.
+- Tokens, Passwörter, `Authorization`-Angaben und ähnliche Felder werden vor dem Speichern entfernt; Kopfzeilen der
+  Anfrage werden nie gespeichert.
+- Nur Administratoren sehen das Protokoll. Es wird nicht an den Hub eines Dienstleisters übertragen.
+- Schlägt das Protokollieren fehl, wird der Alarm trotzdem verarbeitet.
+
 ## Fehlersuche
 
-Am schnellsten: ein Aufruf von Hand direkt vom Monitoring-Server – das prüft Netz, TLS, Token und Einstellung auf
+Zuerst ins [Eingangsprotokoll](#eingangsprotokoll) schauen: Dort steht, ob etwas ankam und was damit passiert ist.
+
+Am schnellsten von außen: ein Aufruf von Hand direkt vom Monitoring-Server – das prüft Netz, TLS, Token und Einstellung auf
 einmal:
 
 ```bash

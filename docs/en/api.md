@@ -73,6 +73,9 @@ A message in the answer and in the list:
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – the answer contains `token` once |
 | `PUT /api/admin/integrations/{id}` | Change the same fields; omitted ones keep their value, the token stays |
 | `DELETE /api/admin/integrations/{id}` | Delete an integration |
+| `GET /api/admin/inbound` | [Inbound log](monitoring.md#inbound-log) (from 0.12), last changed first: `{"entries","seq","days","max"}`. Filters: `integration`, `result` (comma-separated, e.g. `dropped,draft`), `q` (text), `limit` (up to 500); `since={seq}` returns only what changed since |
+| `GET /api/admin/inbound/{id}` | One entry with `format`, `path` (steps of the decision) and `payload` (received data, cleaned) |
+| `DELETE /api/admin/inbound` | Empty the inbound log: `{"deleted"}` |
 | `GET /api/admin/m365` | State of Microsoft 365 service health |
 
 ## Settings, groups, sounds

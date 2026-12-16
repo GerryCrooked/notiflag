@@ -98,3 +98,16 @@ Neu: das Wort auf der Leiste nach der Entwarnung (`bar_label_all_clear`), ein Hi
 Löschrückfragen mit Namen. Blind zurückübersetzt. Auf der Leiste steht das Wort allein, deshalb dort ausdrücklich
 „Alarm“: Japanisch „警報解除“, Polnisch „Odwołanie alarmu“, Portugiesisch „Alarme encerrado“ (das Glossarwort allein las
 sich als „aufgehoben“, „Absage“ bzw. „geschlossen“).
+
+## Eingangsprotokoll (0.12, B1)
+
+55 neue Texte, blind zurückübersetzt. Eingearbeitet:
+
+- „Verworfen“ (keine Regel, nichts angezeigt) und „Abgelehnt“ (Token oder Daten ungültig) müssen klar verschieden sein:
+  Niederländisch „genegeerd“ statt „verworpen“, Türkisch „yok sayıldı“, beide passend zur Einstellung *Ignorieren*.
+- Spanisch, Französisch und Portugiesisch: Titel „Registro de recepción“ / „Journal de réception“ / „Registro de
+  recebimento“, weil „entrada“/„entrée“ zugleich „Eintrag“ heißt („Einträge des Eintragsprotokolls“).
+- Spanisch und Portugiesisch: „…, mensaje publicado“ / „mensagem publicada“, sonst las es sich, als würde die Regel
+  veröffentlicht.
+- Japanisch: „behoben“ als 解決済み wie im Glossar, nicht 復旧済み („wiederhergestellt“).
+- Eine erholte Monitoring-Meldung heißt überall „behoben“, nicht „Entwarnung“ (die gehört dem stillen Alarm).

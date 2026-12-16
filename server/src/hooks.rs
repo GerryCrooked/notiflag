@@ -444,23 +444,37 @@ fn glpi(v: &Value) -> Option<Event> {
     })
 }
 
-pub fn parse(v: &Value) -> Vec<Event> {
-    let mut events: Vec<Event> = if let Some(alerts) = v.get("alerts").and_then(Value::as_array) {
-        alerts.iter().filter_map(alertmanager).collect()
+/// Which of the understood formats a payload has (by its shape, as [`parse`] decides).
+pub fn format_of(v: &Value) -> &'static str {
+    if v.get("alerts").and_then(Value::as_array).is_some() {
+        "alertmanager"
     } else if v.get("heartbeat").is_some_and(Value::is_object) {
-        uptime_kuma(v).into_iter().collect()
+        "uptime-kuma"
     } else if v.get("data").and_then(|d| d.get("essentials")).is_some_and(Value::is_object) {
-        azure(v).into_iter().collect()
+        "azure-monitor"
     } else if v.get("activityType").is_some() && v.get("statusCode").is_some() {
-        ninjaone(v).into_iter().collect()
+        "ninjaone"
     } else if v.get("event").is_some_and(Value::is_string) && v.get("item").is_some_and(Value::is_object) {
-        glpi(v).into_iter().collect()
+        "glpi"
     } else if v.get("QualitativeNewState").is_some() {
-        ncentral(v).into_iter().collect()
-    } else if let Some(list) = v.as_array() {
-        list.iter().filter_map(generic).collect()
+        "n-central"
+    } else if v.is_array() {
+        "generic-list"
     } else {
-        generic(v).into_iter().collect()
+        "generic"
+    }
+}
+
+pub fn parse(v: &Value) -> Vec<Event> {
+    let mut events: Vec<Event> = match format_of(v) {
+        "alertmanager" => v["alerts"].as_array().into_iter().flatten().filter_map(alertmanager).collect(),
+        "uptime-kuma" => uptime_kuma(v).into_iter().collect(),
+        "azure-monitor" => azure(v).into_iter().collect(),
+        "ninjaone" => ninjaone(v).into_iter().collect(),
+        "glpi" => glpi(v).into_iter().collect(),
+        "n-central" => ncentral(v).into_iter().collect(),
+        "generic-list" => v.as_array().into_iter().flatten().filter_map(generic).collect(),
+        _ => generic(v).into_iter().collect(),
     };
     for e in &mut events {
         e.key = clip(&e.key, 300);
@@ -473,10 +487,25 @@ pub fn parse(v: &Value) -> Vec<Event> {
     events
 }
 
+#[cfg(test)]
 pub fn find_rule<'a>(rules: &'a [Rule], e: &Event) -> Option<&'a Rule> {
+    find_rule_at(rules, e).map(|(at, _)| &rules[at])
+}
+
+/// The first rule that fits, with its place in the list and what its pattern fitted:
+/// `subject` (host/service), `key` or `title`.
+pub fn find_rule_at(rules: &[Rule], e: &Event) -> Option<(usize, &'static str)> {
     let subject = format!("{}/{}", e.host, e.service);
-    rules.iter().find(|r| {
-        glob::matches(&r.pattern, &subject) || glob::matches(&r.pattern, &e.key) || glob::matches(&r.pattern, &e.title)
+    rules.iter().enumerate().find_map(|(at, r)| {
+        if glob::matches(&r.pattern, &subject) {
+            Some((at, "subject"))
+        } else if glob::matches(&r.pattern, &e.key) {
+            Some((at, "key"))
+        } else if glob::matches(&r.pattern, &e.title) {
+            Some((at, "title"))
+        } else {
+            None
+        }
     })
 }
 
@@ -488,28 +517,73 @@ fn render(template: &str, e: &Event) -> String {
         .replace("{message}", &e.message)
 }
 
-/// Applies one event. Returns what happened, for the webhook response and the log.
-pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &Event) -> DbResult<&'static str> {
+/// What became of one event: `outcome` for the webhook response (unchanged since 0.1), `result`
+/// and `path` for the inbound log, with the rule and the message it concerns.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Decision {
+    pub outcome: &'static str,
+    /// rule, published, draft, dropped, cancelled, duplicate, resolved, recovery_none.
+    pub result: &'static str,
+    pub rule: Option<String>,
+    pub incident: Option<String>,
+    /// The steps of the decision, in order, for the admin to read (see the inbound log).
+    pub path: Vec<Value>,
+}
+
+impl Decision {
+    fn new(outcome: &'static str, result: &'static str, path: Vec<Value>) -> Self {
+        Decision { outcome, result, rule: None, incident: None, path }
+    }
+}
+
+/// Applies one event. Returns what happened, for the webhook response and the inbound log.
+pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &Event) -> DbResult<Decision> {
+    use serde_json::json;
     let now = store::now();
     let open = store::open_by_key(conn, &integration.id, &e.key)?;
+    let mut path = vec![json!({"step": if e.problem { "problem" } else { "recovery" }, "key": e.key})];
+    if let Some(i) = &open {
+        let status = if i.status == "draft" {
+            "draft"
+        } else if i.starts_at > now {
+            "waiting"
+        } else {
+            "shown"
+        };
+        path.push(json!({"step": "open", "incident": i.id, "status": status}));
+    }
     if !e.problem {
         return Ok(match open {
-            None => "ignored",
+            None => {
+                path.push(json!({"step": "none_open"}));
+                Decision::new("ignored", "recovery_none", path)
+            }
             // Never reached a screen (draft, or still inside the delay window): drop silently.
             Some(i) if i.status == "draft" || i.starts_at > now => {
                 store::delete_incident(conn, &i.id)?;
-                "cancelled"
+                Decision::new("cancelled", "cancelled", path)
             }
             Some(i) => {
                 store::resolve_incident(conn, &i.id, &format!("monitoring:{}", integration.name))?;
-                "resolved"
+                Decision { incident: Some(i.id), ..Decision::new("resolved", "resolved", path) }
             }
         });
     }
-    if open.is_some() {
-        return Ok("duplicate");
+    if let Some(i) = open {
+        return Ok(Decision { incident: Some(i.id), ..Decision::new("duplicate", "duplicate", path) });
     }
-    let rule = find_rule(rules, e);
+    let found = find_rule_at(rules, e);
+    match found {
+        Some((at, on)) => {
+            let r = &rules[at];
+            path.push(json!({"step": "rule", "position": at + 1, "id": r.id, "pattern": r.pattern, "on": on}))
+        }
+        None => {
+            path.push(json!({"step": "no_rule", "checked": rules.len()}));
+            path.push(json!({"step": "unmatched", "setting": integration.unmatched}));
+        }
+    }
+    let rule = found.map(|(at, _)| &rules[at]);
     let (status, title, message, severity, targets) = match rule {
         Some(r) => (
             "active",
@@ -519,7 +593,7 @@ pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &E
             r.targets.clone(),
         ),
         None => match integration.unmatched.as_str() {
-            "ignore" => return Ok("ignored"),
+            "ignore" => return Ok(Decision::new("ignored", "dropped", path)),
             "publish" => {
                 ("active", e.title.clone(), e.message.clone(), e.severity.clone(), integration.targets.clone())
             }
@@ -527,10 +601,14 @@ pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &E
         },
     };
     let message = if message.trim().is_empty() { title.clone() } else { message };
+    if status == "active" && integration.delay_seconds > 0 {
+        path.push(json!({"step": "delay", "seconds": integration.delay_seconds}));
+    }
+    let id = uuid::Uuid::new_v4().to_string();
     store::insert_incident(
         conn,
         &Incident {
-            id: uuid::Uuid::new_v4().to_string(),
+            id: id.clone(),
             title,
             message,
             severity,
@@ -548,7 +626,12 @@ pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &E
             alarm: None,
         },
     )?;
-    Ok(if status == "draft" { "draft" } else { "created" })
+    let (outcome, result) = match (status, rule) {
+        ("draft", _) => ("draft", "draft"),
+        (_, Some(_)) => ("created", "rule"),
+        _ => ("created", "published"),
+    };
+    Ok(Decision { rule: rule.map(|r| r.id.clone()), incident: Some(id), ..Decision::new(outcome, result, path) })
 }
 
 #[cfg(test)]

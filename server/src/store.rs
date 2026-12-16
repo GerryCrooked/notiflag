@@ -146,6 +146,10 @@ pub struct Settings {
     /// Rules with other recipients depending on who raises the alarm are kept in a table of
     /// their own (see [`alarm_rules`]); they were part of the settings before 0.11.
     pub alarm_escalation: Vec<EscalationStep>,
+    /// Inbound log of the monitoring integrations: entries are kept this many days (0 = no log)
+    /// and at most `inbound_log_max` of them.
+    pub inbound_log_days: i64,
+    pub inbound_log_max: i64,
 }
 
 /// One rule of the silent alarm. `None` means: as in the standard settings. The first enabled
@@ -222,6 +226,8 @@ impl Default for Settings {
             alarm_fallback: "all".into(),
             alarm_fallback_targets: Vec::new(),
             alarm_escalation: Vec::new(),
+            inbound_log_days: 7,
+            inbound_log_max: 5000,
         }
     }
 }
@@ -318,6 +324,15 @@ CREATE TABLE IF NOT EXISTS rule_snapshots(
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, created_at INTEGER NOT NULL,
   trigger TEXT NOT NULL, actor TEXT NOT NULL, count INTEGER NOT NULL, rules TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_rule_snapshots ON rule_snapshots(kind, id);
+CREATE TABLE IF NOT EXISTS inbound_log(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, seq INTEGER NOT NULL, at INTEGER NOT NULL, last_at INTEGER NOT NULL,
+  count INTEGER NOT NULL, integration TEXT NOT NULL, integration_name TEXT NOT NULL, result TEXT NOT NULL,
+  reason TEXT NOT NULL, key TEXT NOT NULL, host TEXT NOT NULL, service TEXT NOT NULL, title TEXT NOT NULL,
+  severity TEXT NOT NULL, problem INTEGER, rule TEXT NOT NULL, incident TEXT NOT NULL, format TEXT NOT NULL,
+  path TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_inbound_seq ON inbound_log(seq);
+CREATE INDEX IF NOT EXISTS idx_inbound_same ON inbound_log(integration, key, id);
+CREATE INDEX IF NOT EXISTS idx_inbound_age ON inbound_log(last_at);
 ";
 
 #[cfg(test)]
