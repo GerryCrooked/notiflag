@@ -635,7 +635,11 @@ pub async fn restore<K: Kind>(
 ) -> Api {
     let by = actor(&app, &headers)?;
     // Without a body (a state chosen from the list of earlier states) nothing is compared.
-    let form: RestoreForm = serde_json::from_slice(&body).unwrap_or_default();
+    let form = if body.is_empty() {
+        RestoreForm::default()
+    } else {
+        Json::<RestoreForm>::from_bytes(&body).map_err(|e| (e.status(), e.body_text()))?.0
+    };
     if !form.base.is_empty() && form.base != fingerprint(&K::current(&app)) {
         return Err((StatusCode::CONFLICT, crate::i18n::en("err_undo_stale")));
     }
