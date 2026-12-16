@@ -419,6 +419,8 @@ test('click test rc.2: undo ends with the next change, stale preview reloads the
   await expect(r.item('Klicktest C').locator('.chip', { hasText: 'aus' })).toHaveCount(0);
   await expect(r.importBox).toContainText('1 geändert');
   await r.importBox.getByRole('button', { name: 'Abbrechen' }).click();
+  // Nachtest N2: the note about the preview goes with it.
+  await expect(r.msg).toHaveText('');
 
   // The answer of a restore stands right above the earlier states, not below them (B3).
   await r.openHistory();
@@ -445,4 +447,28 @@ test('click test rc.2: a change of language closes the open import', async ({ pa
     await api.put('/api/admin/settings', { data: { ...settings, language: 'de' } });
   }
 
+});
+
+// Nachtest N1: a message of the group form stayed in the old language after a change of language.
+test('a change of language takes away the messages written in the old one', async ({ page }) => {
+  await signIn(page);
+  await openSettings(page, 'groups');
+  await page.locator('#tName').fill('Nachtest-Gruppe');
+  // Without members the server refuses: any message will do here.
+  page.expectRefused();
+  await page.locator('#teamSave').click();
+  await expect(page.locator('#teamMsg')).not.toHaveText('');
+  await openSettings(page, 'general');
+  await page.locator('#sLanguage').selectOption('en');
+  try {
+    await page.locator('#settingsForm button[data-msg="brandingMsg"]').click();
+    await expect(page.locator('#brandingMsg')).toHaveText('Saved.');
+    await openSettings(page, 'groups');
+    await expect(page.locator('#teamMsg')).toHaveText('');
+  } finally {
+    await openSettings(page, 'general');
+    await page.locator('#sLanguage').selectOption('de');
+    await page.locator('#settingsForm button[data-msg="brandingMsg"]').click();
+    await expect(page.locator('#brandingMsg')).toHaveText('Gespeichert.');
+  }
 });
