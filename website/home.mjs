@@ -174,7 +174,7 @@ export const homeScript = `<script>
     put(bar.querySelector('b'), label); put(bar.querySelector('strong'), cur.text); put(bar.querySelector('span'), meta);
     put($('sev'), label); put($('txt'), cur.text); put($('meta'), meta); put($('clock'), cur.clock);
   }
-  function show(m, drop) {
+  function raise(m, drop) {
     cur = m || null; paint(); clearInterval(timer);
     if (drop && cur) { bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = 'drop .4s cubic-bezier(.2,.8,.2,1)'; }
     if (msgs.length > 1) timer = setInterval(function () { var o = order(); cur = o[(o.indexOf(cur) + 1) % o.length]; paint(); }, 7000);
@@ -194,12 +194,12 @@ export const homeScript = `<script>
   function push(key, state, text, clock) {
     var m = msgs.filter(function (x) { return key && x.key === key && x.state !== 'ok'; })[0];
     if (!m) { m = { id: ++uid, key: key, state: state, text: text, clock: clock }; msgs.push(m); }
-    show(m, true); rows();
+    raise(m, true); rows();
   }
   function resolve(m) {
     m.text = m.key === 'error' ? V.ok[1] : fill(T.done, m.text); m.state = 'ok'; m.clock = m.key === 'error' ? V.ok[2] : time();
-    show(m, true); rows(T.green);
-    setTimeout(function () { msgs.splice(msgs.indexOf(m), 1); if (cur === m) show(order()[0]); else show(cur); rows(); }, 6000);
+    raise(m, true); rows(T.green);
+    setTimeout(function () { msgs.splice(msgs.indexOf(m), 1); if (cur === m) raise(order()[0]); else raise(cur); rows(); }, 6000);
   }
   document.querySelectorAll('.chip').forEach(function (c) {
     var s = c.dataset.s, v = V[s] = JSON.parse(c.dataset.v);
