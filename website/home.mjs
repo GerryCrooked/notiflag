@@ -155,19 +155,22 @@ export const homeScript = `<script>
   document.querySelectorAll('.chip').forEach(function (c) {
     c.addEventListener('click', function () {
       var v = JSON.parse(c.dataset.v);
-      bar.dataset.state = c.dataset.s;
+      mine = null; bar.dataset.state = c.dataset.s;
       bar.querySelector('b').textContent = v[0]; bar.querySelector('strong').textContent = v[1]; bar.querySelector('span').textContent = 'IT · ' + v[2];
       $('nf-t1').textContent = v[3]; $('nf-t2').textContent = v[4]; $('nf-pat').textContent = v[5]; $('nf-rule').textContent = v[6];
     });
   });
   // The visitor's own message: shown in this page only, as plain text, never sent or stored.
-  var own = $('nf-own');
+  var own = $('nf-own'), mine = null;
+  function desk() { if (!mine || $('txt').textContent === mine[0]) return; $('txt').textContent = mine[0]; $('meta').textContent = 'IT · ' + mine[1]; $('clock').textContent = mine[1]; }
+  // The demo of the last flag may still be typing and would overwrite the message.
+  new MutationObserver(desk).observe($('txt'), { childList: true, characterData: true, subtree: true });
   own.addEventListener('submit', function (e) {
     e.preventDefault();
     var m = $('nf-msg').value.trim(); if (!m) return;
     var now = new Date(), clock = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
     bar.querySelector('strong').textContent = m; bar.querySelector('span').textContent = 'IT · ' + clock;
-    $('txt').textContent = m; $('meta').textContent = 'IT · ' + clock; $('clock').textContent = clock;
+    mine = [m, clock]; desk();
     $('nf-t2').textContent = own.dataset.step; $('nf-rule').textContent = own.dataset.quote.replace('{t}', function () { return m; });
     bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = 'drop .4s cubic-bezier(.2,.8,.2,1)';
     if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
