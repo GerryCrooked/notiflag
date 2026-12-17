@@ -92,10 +92,10 @@ svg { display: block; }
 .hero > .wrap { display: grid; gap: clamp(2.2rem, 4.4vw, 4rem); }
 .hero h1 { font-size: clamp(2.7rem, 8.9vw, 8.1rem); font-weight: 850; letter-spacing: -.035em; line-height: .92; text-wrap: wrap; }
 .hero .half > div { display: grid; gap: 1.6rem; } .facts { font-weight: 500; font-size: 1rem; }
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.chip { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; text-align: left; background: #fff; color: var(--ink); border: 0; border-radius: 0; font: 400 .9rem/1.4 var(--body); cursor: pointer; }
-.chip svg { width: 100%; height: auto; flex: none; } .chip strong { display: block; font-size: 1.12rem; font-weight: 600; } .chip span { color: var(--mut); } .chip strong { color: var(--ink); }
-.chip[aria-pressed="true"] { box-shadow: 0 0 0 5px var(--ink); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.chip { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; text-align: left; background: var(--ink); color: #fff; border: 0; border-radius: 0; font: 400 .9rem/1.4 var(--body); cursor: pointer; }
+.chip svg { width: 100%; height: auto; flex: none; } .chip strong { display: block; font-size: 1.12rem; font-weight: 600; } .chip span { color: var(--fg); } .chip strong { color: #fff; }
+.chip[aria-pressed="true"] { box-shadow: 0 0 0 4px var(--yel), 0 0 0 8px var(--ink); }
 .own { display: grid; gap: .55rem; } .own label { font-weight: 600; } .own > div { display: flex; flex-wrap: wrap; gap: 12px; } .own input { flex: 1 1 14rem; min-width: 0; min-height: 52px; padding: .6rem .9rem; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); font: 400 1.0625rem/1.4 var(--body); } .own input::placeholder { color: var(--mut); opacity: 1; } .own small { font-size: .95rem; }
 .pbar strong, .sbar { overflow-wrap: anywhere; }
 @media (max-width: 560px) { .tiles { grid-template-columns: 1fr; } .chip { flex-direction: row; align-items: center; } .chip svg { width: 84px; } }
