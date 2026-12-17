@@ -538,5 +538,20 @@
  "rule_trial_earlier": "Liczba z nich przechwytywana już przez reguły wyżej na liście: {earlier} (wygrywa pierwsza pasująca reguła).",
  "rule_trial_none": "Dziennik zdarzeń przychodzących nie zawiera jeszcze zdarzeń do porównania.",
  "rule_trial_off": "Dziennik zdarzeń przychodzących jest wyłączony: brak wcześniejszych zdarzeń do porównania.",
- "err_rule_from_nothing": "Nie można zaproponować wzorca dla tego wpisu: nie ma hosta, usługi, tytułu ani klucza."
+ "err_rule_from_nothing": "Nie można zaproponować wzorca dla tego wpisu: nie ma hosta, usługi, tytułu ani klucza.",
+ "monitoring_which_hint": "Nic nie jest zapisywane ani wysyłane. Zdarzenie jest oceniane dokładnie tak jak prawdziwy alert odebrany przez wybraną integrację.",
+ "check_host": "Host",
+ "check_service": "Usługa",
+ "check_result_rule": "Pasuje reguła {n} „{rule}”: komunikat zostałby opublikowany bez zatwierdzania.",
+ "check_result_published": "Żadna reguła nie pasuje: komunikat zostałby opublikowany bez zmian.",
+ "check_result_draft": "Żadna reguła nie pasuje: komunikat czekałby na zatwierdzenie.",
+ "check_result_dropped": "Żadna reguła nie pasuje: alert zostałby odrzucony i nikt by go nie zobaczył.",
+ "check_bar": "Tak wyglądałby pasek",
+ "check_bar_after_approval": "Pasek po zatwierdzeniu",
+ "check_delay": "Zostałby wyświetlony po {seconds} s, chyba że problem do tego czasu ustąpi.",
+ "check_open": "Dla tego alertu jest teraz otwarty komunikat: prawdziwy alert liczyłby się tylko jako powtórzenie.",
+ "check_path": "Jak zapadłaby decyzja",
+ "check_no_integration": "Najpierw utwórz integrację",
+ "err_check_event": "Podaj host, usługę lub tytuł.",
+ "err_check_integration": "Wybierz integrację."
 }

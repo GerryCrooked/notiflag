@@ -538,5 +538,20 @@
  "rule_trial_earlier": {"one": "Uma regra mais acima já captura {earlier} deles (vale a primeira regra correspondente).", "other": "Regras mais acima já capturam {earlier} deles (vale a primeira regra correspondente)."},
  "rule_trial_none": "O registro de recebimento ainda não tem eventos para comparar.",
  "rule_trial_off": "O registro de recebimento está desativado: não há eventos anteriores para comparar.",
- "err_rule_from_nothing": "Não é possível sugerir um padrão para esta entrada: ela não tem host, serviço, título nem chave."
+ "err_rule_from_nothing": "Não é possível sugerir um padrão para esta entrada: ela não tem host, serviço, título nem chave.",
+ "monitoring_which_hint": "Nada é salvo nem enviado. O evento é avaliado exatamente como um alerta real recebido pela integração escolhida.",
+ "check_host": "Host",
+ "check_service": "Serviço",
+ "check_result_rule": "A regra {n} “{rule}” se aplica: a mensagem seria publicada sem aprovação.",
+ "check_result_published": "Nenhuma regra se aplica: a mensagem seria publicada sem alterações.",
+ "check_result_draft": "Nenhuma regra se aplica: a mensagem ficaria aguardando aprovação.",
+ "check_result_dropped": "Nenhuma regra se aplica: o alerta seria descartado e ninguém o veria.",
+ "check_bar": "Assim ficaria a barra",
+ "check_bar_after_approval": "A barra após a aprovação",
+ "check_delay": "Seria exibido após {seconds} s, a menos que o problema já tenha se resolvido.",
+ "check_open": "Há agora uma mensagem aberta para este alerta: um alerta real contaria apenas como repetição.",
+ "check_path": "Como seria decidido",
+ "check_no_integration": "Crie uma integração primeiro",
+ "err_check_event": "Informe um host, um serviço ou um título.",
+ "err_check_integration": "Escolha uma integração."
 }

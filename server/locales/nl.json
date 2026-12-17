@@ -538,5 +538,20 @@
  "rule_trial_earlier": {"one": "Een regel hoger in de lijst vangt er al {earlier} van af (de eerste passende regel wint).", "other": "Regels hoger in de lijst vangen er al {earlier} van af (de eerste passende regel wint)."},
  "rule_trial_none": "Het ontvangstlogboek bevat nog geen gebeurtenissen om mee te vergelijken.",
  "rule_trial_off": "Het ontvangstlogboek is uitgeschakeld: er zijn geen eerdere gebeurtenissen om mee te vergelijken.",
- "err_rule_from_nothing": "Voor dit item kan geen patroon worden voorgesteld: er is geen host, dienst, titel of sleutel."
+ "err_rule_from_nothing": "Voor dit item kan geen patroon worden voorgesteld: er is geen host, dienst, titel of sleutel.",
+ "monitoring_which_hint": "Er wordt niets opgeslagen of verzonden. De gebeurtenis wordt precies zo beoordeeld als een echte waarschuwing die via de gekozen integratie binnenkomt.",
+ "check_host": "Host",
+ "check_service": "Dienst",
+ "check_result_rule": "Regel {n} ‘{rule}’ is van toepassing: de melding zou zonder goedkeuring worden gepubliceerd.",
+ "check_result_published": "Geen regel van toepassing: de melding zou ongewijzigd worden gepubliceerd.",
+ "check_result_draft": "Geen regel van toepassing: de melding zou wachten op goedkeuring.",
+ "check_result_dropped": "Geen regel van toepassing: de waarschuwing zou worden genegeerd, niemand zou hem zien.",
+ "check_bar": "Zo zou de balk eruitzien",
+ "check_bar_after_approval": "De balk na goedkeuring",
+ "check_delay": "Zou na {seconds} s worden getoond, tenzij het probleem dan al verholpen is.",
+ "check_open": "Voor deze waarschuwing staat nu een melding open: een echte waarschuwing zou alleen als herhaling tellen.",
+ "check_path": "Zo zou worden beslist",
+ "check_no_integration": "Maak eerst een integratie aan",
+ "err_check_event": "Geef een host, een dienst of een titel op.",
+ "err_check_integration": "Kies een integratie."
 }

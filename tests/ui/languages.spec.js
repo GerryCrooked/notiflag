@@ -95,9 +95,12 @@ test.describe('rule pages in every language', () => {
           for (const d of await entries.all()) await d.locator('summary').click();
           await expect(page.locator('#inbound .iblist pre')).toHaveCount(3);
           // "Make a rule from it" (B2): the proposal with its three ways and the trial.
-          await page.locator('#inbound details.rule .acts button').last().click();
+          await page.locator('#inbound details.rule [data-act=rule-from]').click();
           await expect(page.locator('#rChoices input')).toHaveCount(3);
           await expect(page.locator('#rTrial')).not.toBeEmpty();
+          // "Which rule applies?" (B3) with the longest result: a rule, recipients, bar, waiting time, steps.
+          await page.locator('#inbound details.rule [data-act=check]').click();
+          await expect(page.locator('#mcResult ol li')).not.toHaveCount(0);
         }
         await checkPage(page, request, `${lang} ${sub}`, { english: lang === 'de' });
         problems.push(...(await layoutProblems(page)).map((p) => `${sub}: ${p}`));

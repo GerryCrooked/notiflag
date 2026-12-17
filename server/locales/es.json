@@ -538,5 +538,20 @@
  "rule_trial_earlier": {"one": "Una regla más arriba ya captura {earlier} de ellos (se aplica la primera regla que coincida).", "other": "Reglas más arriba ya capturan {earlier} de ellos (se aplica la primera regla que coincida)."},
  "rule_trial_none": "El registro de recepción aún no contiene eventos con los que comparar.",
  "rule_trial_off": "El registro de recepción está desactivado: no hay eventos anteriores con los que comparar.",
- "err_rule_from_nothing": "No se puede proponer un patrón para esta entrada: no tiene host, servicio, título ni clave."
+ "err_rule_from_nothing": "No se puede proponer un patrón para esta entrada: no tiene host, servicio, título ni clave.",
+ "monitoring_which_hint": "No se guarda ni se envía nada. El evento se evalúa exactamente como una alerta real recibida por la integración elegida.",
+ "check_host": "Host",
+ "check_service": "Servicio",
+ "check_result_rule": "Se aplica la regla {n} «{rule}»: el mensaje se publicaría sin aprobación.",
+ "check_result_published": "No se aplica ninguna regla: el mensaje se publicaría sin cambios.",
+ "check_result_draft": "No se aplica ninguna regla: el mensaje quedaría pendiente de aprobación.",
+ "check_result_dropped": "No se aplica ninguna regla: la alerta se descartaría y nadie la vería.",
+ "check_bar": "Así se vería la barra",
+ "check_bar_after_approval": "La barra tras la aprobación",
+ "check_delay": "Se mostraría tras {seconds} s, salvo que el problema se haya resuelto antes.",
+ "check_open": "Ahora mismo hay un mensaje abierto para esta alerta: una alerta real solo contaría como repetición.",
+ "check_path": "Cómo se decidiría",
+ "check_no_integration": "Crea primero una integración",
+ "err_check_event": "Indica un host, un servicio o un título.",
+ "err_check_integration": "Elige una integración."
 }

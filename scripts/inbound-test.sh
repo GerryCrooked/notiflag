@@ -30,9 +30,9 @@ ADMIN_TOKEN=$IA CLIENT_TOKEN=$IC DATABASE_PATH="$work/server.sqlite" LISTEN_ADDR
 for _ in $(seq 1 30); do curl -fsS "$INST/health" >/dev/null 2>&1 && break; sleep 1; done
 
 read -r pub_id pub <<<"$(integration Zabbix publish 0)"
-read -r _ held <<<"$(integration Checkmk draft 0)"
-read -r _ quiet <<<"$(integration Kuma ignore 0)"
-read -r _ slow <<<"$(integration Slow publish 600)"
+read -r held_id held <<<"$(integration Checkmk draft 0)"
+read -r quiet_id quiet <<<"$(integration Kuma ignore 0)"
+read -r slow_id slow <<<"$(integration Slow publish 600)"
 rule=$(inst -X POST "$INST/api/admin/rules" -d '{"pattern":"mail*/*","title":"E-Mail ist gestört","targets":[]}' | jq -r '.rules[0].id')
 
 expect "the log needs the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/inbound")" 401
@@ -95,6 +95,33 @@ expect "trial: what a rule further up takes first" "$(trial '{"pattern":"*/SMTP"
 expect "trial: changing rule 1 itself, nothing is above it" "$(trial "{\"pattern\":\"*/SMTP\",\"id\":\"$rule\"}")" "^\[$problems,2,0,1\]$"
 expect "trial: key and title count too" "$(trial '{"pattern":"RAID degraded"}')" "^\[$problems,1,0,2\]$"
 expect "trial: an empty pattern is refused" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $IA" -H 'Content-Type: application/json' "$INST/api/admin/rules/trial" -d '{"pattern":" "}')" 400
+# ---- "which rule applies?" (0.12, B3): the same evaluation as the real thing, nothing kept ----
+check() { inst -X POST "$INST/api/admin/rules/check" -d "$1"; }
+code() { curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $IA" -H 'Content-Type: application/json' "$INST/api/admin/rules/check" -d "$1"; }
+count_incidents() { inst "$INST/api/admin/incidents" | jq '.incidents|length'; }
+before_checks=$(count_incidents)
+expect "the check needs the admin" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$INST/api/admin/rules/check" -d '{}')" 401
+expect "a rule applies: its place, the bar text and recipients" "$(check "{\"integration\":\"$pub_id\",\"host\":\"mail03\",\"service\":\"SMTP\",\"severity\":\"warning\"}" | jq -c '[.result,.rule.position,.incident.title,.incident.severity,.incident.targets,.incident.status]')" \
+  '^\["rule",1,"E-Mail ist gestört","warning",\[\],"active"\]$'
+expect "the waiting time of the integration" "$(check "{\"integration\":\"$slow_id\",\"host\":\"mail04\",\"service\":\"IMAP\"}" | jq -c '[.result,.incident.delay_seconds]')" '^\["rule",600\]$'
+expect "no rule: held for approval" "$(check "{\"integration\":\"$held_id\",\"host\":\"db5\",\"title\":\"db5 down\"}" | jq -c '[.result,.incident.status,.incident.title,.rule]')" '^\["draft","draft","db5 down",null\]$'
+expect "no rule: dropped, no message" "$(check "{\"integration\":\"$quiet_id\",\"host\":\"cam1\"}" | jq -c '[.result,.incident,(.path|map(.step))]')" '^\["dropped",null,\["problem","no_rule","unmatched"\]\]$'
+expect "checks store nothing" "$(count_incidents)" "^$before_checks\$"
+# The trial says what the real thing then does.
+for c in "$quiet|$quiet_id|cam2|" "$pub|$pub_id|web7|" "$held|$held_id|db8|" "$pub|$pub_id|mail07|POP"; do
+  IFS='|' read -r tok iid h svc <<<"$c"
+  said=$(check "{\"integration\":\"$iid\",\"host\":\"$h\",\"service\":\"$svc\",\"title\":\"$h down\"}" | jq -r .result)
+  hook "$tok" "{\"status\":\"DOWN\",\"host\":\"$h\",\"service\":\"$svc\",\"title\":\"$h down\"}" >/dev/null
+  expect "trial and real alert agree for $h ($said)" "$(newest "&q=$h" | jq -r .result)" "^$said\$"
+done
+hook "$held" '{"status":"DOWN","host":"nas2","service":"RAID","title":"RAID degraded","message":"Platte 3 fehlt","severity":"warning"}' >/dev/null
+expect "from the log: the event as received, with its integration and message" "$(check "{\"inbound\":$(newest '&q=nas2' | jq .id)}" | jq -c --arg i "$held_id" '[.event.host,.event.service,.event.message,.event.severity,.integration.id==$i,.result,.open]')" \
+  '^\["nas2","RAID","Platte 3 fehlt","warning",true,"draft",true\]$'
+expect "from the log, tried with another integration" "$(check "{\"inbound\":$(newest '&q=nas2' | jq .id),\"integration\":\"$quiet_id\"}" | jq -c '[.integration.name,.result,.open]')" '^\["Kuma","dropped",false\]$'
+expect "not from a refused request" "$(code "{\"inbound\":$(id_of '&result=rejected')}")" 400
+expect "an event needs host, service or title" "$(code "{\"integration\":\"$pub_id\",\"message\":\"nur Text\"}")" 400
+expect "and an integration" "$(code '{"integration":"nope","host":"x"}')" 400
+
 expect "proposals and trials save nothing" "$(inst "$INST/api/admin/rules" | jq '.rules|length')" '^1$'
 
 # ---- floods and repeats: counted on one entry ----
@@ -132,6 +159,8 @@ expect "a waiting message without log entry: proposed from its title" "$(sug "in
 expect "trial with the log off says so" "$(inst -X POST "$INST/api/admin/rules/trial" -d '{"pattern":"x"}' | jq -c '[.days]')" '^\[0\]$'
 inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$s" | jq -c '.inbound_log_days=500|.inbound_log_max=5')" >/dev/null
 expect "limits are kept in range" "$(inst "$INST/api/admin/settings" | jq -c '[.inbound_log_days,.inbound_log_max]')" '^\[90,100\]$'
+# Something to empty: while the log was off, the housekeeping may already have emptied it.
+hook "$quiet" '{"status":"DOWN","host":"keep1"}' >/dev/null
 expect "the log can be emptied" "$(inst -X DELETE "$INST/api/admin/inbound" | jq '.deleted>0') $(inst "$INST/api/admin/inbound" | jq '.entries|length')" '^true 0$'
 
 # ---- a broken log never stops an alert ----

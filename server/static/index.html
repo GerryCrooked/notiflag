@@ -184,6 +184,9 @@ details{margin-top:14px}
 .fromevent legend{font-weight:600;font-size:.87rem;padding:0;margin-bottom:2px}
 .fromevent .check{margin:4px 0}.fromevent .check code{margin-left:6px;color:var(--soft);overflow-wrap:anywhere}
 .trial{min-height:1.3em}.trial:empty{display:none}
+.mcresult:empty{display:none}.mcresult{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.mcresult .bar{margin:8px 0 4px;border-radius:6px}.mcresult ol{margin:4px 0 0;padding-left:20px;font-size:.87rem}
+.mcresult .line{margin-top:4px}.mcresult .warn{color:var(--amber);font-weight:600}
 .item.flash{outline:2px solid var(--amber);outline-offset:2px}
 .ibtools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
 .ibtools select,.ibtools input[type=search]{width:auto;flex:1 1 160px;margin:0}
@@ -577,6 +580,26 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <p class="hint" data-i18n="rules_hint">Translate technical alerts into words your users understand. The first matching rule wins and is published without approval.</p>
         <div id="rulesTools"></div>
         <div id="rules"></div>
+        <h2 id="mcHeading" data-i18n="alarm_which">Which rule applies?</h2>
+        <p class="hint" data-i18n="monitoring_which_hint">Nothing is stored or sent. The event is evaluated exactly like a real alert to the chosen integration.</p>
+        <div class="row">
+          <div><label for="mcIntegration" data-i18n="inbound_integration">Integration</label><select id="mcIntegration"></select></div>
+          <div><label for="mcSeverity" data-i18n="severity">Severity</label>
+            <select id="mcSeverity">
+              <option value="error" data-i18n="sev_error">Outage</option>
+              <option value="warning" data-i18n="sev_warning">Degraded</option>
+              <option value="info" data-i18n="sev_info">Notice</option>
+            </select></div>
+        </div>
+        <div class="row">
+          <div><label for="mcHost" data-i18n="check_host">Host</label><input id="mcHost" maxlength="200" autocomplete="off" placeholder="mail01"></div>
+          <div><label for="mcService" data-i18n="check_service">Service</label><input id="mcService" maxlength="200" autocomplete="off" placeholder="SMTP"></div>
+        </div>
+        <label for="mcTitle" data-i18n="title">Title</label><input id="mcTitle" maxlength="120" autocomplete="off">
+        <label for="mcMessage" data-i18n="message">Message</label><textarea id="mcMessage" maxlength="1500"></textarea>
+        <button type="button" class="btn ghost small" id="mcCheck" data-i18n="alarm_which_check" style="margin-top:10px">Check</button>
+        <div id="mcResult" class="mcresult" role="status"></div>
+        <div class="msg" id="mcMsg" role="status"></div>
       </div>
       <div class="panel">
         <h2 id="ruleHeading" data-i18n="add_rule">Add rule</h2>

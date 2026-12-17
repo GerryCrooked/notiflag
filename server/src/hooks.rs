@@ -536,13 +536,29 @@ impl Decision {
     }
 }
 
-/// Applies one event. Returns what happened, for the webhook response and the inbound log.
-pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &Event) -> DbResult<Decision> {
+/// What [`decide`] asks of the database: nothing, end an open message, or store a new one.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    None,
+    /// A message that never reached a screen (draft, or still waiting): removed without a trace.
+    Delete(String),
+    /// A message on screen: resolved by the integration.
+    Resolve(String),
+    Insert(Box<Incident>),
+}
+
+/// Decides what one event does, given the message open for its key: the one evaluation behind
+/// both the real thing ([`apply`]) and the trial in the web UI ("Which rule applies?").
+pub fn decide(
+    integration: &Integration,
+    rules: &[Rule],
+    e: &Event,
+    open: Option<&Incident>,
+    now: i64,
+) -> (Decision, Action) {
     use serde_json::json;
-    let now = store::now();
-    let open = store::open_by_key(conn, &integration.id, &e.key)?;
     let mut path = vec![json!({"step": if e.problem { "problem" } else { "recovery" }, "key": e.key})];
-    if let Some(i) = &open {
+    if let Some(i) = open {
         let status = if i.status == "draft" {
             "draft"
         } else if i.starts_at > now {
@@ -553,24 +569,26 @@ pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &E
         path.push(json!({"step": "open", "incident": i.id, "status": status}));
     }
     if !e.problem {
-        return Ok(match open {
+        return match open {
             None => {
                 path.push(json!({"step": "none_open"}));
-                Decision::new("ignored", "recovery_none", path)
+                (Decision::new("ignored", "recovery_none", path), Action::None)
             }
             // Never reached a screen (draft, or still inside the delay window): drop silently.
             Some(i) if i.status == "draft" || i.starts_at > now => {
-                store::delete_incident(conn, &i.id)?;
-                Decision::new("cancelled", "cancelled", path)
+                (Decision::new("cancelled", "cancelled", path), Action::Delete(i.id.clone()))
             }
-            Some(i) => {
-                store::resolve_incident(conn, &i.id, &format!("monitoring:{}", integration.name))?;
-                Decision { incident: Some(i.id), ..Decision::new("resolved", "resolved", path) }
-            }
-        });
+            Some(i) => (
+                Decision { incident: Some(i.id.clone()), ..Decision::new("resolved", "resolved", path) },
+                Action::Resolve(i.id.clone()),
+            ),
+        };
     }
     if let Some(i) = open {
-        return Ok(Decision { incident: Some(i.id), ..Decision::new("duplicate", "duplicate", path) });
+        return (
+            Decision { incident: Some(i.id.clone()), ..Decision::new("duplicate", "duplicate", path) },
+            Action::None,
+        );
     }
     let found = find_rule_at(rules, e);
     match found {
@@ -593,7 +611,7 @@ pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &E
             r.targets.clone(),
         ),
         None => match integration.unmatched.as_str() {
-            "ignore" => return Ok(Decision::new("ignored", "dropped", path)),
+            "ignore" => return (Decision::new("ignored", "dropped", path), Action::None),
             "publish" => {
                 ("active", e.title.clone(), e.message.clone(), e.severity.clone(), integration.targets.clone())
             }
@@ -605,33 +623,50 @@ pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &E
         path.push(json!({"step": "delay", "seconds": integration.delay_seconds}));
     }
     let id = uuid::Uuid::new_v4().to_string();
-    store::insert_incident(
-        conn,
-        &Incident {
-            id: id.clone(),
-            title,
-            message,
-            severity,
-            targets,
-            status: status.into(),
-            source: integration.id.clone(),
-            ext_key: Some(e.key.clone()),
-            created_at: now,
-            starts_at: now + integration.delay_seconds,
-            ends_at: None,
-            resolved_at: None,
-            created_by: format!("monitoring:{}", integration.name),
-            approved_by: None,
-            resolved_by: None,
-            alarm: None,
-        },
-    )?;
+    let incident = Incident {
+        id: id.clone(),
+        title,
+        message,
+        severity,
+        targets,
+        status: status.into(),
+        source: integration.id.clone(),
+        ext_key: Some(e.key.clone()),
+        created_at: now,
+        starts_at: now + integration.delay_seconds,
+        ends_at: None,
+        resolved_at: None,
+        created_by: format!("monitoring:{}", integration.name),
+        approved_by: None,
+        resolved_by: None,
+        alarm: None,
+    };
     let (outcome, result) = match (status, rule) {
         ("draft", _) => ("draft", "draft"),
         (_, Some(_)) => ("created", "rule"),
         _ => ("created", "published"),
     };
-    Ok(Decision { rule: rule.map(|r| r.id.clone()), incident: Some(id), ..Decision::new(outcome, result, path) })
+    (
+        Decision { rule: rule.map(|r| r.id.clone()), incident: Some(id), ..Decision::new(outcome, result, path) },
+        Action::Insert(Box::new(incident)),
+    )
+}
+
+/// Applies one event. Returns what happened, for the webhook response and the inbound log.
+pub fn apply(conn: &Connection, integration: &Integration, rules: &[Rule], e: &Event) -> DbResult<Decision> {
+    let open = store::open_by_key(conn, &integration.id, &e.key)?;
+    let (decision, action) = decide(integration, rules, e, open.as_ref(), store::now());
+    match action {
+        Action::None => {}
+        Action::Delete(id) => {
+            store::delete_incident(conn, &id)?;
+        }
+        Action::Resolve(id) => {
+            store::resolve_incident(conn, &id, &format!("monitoring:{}", integration.name))?;
+        }
+        Action::Insert(i) => store::insert_incident(conn, &i)?,
+    }
+    Ok(decision)
 }
 
 #[cfg(test)]

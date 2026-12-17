@@ -77,6 +77,7 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | `GET /api/admin/inbound/{id}` | Ein Eintrag mit `format`, `path` (Schritte der Entscheidung) und `payload` (empfangene Daten, bereinigt) |
 | `DELETE /api/admin/inbound` | Eingangsprotokoll leeren: `{"deleted"}` |
 | `GET /api/admin/rules/suggest?inbound={id}` oder `?incident={id}` | [Regel daraus machen](monitoring.md#regel-daraus-machen) (ab 0.12): der Alarm (`host`, `service`, `title`, `key`, `severity`, `integration_name`) und `choices` mit `kind` (`exact`, `host`, `service`, `title`) und `pattern`. Speichert nichts |
+| `POST /api/admin/rules/check` | [Welche Regel greift?](monitoring.md#welche-regel-greift) (ab 0.12): `{"integration","host","service","title","message","severity"}` oder `{"inbound":id,"integration"?}`. Antwort: `event`, `integration`, `result`, `rule` (`position`, `pattern`), `path`, `incident` (`title`, `message`, `severity`, `targets`, `status`, `delay_seconds`; `null` bei verworfen), `open`. Dieselbe Auswertung wie ein echter Alarm; speichert und sendet nichts |
 | `POST /api/admin/rules/trial` | `{"pattern","id"?}`: Auf wie viele der letzten (bis 1000) Probleme im Eingangsprotokoll das Muster gepasst hätte: `{"checked","matched","earlier","position","days"}`. `earlier` fängt schon eine Regel weiter oben ab; mit `id` an der Stelle dieser Regel, sonst am Ende. Speichert und sendet nichts |
 | `GET /api/admin/m365` | Zustand von Microsoft 365 Service Health |
 

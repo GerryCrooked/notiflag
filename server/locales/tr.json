@@ -538,5 +538,20 @@
  "rule_trial_earlier": "Bunlardan {earlier} tanesini listede daha yukarıdaki kurallar zaten yakalıyor (eşleşen ilk kural geçerlidir).",
  "rule_trial_none": "Gelen olaylar günlüğünde henüz karşılaştırılacak olay yok.",
  "rule_trial_off": "Gelen olaylar günlüğü kapalı: karşılaştırılacak önceki olay yok.",
- "err_rule_from_nothing": "Bu kayıt için desen önerilemiyor: ana bilgisayar, hizmet, başlık veya anahtar içermiyor."
+ "err_rule_from_nothing": "Bu kayıt için desen önerilemiyor: ana bilgisayar, hizmet, başlık veya anahtar içermiyor.",
+ "monitoring_which_hint": "Hiçbir şey kaydedilmez veya gönderilmez. Olay, seçilen entegrasyona gelen gerçek bir uyarıyla tamamen aynı şekilde değerlendirilir.",
+ "check_host": "Ana bilgisayar",
+ "check_service": "Hizmet",
+ "check_result_rule": "\"{rule}\" kuralı (sıra {n}) geçerli: Bildirim onay olmadan yayınlanırdı.",
+ "check_result_published": "Hiçbir kural geçerli değil: Bildirim olduğu gibi yayınlanırdı.",
+ "check_result_draft": "Hiçbir kural geçerli değil: Bildirim onay için bekletilirdi.",
+ "check_result_dropped": "Hiçbir kural geçerli değil: Uyarı yok sayılırdı, kimse görmezdi.",
+ "check_bar": "Çubuk şöyle görünürdü",
+ "check_bar_after_approval": "Onaydan sonra çubuk",
+ "check_delay": "{seconds} sn sonra gösterilirdi; sorun o zamana kadar düzelirse gösterilmezdi.",
+ "check_open": "Bu uyarı için şu anda açık bir bildirim var: Gerçek bir uyarı yalnızca tekrar olarak sayılırdı.",
+ "check_path": "Karar nasıl verilirdi",
+ "check_no_integration": "Önce bir entegrasyon oluşturun",
+ "err_check_event": "Bir ana bilgisayar, hizmet veya başlık girin.",
+ "err_check_integration": "Bir entegrasyon seçin."
 }

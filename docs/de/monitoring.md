@@ -202,6 +202,17 @@ Titel behält. Einen Titel, den du selbst geschrieben hast, ändert die Auswahl 
 du **Anlegen** klickst; neue Regeln kommen ans Ende der Liste. Hat ein Alarm weder Host noch Dienst, wird der Titel
 zum Muster.
 
+### Welche Regel greift?
+
+Ab 0.12. Unter der Regelliste gibst du Integration, Host, Dienst, Titel, Nachricht und Dringlichkeit ein und klickst
+**Prüfen**. Notiflag zeigt, welche Regel greifen würde (oder was die Integration ohne passende Regel tut), wer die
+Meldung bekäme, wie die Leiste mit ersetzten Platzhaltern aussähe, die Wartezeit und die Schritte der Entscheidung.
+Mit **Welche Regel greift?** an einem Eintrag im [Eingangsprotokoll](#eingangsprotokoll) übernimmst du ein Ereignis so,
+wie es angekommen ist, samt seiner Integration.
+
+Es wird nichts gespeichert und nichts gesendet. Der Probelauf nutzt dieselbe Auswertung wie ein echter Alarm. Ist zu dem
+Alarm gerade eine Meldung offen, steht das dabei: Ein echter Alarm zählte dann nur als Wiederholung.
+
 Beispiele:
 
 | Muster | Titel | Nachricht | passt auf |
@@ -274,7 +285,8 @@ nützlich, wenn ein Alarm ohne passende Regel verworfen wurde: Solche Einträge 
 Jeder Eintrag zeigt Zeitpunkt, Integration, Host/Dienst, Titel, Dringlichkeit und Ergebnis. Aufgeklappt siehst du,
 wie entschieden wurde (welche Regel passte oder dass keine passte, welche Einstellung der Integration galt, die
 Wartezeit) und die empfangenen Daten. Mit **Regel … zeigen** springst du zur Regel, mit
-[**Regel daraus machen**](#regel-daraus-machen) legst du eine an.
+[**Regel daraus machen**](#regel-daraus-machen) legst du eine an, mit
+[**Welche Regel greift?**](#welche-regel-greift) probierst du das Ereignis gegen die aktuellen Regeln aus.
 
 | Ergebnis | Bedeutung |
 |---|---|
