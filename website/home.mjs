@@ -8,6 +8,7 @@ const T = {
     lead: 'Notiflag zeigt Störungen und Wartungen als Leiste auf jedem Windows-PC – automatisch aus Zabbix, Checkmk, PRTG oder jedem anderen Monitoring.',
     msp: 'Für IT-Dienstleister', facts: 'Bis 10 PCs kostenlos. Selbst gehostet, keine Cloud. Windows 10/11, Server mit Docker.',
     try: 'Diese Seite hat selbst eine Leiste. Hiss eine Flagge und schau nach oben.', tryAria: 'Leiste umschalten',
+    own: 'Oder schreib deine eigene Meldung', ownPh: 'Der Drucker im 2. Stock streikt.', ownGo: 'Anzeigen', ownNote: 'Nur du siehst sie. Es wird nichts gesendet.', ownStep: 'Den Satz schreibst du selbst', quote: '„{t}“',
     states: {
       error: ['U', 'Störung', 'E-Mail ist gestört. Wir arbeiten daran.', '14:02', 'Dein Monitoring meldet ein Problem', 'Deine Regel macht daraus einen Satz', 'mail*/*', '„E-Mail ist gestört. Wir arbeiten daran.“'],
       info: ['D', 'Wartung', 'Heute 18 bis 19 Uhr ist die Warenwirtschaft offline.', '08:00', 'Du planst eine Wartung', 'Den Satz schreibst du selbst', 'PC-SALES-*', '„Heute 18 bis 19 Uhr ist die Warenwirtschaft offline.“'],
@@ -30,6 +31,7 @@ const T = {
     lead: 'Notiflag shows outages and maintenance as a bar on every Windows PC – automatically from Zabbix, Checkmk, PRTG or any other monitoring.',
     msp: 'For IT service providers', facts: 'Free up to 10 PCs. Self-hosted, no cloud. Windows 10/11, server on Docker.',
     try: 'This page has a bar of its own. Hoist a flag and look up.', tryAria: 'Switch the bar',
+    own: 'Or write your own message', ownPh: 'The printer on floor 2 is on strike.', ownGo: 'Show it', ownNote: 'Only you can see it. Nothing is sent.', ownStep: 'You write the sentence yourself', quote: '“{t}”',
     states: {
       error: ['U', 'Outage', 'E-mail is down. We are working on it.', '14:02', 'Your monitoring reports a problem', 'Your rule turns it into a sentence', 'mail*/*', '“E-mail is down. We are working on it.”'],
       info: ['D', 'Maintenance', 'The ERP system is offline today from 6 to 7 pm.', '08:00', 'You plan maintenance', 'You write the sentence yourself', 'PC-SALES-*', '“The ERP system is offline today from 6 to 7 pm.”'],
@@ -85,6 +87,7 @@ ${header(lang, { here: x.home, alt: X[lang === 'de' ? 'en' : 'de'].home, bar })}
 <div>
 <p style="font-size:1.12rem;font-weight:600">${t.try}</p>
 <div class="tiles" role="group" aria-label="${t.tryAria}">${Object.entries(t.states).map(chip).join('\n')}</div>
+<form class="own" id="nf-own" data-step="${t.ownStep}" data-quote="${t.quote}"><label for="nf-msg">${t.own}</label><div><input id="nf-msg" type="text" maxlength="90" required autocomplete="off" placeholder="${t.ownPh}" aria-describedby="nf-own-note"><button class="btn btn-primary" type="submit">${t.ownGo}</button></div><small id="nf-own-note">${t.ownNote}</small></form>
 </div>
 </div>
 </div></div>`,
@@ -156,6 +159,18 @@ export const homeScript = `<script>
       bar.querySelector('b').textContent = v[0]; bar.querySelector('strong').textContent = v[1]; bar.querySelector('span').textContent = 'IT · ' + v[2];
       $('nf-t1').textContent = v[3]; $('nf-t2').textContent = v[4]; $('nf-pat').textContent = v[5]; $('nf-rule').textContent = v[6];
     });
+  });
+  // The visitor's own message: shown in this page only, as plain text, never sent or stored.
+  var own = $('nf-own');
+  own.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var m = $('nf-msg').value.trim(); if (!m) return;
+    var now = new Date(), clock = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+    bar.querySelector('strong').textContent = m; bar.querySelector('span').textContent = 'IT · ' + clock;
+    $('txt').textContent = m; $('meta').textContent = 'IT · ' + clock; $('clock').textContent = clock;
+    $('nf-t2').textContent = own.dataset.step; $('nf-rule').textContent = own.dataset.quote.replace('{t}', function () { return m; });
+    bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = 'drop .4s cubic-bezier(.2,.8,.2,1)';
+    if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
   var n = $('nf-n'), r = $('nf-r'), t = JSON.parse($('nf-calc').dataset.t), q = 60;
   var eur = function (c) { return t.eur.replace('{n}', window.nf.money(c, t.loc)); };
