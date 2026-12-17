@@ -41,7 +41,7 @@ nichts berechnet. Der Schlüssel bleibt derselbe.
 
 ## Lizenzschlüssel eintragen
 
-Nach dem Kauf kommt der Schlüssel (`SBL-…`) per E-Mail. In die `.env` des Servers:
+Nach dem Kauf zeigt die Bestätigungsseite den Schlüssel (`SBL-…`) an; er kommt nicht per E-Mail. In die `.env` des Servers:
 
 ```dotenv
 LICENSE_KEY=SBL-…
