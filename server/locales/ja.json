@@ -306,6 +306,8 @@
  "rules_filter": "フィルター：語句または tag:キーワード",
  "rules_filter_tag": "キーワード {tag} のルールを表示",
  "rules_import": "インポート…",
+ "rules_ai_template": "AI用テンプレート",
+ "rules_ai_template_hint": "AIアシスタントにインポート用のルールを作成させるためのスキーマ、例、プロンプト",
  "rules_import_append": "既存のルールの後ろに追加",
  "rules_import_sync": "同期：既存のルールを更新し、新しいルールを末尾に追加",
  "rules_import_delete_missing": "ファイルにないルールも削除する",

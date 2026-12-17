@@ -306,6 +306,8 @@
  "rules_filter": "Filter: words or tag:keyword",
  "rules_filter_tag": "Show rules with the keyword {tag}",
  "rules_import": "Import…",
+ "rules_ai_template": "AI template",
+ "rules_ai_template_hint": "Schema, example and prompt for letting an AI assistant prepare rules to import",
  "rules_import_append": "Add after the existing rules",
  "rules_import_sync": "Update existing rules, add new ones at the end",
  "rules_import_delete_missing": "Also delete rules that are not in the file",

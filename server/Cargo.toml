@@ -30,6 +30,10 @@ subtle = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+[dev-dependencies]
+# Only to check the published JSON schemas and the examples of the AI template.
+jsonschema = { version = "0.66", default-features = false }
+
 [profile.release]
 opt-level = 3
 lto = "thin"

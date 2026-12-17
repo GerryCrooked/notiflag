@@ -306,6 +306,8 @@
  "rules_filter": "Filtr: słowa lub tag:słowo",
  "rules_filter_tag": "Pokaż reguły ze słowem kluczowym {tag}",
  "rules_import": "Importuj…",
+ "rules_ai_template": "Szablon dla AI",
+ "rules_ai_template_hint": "Schemat, przykład i prompt, dzięki którym asystent AI przygotuje reguły do importu",
  "rules_import_append": "Dodaj za istniejącymi regułami",
  "rules_import_sync": "Synchronizuj: zaktualizuj istniejące reguły, nowe dodaj na końcu",
  "rules_import_delete_missing": "Usuń też reguły, których nie ma w pliku",

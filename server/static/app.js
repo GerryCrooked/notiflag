@@ -864,11 +864,12 @@ function ruleList(o) {
   const deleteShown = h('button', { type: 'button', class: 'btn small danger', hidden: '', onclick: () => removeShown() });
   const exportButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => exportRules() });
   const importButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => file.click() });
+  const templateButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => downloadTemplate() });
   const importBox = h('div', { class: 'importbox', hidden: '' });
   const historyButton = h('button', { type: 'button', class: 'btn small ghost', 'aria-expanded': 'false', onclick: () => toggleHistory() });
   const historyBox = h('div', { class: 'histbox', hidden: '' });
   o.tools.replaceChildren(
-    h('div', { class: 'rtools' }, filter, exportButton, importButton, historyButton, file),
+    h('div', { class: 'rtools' }, filter, exportButton, importButton, templateButton, historyButton, file),
     h('div', { class: 'rtools' }, count, deleteShown), importBox, msg, historyBox);
   // The list is built before the language is loaded: its texts are set with every load.
   const label = () => {
@@ -876,6 +877,8 @@ function ruleList(o) {
     filter.setAttribute('aria-label', filter.placeholder);
     exportButton.textContent = t('rules_export', 'Export');
     importButton.textContent = t('rules_import', 'Import…');
+    templateButton.textContent = t('rules_ai_template', 'AI template');
+    templateButton.title = t('rules_ai_template_hint', 'Schema, example and prompt for letting an AI assistant prepare rules to import');
     deleteShown.textContent = t('rules_delete_shown', 'Delete all shown');
     historyButton.textContent = t('rules_history', 'Earlier states…');
   };
@@ -1030,12 +1033,15 @@ function ruleList(o) {
     historyButton.setAttribute('aria-expanded', String(open));
     if (open) await showHistory(); else historyBox.replaceChildren();
   }
-  async function exportRules() {
+  const exportRules = () => fetchFile(o.base + '/export', 'rules.json');
+  // The AI template in the language of the page (German or English).
+  const downloadTemplate = () => fetchFile(o.base + '/ai-template?lang=' + encodeURIComponent(meta.language || 'en'), 'ai-template.zip');
+  async function fetchFile(url, fallbackName) {
     try {
-      const res = await fetch(o.base + '/export', { credentials: 'same-origin' });
+      const res = await fetch(url, { credentials: 'same-origin' });
       if (!res.ok) throw Object.assign(new Error(translateError(await res.text())), { status: res.status });
       const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
-      const a = h('a', { href: URL.createObjectURL(await res.blob()), download: name ? name[1] : 'rules.json' });
+      const a = h('a', { href: URL.createObjectURL(await res.blob()), download: name ? name[1] : fallbackName });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     } catch (e) { fail(e); }

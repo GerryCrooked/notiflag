@@ -306,6 +306,8 @@
  "rules_filter": "필터: 단어 또는 tag:키워드",
  "rules_filter_tag": "키워드가 {tag}인 규칙 표시",
  "rules_import": "가져오기…",
+ "rules_ai_template": "AI 템플릿",
+ "rules_ai_template_hint": "AI 어시스턴트가 가져올 규칙을 준비하도록 돕는 스키마, 예시, 프롬프트",
  "rules_import_append": "기존 규칙 뒤에 추가",
  "rules_import_sync": "동기화: 기존 규칙은 업데이트하고 새 규칙은 끝에 추가",
  "rules_import_delete_missing": "파일에 없는 규칙도 삭제",

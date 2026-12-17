@@ -306,6 +306,8 @@
  "rules_filter": "Filtre: kelimeler veya tag:kelime",
  "rules_filter_tag": "{tag} anahtar kelimesine sahip kuralları göster",
  "rules_import": "İçe aktar…",
+ "rules_ai_template": "Yapay zekâ şablonu",
+ "rules_ai_template_hint": "Bir yapay zekâ asistanına içe aktarılacak kuralları hazırlatmak için şema, örnek ve istem",
  "rules_import_append": "Mevcut kuralların arkasına ekle",
  "rules_import_sync": "Eşitle: mevcut kuralları güncelle, yenilerini sona ekle",
  "rules_import_delete_missing": "Dosyada olmayan kuralları da sil",
