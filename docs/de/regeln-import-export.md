@@ -48,8 +48,9 @@ landet sie an dessen Ende, außer du wählst unter **Verschieben…** „An den 
   neuen Ordner legen. Ein Ordner besteht, solange eine Regel darin liegt, und hat keinen eigenen Zustand.
 - **Verschieben:** Regeln und ganze Ordner mit ↑ und ↓ innerhalb ihres Ordners, mit **Verschieben…** in einen anderen
   Ordner (an seinen Anfang oder sein Ende), per Ziehen (auf eine Regel: davor; auf die obere Hälfte eines Ordners:
-  davor; auf die untere Hälfte: an sein Ende) oder mit Alt+↑ und Alt+↓. Hat die Liste mehrere Seiten, blättert sie beim
-  Ziehen um, wenn du kurz über ‹ oder › verweilst. Würden danach Regeln [nie mehr greifen](#regeln-die-nie-greifen), fragt Notiflag
+  davor; auf die untere Hälfte: an sein Ende) oder mit Alt+↑ und Alt+↓. Hat die Liste mehrere Seiten, erscheinen beim
+  Ziehen über und unter der Liste Leisten: Hältst du die Regel kurz darauf, blättert die Liste um. Am Fensterrand
+  scrollt die Seite mit. Würden danach Regeln [nie mehr greifen](#regeln-die-nie-greifen), fragt Notiflag
   vorher nach und nennt sie.
 - **Zugeklappte Ordner** zeigen, welche Plätze ihre Regeln haben, wie viele es sind, wie viele ausgeschaltet sind und wie
   viele nie greifen.

@@ -601,5 +601,7 @@
  "rules_move_end": "맨 끝",
  "rules_folder_merge_confirm": "'{name}' 폴더가 이미 있습니다. 두 폴더를 합칠까요? 규칙은 위쪽 폴더 자리에 함께 놓이므로 일부 규칙의 순서가 앞당겨질 수 있습니다.",
  "rules_import_empty": "파일에 규칙이 없습니다. 가져와도 아무것도 바뀌지 않습니다.",
- "rules_import_emptied": "가져온 뒤 목록은 비게 됩니다."
+ "rules_import_emptied": "가져온 뒤 목록은 비게 됩니다.",
+ "rules_drag_prev": "여기서 잠시 멈추기: 이전 페이지",
+ "rules_drag_next": "여기서 잠시 멈추기: 다음 페이지"
 }

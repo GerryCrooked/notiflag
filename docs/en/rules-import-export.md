@@ -47,8 +47,9 @@ together, and a folder stands where its first rule is. A rule put into a folder 
   **Move to…**. A folder exists as long as a rule is in it and has no state of its own.
 - **Move:** rules and whole folders with ↑ and ↓ within their folder, with **Move to…** into another folder (to its
   start or its end), by dragging (onto a rule: in front of it; onto the upper half of a folder: in front of it; onto the
-  lower half: to its end) or with Alt+↑ and Alt+↓. If the list has several pages, resting on ‹ or › for a moment while
-  dragging turns the page. If rules would then [never apply](#rules-that-never-apply), Notiflag asks first and
+  lower half: to its end) or with Alt+↑ and Alt+↓. If the list has several pages, bars appear above and below the
+  list while dragging: holding the rule on one for a moment turns the page. At the edge of the window the page
+  scrolls along. If rules would then [never apply](#rules-that-never-apply), Notiflag asks first and
   names them.
 - **Closed folders** show the places of their rules, how many there are, how many are switched off and how many never
   apply.

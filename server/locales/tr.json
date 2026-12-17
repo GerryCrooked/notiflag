@@ -601,5 +601,7 @@
  "rules_move_end": "Sona",
  "rules_folder_merge_confirm": "“{name}” klasörü zaten var. İkisi birleştirilsin mi? Kurallar üstteki klasörün yerinde bir araya gelir; bu yüzden bazı kurallar diğerlerinin önüne geçebilir.",
  "rules_import_empty": "Dosyada kural yok: içe aktarmak hiçbir şeyi değiştirmez.",
- "rules_import_emptied": "İçe aktarmadan sonra liste boş olur."
+ "rules_import_emptied": "İçe aktarmadan sonra liste boş olur.",
+ "rules_drag_prev": "Burada tutun: önceki sayfa",
+ "rules_drag_next": "Burada tutun: sonraki sayfa"
 }

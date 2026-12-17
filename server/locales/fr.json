@@ -601,5 +601,7 @@
  "rules_move_end": "À la fin",
  "rules_folder_merge_confirm": "Le dossier « {name} » existe déjà. Réunir les deux ? Leurs règles seront ensuite groupées à la place du dossier le plus haut : certaines règles passeront ainsi avant d’autres.",
  "rules_import_empty": "Le fichier ne contient aucune règle : l’importer ne changerait rien.",
- "rules_import_emptied": "Après l’import, la liste sera vide."
+ "rules_import_emptied": "Après l’import, la liste sera vide.",
+ "rules_drag_prev": "Maintenir ici : page précédente",
+ "rules_drag_next": "Maintenir ici : page suivante"
 }

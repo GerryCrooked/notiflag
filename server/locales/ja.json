@@ -601,5 +601,7 @@
  "rules_move_end": "末尾",
  "rules_folder_merge_confirm": "フォルダー「{name}」はすでにあります。2 つをまとめますか？ ルールは上にあるフォルダーの位置にまとめられるため、一部のルールの順番が前後します。",
  "rules_import_empty": "ファイルにルールがありません。インポートしても何も変わりません。",
- "rules_import_emptied": "インポート後、リストは空になります。"
+ "rules_import_emptied": "インポート後、リストは空になります。",
+ "rules_drag_prev": "ここで止める：前のページ",
+ "rules_drag_next": "ここで止める：次のページ"
 }
