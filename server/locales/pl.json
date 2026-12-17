@@ -597,8 +597,9 @@
  "err_folder_into_itself": "Folderu nie można przenieść do niego samego ani do jego podfolderu",
  "err_bulk_action": "Nieznana czynność",
  "rules_move_where": "Gdzie w folderze",
- "rules_move_start": "Na koniec",
- "rules_move_end": "Na początek",
- "rules_folder_merge_confirm": "Folder „{name}” już istnieje. Połączyć oba?",
- "rules_import_empty": "Plik nie zawiera reguł: import niczego by nie zmienił."
+ "rules_move_start": "Na początek",
+ "rules_move_end": "Na koniec",
+ "rules_folder_merge_confirm": "Folder „{name}” już istnieje. Połączyć oba? Ich reguły staną wtedy razem w miejscu wyższego folderu, więc niektóre reguły przesuną się przed inne.",
+ "rules_import_empty": "Plik nie zawiera reguł: import niczego by nie zmienił.",
+ "rules_import_emptied": "Po imporcie lista będzie pusta."
 }

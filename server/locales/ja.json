@@ -597,8 +597,9 @@
  "err_folder_into_itself": "フォルダーを自分自身やそのサブフォルダーには移動できません",
  "err_bulk_action": "不明な操作です",
  "rules_move_where": "フォルダー内の位置",
- "rules_move_start": "末尾",
- "rules_move_end": "先頭",
- "rules_folder_merge_confirm": "フォルダー「{name}」はすでにあります。2 つをまとめますか？",
- "rules_import_empty": "ファイルにルールがありません。インポートしても何も変わりません。"
+ "rules_move_start": "先頭",
+ "rules_move_end": "末尾",
+ "rules_folder_merge_confirm": "フォルダー「{name}」はすでにあります。2 つをまとめますか？ ルールは上にあるフォルダーの位置にまとめられるため、一部のルールの順番が前後します。",
+ "rules_import_empty": "ファイルにルールがありません。インポートしても何も変わりません。",
+ "rules_import_emptied": "インポート後、リストは空になります。"
 }

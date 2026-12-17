@@ -597,8 +597,9 @@
  "err_folder_into_itself": "A folder cannot be moved into itself or into one of its sub-folders",
  "err_bulk_action": "Unknown action",
  "rules_move_where": "Where in the folder",
- "rules_move_start": "At the end",
- "rules_move_end": "At the start",
- "rules_folder_merge_confirm": "There is a folder “{name}” already. Put both together?",
- "rules_import_empty": "The file holds no rules: importing it would change nothing."
+ "rules_move_start": "At the start",
+ "rules_move_end": "At the end",
+ "rules_folder_merge_confirm": "There is a folder “{name}” already. Put both together? Their rules then stand together where the upper of the two folders is, so some rules can come before others.",
+ "rules_import_empty": "The file holds no rules: importing it would change nothing.",
+ "rules_import_emptied": "After the import the list is empty."
 }

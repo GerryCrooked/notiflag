@@ -959,11 +959,11 @@ function ruleList(o) {
     return el;
   }
   const fail = (e) => { alertError(e); say(msg, e.message); };
-  // Refused while the message line is out of sight (far down the list): say it in a dialog.
+  // Refused while the message line is not wholly in sight (far down the list): say it in a dialog.
   const failHere = (e) => {
     fail(e);
     const r = msg.getBoundingClientRect();
-    if (e.status !== 401 && e.status !== 403 && e.status !== 409 && (r.bottom < 0 || r.top > innerHeight)) alert(e.message);
+    if (e.status !== 401 && e.status !== 403 && e.status !== 409 && (r.top < 0 || r.bottom > innerHeight)) alert(e.message);
   };
   // A change that deleted or replaced rules: say so, with a button that puts the list back.
   const done = (text, snapshot) => {
@@ -1156,7 +1156,7 @@ function ruleList(o) {
       if (name.includes('/')) return t('err_folder_name', 'A folder name can have at most 60 characters and no /');
       const into = parentOf(f); const merged = into ? into + '/' + name : name;
       if (lc(merged) !== lc(f) && folders().some((g) => lc(g) === lc(merged))
-        && !confirm(fill(t('rules_folder_merge_confirm', 'There is a folder “{name}” already. Put both together?'), { name: merged }))) return false;
+        && !confirm(fill(t('rules_folder_merge_confirm', 'There is a folder “{name}” already. Put both together? Their rules then stand together where the upper of the two folders is, so some rules can come before others.'), { name: merged }))) return false;
       return arrange({ folder: f, into, name, keep: true }, 'row');
     });
   }
@@ -1481,7 +1481,8 @@ function ruleList(o) {
             translateError(p.error)))),
           d.problems.length > 200 ? h('p', { class: 'hint' }, fill(t('rules_import_more', 'and {count} more'), { count: d.problems.length - 200 })) : null,
         ].filter(Boolean) : [nothing ? h('p', { class: 'msg bad' }, t('rules_import_empty', 'The file holds no rules: importing it would change nothing.'))
-          : h('p', { class: 'msg good' }, t('rules_import_ok', 'No problems found. Apply stores the rules.'))]));
+          : h('p', { class: 'msg good' }, t('rules_import_ok', 'No problems found. Apply stores the rules.'),
+            d.after === 0 && d.before > 0 ? ' ' + t('rules_import_emptied', 'After the import the list is empty.') : '')]));
         apply.disabled = d.problems.length > 0 || nothing;
       } catch (e) {
         // The list changed since the preview: show the new preview and say why.

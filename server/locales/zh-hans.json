@@ -597,8 +597,9 @@
  "err_folder_into_itself": "不能将文件夹移到其自身或其子文件夹中",
  "err_bulk_action": "未知操作",
  "rules_move_where": "在文件夹中的位置",
- "rules_move_start": "末尾",
- "rules_move_end": "开头",
- "rules_folder_merge_confirm": "文件夹“{name}”已存在。要将两者合并吗？",
- "rules_import_empty": "文件中没有规则：导入不会改变任何内容。"
+ "rules_move_start": "开头",
+ "rules_move_end": "末尾",
+ "rules_folder_merge_confirm": "文件夹“{name}”已存在。要将两者合并吗？合并后规则会集中到靠上的那个文件夹的位置，因此部分规则会排到其他规则之前。",
+ "rules_import_empty": "文件中没有规则：导入不会改变任何内容。",
+ "rules_import_emptied": "导入后列表将为空。"
 }

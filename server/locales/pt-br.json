@@ -597,8 +597,9 @@
  "err_folder_into_itself": "Uma pasta não pode ser movida para dentro de si mesma nem de uma de suas subpastas",
  "err_bulk_action": "Ação desconhecida",
  "rules_move_where": "Onde na pasta",
- "rules_move_start": "No final",
- "rules_move_end": "No início",
- "rules_folder_merge_confirm": "Já existe uma pasta “{name}”. Juntar as duas?",
- "rules_import_empty": "O arquivo não contém regras: importá-lo não mudaria nada."
+ "rules_move_start": "No início",
+ "rules_move_end": "No final",
+ "rules_folder_merge_confirm": "Já existe uma pasta “{name}”. Juntar as duas? As regras ficarão juntas no lugar da pasta mais acima, então algumas regras passarão à frente de outras.",
+ "rules_import_empty": "O arquivo não contém regras: importá-lo não mudaria nada.",
+ "rules_import_emptied": "Depois da importação, a lista ficará vazia."
 }

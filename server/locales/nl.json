@@ -597,8 +597,9 @@
  "err_folder_into_itself": "Een map kan niet naar zichzelf of naar een van zijn submappen worden verplaatst",
  "err_bulk_action": "Onbekende actie",
  "rules_move_where": "Waar in de map",
- "rules_move_start": "Aan het einde",
- "rules_move_end": "Aan het begin",
- "rules_folder_merge_confirm": "Er is al een map ‘{name}’. Beide samenvoegen?",
- "rules_import_empty": "Het bestand bevat geen regels: importeren zou niets veranderen."
+ "rules_move_start": "Aan het begin",
+ "rules_move_end": "Aan het einde",
+ "rules_folder_merge_confirm": "Er is al een map ‘{name}’. Beide samenvoegen? Hun regels staan daarna samen op de plaats van de bovenste map, waardoor sommige regels vóór andere komen.",
+ "rules_import_empty": "Het bestand bevat geen regels: importeren zou niets veranderen.",
+ "rules_import_emptied": "Na het importeren is de lijst leeg."
 }

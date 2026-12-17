@@ -597,8 +597,9 @@
  "err_folder_into_itself": "Una cartella non può essere spostata in sé stessa né in una delle sue sottocartelle",
  "err_bulk_action": "Azione sconosciuta",
  "rules_move_where": "Dove nella cartella",
- "rules_move_start": "Alla fine",
- "rules_move_end": "All’inizio",
- "rules_folder_merge_confirm": "Esiste già una cartella «{name}». Unire le due?",
- "rules_import_empty": "Il file non contiene regole: importarlo non cambierebbe nulla."
+ "rules_move_start": "All’inizio",
+ "rules_move_end": "Alla fine",
+ "rules_folder_merge_confirm": "Esiste già una cartella «{name}». Unire le due? Le loro regole staranno poi insieme al posto della cartella più in alto, quindi alcune regole passeranno davanti ad altre.",
+ "rules_import_empty": "Il file non contiene regole: importarlo non cambierebbe nulla.",
+ "rules_import_emptied": "Dopo l’importazione la lista sarà vuota."
 }

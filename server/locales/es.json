@@ -597,8 +597,9 @@
  "err_folder_into_itself": "Una carpeta no se puede mover dentro de sí misma ni de una de sus subcarpetas",
  "err_bulk_action": "Acción desconocida",
  "rules_move_where": "Dónde dentro de la carpeta",
- "rules_move_start": "Al final",
- "rules_move_end": "Al principio",
- "rules_folder_merge_confirm": "Ya existe una carpeta «{name}». ¿Unir las dos?",
- "rules_import_empty": "El archivo no contiene reglas: importarlo no cambiaría nada."
+ "rules_move_start": "Al principio",
+ "rules_move_end": "Al final",
+ "rules_folder_merge_confirm": "Ya existe una carpeta «{name}». ¿Unir las dos? Sus reglas quedarán juntas en el lugar de la carpeta de más arriba, por lo que algunas reglas pasarán delante de otras.",
+ "rules_import_empty": "El archivo no contiene reglas: importarlo no cambiaría nada.",
+ "rules_import_emptied": "Después de la importación, la lista quedará vacía."
 }

@@ -597,8 +597,9 @@
  "err_folder_into_itself": "Un dossier ne peut pas être déplacé dans lui-même ni dans l’un de ses sous-dossiers",
  "err_bulk_action": "Action inconnue",
  "rules_move_where": "Où dans le dossier",
- "rules_move_start": "À la fin",
- "rules_move_end": "Au début",
- "rules_folder_merge_confirm": "Le dossier « {name} » existe déjà. Réunir les deux ?",
- "rules_import_empty": "Le fichier ne contient aucune règle : l’importer ne changerait rien."
+ "rules_move_start": "Au début",
+ "rules_move_end": "À la fin",
+ "rules_folder_merge_confirm": "Le dossier « {name} » existe déjà. Réunir les deux ? Leurs règles seront ensuite groupées à la place du dossier le plus haut : certaines règles passeront ainsi avant d’autres.",
+ "rules_import_empty": "Le fichier ne contient aucune règle : l’importer ne changerait rien.",
+ "rules_import_emptied": "Après l’import, la liste sera vide."
 }

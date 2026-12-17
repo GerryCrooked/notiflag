@@ -246,7 +246,10 @@ test('click test: in front of its own folder, menus close, Alt+arrows again, sta
   // F4: "Move to…" can put it at the start of a folder, and of the top level.
   await row('klicktest-b').getByRole('button', { name: 'Verschieben…' }).click();
   await expect(page.locator('#moveTarget option').first()).toHaveText('Oberste Ebene (ohne Ordner)');
-  await page.locator('#moveWhere').selectOption('start');
+  // The labels match what they do (they were once swapped).
+  await expect(page.locator('#moveWhere option[value=start]')).toHaveText('An den Anfang');
+  await expect(page.locator('#moveWhere option[value=end]')).toHaveText('Ans Ende');
+  await page.locator('#moveWhere').selectOption({ label: 'An den Anfang' });
   await page.locator('.askbox').getByRole('button', { name: 'Verschieben', exact: true }).click();
   await expect.poll(async () => (await order())[0]).toBe(':klicktest-b');
   await row('klicktest-a').getByRole('button', { name: 'Verschieben…' }).click();
@@ -265,7 +268,7 @@ test('click test: in front of its own folder, menus close, Alt+arrows again, sta
   page.dialogs.length = 0;
   await page.locator('#folderName').fill('nord');
   await page.locator('#folderName').press('Enter');
-  await expect.poll(() => page.dialogs[0]).toBe('Den Ordner „nord“ gibt es schon. Beide zusammenlegen?');
+  await expect.poll(() => page.dialogs[0]).toContain('Den Ordner „nord“ gibt es schon. Beide zusammenlegen? Ihre Regeln stehen danach zusammen an der Stelle des oberen Ordners');
   await expect.poll(order).toEqual([':klicktest-b', ':klicktest-n1', 'Nord:klicktest-a', 'Nord:klicktest-n2', 'Nord:klicktest-n3', 'Nord:klicktest-s1']);
 });
 
@@ -319,6 +322,7 @@ test('click test: a long list, dragged across pages; a refusal far down is seen;
   const apply = tools.locator('.importbox').getByRole('button', { name: 'Übernehmen' });
   await tools.locator('.importbox select').selectOption('replace');
   await expect(apply).toBeEnabled();
+  await expect(tools.locator('.importbox')).toContainText('Nach dem Import ist die Liste leer.');
   await apply.click();
   await expect.poll(async () => (await listed(api)).length).toBe(0);
   // With nothing there (and when updating), an empty file changes nothing, and the box says so.

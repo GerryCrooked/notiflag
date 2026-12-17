@@ -597,8 +597,9 @@
  "err_folder_into_itself": "Ein Ordner kann nicht in sich selbst oder einen seiner Unterordner verschoben werden",
  "err_bulk_action": "Unbekannte Aktion",
  "rules_move_where": "Wohin im Ordner",
- "rules_move_start": "Ans Ende",
- "rules_move_end": "An den Anfang",
- "rules_folder_merge_confirm": "Den Ordner „{name}“ gibt es schon. Beide zusammenlegen?",
- "rules_import_empty": "Die Datei enthält keine Regeln: Der Import würde nichts ändern."
+ "rules_move_start": "An den Anfang",
+ "rules_move_end": "Ans Ende",
+ "rules_folder_merge_confirm": "Den Ordner „{name}“ gibt es schon. Beide zusammenlegen? Ihre Regeln stehen danach zusammen an der Stelle des oberen Ordners; manche Regeln rücken dadurch vor andere.",
+ "rules_import_empty": "Die Datei enthält keine Regeln: Der Import würde nichts ändern.",
+ "rules_import_emptied": "Nach dem Import ist die Liste leer."
 }
