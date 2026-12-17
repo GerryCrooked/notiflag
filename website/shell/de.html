@@ -8,7 +8,7 @@
   --flag-blue: #1d4e89; --flag-red: #d7263d; --flag-yellow: #f4b400; --flag-white: #fff; --flag-black: #111418;
   --disp: Archivo, "Arial Narrow", Arial, sans-serif; --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 1rem; }
+html { scroll-padding-top: 6rem; }
 body { margin: 0; background: #fff; color: var(--ink); font: 400 1.0625rem/1.6 var(--body); -webkit-font-smoothing: antialiased; }
 .wrap { max-width: 90rem; margin-inline: auto; padding-inline: clamp(20px, 4vw, 48px); }
 h1, h2, h3 { margin: 0; color: inherit; text-wrap: balance; }
@@ -51,6 +51,10 @@ svg { display: block; }
 .menu summary::-webkit-details-marker, .chap summary::-webkit-details-marker { display: none; }
 @media (max-width: 1060px) { .nav-links, .nav > .wrap > .lang, .nav > .wrap > .go { display: none; } .menu { display: block; } .menu[open] { flex-basis: 100%; }
   .menu nav { display: flex; flex-direction: column; padding-top: .75rem; } .menu nav > a { display: flex; align-items: center; min-height: 48px; font-size: 1.2rem; font-weight: 600; } .menu nav > div { display: flex; flex-wrap: wrap; gap: 12px; padding-block: .75rem .25rem; } .menu nav > div > .go { min-height: 48px; } }
+/* menu and, on the start pages, the message bar stay at the top */
+.site-top { position: sticky; top: 0; z-index: 50; } .site-top:has(.menu[open]) { max-height: 100dvh; overflow-y: auto; }
+@media (max-height: 480px) { .site-top { position: static; } }
+@media (max-width: 560px) { .nav > .wrap { padding-block: .4rem; } }
 /* sections */
 .s { padding-block: clamp(3.5rem, 7vw, 6.5rem); }
 .s > .wrap { display: grid; gap: clamp(2rem, 3.4vw, 3rem); }
@@ -95,7 +99,7 @@ svg { display: block; }
 .side { display: grid; gap: 1.5rem; } .side label { display: grid; gap: .35rem; font-size: .95rem; font-weight: 600; } .side input { width: 100%; min-height: 46px; padding-inline: .75rem; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); font: 400 1rem var(--body); }
 .side strong { display: block; font-size: .95rem; font-weight: 600; padding: 0 .75rem .35rem; } .side nav { display: grid; gap: 1.5rem; }
 .side nav a, .chap a { display: flex; align-items: center; min-height: 38px; padding: .25rem .75rem; font-size: 1rem; line-height: 1.35; font-weight: 400; color: var(--ink); text-decoration: none; } .side nav a:hover { background: var(--sea); } .side nav a[aria-current], .chap a[aria-current] { background: var(--yel); font-weight: 600; } .side [hidden] { display: none; }
-.toc { font-size: .95rem; line-height: 1.4; position: sticky; top: 1.5rem; max-height: calc(100vh - 3rem); overflow-y: auto; } .toc strong { display: block; font-weight: 600; padding-bottom: .4rem; border-bottom: 2px solid var(--ink); margin-bottom: .4rem; } .toc a { display: block; padding: .35rem 0; color: var(--ink); text-decoration: none; font-weight: 400; } .toc a:hover { text-decoration: underline; }
+.toc { font-size: .95rem; line-height: 1.4; position: sticky; top: 6.5rem; max-height: calc(100vh - 8rem); overflow-y: auto; } .toc strong { display: block; font-weight: 600; padding-bottom: .4rem; border-bottom: 2px solid var(--ink); margin-bottom: .4rem; } .toc a { display: block; padding: .35rem 0; color: var(--ink); text-decoration: none; font-weight: 400; } .toc a:hover { text-decoration: underline; }
 .chap { display: none; margin-bottom: 1.75rem; } .chap nav { border: 2px solid var(--ink); border-top: 0; padding: .4rem 0; } .chap a { min-height: 44px; }
 .doc article { min-width: 0; } .doc article > header { display: grid; gap: 1.25rem; padding-bottom: 2rem; } .doc article h1 { font-size: clamp(2.4rem, 4.6vw, 4rem); line-height: .98; margin: 0; } .doc article .legal-lead { margin: 0; } .doc article > h2:first-of-type { margin-top: 2rem; }
 .doc h3 { font-size: 1.25rem; line-height: 1.35; margin: 2.2rem 0 .6rem; } .doc h4 { margin: 1.8rem 0 .5rem; }
@@ -120,6 +124,7 @@ svg { display: block; }
 .int .doc-table { margin-top: 0; } .int table { border-collapse: collapse; width: 100%; line-height: 1.5; } .int th, .int td { text-align: left; vertical-align: top; padding: .8rem 1rem .8rem 0; } .int th { font-weight: 600; border-bottom: 2px solid var(--ink); } .int td { border-bottom: 1px solid var(--rule); } .int tr:last-child td { border-bottom: 0; } .int td code { overflow-wrap: normal; }
 </style>
 <div class="lang-hint" id="lang-hint" hidden=""><div class="wrap"><a href="/en/legal-notice/" hreflang="en" lang="en">English version →</a><button type="button" aria-label="Schließen">×</button></div></div>
+<div class="site-top">
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="/"><svg viewBox="0 0 30 20" aria-hidden="true"><rect x="0" y="0" width="7.5" height="5" fill="var(--flag-blue)"/><rect x="7.5" y="0" width="7.5" height="5" fill="var(--flag-white)"/><rect x="15" y="0" width="7.5" height="5" fill="var(--flag-blue)"/><rect x="22.5" y="0" width="7.5" height="5" fill="var(--flag-white)"/><rect x="0" y="5" width="7.5" height="5" fill="var(--flag-white)"/><rect x="7.5" y="5" width="7.5" height="5" fill="var(--flag-blue)"/><rect x="15" y="5" width="7.5" height="5" fill="var(--flag-white)"/><rect x="22.5" y="5" width="7.5" height="5" fill="var(--flag-blue)"/><rect x="0" y="10" width="7.5" height="5" fill="var(--flag-blue)"/><rect x="7.5" y="10" width="7.5" height="5" fill="var(--flag-white)"/><rect x="15" y="10" width="7.5" height="5" fill="var(--flag-blue)"/><rect x="22.5" y="10" width="7.5" height="5" fill="var(--flag-white)"/><rect x="0" y="15" width="7.5" height="5" fill="var(--flag-white)"/><rect x="7.5" y="15" width="7.5" height="5" fill="var(--flag-blue)"/><rect x="15" y="15" width="7.5" height="5" fill="var(--flag-white)"/><rect x="22.5" y="15" width="7.5" height="5" fill="var(--flag-blue)"/></svg>Notiflag</a>
@@ -142,6 +147,7 @@ svg { display: block; }
     </nav></details>
   </div>
 </header>
+</div>
 <script>
 (function () {
   var page = (document.documentElement.lang || 'de').slice(0, 2).toLowerCase();
