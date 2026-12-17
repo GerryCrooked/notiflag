@@ -6,7 +6,7 @@
   --flag-blue: #1d4e89; --flag-red: #d7263d; --flag-yellow: #f4b400; --flag-white: #fff; --flag-black: #111418;
   --disp: Archivo, "Arial Narrow", Arial, sans-serif; --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 1rem; }
+html { scroll-padding-top: 6rem; }
 body { margin: 0; background: #fff; color: var(--ink); font: 400 1.0625rem/1.6 var(--body); -webkit-font-smoothing: antialiased; }
 .wrap { max-width: 90rem; margin-inline: auto; padding-inline: clamp(20px, 4vw, 48px); }
 h1, h2, h3 { margin: 0; color: inherit; text-wrap: balance; }
@@ -49,6 +49,10 @@ svg { display: block; }
 .menu summary::-webkit-details-marker, .chap summary::-webkit-details-marker { display: none; }
 @media (max-width: 1060px) { .nav-links, .nav > .wrap > .lang, .nav > .wrap > .go { display: none; } .menu { display: block; } .menu[open] { flex-basis: 100%; }
   .menu nav { display: flex; flex-direction: column; padding-top: .75rem; } .menu nav > a { display: flex; align-items: center; min-height: 48px; font-size: 1.2rem; font-weight: 600; } .menu nav > div { display: flex; flex-wrap: wrap; gap: 12px; padding-block: .75rem .25rem; } .menu nav > div > .go { min-height: 48px; } }
+/* menu and, on the start pages, the message bar stay at the top */
+.site-top { position: sticky; top: 0; z-index: 50; } .site-top:has(.menu[open]) { max-height: 100dvh; overflow-y: auto; }
+@media (max-height: 480px) { .site-top { position: static; } }
+@media (max-width: 560px) { .nav > .wrap { padding-block: .4rem; } }
 /* sections */
 .s { padding-block: clamp(3.5rem, 7vw, 6.5rem); }
 .s > .wrap { display: grid; gap: clamp(2rem, 3.4vw, 3rem); }

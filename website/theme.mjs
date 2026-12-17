@@ -58,6 +58,7 @@ export function header(lang, { here: url, alt, active = '', bar = '' }) {
   const sw = `<div class="lang" role="group" aria-label="${x.lang}">${['de', 'en'].map((l) => `<a href="${l === lang ? url : alt}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${l.toUpperCase()}</a>`).join('')}</div>`;
   const go = `<a class="go" href="${x.quick}">${x.go}</a>`;
   return `<div class="lang-hint" id="lang-hint" hidden=""><div class="wrap"><a href="${alt}" hreflang="${o}" lang="${o}">${x.hint[2]}</a><button type="button" aria-label="${x.hint[3]}">×</button></div></div>
+<div class="site-top">
 ${bar}<header class="nav">
   <div class="wrap">
     <a class="brand" href="${home ? '#top' : x.home}">${flag('N')}Notiflag</a>
@@ -72,6 +73,7 @@ ${bar}<header class="nav">
     </nav></details>
   </div>
 </header>
+</div>
 <script>
 (function () {
   var page = (document.documentElement.lang || 'de').slice(0, 2).toLowerCase();
