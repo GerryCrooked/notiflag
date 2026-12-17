@@ -155,7 +155,7 @@ export const homeScript = `<script>
   document.querySelectorAll('.chip').forEach(function (c) {
     c.addEventListener('click', function () {
       var v = JSON.parse(c.dataset.v);
-      mine = null; bar.dataset.state = c.dataset.s;
+      bar.dataset.state = c.dataset.s;
       bar.querySelector('b').textContent = v[0]; bar.querySelector('strong').textContent = v[1]; bar.querySelector('span').textContent = 'IT · ' + v[2];
       $('nf-t1').textContent = v[3]; $('nf-t2').textContent = v[4]; $('nf-pat').textContent = v[5]; $('nf-rule').textContent = v[6];
     });
@@ -163,6 +163,7 @@ export const homeScript = `<script>
   // The visitor's own message: shown in this page only, as plain text, never sent or stored.
   var own = $('nf-own'), mine = null;
   function desk() { if (!mine || $('txt').textContent === mine[0]) return; $('txt').textContent = mine[0]; $('meta').textContent = 'IT · ' + mine[1]; $('clock').textContent = mine[1]; }
+  document.addEventListener('click', function (e) { if (e.target.closest('.chip')) mine = null; }, true); // before the demo paints
   // The demo of the last flag may still be typing and would overwrite the message.
   new MutationObserver(desk).observe($('txt'), { childList: true, characterData: true, subtree: true });
   own.addEventListener('submit', function (e) {
