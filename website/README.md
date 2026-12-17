@@ -31,6 +31,13 @@ python3 check-hreflang.py
 `WP_USER` and `WP_APP_PASSWORD`: a WordPress user with the Administrator role (Rank Math meta, cache purge,
 IndexNow) and an application password made for this workflow only (Users → Profile → Application passwords).
 
+## Plugin for the translations
+
+`wordpress/plugins/notiflag-link-translations/` adds the REST route `notiflag/v1/link-translations`. `upload.py` uses
+it to link the German and the English page in Polylang, which Polylang free cannot do through the REST API. Without
+the link a new page has no hreflang tags. After a rebuild of the site or a change to the plugin, zip the folder and
+upload it under Plugins → Add → Upload, then activate it. If it is missing, publishing stops with HTTP 404.
+
 ## Server files (mu-plugins)
 
 `wordpress/mu-plugins/` holds files that live on the server under `wp-content/mu-plugins/`. They cannot go
