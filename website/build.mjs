@@ -232,7 +232,7 @@ for (const lang of ['de', 'en']) {
         ...(faq.length ? [{ '@type': 'FAQPage', inLanguage: lang, mainEntity: faq }] : []),
       ],
     };
-    const main = coll === 'int' ? intMain(lang, p, bodyHtml, list) : docMain(lang, p, bodyHtml, list, list[k - 1], list[k + 1]);
+    const main = coll === 'int' ? intMain(lang, p, bodyHtml, list).replace(/<code>[^<\s]{30,}<\/code>/g, (c) => c.slice(0, -7).replace(/\//g, '/<wbr>') + '</code>') : docMain(lang, p, bodyHtml, list, list[k - 1], list[k + 1]);
     const html = `${css}
 ${header(lang, { here: p.url, alt: tr.url, active: coll === 'int' ? 'int' : 'docs' })}
 ${main}
