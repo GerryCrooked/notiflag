@@ -5,7 +5,8 @@ Credentials: WP_USER and WP_APP_PASSWORD (a WordPress application password), or 
 WP_CRED with one line "user:application password".
 Usage: upload.py [out-dir] [--status draft|publish] [--dry-run] [--only docs|int] [--finish]
 Idempotent: pages are found by slug+parent+language and updated instead of duplicated; a page whose
-content did not change is left alone. --finish purges the SiteGround cache and sends the changed
+content did not change is left alone. The German and English page with the same id are linked as
+translations in Polylang. --finish purges the SiteGround cache and sends the changed
 URLs to IndexNow (through Rank Math) when anything changed.
 """
 import base64, json, os, sys, urllib.request, urllib.error, urllib.parse
@@ -94,7 +95,11 @@ for coll in ("docs", "int"):
 if not dry:
     for (coll, lang, pid_), wid in ids.items():
         if lang == "de" and (coll, "en", pid_) in ids:
-            print("pair", coll, pid_, wid, ids[(coll, "en", pid_)])
+            # needs the plugin wordpress/plugins/notiflag-link-translations (HTTP 404 = not installed or not active)
+            en = ids[(coll, "en", pid_)]
+            if api("POST", "notiflag/v1/link-translations", {"de": wid, "en": en})["changed"]:
+                print("linked", coll, pid_, wid, en)
+                changed += [u for u in (SITE + p["url"] for p in manifest if p["coll"] == coll and p["id"] == pid_) if u not in changed]
 json.dump({f"{k[0]}/{k[1]}/{k[2]}": v for k, v in ids.items()}, open(os.path.join(out, "wp-ids.json"), "w"), indent=1)
 
 if finish and changed and not dry:
