@@ -5,37 +5,77 @@
     {
       "name": "Empfang an EDV",
       "enabled": true,
-      "tags": ["beispiel", "rathaus"],
-      "sources": ["host:EMPFANG-*"],
-      "targets": ["team:EDV"],
+      "tags": [
+        "beispiel",
+        "rathaus"
+      ],
+      "sources": [
+        "host:EMPFANG-*"
+      ],
+      "targets": [
+        "team:EDV"
+      ],
       "fallback": "all"
     },
     {
       "name": "Kasse an Bauamt",
+      "folder": "Rathaus/Erdgeschoss",
       "enabled": true,
-      "tags": ["beispiel", "rathaus"],
-      "sources": ["host:KASSE-*", "host:KASSE2"],
-      "targets": ["team:Bauamt"],
+      "tags": [
+        "beispiel",
+        "rathaus"
+      ],
+      "sources": [
+        "host:KASSE-*",
+        "host:KASSE2"
+      ],
+      "targets": [
+        "team:Bauamt"
+      ],
       "escalation": [
-        { "minutes": 2, "targets": ["team:EDV"] },
-        { "minutes": 5, "all": true }
+        {
+          "minutes": 2,
+          "targets": [
+            "team:EDV"
+          ]
+        },
+        {
+          "minutes": 5,
+          "all": true
+        }
       ],
       "title": "Stiller Alarm an der Kasse",
       "message": "{user} braucht Hilfe am Computer {computer}. Bitte unauffällig hingehen."
     },
     {
       "name": "Bauamt an Kasse",
+      "folder": "Rathaus/Erdgeschoss",
       "enabled": true,
-      "tags": ["beispiel", "rathaus"],
-      "sources": ["host:BAUAMT-*"],
-      "targets": ["team:Bauamt", "host:KASSE-*"]
+      "tags": [
+        "beispiel",
+        "rathaus"
+      ],
+      "sources": [
+        "host:BAUAMT-*"
+      ],
+      "targets": [
+        "team:Bauamt",
+        "host:KASSE-*"
+      ]
     },
     {
       "name": "Schulungsraum (noch aus)",
+      "folder": "Rathaus",
       "enabled": false,
-      "tags": ["beispiel"],
-      "sources": ["host:SCHULUNG-??"],
-      "targets": ["team:EDV"],
+      "tags": [
+        "beispiel"
+      ],
+      "sources": [
+        "host:SCHULUNG-??"
+      ],
+      "targets": [
+        "team:EDV"
+      ],
       "escalation": []
     }
   ]

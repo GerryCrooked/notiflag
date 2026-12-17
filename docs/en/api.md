@@ -107,18 +107,24 @@ At most 5000 rules of each kind; every change applies at once.
 | `PUT {base}/{id}`, `DELETE {base}/{id}` | Change or delete one rule |
 | `PUT {base}` `{"rules":[…]}` | Replace all rules in this order (as in 0.10 for the silent alarm) |
 | `POST {base}/move` `{"id","to"}` | Move a rule to position `to` (from 0) |
+| `POST {base}/arrange` `{"ids"\|"folder","into","before","name","keep","base","apply"}` | Move rules (`ids`) or a whole folder (`folder`) into the folder `into` (`""` = top), in front of the rule `before`, or without it to the end of `into`. With `name` the folder gets a new name, with `keep` it stays in its place (renaming). Without `"apply": true` nothing is stored; the answer names in `new_never` the rules that would then never apply. `base` from this preview: if the list changed since, 409 |
+| `POST {base}/bulk` `{"ids","action":"on\|off\|tag","tag"}` | Switch several rules on or off, or give them a keyword. Answer: `changed`, `snapshot` |
+| `POST {base}/export` `{"ids"}` | Only these rules as a file (a folder, or what a filter shows) |
 | `POST {base}/delete` `{"ids":[…]}` | Delete several rules; answer contains `deleted` |
-| `GET {base}/snapshots` | The last 10 states of the list, newest first: `id`, `created_at`, `trigger` (`import`, `delete`, `delete_shown`, `replace`, `restore`), `actor`, `count` |
+| `GET {base}/snapshots` | The last 10 states of the list, newest first: `id`, `created_at`, `trigger` (`import`, `delete`, `delete_shown`, `replace`, `restore`, `bulk`), `actor`, `count` |
 | `POST {base}/snapshots/{id}/restore` | Put a state back (the current list is saved first). Answer: `restored`; if `false`, nothing changed and `problems` and `missing_teams` say why |
 | `GET {base}/export` | The rules as a file to download |
 | `GET {base}/ai-template?lang=de\|en` | The [AI template](rules-import-export.md#ai-template) as a ZIP: prompt, JSON schema, example, notes. Without `lang` or for another language: English |
 | `POST {base}/import` `{"file","mode":"replace\|append\|sync","delete_missing","tag","base","apply"}` | Check an import, and with `"apply": true` store it if there is no problem. `file`: an exported file or the bare list. Answer: `applied`, `total`, `before`, `after`, `problems` (`index` from 0 in the file, `rule`, `error`), `new`, `changed` (`index`, `rule`, `fields` with `field`, `old`, `new`), `unchanged`, `missing`, `base`. Without `mode`: `replace`. `sync` matches by name or pattern; `base` from the preview: if the list changed since, 409 and nothing is stored |
 
+Before it stores a list, the server puts the rules of each folder together, where the folder's first rule is: the
+order of `GET {base}` is always the order the rules are tried in, and the tree fully opened.
+
 Every answer with the list of rules, and the import preview, also contains `never`: the rules that never apply because
 an earlier one takes everything they would take (`id`, `position` from 1, `rule`, `by_id`, `by_position`, `by_rule`). It
 blocks nothing.
 
-Deleting, replacing, `delete` and an applied import answer with `snapshot`: the id of the state saved before, for an
+Deleting, replacing, `delete`, `bulk` and an applied import answer with `snapshot`: the id of the state saved before, for an
 undo (`null` if the list did not change).
 
 ## Entra ID

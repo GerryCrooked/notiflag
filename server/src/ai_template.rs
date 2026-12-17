@@ -47,6 +47,16 @@ pub trait Template: Kind {
     fn texts(lang: Lang) -> (&'static str, &'static str, &'static str);
 }
 
+/// The folder of a rule: levels separated by `/`.
+fn folder() -> Value {
+    use crate::tree::{MAX_DEPTH, MAX_FOLDER_NAME};
+    json!({
+        "type": "string",
+        "maxLength": MAX_DEPTH * (MAX_FOLDER_NAME + 1),
+        "description": format!("Optional folder, levels separated by / (\"Site North/IT\"), at most {MAX_DEPTH} levels of at most {MAX_FOLDER_NAME} characters. Left out or \"\": no folder. The rules of a folder always stand together: a rule that names a folder joins it at its end. When an import updates rules (sync), a rule whose entry leaves the field out stays in its folder.")
+    })
+}
+
 fn tags() -> Value {
     json!({
         "type": "array", "maxItems": MAX_TAGS,
@@ -122,6 +132,7 @@ impl Template for Alarm {
                         "id": { "type": "string", "maxLength": MAX_ID, "description": "Optional. Kept when the import replaces all rules; new rules get a new one." },
                         "name": { "type": "string", "minLength": 1, "maxLength": MAX_NAME, "description": "Unique among the rules, case-insensitive." },
                         "enabled": { "type": "boolean", "description": "Left out, the rule is switched OFF." },
+                        "folder": folder(),
                         "tags": tags(),
                         "sources": {
                             "type": "array", "minItems": 1, "maxItems": MAX_TARGETS, "items": { "$ref": "#/$defs/target" },
@@ -181,6 +192,8 @@ impl Template for Monitoring {
                         },
                         "title": { "type": "string", "minLength": 1, "maxLength": MAX_TITLE, "description": "What users read. Placeholders {host} {service} {title} {message}." },
                         "message": { "type": "string", "maxLength": MAX_MESSAGE, "default": "" },
+                        "enabled": { "type": "boolean", "default": true, "description": "Left out, the rule is switched on." },
+                        "folder": folder(),
                         "severity": { "enum": severities, "default": "", "description": "\"\" = as reported by the monitoring." },
                         "targets": {
                             "type": "array", "maxItems": MAX_TARGETS,

@@ -29,7 +29,37 @@ for this.
 - **Delete all shown** deletes everything the filter shows, after a question. Together with the keyword of an import
   (see below) this removes the rules of one import in one step. To get a list back as it was, use
   [Undo](#undo-and-earlier-states).
-- Lists longer than 50 rules have pages. Change the order with ↑ and ↓; for big changes export, edit and import again.
+- Lists longer than 50 rows have pages. Change the order with ↑ and ↓, with **Move to…**, by dragging or with Alt+↑ and
+  Alt+↓ (see [Folders](#folders)); for big changes export, edit and import again.
+
+## Folders
+
+From version 0.12.0. Rules can be put into folders, for example by site or department, with sub-folders up to **3
+levels** (`Site North/IT`). Folders open and close. **Open all** and **Close all** work on the whole list, and the state
+is kept in your browser.
+
+**The first rule that fits, from top to bottom, still applies.** The tree is evaluated as it reads fully opened. The
+running number of each rule is its place in that order, also inside a folder. The rules of a folder always stand
+together, and a folder stands where its first rule is. A rule put into a folder goes to its end.
+
+- **Create a folder:** fill in the field **Folder** in the form of a rule, or put a rule into a new folder with
+  **Move to…**. A folder exists as long as a rule is in it and has no state of its own.
+- **Move:** rules and whole folders with ↑ and ↓ within their folder, with **Move to…** into another folder, by
+  dragging (onto a rule: in front of it; onto the upper half of a folder: in front of it; onto the lower half: to its
+  end) or with Alt+↑ and Alt+↓. If rules would then [never apply](#rules-that-never-apply), Notiflag asks first and
+  names them.
+- **Closed folders** show the places of their rules, how many there are, how many are switched off and how many never
+  apply.
+- The **filter** opens folders that hold matches.
+- The menu **Folder** of a folder has: turn all on or off, add a keyword, export, rename, delete. The same (except
+  renaming) exists for all rules a filter shows. Switching a folder off means switching its rules off. Turning on and
+  off, keywords and deleting can be [undone](#undo-and-earlier-states).
+- Keywords stay as well: folders decide place and order, keywords help finding.
+
+From 0.12.0, monitoring rules can be switched off and on like those of the silent alarm. A rule switched off is
+skipped.
+
+After the update to 0.12.0, all existing rules are outside any folder, in the same order as before.
 
 ## Rules that never apply
 
@@ -142,6 +172,7 @@ The complete description, also for AI assistants and validators, is in the JSON 
 | `escalation` | `null` = as in the standard settings, `[]` = none, or steps `{"minutes": 3, "all": false, "targets": [...]}` (1–1440 minutes, at most 10) |
 | `fallback`, `fallback_targets` | If none of the recipients is online: `null` = standard, `"off"`, `"all"` or `"targets"` with `fallback_targets` |
 | `title`, `message` | `null` = texts of the standard settings. Placeholders `{user}` `{computer}` |
+| `folder` | Optional: folder, levels separated by `/`, at most 3 (see [Folders](#folders)) |
 | `tags`, `id` | Optional |
 
 **Rule for monitoring events**
@@ -152,6 +183,8 @@ The complete description, also for AI assistants and validators, is in the JSON 
 | `title`, `message` | `title` required. Placeholders `{host}` `{service}` `{title}` `{message}` |
 | `severity` | `""` = as reported, `"error"`, `"warning"`, `"info"` |
 | `targets` | Who sees the message. Empty = every computer |
+| `enabled` | `true` or `false`. Left out, the rule is **switched on** (files before 0.12.0) |
+| `folder` | Optional: folder, as for the silent alarm |
 | `tags`, `id` | Optional |
 
 **Recipients** are written `kind:value`, as everywhere in Notiflag (see [Recipients](recipients.md)):

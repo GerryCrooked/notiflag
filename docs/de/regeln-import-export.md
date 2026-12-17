@@ -30,8 +30,39 @@ Regeln auf einmal vor: mit einer Tabelle, einem Skript oder einem KI-Assistenten
 - **Alle angezeigten löschen** löscht nach einer Rückfrage alles, was der Filter zeigt. Zusammen mit dem Schlagwort eines
   Imports (siehe unten) entfernst du so die Regeln eines Imports in einem Schritt. Eine Liste genau so zurückholen, wie sie
   war, geht mit [Rückgängig](#rückgängig-und-frühere-stände).
-- Listen mit mehr als 50 Regeln haben Seiten. Die Reihenfolge änderst du mit ↑ und ↓; für große Umbauten exportieren,
-  bearbeiten und wieder importieren.
+- Listen mit mehr als 50 Zeilen haben Seiten. Die Reihenfolge änderst du mit ↑ und ↓, mit **Verschieben…**, per Ziehen
+  oder mit Alt+↑ und Alt+↓ (siehe [Ordner](#ordner)); für große Umbauten exportieren, bearbeiten und wieder importieren.
+
+## Ordner
+
+Ab Version 0.12.0. Regeln lassen sich in Ordner legen, zum Beispiel nach Standort oder Abteilung, mit Unterordnern bis zu
+**3 Ebenen** (`Standort Nord/EDV`). Ordner klappst du auf und zu. **Alle auf** und **Alle zu** wirken auf die ganze Liste,
+und der Zustand bleibt in deinem Browser gespeichert.
+
+**Es gilt weiterhin die erste passende Regel von oben nach unten.** Ausgewertet wird der Baum so, wie er ausgeklappt
+dasteht. Die laufende Nummer an jeder Regel ist ihr Platz in dieser Reihenfolge, auch in einem Ordner. Die Regeln eines
+Ordners stehen immer zusammen, und ein Ordner steht dort, wo seine erste Regel steht. Kommt eine Regel in einen Ordner,
+landet sie an dessen Ende.
+
+- **Ordner anlegen:** im Formular der Regel das Feld **Ordner** ausfüllen, oder eine Regel mit **Verschieben…** in einen
+  neuen Ordner legen. Ein Ordner besteht, solange eine Regel darin liegt, und hat keinen eigenen Zustand.
+- **Verschieben:** Regeln und ganze Ordner mit ↑ und ↓ innerhalb ihres Ordners, mit **Verschieben…** in einen anderen
+  Ordner, per Ziehen (auf eine Regel: davor; auf die obere Hälfte eines Ordners: davor; auf die untere Hälfte: an sein
+  Ende) oder mit Alt+↑ und Alt+↓. Würden danach Regeln [nie mehr greifen](#regeln-die-nie-greifen), fragt Notiflag
+  vorher nach und nennt sie.
+- **Zugeklappte Ordner** zeigen, welche Plätze ihre Regeln haben, wie viele es sind, wie viele ausgeschaltet sind und wie
+  viele nie greifen.
+- Der **Filter** klappt Ordner mit Treffern automatisch auf.
+- Das Menü **Ordner** eines Ordners hat: alle einschalten bzw. ausschalten, Schlagwort ergänzen, exportieren, umbenennen,
+  löschen. Dasselbe (außer Umbenennen) gibt es für alle Regeln, die ein Filter zeigt. Einen Ordner auszuschalten heißt,
+  seine Regeln auszuschalten. Einschalten, Ausschalten, Schlagwort und Löschen lassen sich [rückgängig
+  machen](#rückgängig-und-frühere-stände).
+- Schlagwörter bleiben daneben bestehen: Ordner regeln Platz und Reihenfolge, Schlagwörter das Suchen.
+
+Monitoring-Regeln lassen sich ab 0.12.0 wie die des stillen Alarms aus- und einschalten. Eine ausgeschaltete Regel wird
+übersprungen.
+
+Nach dem Update auf 0.12.0 liegen alle vorhandenen Regeln ohne Ordner in unveränderter Reihenfolge da.
 
 ## Regeln, die nie greifen
 
@@ -148,6 +179,7 @@ Die vollständige Beschreibung, auch für KI-Assistenten und Validatoren, steht 
 | `escalation` | `null` = wie in den Standard-Einstellungen, `[]` = keine, oder Stufen `{"minutes": 3, "all": false, "targets": [...]}` (1–1440 Minuten, höchstens 10) |
 | `fallback`, `fallback_targets` | Wenn keiner der Empfänger online ist: `null` = Standard, `"off"`, `"all"` oder `"targets"` mit `fallback_targets` |
 | `title`, `message` | `null` = Texte der Standard-Einstellungen. Platzhalter `{user}` `{computer}` |
+| `folder` | Optional: Ordner, Ebenen getrennt durch `/`, höchstens 3 (siehe [Ordner](#ordner)) |
 | `tags`, `id` | Optional |
 
 **Regel für Monitoring-Meldungen**
@@ -158,6 +190,8 @@ Die vollständige Beschreibung, auch für KI-Assistenten und Validatoren, steht 
 | `title`, `message` | `title` Pflicht. Platzhalter `{host}` `{service}` `{title}` `{message}` |
 | `severity` | `""` = wie gemeldet, `"error"`, `"warning"`, `"info"` |
 | `targets` | Wer die Meldung sieht. Leer = alle Computer |
+| `enabled` | `true` oder `false`. Fehlt es, ist die Regel **eingeschaltet** (Dateien vor 0.12.0) |
+| `folder` | Optional: Ordner, wie beim stillen Alarm |
 | `tags`, `id` | Optional |
 
 **Empfänger** schreibst du `art:wert`, wie überall in Notiflag (siehe [Empfänger](empfaenger.md)):

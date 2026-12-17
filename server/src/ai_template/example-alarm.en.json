@@ -5,37 +5,77 @@
     {
       "name": "Reception to IT",
       "enabled": true,
-      "tags": ["example", "town-hall"],
-      "sources": ["host:RECEPTION-*"],
-      "targets": ["team:IT"],
+      "tags": [
+        "example",
+        "town-hall"
+      ],
+      "sources": [
+        "host:RECEPTION-*"
+      ],
+      "targets": [
+        "team:IT"
+      ],
       "fallback": "all"
     },
     {
       "name": "Cash desk to building office",
+      "folder": "Town hall/Ground floor",
       "enabled": true,
-      "tags": ["example", "town-hall"],
-      "sources": ["host:CASHDESK-*", "host:CASHDESK2"],
-      "targets": ["team:Building office"],
+      "tags": [
+        "example",
+        "town-hall"
+      ],
+      "sources": [
+        "host:CASHDESK-*",
+        "host:CASHDESK2"
+      ],
+      "targets": [
+        "team:Building office"
+      ],
       "escalation": [
-        { "minutes": 2, "targets": ["team:IT"] },
-        { "minutes": 5, "all": true }
+        {
+          "minutes": 2,
+          "targets": [
+            "team:IT"
+          ]
+        },
+        {
+          "minutes": 5,
+          "all": true
+        }
       ],
       "title": "Silent alarm at the cash desk",
       "message": "{user} needs help at computer {computer}. Please go there inconspicuously."
     },
     {
       "name": "Building office to cash desk",
+      "folder": "Town hall/Ground floor",
       "enabled": true,
-      "tags": ["example", "town-hall"],
-      "sources": ["host:BUILDING-*"],
-      "targets": ["team:Building office", "host:CASHDESK-*"]
+      "tags": [
+        "example",
+        "town-hall"
+      ],
+      "sources": [
+        "host:BUILDING-*"
+      ],
+      "targets": [
+        "team:Building office",
+        "host:CASHDESK-*"
+      ]
     },
     {
       "name": "Training room (still off)",
+      "folder": "Town hall",
       "enabled": false,
-      "tags": ["example"],
-      "sources": ["host:TRAINING-??"],
-      "targets": ["team:IT"],
+      "tags": [
+        "example"
+      ],
+      "sources": [
+        "host:TRAINING-??"
+      ],
+      "targets": [
+        "team:IT"
+      ],
       "escalation": []
     }
   ]

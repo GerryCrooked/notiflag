@@ -144,6 +144,7 @@ mod tests {
             severity: severity.into(),
             targets: targets.iter().map(|t| t.to_string()).collect(),
             tags: vec![],
+            ..Default::default()
         }
     }
 

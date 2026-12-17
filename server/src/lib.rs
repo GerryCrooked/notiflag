@@ -23,6 +23,7 @@ mod shadow;
 pub mod sound;
 pub mod store;
 mod suggest;
+mod tree;
 mod update;
 mod uplink;
 mod zip;
@@ -1661,10 +1662,12 @@ pub async fn run(ext: Option<Extension>) {
             "/api/admin/alarm/rules",
             get(rulesets::list::<Alarm>).put(rulesets::replace::<Alarm>).post(rulesets::create::<Alarm>),
         )
-        .route("/api/admin/alarm/rules/export", get(rulesets::export::<Alarm>))
+        .route("/api/admin/alarm/rules/export", get(rulesets::export::<Alarm>).post(rulesets::export_some::<Alarm>))
         .route("/api/admin/alarm/rules/import", post(rulesets::import::<Alarm>))
         .route("/api/admin/alarm/rules/ai-template", get(ai_template::download::<Alarm>))
         .route("/api/admin/alarm/rules/move", post(rulesets::move_one::<Alarm>))
+        .route("/api/admin/alarm/rules/arrange", post(rulesets::arrange_rules::<Alarm>))
+        .route("/api/admin/alarm/rules/bulk", post(rulesets::bulk::<Alarm>))
         .route("/api/admin/alarm/rules/delete", post(rulesets::delete_many::<Alarm>))
         .route("/api/admin/alarm/rules/snapshots", get(rulesets::snapshots::<Alarm>))
         .route("/api/admin/alarm/rules/snapshots/{id}/restore", post(rulesets::restore::<Alarm>))
@@ -1692,10 +1695,12 @@ pub async fn run(ext: Option<Extension>) {
             "/api/admin/rules",
             get(rulesets::list::<Monitoring>).put(rulesets::replace::<Monitoring>).post(rulesets::create::<Monitoring>),
         )
-        .route("/api/admin/rules/export", get(rulesets::export::<Monitoring>))
+        .route("/api/admin/rules/export", get(rulesets::export::<Monitoring>).post(rulesets::export_some::<Monitoring>))
         .route("/api/admin/rules/import", post(rulesets::import::<Monitoring>))
         .route("/api/admin/rules/ai-template", get(ai_template::download::<Monitoring>))
         .route("/api/admin/rules/move", post(rulesets::move_one::<Monitoring>))
+        .route("/api/admin/rules/arrange", post(rulesets::arrange_rules::<Monitoring>))
+        .route("/api/admin/rules/bulk", post(rulesets::bulk::<Monitoring>))
         .route("/api/admin/rules/delete", post(rulesets::delete_many::<Monitoring>))
         .route("/api/admin/rules/suggest", get(suggest::suggest))
         .route("/api/admin/rules/check", post(probe::check))

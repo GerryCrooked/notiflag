@@ -83,6 +83,10 @@ pub trait Kind: Send + Sync + 'static {
     fn check(app: &App, r: &mut Self::R) -> Result<(), HttpError>;
     /// The part of [`Kind::check`] that needs no running server.
     fn tidy(r: &mut Self::R) -> Result<(), HttpError>;
+    fn folder(r: &Self::R) -> &str;
+    fn set_folder(r: &mut Self::R, folder: String);
+    fn enabled(r: &Self::R) -> bool;
+    fn set_enabled(r: &mut Self::R, on: bool);
     fn current(app: &App) -> Arc<Vec<Self::R>>;
     /// Stores the complete list and puts it in place for matching.
     fn store(app: &App, rules: Vec<Self::R>) -> Result<(), HttpError>;
@@ -123,15 +127,32 @@ impl Kind for Alarm {
         crate::alarm::rule_targets(r).cloned().collect()
     }
     fn check(app: &App, r: &mut AlarmRule) -> Result<(), HttpError> {
-        crate::alarm::check_rule(app, r)
+        crate::alarm::check_rule(app, r)?;
+        r.folder = folder(&r.folder)?;
+        Ok(())
     }
     fn tidy(r: &mut AlarmRule) -> Result<(), HttpError> {
-        crate::alarm::tidy_rule(r)
+        crate::alarm::tidy_rule(r)?;
+        r.folder = folder(&r.folder)?;
+        Ok(())
+    }
+    fn folder(r: &AlarmRule) -> &str {
+        &r.folder
+    }
+    fn set_folder(r: &mut AlarmRule, folder: String) {
+        r.folder = folder;
+    }
+    fn enabled(r: &AlarmRule) -> bool {
+        r.enabled
+    }
+    fn set_enabled(r: &mut AlarmRule, on: bool) {
+        r.enabled = on;
     }
     fn current(app: &App) -> Arc<Vec<AlarmRule>> {
         app.alarm_rules.read().unwrap().clone()
     }
-    fn store(app: &App, rules: Vec<AlarmRule>) -> Result<(), HttpError> {
+    fn store(app: &App, mut rules: Vec<AlarmRule>) -> Result<(), HttpError> {
+        arrange::<Self>(&mut rules);
         store::save_alarm_rules(&app.db.lock().unwrap(), &rules).map_err(internal)?;
         *app.alarm_rules.write().unwrap() = Arc::new(rules);
         Ok(())
@@ -178,10 +199,23 @@ impl Kind for Monitoring {
     fn tidy(r: &mut Rule) -> Result<(), HttpError> {
         tidy_monitoring(r)
     }
+    fn folder(r: &Rule) -> &str {
+        &r.folder
+    }
+    fn set_folder(r: &mut Rule, folder: String) {
+        r.folder = folder;
+    }
+    fn enabled(r: &Rule) -> bool {
+        r.enabled
+    }
+    fn set_enabled(r: &mut Rule, on: bool) {
+        r.enabled = on;
+    }
     fn current(app: &App) -> Arc<Vec<Rule>> {
         app.monitoring_rules.read().unwrap().clone()
     }
-    fn store(app: &App, rules: Vec<Rule>) -> Result<(), HttpError> {
+    fn store(app: &App, mut rules: Vec<Rule>) -> Result<(), HttpError> {
+        arrange::<Self>(&mut rules);
         store::save_rules(&app.db.lock().unwrap(), &rules).map_err(internal)?;
         *app.monitoring_rules.write().unwrap() = Arc::new(rules);
         Ok(())
@@ -201,7 +235,19 @@ fn tidy_monitoring(r: &mut Rule) -> Result<(), HttpError> {
     }
     r.severity = if r.severity.trim().is_empty() { String::new() } else { check_severity(Some(r.severity.trim()))? };
     r.tags = clean_tags(&r.tags)?;
+    r.folder = folder(&r.folder)?;
     Ok(())
+}
+
+/// A folder as stored, or why it cannot be used.
+pub fn folder(raw: &str) -> Result<String, HttpError> {
+    crate::tree::clean(raw).map_err(bad)
+}
+
+/// Puts the rules of each folder next to each other (see [`crate::tree`]): the list is then the
+/// tree as it reads fully opened. Every list is arranged before it is stored or previewed.
+pub fn arrange<K: Kind>(rules: &mut Vec<K::R>) {
+    crate::tree::arrange(rules, |r| K::folder(r), |r, f| K::set_folder(r, f));
 }
 
 /// What the import would find wrong with these rules, apart from what needs a running server
@@ -399,6 +445,185 @@ pub async fn move_one<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(
     Ok(Json(json!({"rules": rules, "never": never, "base": base})))
 }
 
+#[derive(Deserialize, Default)]
+pub struct ArrangeForm {
+    /// The rules to move, in any order: they keep their order among each other. Or:
+    #[serde(default)]
+    ids: Vec<String>,
+    /// a whole folder, with its sub-folders.
+    #[serde(default)]
+    folder: String,
+    /// The folder they go into, "" for the top.
+    #[serde(default)]
+    into: String,
+    /// They go in front of this rule. Without one, to the end of `into`.
+    #[serde(default)]
+    before: String,
+    /// The folder moved gets this name (to rename it).
+    #[serde(default)]
+    name: String,
+    /// The folder moved keeps its place (with `name`: renaming only).
+    #[serde(default)]
+    keep: bool,
+    /// Without it, nothing is stored: the answer says which rules would then never apply.
+    #[serde(default)]
+    apply: bool,
+    /// The fingerprint of the list the move was planned on.
+    #[serde(default)]
+    base: String,
+}
+
+/// The list after a move of rules or of a folder (see [`ArrangeForm`]), arranged.
+fn rearrange<K: Kind>(current: &[K::R], f: &ArrangeForm) -> Result<Vec<K::R>, HttpError> {
+    use crate::tree::{depth, join, split, within, MAX_DEPTH, SEP};
+    let into = folder(&f.into)?;
+    let (mut rest, mut moving): (Vec<K::R>, Vec<K::R>) = (Vec::new(), Vec::new());
+    // Where the first rule moved was, among the rules that stay.
+    let mut was = None;
+    if !f.folder.trim().is_empty() {
+        let mut from = folder(&f.folder)?;
+        // As the rules spell it (folders are told apart without regard to case).
+        let skip = from.chars().count();
+        if let Some(r) = current.iter().find(|r| within(K::folder(r), &from)) {
+            from = K::folder(r).chars().take(skip).collect();
+        }
+        if within(&into, &from) {
+            return Err(bad("err_folder_into_itself"));
+        }
+        let name = if f.name.trim().is_empty() { split(&from).1.to_string() } else { folder(&f.name)? };
+        if name.contains(SEP) {
+            return Err(bad("err_folder_name"));
+        }
+        let target = join(&into, &name);
+        for r in current {
+            if within(K::folder(r), &from) {
+                let below: String = K::folder(r).chars().skip(skip).collect();
+                let new = format!("{target}{below}");
+                if depth(&new) > MAX_DEPTH {
+                    return Err(bad("err_folder_depth"));
+                }
+                let mut r = r.clone();
+                K::set_folder(&mut r, new);
+                was.get_or_insert(rest.len());
+                moving.push(r);
+            } else {
+                rest.push(r.clone());
+            }
+        }
+    } else {
+        let ids: HashSet<&str> = f.ids.iter().map(String::as_str).collect();
+        for r in current {
+            if ids.contains(K::id(r)) {
+                let mut r = r.clone();
+                K::set_folder(&mut r, into.clone());
+                was.get_or_insert(rest.len());
+                moving.push(r);
+            } else {
+                rest.push(r.clone());
+            }
+        }
+        if moving.len() != ids.len() {
+            return Err(not_found());
+        }
+    }
+    if moving.is_empty() {
+        return Err(not_found());
+    }
+    let at = if f.keep {
+        was.unwrap_or(rest.len())
+    } else if !f.before.is_empty() {
+        // Not one of the rules moved: they cannot go in front of themselves.
+        rest.iter().position(|r| K::id(r) == f.before).ok_or_else(not_found)?
+    } else {
+        // The end of `into`; a folder that has no rules yet starts at the end of its parent.
+        let mut probe = into.clone();
+        loop {
+            if let Some(last) = rest.iter().rposition(|r| within(K::folder(r), &probe)) {
+                break last + 1;
+            }
+            if probe.is_empty() {
+                break rest.len();
+            }
+            probe = split(&probe).0.to_string();
+        }
+    };
+    rest.splice(at..at, moving);
+    arrange::<K>(&mut rest);
+    Ok(rest)
+}
+
+/// POST {rules}/arrange: moves rules or a whole folder, into another folder or within one, or
+/// renames a folder. Before it is applied, the answer says which rules would then never apply.
+pub async fn arrange_rules<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<ArrangeForm>) -> Api {
+    let by = actor(&app, &headers)?;
+    let current = K::current(&app);
+    let base = fingerprint(&current);
+    if form.apply && !form.base.is_empty() && form.base != base {
+        return Err((StatusCode::CONFLICT, crate::i18n::en("err_import_stale")));
+    }
+    let rules = rearrange::<K>(&current, &form)?;
+    let already: HashSet<String> =
+        K::never(&app, &current).iter().map(|n| K::id(&current[n.rule]).to_string()).collect();
+    let newly: Vec<Value> = match never::<K>(&app, &rules) {
+        Value::Array(list) => list.into_iter().filter(|x| !already.contains(x["id"].as_str().unwrap_or(""))).collect(),
+        _ => Vec::new(),
+    };
+    if !form.apply {
+        return Ok(Json(json!({"applied": false, "new_never": newly, "base": base})));
+    }
+    K::store(&app, rules)?;
+    info!(by = %by, kind = K::LABEL, "rules arranged");
+    let (rules, never, base) = listed::<K>(&app);
+    Ok(Json(json!({"applied": true, "new_never": newly, "rules": rules, "never": never, "base": base})))
+}
+
+#[derive(Deserialize)]
+pub struct BulkForm {
+    ids: Vec<String>,
+    /// `on`, `off` or `tag`.
+    action: String,
+    #[serde(default)]
+    tag: String,
+}
+
+/// POST {rules}/bulk: switches these rules on or off, or gives them a keyword (a folder, or what
+/// a filter shows). The list before is kept, so it can be undone.
+pub async fn bulk<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<BulkForm>) -> Api {
+    let by = actor(&app, &headers)?;
+    let ids: HashSet<&str> = form.ids.iter().map(String::as_str).collect();
+    let mut rules = (*K::current(&app)).clone();
+    let mut changed = 0;
+    match form.action.as_str() {
+        "on" | "off" => {
+            let on = form.action == "on";
+            for r in rules.iter_mut().filter(|r| ids.contains(K::id(r))) {
+                if K::enabled(r) != on {
+                    K::set_enabled(r, on);
+                    changed += 1;
+                }
+            }
+        }
+        "tag" => {
+            let tag = clean_tags(std::slice::from_ref(&form.tag))?.pop().ok_or_else(|| bad("err_rule_tag"))?;
+            for r in rules.iter_mut().filter(|r| ids.contains(K::id(r))) {
+                let tags = K::tags(r);
+                if !tags.contains(&tag) {
+                    if tags.len() >= MAX_TAGS {
+                        return Err(bad("err_rule_tags_max"));
+                    }
+                    tags.push(tag.clone());
+                    changed += 1;
+                }
+            }
+        }
+        _ => return Err(bad("err_bulk_action")),
+    }
+    let snapshot = store_undoable::<K>(&app, "bulk", &by, rules)?;
+    info!(by = %by, kind = K::LABEL, action = %form.action, changed, "rules changed together");
+    let (rules, never, base) = listed::<K>(&app);
+    Ok(Json(json!({"changed": changed, "snapshot": snapshot, "rules": rules, "never": never, "base": base})))
+}
+
 #[derive(Deserialize)]
 pub struct ReplaceForm<R> {
     rules: Vec<R>,
@@ -428,6 +653,27 @@ pub async fn replace<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(f
 pub async fn export<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Result<Response, HttpError> {
     let by = actor(&app, &headers)?;
     let rules = K::current(&app);
+    export_file::<K>(&app, &by, &rules)
+}
+
+#[derive(Deserialize)]
+pub struct IdsForm {
+    ids: Vec<String>,
+}
+
+/// POST {rules}/export {ids}: only these rules, in their order (a folder, or what a filter shows).
+pub async fn export_some<K: Kind>(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Json(form): Json<IdsForm>,
+) -> Result<Response, HttpError> {
+    let by = actor(&app, &headers)?;
+    let ids: HashSet<&str> = form.ids.iter().map(String::as_str).collect();
+    let rules: Vec<K::R> = K::current(&app).iter().filter(|r| ids.contains(K::id(r))).cloned().collect();
+    export_file::<K>(&app, &by, &rules)
+}
+
+fn export_file<K: Kind>(app: &App, by: &str, rules: &[K::R]) -> Result<Response, HttpError> {
     let known = { crate::entra::names(&app.db.lock().unwrap()) }.map_err(internal)?;
     let mut names = serde_json::Map::new();
     for target in rules.iter().flat_map(K::targets) {
@@ -442,7 +688,7 @@ pub async fn export<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Resu
         "exported_at": chrono_like_now(),
         "exported_by": format!("{product} {}", crate::VERSION),
         "names": names,
-        "rules": *rules,
+        "rules": rules,
     });
     info!(by = %by, kind = K::LABEL, rules = rules.len(), "rules exported");
     let name = format!("{}-{}.json", K::FILE, &chrono_like_now()[..10]);
@@ -505,6 +751,16 @@ pub fn read_file<K: Kind>(file: &Value) -> Result<Vec<Result<K::R, String>>, Str
         _ => return Err(crate::i18n::en("err_import_rules")),
     };
     Ok(list.iter().map(|v| serde_json::from_value::<K::R>(v.clone()).map_err(|e| e.to_string())).collect())
+}
+
+/// For each rule of an imported file, whether it names a folder (`"folder": ""` names the top).
+pub fn folder_given(file: &Value) -> Vec<bool> {
+    let list = match file {
+        Value::Array(list) => Some(list),
+        Value::Object(o) => o.get("rules").and_then(Value::as_array),
+        _ => None,
+    };
+    list.map(|l| l.iter().map(|r| r.get("folder").is_some()).collect()).unwrap_or_default()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -586,7 +842,8 @@ pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(fo
             })));
         }
     };
-    let outcome = plan::<K>(&app, &current, parsed, mode, tag.as_deref(), form.delete_missing);
+    let given = folder_given(&form.file);
+    let outcome = plan::<K>(&app, &current, parsed, &given, mode, tag.as_deref(), form.delete_missing);
     let Plan { rules, mut problems, total, new, changes, unchanged, missing, skipped } = outcome;
     // Every rule in the file counts, also those with problems: they are meant to be fixed.
     let after = rules.len() + skipped;
@@ -595,6 +852,8 @@ pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(fo
     }
     problems.sort_by_key(|p| p.index);
     let applied = form.apply && problems.is_empty();
+    let mut rules = rules;
+    arrange::<K>(&mut rules);
     let count = rules.len();
     // Rules of the list after the import that would never apply: a warning, it blocks nothing.
     let never = never::<K>(&app, &rules);
@@ -715,6 +974,7 @@ fn plan<K: Kind>(
     app: &App,
     current: &[K::R],
     parsed: Vec<Result<K::R, String>>,
+    folder_given: &[bool],
     mode: Mode,
     tag: Option<&str>,
     delete_missing: bool,
@@ -782,6 +1042,10 @@ fn plan<K: Kind>(
         if let Some(at) = target {
             let old = &current[at];
             K::set_id(&mut rule, K::id(old).to_string());
+            // A file that does not name a folder leaves the rule where it is.
+            if !folder_given.get(n).copied().unwrap_or(false) {
+                K::set_folder(&mut rule, K::folder(old).to_string());
+            }
             let mut earlier = old.clone();
             let kept: Vec<String> = import_tags(K::tags(&mut earlier), tag).cloned().collect();
             for t in kept {
@@ -873,6 +1137,137 @@ fn chrono_like_now() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Monitoring rules named by their pattern, in a folder.
+    fn tree(items: &[(&str, &str)]) -> Vec<Rule> {
+        let mut rules: Vec<Rule> = items
+            .iter()
+            .map(|(p, f)| Rule {
+                id: p.to_string(),
+                pattern: p.to_string(),
+                folder: f.to_string(),
+                ..Default::default()
+            })
+            .collect();
+        arrange::<Monitoring>(&mut rules);
+        rules
+    }
+    fn read(rules: &[Rule]) -> Vec<String> {
+        rules
+            .iter()
+            .map(|r| if r.folder.is_empty() { r.pattern.clone() } else { format!("{}:{}", r.folder, r.pattern) })
+            .collect()
+    }
+    fn moved(rules: &[Rule], f: ArrangeForm) -> Result<Vec<String>, String> {
+        rearrange::<Monitoring>(rules, &f).map(|r| read(&r)).map_err(|e| e.1)
+    }
+
+    #[test]
+    fn rules_and_folders_move_and_the_list_stays_the_tree() {
+        let list = tree(&[("a", ""), ("n1", "Nord"), ("e1", "Nord/EDV"), ("n2", "Nord"), ("s1", "Süd"), ("b", "")]);
+        assert_eq!(read(&list), ["a", "Nord:n1", "Nord/EDV:e1", "Nord:n2", "Süd:s1", "b"]);
+        // A rule into a folder, to its end.
+        let f = ArrangeForm { ids: vec!["a".into()], into: "Süd".into(), ..Default::default() };
+        assert_eq!(moved(&list, f).unwrap(), ["Nord:n1", "Nord/EDV:e1", "Nord:n2", "Süd:s1", "Süd:a", "b"]);
+        // In front of a rule of another folder.
+        let f = ArrangeForm { ids: vec!["b".into()], into: "Nord".into(), before: "n1".into(), ..Default::default() };
+        assert_eq!(moved(&list, f).unwrap(), ["a", "Nord:b", "Nord:n1", "Nord/EDV:e1", "Nord:n2", "Süd:s1"]);
+        // A whole folder, with its sub-folder, in front of a rule at the top.
+        let f = ArrangeForm { folder: "nord".into(), before: "a".into(), ..Default::default() };
+        assert_eq!(moved(&list, f).unwrap(), ["Nord:n1", "Nord/EDV:e1", "Nord:n2", "a", "Süd:s1", "b"]);
+        // Into another folder: its levels move along.
+        let f = ArrangeForm { folder: "Nord".into(), into: "Süd".into(), ..Default::default() };
+        assert_eq!(moved(&list, f).unwrap(), ["a", "Süd:s1", "Süd/Nord:n1", "Süd/Nord/EDV:e1", "Süd/Nord:n2", "b"]);
+        // Renamed where it is.
+        let f = ArrangeForm {
+            folder: "Nord/EDV".into(),
+            into: "Nord".into(),
+            name: "IT".into(),
+            keep: true,
+            ..Default::default()
+        };
+        assert_eq!(moved(&list, f).unwrap(), ["a", "Nord:n1", "Nord/IT:e1", "Nord:n2", "Süd:s1", "b"]);
+        // Renamed to a folder that exists: they become one.
+        let f = ArrangeForm { folder: "Süd".into(), name: "nord".into(), keep: true, ..Default::default() };
+        assert_eq!(moved(&list, f).unwrap(), ["a", "Nord:n1", "Nord/EDV:e1", "Nord:n2", "Nord:s1", "b"]);
+        // A new folder starts at the end of the one it is in.
+        let f = ArrangeForm { ids: vec!["a".into(), "b".into()], into: "Nord/Neu".into(), ..Default::default() };
+        assert_eq!(
+            moved(&list, f).unwrap(),
+            ["Nord:n1", "Nord/EDV:e1", "Nord:n2", "Nord/Neu:a", "Nord/Neu:b", "Süd:s1"]
+        );
+    }
+
+    #[test]
+    fn moves_that_cannot_be_are_refused() {
+        let list = tree(&[("a", ""), ("e1", "A/B/C"), ("s1", "S")]);
+        let refused = |f| moved(&list, f).unwrap_err();
+        let en = crate::i18n::en;
+        assert_eq!(
+            refused(ArrangeForm { folder: "A".into(), into: "A/B".into(), ..Default::default() }),
+            en("err_folder_into_itself")
+        );
+        assert_eq!(
+            refused(ArrangeForm { folder: "A".into(), into: "A".into(), ..Default::default() }),
+            en("err_folder_into_itself")
+        );
+        assert_eq!(
+            refused(ArrangeForm { folder: "A".into(), into: "S".into(), ..Default::default() }),
+            en("err_folder_depth")
+        );
+        assert_eq!(
+            refused(ArrangeForm { ids: vec!["a".into()], into: "1/2/3/4".into(), ..Default::default() }),
+            en("err_folder_depth")
+        );
+        assert_eq!(
+            refused(ArrangeForm { folder: "S".into(), name: "x/y".into(), keep: true, ..Default::default() }),
+            en("err_folder_name")
+        );
+        assert_eq!(refused(ArrangeForm { ids: vec!["nope".into()], ..Default::default() }), en("err_not_found"));
+        assert_eq!(refused(ArrangeForm { folder: "Nope".into(), ..Default::default() }), en("err_not_found"));
+        // Not in front of itself.
+        assert_eq!(
+            refused(ArrangeForm { ids: vec!["a".into()], before: "a".into(), ..Default::default() }),
+            en("err_not_found")
+        );
+    }
+
+    #[test]
+    fn a_sync_keeps_the_folder_a_file_does_not_name() {
+        let file =
+            json!({"rules": [{"pattern": "a"}, {"pattern": "b", "folder": ""}, {"pattern": "c", "folder": "X"}]});
+        assert_eq!(folder_given(&file), [false, true, true]);
+        assert_eq!(folder_given(&json!([{"folder": "X"}])), [true]);
+        assert!(folder_given(&json!("nope")).is_empty());
+    }
+
+    #[test]
+    fn monitoring_rules_switched_off_are_skipped() {
+        let on = Rule { id: "1".into(), pattern: "*".into(), title: "t".into(), ..Default::default() };
+        assert!(on.enabled, "on unless switched off");
+        let parsed: Rule = serde_json::from_value(json!({"pattern": "x", "title": "t"})).unwrap();
+        assert!(parsed.enabled, "files before 0.12 have no enabled: on");
+        let off = Rule { enabled: false, ..on.clone() };
+        let wide = Rule { id: "2".into(), pattern: "a*".into(), ..on.clone() };
+        let e = crate::hooks::Event {
+            key: "k".into(),
+            problem: true,
+            title: String::new(),
+            message: String::new(),
+            severity: String::new(),
+            host: "abc".into(),
+            service: "s".into(),
+        };
+        assert_eq!(crate::hooks::find_rule_at(&[off.clone(), wide.clone()], &e).map(|f| f.0), Some(1));
+        // Switched off, it takes no rule's place, and none is said never to apply.
+        assert!(crate::shadow::monitoring(&[off.clone(), wide.clone()]).is_empty());
+        assert_eq!(crate::shadow::monitoring(&[on, wide.clone()]).len(), 1);
+        assert!(crate::shadow::monitoring(&[
+            Rule { pattern: "*".into(), ..wide.clone() },
+            Rule { enabled: false, ..wide }
+        ])
+        .is_empty());
+    }
 
     #[test]
     fn tags_are_tidied_and_checked() {

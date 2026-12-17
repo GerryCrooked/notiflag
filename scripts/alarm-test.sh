@@ -215,6 +215,44 @@ expect "an unused group can be deleted" "$(try -X DELETE "$INST/api/admin/teams/
 while [ $(($(date +%s) - raised)) -lt 66 ]; do sleep 1; done
 expect "the open alarm escalates as its rule said" "$(desktop eve PC-BOSS-1)" "Help for fred"
 expect "and only there" "$(alarm fred@PC-FIN-1 | jq -c .targets)" '^\["host:PC-COUNCIL-\*","host:PC-BOSS-\*"\]$'
+# ---- folders: the list is the tree, moves, several rules at once, sync keeps folders ----
+names() { inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[]|(.folder // "")+":"+.name]'; }
+top='{"name":"Top","enabled":true,"sources":["host:PC-NONE"]}'
+fin='{"name":"Fin","enabled":true,"sources":["host:PC-FIN-*"],"targets":["host:PC-COUNCIL-*"]}'
+inf='{"name":"In F","enabled":true,"sources":["host:PC-FIN-*"],"targets":["host:PC-BOSS-*"],"folder":" F / Sub "}'
+also='{"name":"Also F","enabled":true,"sources":["host:PC-X"],"folder":"f"}'
+expect "a folder's rules stand together, spelled the first way" "$(rules "$inf,$top,$fin,$also" >/dev/null; names)" '^\["F/Sub:In F","F:Also F",":Top",":Fin"\]$'
+expect "too deep is refused" "$(rules '{"name":"x","enabled":true,"sources":["host:A"],"folder":"1/2/3/4"}')" 'Folders can be nested 3 levels deep at most \[400\]'
+rules "$top,$fin,$inf" >/dev/null
+expect "the order of the tree is the order tried" "$(which_rule fred PC-FIN-1 | jq -r .plan.rule)" '^Fin$'
+arr() { try -X POST "$INST/api/admin/alarm/rules/arrange" -d "$1"; }
+fin_id=$(inst "$INST/api/admin/alarm/rules" | jq -r '.rules[]|select(.name=="Fin").id')
+preview=$(inst -X POST "$INST/api/admin/alarm/rules/arrange" -d "{\"folder\":\"f\",\"before\":\"$fin_id\"}")
+expect "a move is previewed: which rules would then never apply" "$(printf '%s' "$preview" | jq -c '[.applied,[.new_never[].rule]]')" '\[false,\["Fin"\]\]'
+expect "and nothing moved" "$(names)" '^\[":Top",":Fin","F/Sub:In F"\]$'
+expect "a stale move is refused" "$(arr "{\"folder\":\"F\",\"before\":\"$fin_id\",\"apply\":true,\"base\":\"0\"}")" '\[409\]'
+base_fp=$(printf '%s' "$preview" | jq -r .base)
+arr "{\"folder\":\"F\",\"before\":\"$fin_id\",\"apply\":true,\"base\":\"$base_fp\"}" >/dev/null
+expect "moved: the folder with its sub-folder" "$(names)" '^\[":Top","F/Sub:In F",":Fin"\]$'
+expect "and the alarm follows the new order" "$(which_rule fred PC-FIN-1 | jq -r .plan.rule)" '^In F$'
+expect "a folder into itself is refused" "$(arr '{"folder":"F","into":"F/Sub"}')" 'into itself .*\[400\]'
+in_id=$(inst "$INST/api/admin/alarm/rules" | jq -r '.rules[]|select(.name=="In F").id')
+bulk() { inst -X POST "$INST/api/admin/alarm/rules/bulk" -d "$1"; }
+expect "a folder switched off" "$(bulk "{\"ids\":[\"$in_id\"],\"action\":\"off\"}" | jq -c '[.changed,(.snapshot!=null)]')" '\[1,true\]'
+expect "its rules are off, nothing else" "$(which_rule fred PC-FIN-1 | jq -r .plan.rule)" '^Fin$'
+expect "a keyword for several rules" "$(bulk "{\"ids\":[\"$in_id\",\"$fin_id\"],\"action\":\"tag\",\"tag\":\"Standort-Nord\"}" | jq -c '[.rules[].tags[]]')" '"standort-nord".*"standort-nord"'
+expect "an unknown action is refused" "$(try -X POST "$INST/api/admin/alarm/rules/bulk" -d '{"ids":[],"action":"melt"}')" '\[400\]'
+expect "a folder exported alone, with its folder" "$(inst -X POST "$INST/api/admin/alarm/rules/export" -d "{\"ids\":[\"$in_id\"]}" | jq -c '[.rules[]|[.name,.folder]]')" '^\[\["In F","F/Sub"\]\]$'
+file=$(inst "$INST/api/admin/alarm/rules/export" | jq -c '(.rules[]|select(.name=="In F")) |= (del(.folder)|.title="New title") | (.rules[]|select(.name=="Fin")).folder="G"')
+inst -X POST "$INST/api/admin/alarm/rules/import" -d "{\"file\":$file,\"mode\":\"sync\",\"apply\":true}" >/dev/null
+expect "a sync keeps the folder the file leaves out, and moves where it names one" "$(names)" '^\[":Top","F/Sub:In F","G:Fin"\]$'
+monitoring() { inst -X PUT "$INST/api/admin/rules" -d "{\"rules\":[$1]}" | jq -c "$2"; }
+expect "monitoring rules are on unless switched off" \
+  "$(monitoring '{"pattern":"a*","title":"t"},{"pattern":"b*","title":"t","enabled":false,"folder":"Srv"}' '[.rules[]|[.enabled,(.folder // "")]]')" \
+  '^\[\[true,""\],\[false,"Srv"\]\]$'
+inst -X PUT "$INST/api/admin/rules" -d '{"rules":[]}' >/dev/null
+rules '' >/dev/null
+
 # ---- AI template: prompt, schema and an example that imports without problems ----
 for name in EDV Bauamt IT "Building office"; do
   inst -X POST "$INST/api/admin/teams" -d "$(jq -cn --arg n "$name" '{name:$n,targets:["host:PC-BOSS-*"]}')" >/dev/null

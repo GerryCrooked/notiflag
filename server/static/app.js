@@ -855,6 +855,10 @@ function ruleList(o) {
   // never: the rules that never apply, by id, with the earlier rule that takes their place.
   // base: fingerprint of the list as shown, sent with an undo; lang: language of the last load.
   const st = { rules: [], never: new Map(), base: '', lang: null, max: 5000, filter: '', page: 0 };
+  // Closed folders (by their name in lower case), kept in this browser.
+  const closedKey = 'notiflag.closed.' + o.base;
+  try { st.closed = new Set(JSON.parse(localStorage.getItem(closedKey) || '[]')); } catch { st.closed = new Set(); }
+  const keepClosed = () => { try { localStorage.setItem(closedKey, JSON.stringify([...st.closed])); } catch { /* private mode */ } };
   const msg = h('div', { class: 'msg', role: 'status' });
   const filter = h('input', { type: 'search', class: 'rfilter', autocomplete: 'off',
     oninput: () => { st.filter = filter.value; st.page = 0; draw(); } });
@@ -862,6 +866,19 @@ function ruleList(o) {
   const pager = h('div', { class: 'pager' });
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: '', onchange: () => pick() });
   const deleteShown = h('button', { type: 'button', class: 'btn small danger', hidden: '', onclick: () => removeShown() });
+  // What can be done with all rules a filter shows, as with those of a folder.
+  const shownIds = () => shown().map(([r]) => r.id);
+  const shownOn = h('button', { type: 'button', class: 'btn small ghost', hidden: '', onclick: () => bulk(shownIds(), 'on') });
+  const shownOff = h('button', { type: 'button', class: 'btn small ghost', hidden: '', onclick: () => bulk(shownIds(), 'off') });
+  const shownTag = h('button', { type: 'button', class: 'btn small ghost', hidden: '', onclick: () => askTag(shownIds()) });
+  const shownExport = h('button', { type: 'button', class: 'btn small ghost', hidden: '', onclick: () => exportIds(shownIds()) });
+  const openAll = h('button', { type: 'button', class: 'btn small ghost', hidden: '', onclick: () => { st.closed.clear(); keepClosed(); draw(); } });
+  const closeAll = h('button', { type: 'button', class: 'btn small ghost', hidden: '', onclick: () => {
+    for (const f of folders()) st.closed.add(lc(f));
+    keepClosed(); draw();
+  } });
+  // Asks for a name or keyword, or where to move something, right above the list.
+  const askBox = h('div', { class: 'askbox', hidden: '' });
   const exportButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => exportRules() });
   const importButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => file.click() });
   const templateButton = h('button', { type: 'button', class: 'btn small ghost', onclick: () => downloadTemplate() });
@@ -870,7 +887,8 @@ function ruleList(o) {
   const historyBox = h('div', { class: 'histbox', hidden: '' });
   o.tools.replaceChildren(
     h('div', { class: 'rtools' }, filter, exportButton, importButton, templateButton, historyButton, file),
-    h('div', { class: 'rtools' }, count, deleteShown), importBox, msg, historyBox);
+    h('div', { class: 'rtools' }, count, openAll, closeAll, shownOn, shownOff, shownTag, shownExport, deleteShown),
+    importBox, askBox, msg, historyBox);
   // The list is built before the language is loaded: its texts are set with every load.
   const label = () => {
     filter.placeholder = t('rules_filter', 'Filter: words or tag:keyword');
@@ -880,6 +898,12 @@ function ruleList(o) {
     templateButton.textContent = t('rules_ai_template', 'AI template');
     templateButton.title = t('rules_ai_template_hint', 'Schema, example and prompt for letting an AI assistant prepare rules to import');
     deleteShown.textContent = t('rules_delete_shown', 'Delete all shown');
+    shownOn.textContent = t('rules_shown_on', 'Turn all shown on');
+    shownOff.textContent = t('rules_shown_off', 'Turn all shown off');
+    shownTag.textContent = t('rules_shown_tag', 'Keyword for all shown…');
+    shownExport.textContent = t('rules_shown_export', 'Export all shown');
+    openAll.textContent = t('rules_open_all', 'Open all');
+    closeAll.textContent = t('rules_close_all', 'Close all');
     historyButton.textContent = t('rules_history', 'Earlier states…');
   };
   o.box.after(pager);
@@ -903,7 +927,10 @@ function ruleList(o) {
   function jump(id) {
     const at = st.rules.findIndex((r) => r.id === id);
     if (at < 0) return;
-    filter.value = st.filter = ''; st.page = Math.floor(at / RULES_PAGE); draw();
+    filter.value = st.filter = '';
+    for (const f of prefixes(st.rules[at].folder)) st.closed.delete(lc(f));
+    keepClosed();
+    st.page = Math.floor(Math.max(0, rows().findIndex((x) => x.rule && x.rule.id === id)) / RULES_PAGE); draw();
     const el = o.box.querySelector(`[data-rule="${CSS.escape(id)}"]`);
     if (!el) return;
     el.scrollIntoView({ block: 'center' }); el.classList.add('flash');
@@ -911,9 +938,10 @@ function ruleList(o) {
     setTimeout(() => el.classList.remove('flash'), 2000);
   }
   // A rule's entry, with the warning when an earlier rule takes its place.
-  function entry(r, n) {
+  function entry(r, n, row) {
     const el = o.draw(r, n, api_);
     el.dataset.rule = r.id;
+    if (row) { el.style.setProperty('--depth', row.depth); el.tabIndex = 0; draggable(el, row); }
     const x = st.never.get(r.id);
     if (x) el.querySelector('.body').append(h('div', { class: 'never' }, neverText(x), ' ',
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => jump(x.by_id) },
@@ -932,17 +960,285 @@ function ruleList(o) {
     msg.scrollIntoView({ block: 'nearest' });
   };
 
+  // ---- folders ----
+  // The server keeps the rules of a folder together, where its first rule is: the list read from
+  // top to bottom is the tree fully opened, and the running number is a rule's place in both.
+  const lc = (f) => (f || '').toLowerCase();
+  const levels = (f) => (f ? f.split('/') : []);
+  const within = (f, of) => !of || lc(f) === lc(of) || lc(f).startsWith(lc(of) + '/');
+  const parentOf = (f) => f.slice(0, Math.max(0, f.lastIndexOf('/')));
+  const nameOf = (f) => f.slice(f.lastIndexOf('/') + 1);
+  const prefixes = (f) => levels(f).map((_, i, all) => all.slice(0, i + 1).join('/'));
+  // Every folder, in the order of the tree.
+  function folders() {
+    const seen = new Map();
+    for (const r of st.rules) for (const f of prefixes(r.folder)) if (!seen.has(lc(f))) seen.set(lc(f), f);
+    return [...seen.values()];
+  }
+  const isClosed = (f) => prefixes(f).some((p) => st.closed.has(lc(p)));
+  // The rules and folders directly in each folder, in order: for moving one place up or down.
+  // key: 'r:<id>' or 'f:<folder in lower case>'; first: the id of the first rule it holds.
+  function siblings() {
+    const lists = new Map(); const at = new Map();
+    const add = (parent, key, first) => {
+      if (at.has(key)) return;
+      const list = lists.get(lc(parent)) || []; lists.set(lc(parent), list);
+      at.set(key, { list, i: list.length, parent }); list.push({ key, first });
+    };
+    for (const r of st.rules) {
+      let parent = '';
+      for (const f of prefixes(r.folder)) { add(parent, 'f:' + lc(f), r.id); parent = f; }
+      add(r.folder || '', 'r:' + r.id, r.id);
+    }
+    return at;
+  }
+  // Rules per folder, its sub-folders included: how many, how many off, how many never apply.
+  function folderStats() {
+    const stats = new Map();
+    st.rules.forEach((r, n) => {
+      for (const f of prefixes(r.folder)) {
+        const s = stats.get(lc(f)) || { rules: 0, off: 0, never: 0, ids: [], from: n + 1 };
+        stats.set(lc(f), s);
+        s.rules++; s.ids.push(r.id);
+        if (!r.enabled) s.off++;
+        if (st.never.has(r.id)) s.never++;
+      }
+    });
+    return stats;
+  }
+  // The tree as rows from top to bottom. With a filter, the folders of the rules shown are open.
+  function rows() {
+    const filtering = !!st.filter.trim();
+    const stats = folderStats();
+    const out = [];
+    let open = [];
+    st.rules.forEach((r, n) => {
+      if (filtering && !fits(r)) return;
+      const ls = levels(r.folder);
+      let same = 0;
+      while (same < open.length && same < ls.length && lc(open[same]) === lc(ls[same])) same++;
+      open = open.slice(0, same);
+      for (let d = same; d < ls.length; d++) {
+        open.push(ls[d]);
+        const f = open.join('/');
+        // A folder is shown unless one it is in is closed.
+        if (filtering || !isClosed(parentOf(f))) out.push({ folder: f, depth: d, stat: stats.get(lc(f)) });
+      }
+      if (filtering || !isClosed(r.folder)) out.push({ rule: r, n, depth: ls.length });
+    });
+    return out;
+  }
+
+  // Moving: first ask the server what the list would be, and if rules would then never apply,
+  // say which before anything is stored.
+  async function arrange(form) {
+    try {
+      const pre = await api('POST', o.base + '/arrange', { ...form, apply: false });
+      const newly = pre.new_never || [];
+      if (newly.length && !confirm(fill(t('rules_move_never_confirm', 'After this move, {count} rules would never apply:', newly.length), { count: newly.length })
+        + '\n' + newly.slice(0, 10).map((x) => fill(t('rules_import_at', 'Rule {n}'), { n: x.position }) + ' (' + x.rule + '): ' + neverText(x)).join('\n')
+        + '\n\n' + t('rules_move_anyway', 'Move it anyway?'))) return false;
+      const d = await api('POST', o.base + '/arrange', { ...form, apply: true, base: pre.base });
+      set(d.rules, d.never, d.base); say(msg, '');
+      return true;
+    } catch (e) {
+      fail(e);
+      if (e.status === 409) { const text = msg.textContent; await load(); say(msg, text); }
+      return false;
+    }
+  }
+  const what = (x) => (x.folder != null ? { folder: x.folder } : { ids: [x.rule.id] });
+  // One place up or down among the rules and folders of the same folder.
+  function step(x, by) {
+    const sib = siblings();
+    const key = x.folder != null ? 'f:' + lc(x.folder) : 'r:' + x.rule.id;
+    const me = sib.get(key);
+    if (!me) return;
+    const into = me.parent;
+    if (by < 0) {
+      const prev = me.list[me.i - 1];
+      if (prev) arrange({ ...what(x), into, before: prev.first });
+    } else {
+      const after = me.list[me.i + 2];
+      if (me.list[me.i + 1]) arrange({ ...what(x), into, before: after ? after.first : '' });
+    }
+  }
+  function stepButtons(x) {
+    const sib = siblings();
+    const me = sib.get(x.folder != null ? 'f:' + lc(x.folder) : 'r:' + x.rule.id);
+    const first = !me || me.i === 0; const last = !me || me.i === me.list.length - 1;
+    return [
+      h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_up', 'Move up'), title: t('alarm_rule_up', 'Move up') + ' (Alt+↑)',
+        disabled: first ? '' : null, onclick: () => step(x, -1) }, '↑'),
+      h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_down', 'Move down'), title: t('alarm_rule_down', 'Move down') + ' (Alt+↓)',
+        disabled: last ? '' : null, onclick: () => step(x, 1) }, '↓'),
+      h('button', { type: 'button', class: 'btn small ghost', onclick: () => askMove(x) }, t('rules_move_to', 'Move to…'))];
+  }
+
+  // A small form above the list; ok(value) returns true when done.
+  function ask(title, field, okText, ok) {
+    const close = () => { askBox.hidden = true; askBox.replaceChildren(); };
+    const go = async () => { if (await ok()) close(); };
+    field.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } if (ev.key === 'Escape') close(); });
+    askBox.replaceChildren(h('h3', {}, title), field,
+      h('div', { class: 'rtools' }, h('button', { type: 'button', class: 'btn', onclick: go }, okText),
+        h('button', { type: 'button', class: 'btn ghost', onclick: close }, t('cancel', 'Cancel'))));
+    askBox.hidden = false;
+    askBox.scrollIntoView({ block: 'nearest' });
+    (field.querySelector('select, input') || field).focus();
+  }
+  function askMove(x) {
+    const moving = x.folder;
+    const options = folders().filter((f) => moving == null || !within(f, moving));
+    const target = h('select', { id: 'moveTarget' }, h('option', { value: '' }, t('rules_folder_top', 'Top (no folder)')),
+      ...options.map((f) => h('option', { value: f }, f.split('/').join(' / '))));
+    if (x.rule) target.value = x.rule.folder || '';
+    else target.value = parentOf(moving);
+    const fresh = h('input', { id: 'moveNew', maxlength: '60', placeholder: t('rules_folder_new_ph', 'Name') });
+    const field = h('div', {},
+      h('label', { for: 'moveTarget' }, t('rules_move_into', 'Into folder')), target,
+      h('label', { for: 'moveNew' }, t('rules_folder_new', 'Or a new folder in it (optional)')), fresh,
+      h('p', { class: 'hint' }, t('rules_move_hint', 'It goes to the end of the folder. The order of the list, from top to bottom, decides which rule applies.')));
+    const label = x.rule ? o.name(x.rule) : nameOf(moving);
+    ask(fill(t('rules_move_title', 'Move “{name}”'), { name: label }), field, t('rules_move', 'Move'), async () => {
+      const name = fresh.value.trim().replaceAll('/', ' ');
+      const into = name ? (target.value ? target.value + '/' + name : name) : target.value;
+      return arrange({ ...what(x), into });
+    });
+  }
+  function askRename(f) {
+    const input = h('input', { id: 'folderName', maxlength: '60', value: nameOf(f) });
+    ask(fill(t('rules_folder_rename_title', 'Rename folder “{name}”'), { name: nameOf(f) }), h('div', {},
+      h('label', { for: 'folderName' }, t('name', 'Name')), input), t('save', 'Save'), async () => {
+      const name = input.value.trim().replaceAll('/', ' ');
+      if (!name) return false;
+      return arrange({ folder: f, into: parentOf(f), name, keep: true });
+    });
+  }
+  function askTag(ids) {
+    const input = h('input', { id: 'bulkTag', maxlength: '40', placeholder: 'standort-nord' });
+    ask(fill(t('rules_tag_title', 'Keyword for {count} rules', ids.length), { count: ids.length }), h('div', {},
+      h('label', { for: 'bulkTag' }, t('rules_tag', 'Keyword')), input), t('rules_tag_add', 'Add'), async () => {
+      if (!input.value.trim()) return false;
+      return bulk(ids, 'tag', input.value.trim());
+    });
+  }
+  // Switches rules on or off, or gives them a keyword; the list before can be put back.
+  async function bulk(ids, action, tag) {
+    if (!ids.length) return false;
+    try {
+      const d = await api('POST', o.base + '/bulk', { ids, action, tag });
+      set(d.rules, d.never, d.base);
+      done(fill(t('rules_bulk_done', '{count} rules changed.', d.changed), { count: d.changed }), d.changed ? d.snapshot : null);
+      return true;
+    } catch (e) { fail(e); return false; }
+  }
+  async function removeIds(ids, question) {
+    if (!ids.length || !confirm(question)) return;
+    try {
+      const d = await api('POST', o.base + '/delete', { ids });
+      if (ids.includes(o.editing())) o.reset();
+      set(d.rules, d.never, d.base); done(fill(t('rules_deleted', '{count} rules deleted.', d.deleted), { count: d.deleted }), d.snapshot);
+    } catch (e) { fail(e); }
+  }
+
+  // Dragging a rule or a folder: onto a rule puts it in front of it, onto the upper half of a
+  // folder in front of the folder, onto the lower half at the end of the folder.
+  let dragging = null;
+  function draggable(el, x) {
+    el.draggable = true;
+    el.addEventListener('dragstart', (ev) => {
+      dragging = x; el.classList.add('dragging');
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/plain', x.folder != null ? x.folder : o.name(x.rule));
+      o.box.classList.add('dragmode');
+    });
+    el.addEventListener('dragend', () => { dragging = null; el.classList.remove('dragging'); o.box.classList.remove('dragmode'); clearDrop(); });
+    const target = (ev) => {
+      if (x.rule) return { into: x.rule.folder || '', before: x.rule.id, cls: 'drop-before' };
+      const r = el.getBoundingClientRect();
+      return ev.clientY < r.top + r.height / 2
+        ? { into: parentOf(x.folder), before: x.stat.ids[0], cls: 'drop-before' }
+        : { into: x.folder, before: '', cls: 'drop-into' };
+    };
+    el.addEventListener('dragover', (ev) => {
+      if (!dragging) return;
+      ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
+      clearDrop(); el.classList.add(target(ev).cls);
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('drop-before', 'drop-into'));
+    el.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      const from = dragging; const to = target(ev);
+      clearDrop(); dragging = null;
+      if (!from || (from.rule && x.rule && from.rule.id === x.rule.id)) return;
+      arrange({ ...what(from), into: to.into, before: to.before });
+    });
+    // Alt+↑ and Alt+↓ move it with the keyboard.
+    el.addEventListener('keydown', (ev) => {
+      if (!ev.altKey || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+      ev.preventDefault(); step(x, ev.key === 'ArrowUp' ? -1 : 1);
+    });
+  }
+  const clearDrop = () => { for (const e of o.box.querySelectorAll('.drop-before, .drop-into')) e.classList.remove('drop-before', 'drop-into'); };
+  // Dropped below the last row: to the end of the list, out of any folder.
+  const endZone = h('div', { class: 'dropend' });
+  endZone.addEventListener('dragover', (ev) => { if (dragging) { ev.preventDefault(); endZone.classList.add('drop-before'); } });
+  endZone.addEventListener('dragleave', () => endZone.classList.remove('drop-before'));
+  endZone.addEventListener('drop', (ev) => {
+    ev.preventDefault(); endZone.classList.remove('drop-before');
+    const from = dragging; dragging = null;
+    if (from) arrange({ ...what(from), into: '', before: '' });
+  });
+
+  function folderRow(x) {
+    const s = x.stat;
+    const closed = !st.filter.trim() && st.closed.has(lc(x.folder));
+    const info = [fill(t('rules_folder_count', '{count} rules', s.rules), { count: s.rules })];
+    if (s.off) info.push(fill(t('rules_folder_off', '{count} off', s.off), { count: s.off }));
+    const allOff = s.off === s.rules;
+    const button = (attrs, text) => h('button', { type: 'button', class: 'btn small ghost', ...attrs }, text);
+    const el = h('div', { class: 'item folder' + (allOff ? ' done' : ''), style: '--depth:' + x.depth, tabindex: '0', 'data-folder': x.folder },
+      h('div', { class: 'body' },
+        h('strong', {},
+          h('button', { type: 'button', class: 'fold', 'aria-expanded': String(!closed),
+            'aria-label': fill(t(closed ? 'rules_folder_open' : 'rules_folder_close', closed ? 'Open folder {name}' : 'Close folder {name}'), { name: nameOf(x.folder) }),
+            onclick: () => { if (closed) st.closed.delete(lc(x.folder)); else st.closed.add(lc(x.folder)); keepClosed(); draw(); } },
+          h('span', { class: 'caret', 'aria-hidden': 'true' }, closed ? '▸' : '▾'), ' ', nameOf(x.folder))),
+        h('div', { class: 'meta' }, h('span', {}, (s.rules === 1 ? fill(t('rules_import_at', 'Rule {n}'), { n: s.from })
+          : fill(t('rules_folder_places', 'Rules {from}–{to}'), { from: s.from, to: s.from + s.rules - 1 })) + ' · ' + info.join(' · ')),
+          s.never ? h('span', { class: 'never-count' }, fill(t('rules_folder_never', '{count} never apply', s.never), { count: s.never })) : null)),
+      h('div', { class: 'acts' }, ...stepButtons(x),
+        // What applies to all rules of the folder, in a menu: the row stays readable when narrow.
+        h('details', { class: 'menu' }, h('summary', { class: 'btn small ghost' }, t('rules_folder_menu', 'Folder'), ' ▾'),
+          h('div', { class: 'menu-items', onclick: (ev) => { ev.currentTarget.closest('details').open = false; } },
+            button({ onclick: () => bulk(s.ids, allOff ? 'on' : 'off') }, allOff ? t('rules_folder_on', 'Turn all on') : t('rules_folder_off_all', 'Turn all off')),
+            button({ onclick: () => askTag(s.ids) }, t('rules_shown_tag_short', 'Keyword…')),
+            button({ onclick: () => exportIds(s.ids) }, t('rules_export', 'Export')),
+            button({ onclick: () => askRename(x.folder) }, t('rules_folder_rename', 'Rename…')),
+            h('button', { type: 'button', class: 'btn small danger', onclick: () => removeIds(s.ids,
+              fill(t('rules_folder_delete_confirm', 'Delete folder “{name}” with its {count} rules?', s.rules), { name: nameOf(x.folder), count: s.rules })) },
+            t('delete', 'Delete'))))));
+    draggable(el, x);
+    return el;
+  }
+
   function draw() {
     const list = shown();
-    const pages = Math.max(1, Math.ceil(list.length / RULES_PAGE));
+    const all = rows();
+    const pages = Math.max(1, Math.ceil(all.length / RULES_PAGE));
     st.page = Math.min(st.page, pages - 1);
-    const part = list.slice(st.page * RULES_PAGE, (st.page + 1) * RULES_PAGE);
-    o.box.replaceChildren(...(part.length ? part.map(([r, n]) => entry(r, n)) : [h('div', { class: 'empty' },
-      st.rules.length ? t('rules_none_fit', 'No rule fits the filter.') : o.empty())]));
+    const part = all.slice(st.page * RULES_PAGE, (st.page + 1) * RULES_PAGE);
+    o.box.replaceChildren(...(part.length ? part.map((x) => (x.rule ? entry(x.rule, x.n, x) : folderRow(x))) : [h('div', { class: 'empty' },
+      st.rules.length ? t('rules_none_fit', 'No rule fits the filter.') : o.empty())]), ...(part.length ? [endZone] : []));
     count.textContent = st.filter
       ? fill(t('rules_count_filtered', 'Rules shown: {shown} of {total}'), { shown: list.length, total: st.rules.length })
       : fill(t('rules_count', 'Rules: {total} of at most {max}'), { total: st.rules.length, max: st.max });
     deleteShown.hidden = !st.filter.trim() || !list.length;
+    for (const b of [shownOn, shownOff, shownTag, shownExport]) b.hidden = deleteShown.hidden;
+    const anyFolder = st.rules.some((r) => r.folder);
+    openAll.hidden = closeAll.hidden = !anyFolder || !!st.filter.trim();
+    if (o.folderList) $(o.folderList).replaceChildren(...folders().map((f) => h('option', { value: f })));
     pager.replaceChildren(...(pages > 1 ? [
       h('button', { type: 'button', class: 'btn small ghost', disabled: st.page === 0 ? '' : null, onclick: () => { st.page--; draw(); } }, '‹'),
       h('span', { class: 'hint' }, fill(t('rules_page', 'Page {page} of {pages}'), { page: st.page + 1, pages })),
@@ -967,17 +1263,9 @@ function ruleList(o) {
     const x = st.never.get(d.id);
     return x ? neverText(x) : '';
   }
-  async function move(r, to) {
-    try { const d = await api('POST', o.base + '/move', { id: r.id, to }); set(d.rules, d.never, d.base); say(msg, ''); } catch (e) { fail(e); }
-  }
-  async function removeShown() {
-    const ids = shown().map(([r]) => r.id);
-    if (!confirm(fill(t('rules_delete_shown_confirm', 'Delete {count} rules? This cannot be undone.', ids.length), { count: ids.length }))) return;
-    try {
-      const d = await api('POST', o.base + '/delete', { ids });
-      if (ids.includes(o.editing())) o.reset();
-      set(d.rules, d.never, d.base); done(fill(t('rules_deleted', '{count} rules deleted.', d.deleted), { count: d.deleted }), d.snapshot);
-    } catch (e) { fail(e); }
+  function removeShown() {
+    const ids = shownIds();
+    return removeIds(ids, fill(t('rules_delete_shown_confirm', 'Delete {count} rules? This cannot be undone.', ids.length), { count: ids.length }));
   }
 
   // Earlier states of the list: the server keeps the list before every import and deletion.
@@ -987,6 +1275,7 @@ function ruleList(o) {
     delete_shown: t('rules_trigger_delete_shown', 'before “Delete all shown”'),
     replace: t('rules_trigger_replace', 'before the list was replaced via the API'),
     restore: t('rules_trigger_restore', 'before an earlier state was restored'),
+    bulk: t('rules_trigger_bulk', 'before several rules were changed at once'),
   });
   // base: from the Undo of a message; the server refuses when the list changed since.
   async function restore(id, ask, base) {
@@ -1034,11 +1323,14 @@ function ruleList(o) {
     if (open) await showHistory(); else historyBox.replaceChildren();
   }
   const exportRules = () => fetchFile(o.base + '/export', 'rules.json');
+  // Only these rules (a folder, or what a filter shows), with their folders.
+  const exportIds = (ids) => fetchFile(o.base + '/export', 'rules.json', { ids });
   // The AI template in the language of the page (German or English).
   const downloadTemplate = () => fetchFile(o.base + '/ai-template?lang=' + encodeURIComponent(meta.language || 'en'), 'ai-template.zip');
-  async function fetchFile(url, fallbackName) {
+  async function fetchFile(url, fallbackName, body) {
     try {
-      const res = await fetch(url, { credentials: 'same-origin' });
+      const res = await fetch(url, body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+        : { credentials: 'same-origin' });
       if (!res.ok) throw Object.assign(new Error(translateError(await res.text())), { status: res.status });
       const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
       const a = h('a', { href: URL.createObjectURL(await res.blob()), download: name ? name[1] : fallbackName });
@@ -1138,11 +1430,7 @@ function ruleList(o) {
   // What a rule's own entry uses.
   const api_ = {
     save: async (rule) => { try { say(msg, await save(rule)); } catch (e) { fail(e); } },
-    moveButtons: (r, n) => [
-      h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_up', 'Move up'), title: t('alarm_rule_up', 'Move up'),
-        disabled: n === 0 ? '' : null, onclick: () => move(r, n - 1) }, '↑'),
-      h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_down', 'Move down'), title: t('alarm_rule_down', 'Move down'),
-        disabled: n === st.rules.length - 1 ? '' : null, onclick: () => move(r, n + 1) }, '↓')],
+    moveButtons: (r, n) => stepButtons({ rule: r, n }),
     deleteButton: (r) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
       if (!confirm(fill(t('rule_delete_confirm', 'Delete rule {n} “{rule}”?'), { n: st.rules.indexOf(r) + 1, rule: o.name(r) }))) return;
       try {
@@ -1157,18 +1445,22 @@ function ruleList(o) {
         title: fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
         onclick: () => { filter.value = st.filter = 'tag:' + tag; st.page = 0; draw(); } }, tag))) : null),
   };
-  return { load, save, jump, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules };
+  return { load, save, jump, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules, folders };
 }
 
 // Rules for monitoring events: the first whose pattern fits decides text, severity and recipients.
 let editingRule = null;
 function drawMonitoringRule(r, n, list) {
-  return h('div', { class: 'item ' + (r.severity || '') },
+  const on = r.enabled !== false;
+  return h('div', { class: 'item ' + (r.severity || '') + (on ? '' : ' done') },
     // Title and message are templates: {host} and the like are filled in per event.
-    h('div', { class: 'body' }, h('strong', {}, (n + 1) + '. ', h('code', {}, r.pattern), h('span', { 'data-template': '' }, '  →  ' + r.title)), list.tagChips(r),
+    h('div', { class: 'body' }, h('strong', {}, (n + 1) + '. ', h('code', {}, r.pattern), h('span', { 'data-template': '' }, '  →  ' + r.title)),
+      on ? null : h('span', { class: 'chip' }, t('alarm_rule_is_off', 'off')), list.tagChips(r),
       r.message ? h('p', { 'data-template': '' }, r.message) : null,
       h('div', { class: 'meta' }, r.targets.length ? r.targets.map(targetLabel).join(', ') : everyone())),
     h('div', { class: 'acts' }, ...list.moveButtons(r, n),
+      h('button', { type: 'button', class: 'btn small ghost', onclick: () => list.save({ ...r, enabled: !on }) },
+        on ? t('alarm_rule_off', 'Turn off') : t('alarm_rule_on', 'Turn on')),
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => editRule(r) }, t('edit', 'Edit')),
       list.deleteButton(r)));
 }
@@ -1176,7 +1468,7 @@ function drawMonitoringRule(r, n, list) {
 function editRule(r) {
   editingRule = r.id;
   $('rPattern').value = r.pattern; $('rTitle').value = r.title; $('rMessage').value = r.message;
-  $('rSeverity').value = r.severity || ''; $('rTags').value = (r.tags || []).join(' ');
+  $('rSeverity').value = r.severity || ''; $('rTags').value = (r.tags || []).join(' '); $('rFolder').value = r.folder || '';
   pickers.rule.set(r.targets);
   $('ruleHeading').textContent = t('rule_edit', 'Change rule');
   $('rSave').textContent = t('save', 'Save'); $('rCancel').hidden = false;
@@ -1368,6 +1660,7 @@ function syncAlarmRule() {
 function fillAlarmRule(r) {
   $('arName').value = r.name || '';
   $('arTags').value = (r.tags || []).join(' ');
+  $('arFolder').value = r.folder || '';
   pickers.ruleSources.set(r.sources || []);
   pickers.ruleTargets.set(r.targets || []);
   $('arEscalation').value = r.escalation ? 'own' : '';
@@ -1402,7 +1695,7 @@ async function submitAlarmRule(ev) {
     const old = alarmRules.find(editingAlarmRule);
     const fallback = $('arFallback').value || null;
     const rule = { id: old ? old.id : '', enabled: old ? old.enabled : true, name: $('arName').value,
-      tags: parseTags($('arTags').value),
+      tags: parseTags($('arTags').value), folder: $('arFolder').value,
       sources: pickers.ruleSources.get(), targets: pickers.ruleTargets.get(),
       escalation: $('arEscalation').value === 'own' ? ruleSteps.get() : null,
       fallback, fallback_targets: fallback === 'targets' ? pickers.ruleFallback.get() : [],
@@ -1855,13 +2148,13 @@ document.addEventListener('DOMContentLoaded', () => {
     team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')),
     ruleSources: picker($('arSources'), false, false, true), ruleTargets: picker($('arTargets')), ruleFallback: picker($('arFallbackTargets')) };
   alarmSteps = stepsEditor($('sAlarmSteps'), $('sAlarmStepAdd'));
-  alarmRules = ruleList({ box: $('alarmRules'), tools: $('alarmRulesTools'), base: '/api/admin/alarm/rules', draw: drawAlarmRule,
+  alarmRules = ruleList({ box: $('alarmRules'), tools: $('alarmRulesTools'), base: '/api/admin/alarm/rules', draw: drawAlarmRule, folderList: 'arFolders',
     empty: () => t('alarm_rules_none', 'No rules yet: the standard settings apply to every alarm.'),
-    text: (r) => [r.name, r.title || '', r.message || '', ...alarmRuleTargets(r), ...alarmRuleTargets(r).map(targetLabel)].join(' '),
+    text: (r) => [r.name, r.folder || '', r.title || '', r.message || '', ...alarmRuleTargets(r), ...alarmRuleTargets(r).map(targetLabel)].join(' '),
     name: (r) => r.name, editing: () => editingAlarmRule, reset: resetAlarmRule });
-  monitoringRules = ruleList({ box: $('rules'), tools: $('rulesTools'), base: '/api/admin/rules', draw: drawMonitoringRule,
+  monitoringRules = ruleList({ box: $('rules'), tools: $('rulesTools'), base: '/api/admin/rules', draw: drawMonitoringRule, folderList: 'rFolders',
     empty: () => t('no_rules', 'No rules yet.'),
-    text: (r) => [r.pattern, r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
+    text: (r) => [r.pattern, r.folder || '', r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
     name: (r) => r.pattern, editing: () => editingRule, reset: resetRule });
   ruleSteps = stepsEditor($('arSteps'), $('arStepAdd'));
   for (const id of ['arEscalation', 'arFallback']) $(id).addEventListener('change', syncAlarmRule);
@@ -1927,8 +2220,10 @@ document.addEventListener('DOMContentLoaded', () => {
   $('ruleForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
+      const old = monitoringRules.find(editingRule);
       const warning = await monitoringRules.save({ id: editingRule || '', pattern: $('rPattern').value, title: $('rTitle').value,
-        message: $('rMessage').value, severity: $('rSeverity').value, targets: pickers.rule.get(), tags: parseTags($('rTags').value) });
+        message: $('rMessage').value, severity: $('rSeverity').value, targets: pickers.rule.get(), tags: parseTags($('rTags').value),
+        folder: $('rFolder').value, enabled: old ? old.enabled !== false : true });
       resetRule(); say('ruleMsg', warning ? t('saved', 'Saved.') + ' ' + warning : t('saved', 'Saved.'), !warning);
     } catch (e) { say('ruleMsg', e.message); }
   });
