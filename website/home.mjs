@@ -8,7 +8,9 @@ const T = {
     lead: 'Notiflag zeigt Störungen und Wartungen als Leiste auf jedem Windows-PC – automatisch aus Zabbix, Checkmk, PRTG oder jedem anderen Monitoring.',
     msp: 'Für IT-Dienstleister', facts: 'Bis 10 PCs kostenlos. Selbst gehostet, keine Cloud. Windows 10/11, Server mit Docker.',
     try: 'Diese Seite hat selbst eine Leiste. Hiss eine Flagge und schau nach oben.', tryAria: 'Leiste umschalten',
-    own: 'Oder schreib deine eigene Meldung', ownPh: 'Der Drucker im 2. Stock streikt.', ownGo: 'Anzeigen', ownNote: 'Nur du siehst sie. Es wird nichts gesendet.', ownStep: 'Den Satz schreibst du selbst', quote: '„{t}“',
+    own: 'Oder schreib deine eigene Meldung', ownPh: 'Der Drucker im 2. Stock streikt.', ownGo: 'Anzeigen', ownNote: 'Nur du siehst sie. Es wird nichts gesendet.', 
+    sim: { step: 'Den Satz schreibst du selbst', quote: '„{t}“', res: 'Beheben', done: 'Behoben: {t}', none: 'Keine Meldung aktiv, also ist auch keine Leiste da.', many: 'Mehrere Meldungen wechseln sich alle 7 Sekunden ab, Störungen zuerst.', green: 'Grün heißt behoben. In Notiflag bleibt das 90 Sekunden stehen, hier 6.', full: 'Fünf Meldungen reichen zum Ausprobieren. Behebe erst eine.' },
+    ownType: 'Art der Meldung', active: 'Gerade aktiv',
     states: {
       error: ['U', 'Störung', 'E-Mail ist gestört. Wir arbeiten daran.', '14:02', 'Dein Monitoring meldet ein Problem', 'Deine Regel macht daraus einen Satz', 'mail*/*', '„E-Mail ist gestört. Wir arbeiten daran.“'],
       info: ['D', 'Wartung', 'Heute 18 bis 19 Uhr ist die Warenwirtschaft offline.', '08:00', 'Du planst eine Wartung', 'Den Satz schreibst du selbst', 'PC-SALES-*', '„Heute 18 bis 19 Uhr ist die Warenwirtschaft offline.“'],
@@ -31,7 +33,9 @@ const T = {
     lead: 'Notiflag shows outages and maintenance as a bar on every Windows PC – automatically from Zabbix, Checkmk, PRTG or any other monitoring.',
     msp: 'For IT service providers', facts: 'Free up to 10 PCs. Self-hosted, no cloud. Windows 10/11, server on Docker.',
     try: 'This page has a bar of its own. Hoist a flag and look up.', tryAria: 'Switch the bar',
-    own: 'Or write your own message', ownPh: 'The printer on floor 2 is on strike.', ownGo: 'Show it', ownNote: 'Only you can see it. Nothing is sent.', ownStep: 'You write the sentence yourself', quote: '“{t}”',
+    own: 'Or write your own message', ownPh: 'The printer on floor 2 is on strike.', ownGo: 'Show it', ownNote: 'Only you can see it. Nothing is sent.', 
+    sim: { step: 'You write the sentence yourself', quote: '“{t}”', res: 'Resolve', done: 'Resolved: {t}', none: 'No active message, so there is no bar.', many: 'Several messages take turns every 7 seconds, outages first.', green: 'Green means resolved. In Notiflag it stays for 90 seconds, here for 6.', full: 'Five messages are enough to try it out. Resolve one first.' },
+    ownType: 'Type of message', active: 'Active now',
     states: {
       error: ['U', 'Outage', 'E-mail is down. We are working on it.', '14:02', 'Your monitoring reports a problem', 'Your rule turns it into a sentence', 'mail*/*', '“E-mail is down. We are working on it.”'],
       info: ['D', 'Maintenance', 'The ERP system is offline today from 6 to 7 pm.', '08:00', 'You plan maintenance', 'You write the sentence yourself', 'PC-SALES-*', '“The ERP system is offline today from 6 to 7 pm.”'],
@@ -55,7 +59,7 @@ const MAIL = 'mailto:vertrieb@notiflag.de?subject=';
 
 export function homeBlocks(lang) {
   const t = T[lang], x = X[lang], e = t.states.error;
-  const bar = `<p class="pbar" id="pbar" data-state="error" role="status"><b>${e[1]}</b><strong>${e[2]}</strong><span>IT · ${e[3]}</span></p>\n`;
+  const bar = `<p class="pbar" id="pbar" data-state="error"><b>${e[1]}</b><strong>${e[2]}</strong><span>IT · ${e[3]}</span></p>\n`;
   const chip = ([k, s]) => `<button class="chip" type="button" data-s="${k}" aria-pressed="${k === 'error'}" data-v="${esc(JSON.stringify(s.slice(1)))}">${flag(s[0])}<span><strong>${s[1]}</strong>${flagWord[lang]} ${s[0]}: ${SAYS[lang][s[0]]}</span></button>`;
   const bars = (ws) => ws.map((w) => `<i style="width:${w}%"></i>`).join('');
   const step = (n, id, h) => `<h3><span class="big">${n}</span><span${id ? ` id="${id}"` : ''}>${h}</span></h3>`;
@@ -87,7 +91,8 @@ ${header(lang, { here: x.home, alt: X[lang === 'de' ? 'en' : 'de'].home, bar })}
 <div>
 <p style="font-size:1.12rem;font-weight:600">${t.try}</p>
 <div class="tiles" role="group" aria-label="${t.tryAria}">${Object.entries(t.states).map(chip).join('\n')}</div>
-<form class="own" id="nf-own" data-step="${t.ownStep}" data-quote="${t.quote}"><label for="nf-msg">${t.own}</label><div><input id="nf-msg" type="text" maxlength="90" required autocomplete="off" placeholder="${t.ownPh}" aria-describedby="nf-own-note"><button class="btn btn-primary" type="submit">${t.ownGo}</button></div><small id="nf-own-note">${t.ownNote}</small></form>
+<form class="own" id="nf-own" data-t="${esc(JSON.stringify(t.sim))}"><label for="nf-msg">${t.own}</label><div><input id="nf-msg" type="text" maxlength="90" required autocomplete="off" placeholder="${t.ownPh}" aria-describedby="nf-own-note"><select id="nf-type" aria-label="${t.ownType}"><option value="error">${t.states.error[1]}</option><option value="info">${t.states.info[1]}</option></select><button class="btn btn-primary" type="submit">${t.ownGo}</button></div><small id="nf-own-note">${t.ownNote}</small></form>
+<div class="live"><strong id="nf-live">${t.active}</strong><ul id="nf-list" aria-labelledby="nf-live"><li data-state="error"><b>${e[1]}</b><span>${e[2]}</span><button type="button">${t.sim.res}</button></li></ul><small id="nf-status" role="status"></small></div>
 </div>
 </div>
 </div></div>`,
@@ -151,31 +156,69 @@ docker compose up -d</code></pre>
 export const homeScript = `<script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var bar = $('pbar');
+  // The message bar behaves like the Windows client: several messages take turns every 7 seconds, outages first;
+  // a resolved one turns green and goes away. Everything stays in this page: plain text, never sent or stored.
+  var bar = $('pbar'), desk = $('desk'), own = $('nf-own'), T = JSON.parse(own.dataset.t), list = $('nf-list');
+  var V = {}, msgs = [], cur = null, timer = 0, rank = { error: 0, info: 1, ok: 2 }, uid = 0;
+  var put = function (el, x) { if (el.textContent !== x) el.textContent = x; };
+  var fill = function (tpl, x) { return tpl.replace('{t}', function () { return x; }); };
+  function time() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function order() { return msgs.slice().sort(function (a, b) { return rank[a.state] - rank[b.state] || a.id - b.id; }); }
+  // Also runs when the flag demo of the page script has painted the sample PC.
+  function paint() {
+    bar.hidden = !cur; desk.classList.toggle('idle', !cur);
+    if (!cur) return;
+    var label = V[cur.state][0], meta = 'IT · ' + cur.clock;
+    if (bar.dataset.state !== cur.state) bar.dataset.state = cur.state;
+    if (desk.dataset.state !== cur.state) desk.dataset.state = cur.state;
+    put(bar.querySelector('b'), label); put(bar.querySelector('strong'), cur.text); put(bar.querySelector('span'), meta);
+    put($('sev'), label); put($('txt'), cur.text); put($('meta'), meta); put($('clock'), cur.clock);
+  }
+  function raise(m, drop) {
+    cur = m || null; paint(); clearInterval(timer);
+    if (drop && cur) { bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = 'drop .4s cubic-bezier(.2,.8,.2,1)'; }
+    if (msgs.length > 1) timer = setInterval(function () { var o = order(); cur = o[(o.indexOf(cur) + 1) % o.length]; paint(); }, 7000);
+  }
+  function rows(note) {
+    var open = order().filter(function (m) { return m.state !== 'ok'; });
+    list.textContent = '';
+    open.forEach(function (m) {
+      var li = document.createElement('li'), b = document.createElement('b'), x = document.createElement('span'), k = document.createElement('button');
+      li.dataset.state = m.state; b.textContent = V[m.state][0]; x.textContent = m.text;
+      k.type = 'button'; k.textContent = T.res; k.setAttribute('aria-label', T.res + ': ' + m.text);
+      k.addEventListener('click', function () { resolve(m); var f = list.querySelector('button') || $('nf-msg'); f.focus({ preventScroll: true }); });
+      li.append(b, x, k); list.append(li);
+    });
+    put($('nf-status'), note || (open.length > 1 ? T.many : open.length || msgs.length ? '' : T.none));
+  }
+  function push(key, state, text, clock) {
+    var m = msgs.filter(function (x) { return key && x.key === key && x.state !== 'ok'; })[0];
+    if (!m) { m = { id: ++uid, key: key, state: state, text: text, clock: clock }; msgs.push(m); }
+    raise(m, true); rows();
+  }
+  function resolve(m) {
+    m.text = m.key === 'error' ? V.ok[1] : fill(T.done, m.text); m.state = 'ok'; m.clock = m.key === 'error' ? V.ok[2] : time();
+    raise(m, true); rows(T.green);
+    setTimeout(function () { msgs.splice(msgs.indexOf(m), 1); if (cur === m) raise(order()[0]); else raise(cur); rows(); }, 6000);
+  }
   document.querySelectorAll('.chip').forEach(function (c) {
+    var s = c.dataset.s, v = V[s] = JSON.parse(c.dataset.v);
     c.addEventListener('click', function () {
-      var v = JSON.parse(c.dataset.v);
-      bar.dataset.state = c.dataset.s;
-      bar.querySelector('b').textContent = v[0]; bar.querySelector('strong').textContent = v[1]; bar.querySelector('span').textContent = 'IT · ' + v[2];
-      $('nf-t1').textContent = v[3]; $('nf-t2').textContent = v[4]; $('nf-pat').textContent = v[5]; $('nf-rule').textContent = v[6];
+      if (s === 'ok') { var m = cur && cur.state !== 'ok' ? cur : order()[0]; if (m && m.state !== 'ok') resolve(m); else paint(); }
+      else push(s, s, v[1], v[2]);
+      $('nf-t1').textContent = v[3]; $('nf-t2').textContent = v[4]; $('nf-pat').textContent = v[5];
+      $('nf-rule').textContent = s === 'ok' && cur ? fill(T.quote, cur.text) : v[6];
     });
   });
-  // The visitor's own message: shown in this page only, as plain text, never sent or stored.
-  var own = $('nf-own'), mine = null;
-  function desk() { if (!mine || $('txt').textContent === mine[0]) return; $('txt').textContent = mine[0]; $('meta').textContent = 'IT · ' + mine[1]; $('clock').textContent = mine[1]; }
-  document.addEventListener('click', function (e) { if (e.target.closest('.chip')) mine = null; }, true); // before the demo paints
-  // The demo of the last flag may still be typing and would overwrite the message.
-  new MutationObserver(desk).observe($('txt'), { childList: true, characterData: true, subtree: true });
   own.addEventListener('submit', function (e) {
     e.preventDefault();
     var m = $('nf-msg').value.trim(); if (!m) return;
-    var now = new Date(), clock = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
-    bar.querySelector('strong').textContent = m; bar.querySelector('span').textContent = 'IT · ' + clock;
-    mine = [m, clock]; desk();
-    $('nf-t2').textContent = own.dataset.step; $('nf-rule').textContent = own.dataset.quote.replace('{t}', function () { return m; });
-    bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = 'drop .4s cubic-bezier(.2,.8,.2,1)';
-    if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (msgs.filter(function (x) { return x.state !== 'ok'; }).length >= 5) { rows(T.full); return; }
+    push('', $('nf-type').value, m, time()); $('nf-msg').value = '';
+    $('nf-t2').textContent = T.step; $('nf-rule').textContent = fill(T.quote, m);
   });
+  new MutationObserver(paint).observe(desk, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-state'] });
+  push('error', 'error', V.error[1], V.error[2]);
   var n = $('nf-n'), r = $('nf-r'), t = JSON.parse($('nf-calc').dataset.t), q = 60;
   var eur = function (c) { return t.eur.replace('{n}', window.nf.money(c, t.loc)); };
   function show() {

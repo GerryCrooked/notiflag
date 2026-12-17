@@ -1,31 +1,69 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var bar = $('pbar');
+  // The message bar behaves like the Windows client: several messages take turns every 7 seconds, outages first;
+  // a resolved one turns green and goes away. Everything stays in this page: plain text, never sent or stored.
+  var bar = $('pbar'), desk = $('desk'), own = $('nf-own'), T = JSON.parse(own.dataset.t), list = $('nf-list');
+  var V = {}, msgs = [], cur = null, timer = 0, rank = { error: 0, info: 1, ok: 2 }, uid = 0;
+  var put = function (el, x) { if (el.textContent !== x) el.textContent = x; };
+  var fill = function (tpl, x) { return tpl.replace('{t}', function () { return x; }); };
+  function time() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function order() { return msgs.slice().sort(function (a, b) { return rank[a.state] - rank[b.state] || a.id - b.id; }); }
+  // Also runs when the flag demo of the page script has painted the sample PC.
+  function paint() {
+    bar.hidden = !cur; desk.classList.toggle('idle', !cur);
+    if (!cur) return;
+    var label = V[cur.state][0], meta = 'IT · ' + cur.clock;
+    if (bar.dataset.state !== cur.state) bar.dataset.state = cur.state;
+    if (desk.dataset.state !== cur.state) desk.dataset.state = cur.state;
+    put(bar.querySelector('b'), label); put(bar.querySelector('strong'), cur.text); put(bar.querySelector('span'), meta);
+    put($('sev'), label); put($('txt'), cur.text); put($('meta'), meta); put($('clock'), cur.clock);
+  }
+  function raise(m, drop) {
+    cur = m || null; paint(); clearInterval(timer);
+    if (drop && cur) { bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = 'drop .4s cubic-bezier(.2,.8,.2,1)'; }
+    if (msgs.length > 1) timer = setInterval(function () { var o = order(); cur = o[(o.indexOf(cur) + 1) % o.length]; paint(); }, 7000);
+  }
+  function rows(note) {
+    var open = order().filter(function (m) { return m.state !== 'ok'; });
+    list.textContent = '';
+    open.forEach(function (m) {
+      var li = document.createElement('li'), b = document.createElement('b'), x = document.createElement('span'), k = document.createElement('button');
+      li.dataset.state = m.state; b.textContent = V[m.state][0]; x.textContent = m.text;
+      k.type = 'button'; k.textContent = T.res; k.setAttribute('aria-label', T.res + ': ' + m.text);
+      k.addEventListener('click', function () { resolve(m); var f = list.querySelector('button') || $('nf-msg'); f.focus({ preventScroll: true }); });
+      li.append(b, x, k); list.append(li);
+    });
+    put($('nf-status'), note || (open.length > 1 ? T.many : open.length || msgs.length ? '' : T.none));
+  }
+  function push(key, state, text, clock) {
+    var m = msgs.filter(function (x) { return key && x.key === key && x.state !== 'ok'; })[0];
+    if (!m) { m = { id: ++uid, key: key, state: state, text: text, clock: clock }; msgs.push(m); }
+    raise(m, true); rows();
+  }
+  function resolve(m) {
+    m.text = m.key === 'error' ? V.ok[1] : fill(T.done, m.text); m.state = 'ok'; m.clock = m.key === 'error' ? V.ok[2] : time();
+    raise(m, true); rows(T.green);
+    setTimeout(function () { msgs.splice(msgs.indexOf(m), 1); if (cur === m) raise(order()[0]); else raise(cur); rows(); }, 6000);
+  }
   document.querySelectorAll('.chip').forEach(function (c) {
+    var s = c.dataset.s, v = V[s] = JSON.parse(c.dataset.v);
     c.addEventListener('click', function () {
-      var v = JSON.parse(c.dataset.v);
-      bar.dataset.state = c.dataset.s;
-      bar.querySelector('b').textContent = v[0]; bar.querySelector('strong').textContent = v[1]; bar.querySelector('span').textContent = 'IT · ' + v[2];
-      $('nf-t1').textContent = v[3]; $('nf-t2').textContent = v[4]; $('nf-pat').textContent = v[5]; $('nf-rule').textContent = v[6];
+      if (s === 'ok') { var m = cur && cur.state !== 'ok' ? cur : order()[0]; if (m && m.state !== 'ok') resolve(m); else paint(); }
+      else push(s, s, v[1], v[2]);
+      $('nf-t1').textContent = v[3]; $('nf-t2').textContent = v[4]; $('nf-pat').textContent = v[5];
+      $('nf-rule').textContent = s === 'ok' && cur ? fill(T.quote, cur.text) : v[6];
     });
   });
-  // The visitor's own message: shown in this page only, as plain text, never sent or stored.
-  var own = $('nf-own'), mine = null;
-  function desk() { if (!mine || $('txt').textContent === mine[0]) return; $('txt').textContent = mine[0]; $('meta').textContent = 'IT · ' + mine[1]; $('clock').textContent = mine[1]; }
-  document.addEventListener('click', function (e) { if (e.target.closest('.chip')) mine = null; }, true); // before the demo paints
-  // The demo of the last flag may still be typing and would overwrite the message.
-  new MutationObserver(desk).observe($('txt'), { childList: true, characterData: true, subtree: true });
   own.addEventListener('submit', function (e) {
     e.preventDefault();
     var m = $('nf-msg').value.trim(); if (!m) return;
-    var now = new Date(), clock = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
-    bar.querySelector('strong').textContent = m; bar.querySelector('span').textContent = 'IT · ' + clock;
-    mine = [m, clock]; desk();
-    $('nf-t2').textContent = own.dataset.step; $('nf-rule').textContent = own.dataset.quote.replace('{t}', function () { return m; });
-    bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = 'drop .4s cubic-bezier(.2,.8,.2,1)';
-    if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (msgs.filter(function (x) { return x.state !== 'ok'; }).length >= 5) { rows(T.full); return; }
+    push('', $('nf-type').value, m, time()); $('nf-msg').value = '';
+    $('nf-t2').textContent = T.step; $('nf-rule').textContent = fill(T.quote, m);
   });
+  new MutationObserver(paint).observe(desk, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-state'] });
+  push('error', 'error', V.error[1], V.error[2]);
   var n = $('nf-n'), r = $('nf-r'), t = JSON.parse($('nf-calc').dataset.t), q = 60;
   var eur = function (c) { return t.eur.replace('{n}', window.nf.money(c, t.loc)); };
   function show() {
