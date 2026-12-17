@@ -1243,6 +1243,27 @@ function ruleList(o) {
     return button;
   }
   const clearDrop = () => { for (const e of o.box.querySelectorAll('.drop-before, .drop-into')) e.classList.remove('drop-before', 'drop-into'); };
+  // While dragging, wide bars above and below the rows turn the page when held there: a rule can
+  // go to any page (the small ‹ and › take no drop in every browser).
+  function turnZone(by) {
+    const zone = h('div', { class: 'dropturn' });
+    zone.addEventListener('dragover', (ev) => {
+      if (!dragging) return;
+      ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; zone.classList.add('drop-before');
+      if (!turning) turning = setTimeout(() => { turning = null; st.page = Math.max(0, st.page + by); draw(); }, 600);
+    });
+    zone.addEventListener('dragleave', () => { zone.classList.remove('drop-before'); clearTimeout(turning); turning = null; });
+    zone.addEventListener('drop', (ev) => ev.preventDefault());
+    return zone;
+  }
+  const prevZone = turnZone(-1); const nextZone = turnZone(1);
+  // Near the top or bottom of the window while dragging, the page scrolls along.
+  document.addEventListener('dragover', (ev) => {
+    if (!dragging) return;
+    const edge = 90;
+    if (ev.clientY < edge) scrollBy(0, -Math.ceil((edge - ev.clientY) / 3));
+    else if (ev.clientY > innerHeight - edge) scrollBy(0, Math.ceil((ev.clientY - innerHeight + edge) / 3));
+  });
   // Dropped below the last row: to the end of the list, out of any folder.
   const endZone = h('div', { class: 'dropend' });
   endZone.addEventListener('dragover', (ev) => { if (dragging) { ev.preventDefault(); endZone.classList.add('drop-before'); } });
@@ -1293,7 +1314,10 @@ function ruleList(o) {
     st.page = Math.min(st.page, pages - 1);
     const part = all.slice(st.page * RULES_PAGE, (st.page + 1) * RULES_PAGE);
     o.box.replaceChildren(...(part.length ? part.map((x) => (x.rule ? entry(x.rule, x.n, x) : folderRow(x))) : [h('div', { class: 'empty' },
-      st.rules.length ? t('rules_none_fit', 'No rule fits the filter.') : o.empty())]), ...(part.length ? [endZone] : []));
+      st.rules.length ? t('rules_none_fit', 'No rule fits the filter.') : o.empty())]), ...(part.length ? [st.page < pages - 1 ? nextZone : endZone] : []));
+    if (st.page > 0 && part.length) o.box.prepend(prevZone);
+    prevZone.textContent = '‹ ' + t('rules_drag_prev', 'Hold here: previous page');
+    nextZone.textContent = t('rules_drag_next', 'Hold here: next page') + ' ›';
     count.textContent = st.filter
       ? fill(t('rules_count_filtered', 'Rules shown: {shown} of {total}'), { shown: list.length, total: st.rules.length })
       : fill(t('rules_count', 'Rules: {total} of at most {max}'), { total: st.rules.length, max: st.max });

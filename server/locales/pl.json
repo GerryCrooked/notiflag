@@ -601,5 +601,7 @@
  "rules_move_end": "Na koniec",
  "rules_folder_merge_confirm": "Folder „{name}” już istnieje. Połączyć oba? Ich reguły staną wtedy razem w miejscu wyższego folderu, więc niektóre reguły przesuną się przed inne.",
  "rules_import_empty": "Plik nie zawiera reguł: import niczego by nie zmienił.",
- "rules_import_emptied": "Po imporcie lista będzie pusta."
+ "rules_import_emptied": "Po imporcie lista będzie pusta.",
+ "rules_drag_prev": "Przytrzymaj tutaj: poprzednia strona",
+ "rules_drag_next": "Przytrzymaj tutaj: następna strona"
 }

@@ -601,5 +601,7 @@
  "rules_move_end": "Al final",
  "rules_folder_merge_confirm": "Ya existe una carpeta «{name}». ¿Unir las dos? Sus reglas quedarán juntas en el lugar de la carpeta de más arriba, por lo que algunas reglas pasarán delante de otras.",
  "rules_import_empty": "El archivo no contiene reglas: importarlo no cambiaría nada.",
- "rules_import_emptied": "Después de la importación, la lista quedará vacía."
+ "rules_import_emptied": "Después de la importación, la lista quedará vacía.",
+ "rules_drag_prev": "Mantén aquí: página anterior",
+ "rules_drag_next": "Mantén aquí: página siguiente"
 }

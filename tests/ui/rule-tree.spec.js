@@ -282,18 +282,20 @@ test('click test: a long list, dragged across pages; a refusal far down is seen;
   const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ hasText: pattern + '  →' });
   const order = async () => (await listed(api)).map((r) => r.pattern);
 
-  // F4: on page 2, dragged onto ‹ the list turns to page 1, and the rule goes to the top.
+  // F4: on page 2, held on the bar above the rows the list turns to page 1, and the rule goes to
+  // the top. (The small ‹ took no drop in a real Chrome: the bar is what turns the page.)
   await page.locator('#rules + .pager').getByRole('button', { name: '›' }).click();
-  // The browser does not scroll while dragging here: the rule and ‹ both in view.
+  // The rule and the bar both in view, away from the edges of the window (there it scrolls).
   await page.setViewportSize({ width: 1440, height: 1400 });
   const from = row('klicktest-57');
-  await from.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+  await page.locator('#rules').evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 200));
   const box = await from.boundingBox();
   await page.mouse.move(box.x + 60, box.y + 12);
   await page.mouse.down();
-  // Once dragging, the drop zone below the list grows: where ‹ is, is known only then.
+  // The bars show once dragging: where they are is known only then.
   await page.mouse.move(box.x + 60, box.y + 40, { steps: 3 });
-  const back = page.locator('#rules + .pager').getByRole('button', { name: '‹' });
+  const back = page.locator('#rules > .dropturn').first();
+  await expect(back).toHaveText('‹ Hier halten: vorige Seite');
   const b = await back.boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
   for (let i = 0; i < 8; i++) { await page.waitForTimeout(120); await page.mouse.move(b.x + b.width / 2 + (i % 2), b.y + b.height / 2); }

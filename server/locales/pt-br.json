@@ -601,5 +601,7 @@
  "rules_move_end": "No final",
  "rules_folder_merge_confirm": "Já existe uma pasta “{name}”. Juntar as duas? As regras ficarão juntas no lugar da pasta mais acima, então algumas regras passarão à frente de outras.",
  "rules_import_empty": "O arquivo não contém regras: importá-lo não mudaria nada.",
- "rules_import_emptied": "Depois da importação, a lista ficará vazia."
+ "rules_import_emptied": "Depois da importação, a lista ficará vazia.",
+ "rules_drag_prev": "Segure aqui: página anterior",
+ "rules_drag_next": "Segure aqui: próxima página"
 }

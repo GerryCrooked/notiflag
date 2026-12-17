@@ -601,5 +601,7 @@
  "rules_move_end": "Aan het einde",
  "rules_folder_merge_confirm": "Er is al een map ‘{name}’. Beide samenvoegen? Hun regels staan daarna samen op de plaats van de bovenste map, waardoor sommige regels vóór andere komen.",
  "rules_import_empty": "Het bestand bevat geen regels: importeren zou niets veranderen.",
- "rules_import_emptied": "Na het importeren is de lijst leeg."
+ "rules_import_emptied": "Na het importeren is de lijst leeg.",
+ "rules_drag_prev": "Hier vasthouden: vorige pagina",
+ "rules_drag_next": "Hier vasthouden: volgende pagina"
 }

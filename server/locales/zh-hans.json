@@ -601,5 +601,7 @@
  "rules_move_end": "末尾",
  "rules_folder_merge_confirm": "文件夹“{name}”已存在。要将两者合并吗？合并后规则会集中到靠上的那个文件夹的位置，因此部分规则会排到其他规则之前。",
  "rules_import_empty": "文件中没有规则：导入不会改变任何内容。",
- "rules_import_emptied": "导入后列表将为空。"
+ "rules_import_emptied": "导入后列表将为空。",
+ "rules_drag_prev": "在此停留：上一页",
+ "rules_drag_next": "在此停留：下一页"
 }
