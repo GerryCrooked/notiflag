@@ -111,6 +111,7 @@ Höchstens 5000 Regeln je Art; jede Änderung gilt sofort.
 | `GET {basis}/snapshots` | Die letzten 10 Stände der Liste, neueste zuerst: `id`, `created_at`, `trigger` (`import`, `delete`, `delete_shown`, `replace`, `restore`), `actor`, `count` |
 | `POST {basis}/snapshots/{id}/restore` | Einen Stand zurückholen (die jetzige Liste wird vorher gesichert). Antwort: `restored`; bei `false` hat sich nichts geändert, und `problems` und `missing_teams` sagen, warum |
 | `GET {basis}/export` | Die Regeln als Datei zum Herunterladen |
+| `GET {basis}/ai-template?lang=de\|en` | Die [KI-Vorlage](regeln-import-export.md#ki-vorlage) als ZIP: Prompt, JSON-Schema, Beispiel, Hinweise. Ohne `lang` oder bei einer anderen Sprache: Englisch |
 | `POST {basis}/import` `{"file","mode":"replace\|append\|sync","delete_missing","tag","base","apply"}` | Import prüfen und mit `"apply": true` speichern, wenn es kein Problem gibt. `file`: exportierte Datei oder bloße Liste. Antwort: `applied`, `total`, `before`, `after`, `problems` (`index` ab 0 in der Datei, `rule`, `error`), `new`, `changed` (`index`, `rule`, `fields` mit `field`, `old`, `new`), `unchanged`, `missing`, `base`. Ohne `mode`: `replace`. `sync` ordnet über Name bzw. Muster zu; `base` aus der Vorschau: Hat sich die Liste seither geändert, 409 und nichts wird gespeichert |
 
 Jede Antwort mit der Liste der Regeln und die Importvorschau enthalten außerdem `never`: die Regeln, die nie greifen, weil

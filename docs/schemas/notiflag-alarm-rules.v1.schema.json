@@ -22,7 +22,7 @@
       "type": "string",
       "description": "kind:value. host:<computer or pattern with * and ?>, user:<sAMAccountName>, group:<AD group DN>, ou:<OU DN>, team:<notification group name>, entra-group:<object ID>, entra-user:<object ID>. AD kinds need AD_ENABLED=yes, Entra kinds ENTRA_ENABLED=yes.",
       "pattern": "^(host|user|group|ou|team|entra-group|entra-user):.+$",
-      "maxLength": 420
+      "maxLength": 412
     },
     "targets": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/target" } },
     "step": {

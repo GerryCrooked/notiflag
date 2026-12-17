@@ -165,7 +165,35 @@ Die vollständige Beschreibung, auch für KI-Assistenten und Validatoren, steht 
 `team:Empfang`, `entra-group:<Objekt-ID>`, `entra-user:<Objekt-ID>`. Benachrichtigungsgruppen müssen vor dem Import
 existieren.
 
+## KI-Vorlage
+
+Neben **Importieren…** lädt **KI-Vorlage** ein ZIP für die jeweilige Regelart herunter. Damit lässt du einen
+KI-Assistenten eine Importdatei vorbereiten, zum Beispiel aus einer Liste eurer Gruppen aus Entra ID:
+
+- `prompt.md`: der Text für die KI. Er erklärt das Format, dass die erste passende Regel von oben gilt, und die
+  Schreibweise der Auslöser und Empfänger. Er weist die KI an, bei unklaren Zuordnungen nachzufragen, statt Gruppen
+  zu erfinden. Eingesetzt sind die Empfängerarten, die auf deinem Server eingeschaltet sind, und die Namen deiner
+  Benachrichtigungsgruppen. Unten fügst du deine Unterlagen ein.
+- das JSON-Schema der Regelart, dasselbe wie unter [Dateiformat](#dateiformat)
+- `beispiel.json`: einige typische Regeln
+- `LIESMICH.md`: Ablauf und Datenschutzhinweis
+
+Die Texte sind auf Deutsch, wenn die Oberfläche Deutsch ist, sonst auf Englisch.
+
+**Datenschutz:** Gib nur Gruppennamen und Objekt-IDs weiter, keine Benutzer- oder Mitgliederlisten, und nur an einen
+KI-Dienst, den deine Firma dafür zugelassen hat. Aus deinem Notiflag enthält die Vorlage nur die Namen der
+Benachrichtigungsgruppen und welche Empfängerarten eingeschaltet sind.
+
+Die Datei der KI öffnest du mit **Importieren…**. Die Vorschau prüft jede Regel, gespeichert wird erst mit
+**Übernehmen**.
+
+Das Schema in der Vorlage und unter `docs/schemas` baut der Server aus denselben Grenzen, mit denen er beim Import
+prüft. Ein Test stellt sicher, dass beides übereinstimmt.
+
 ## Promptvorlagen für KI-Assistenten
+
+Für Aufgaben, die die KI-Vorlage nicht abdeckt (Fehler analysieren, vorhandene Regeln aufräumen), stehen hier weitere
+Vorlagen.
 
 Kopiere eine Vorlage, ersetze die Teile in `<…>` und füge deine Daten darunter ein. Das Ergebnis prüfst du mit der
 Vorschau des Imports: Sie findet jeden formalen Fehler, bevor etwas gespeichert wird. Ob eine Regel tut, was du meinst,

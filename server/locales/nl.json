@@ -306,6 +306,8 @@
  "rules_filter": "Filter: woorden of tag:trefwoord",
  "rules_filter_tag": "Regels met het trefwoord {tag} tonen",
  "rules_import": "Importeren…",
+ "rules_ai_template": "AI-sjabloon",
+ "rules_ai_template_hint": "Schema, voorbeeld en prompt om een AI-assistent regels voor de import te laten voorbereiden",
  "rules_import_append": "Achter de bestaande regels toevoegen",
  "rules_import_sync": "Synchroniseren: bestaande regels bijwerken, nieuwe achteraan toevoegen",
  "rules_import_delete_missing": "Ook regels verwijderen die niet in het bestand staan",

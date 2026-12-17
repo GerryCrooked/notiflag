@@ -1,0 +1,38 @@
+{
+  "format": "notiflag-monitoring-rules",
+  "version": 1,
+  "rules": [
+    {
+      "pattern": "srv-dc*/*",
+      "title": "Sign-in disturbed ({host})",
+      "message": "Signing in to computers may be slow or fail right now. IT is taking care of it.",
+      "severity": "error",
+      "targets": [],
+      "tags": ["example", "server"]
+    },
+    {
+      "pattern": "*/backup*",
+      "title": "Backup on {host} failed",
+      "message": "{message}",
+      "severity": "warning",
+      "targets": ["team:IT"],
+      "tags": ["example", "backup"]
+    },
+    {
+      "pattern": "cashdesk-*/*",
+      "title": "Cash register system disturbed",
+      "message": "Please take cash payments only until further notice.",
+      "severity": "warning",
+      "targets": ["team:Building office", "host:CASHDESK-*"],
+      "tags": ["example", "town-hall"]
+    },
+    {
+      "pattern": "printer-*/*toner*",
+      "title": "Toner low soon: {host}",
+      "message": "",
+      "severity": "info",
+      "targets": ["team:IT"],
+      "tags": ["example", "printer"]
+    }
+  ]
+}

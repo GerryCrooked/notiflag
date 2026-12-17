@@ -306,6 +306,8 @@
  "rules_filter": "筛选：词语或 tag:关键词",
  "rules_filter_tag": "显示带关键词 {tag} 的规则",
  "rules_import": "导入…",
+ "rules_ai_template": "AI 模板",
+ "rules_ai_template_hint": "用于让 AI 助手准备待导入规则的架构、示例和提示词",
  "rules_import_append": "添加到现有规则之后",
  "rules_import_sync": "同步：更新现有规则，新规则添加到末尾",
  "rules_import_delete_missing": "同时删除文件中没有的规则",

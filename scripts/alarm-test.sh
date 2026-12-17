@@ -215,4 +215,31 @@ expect "an unused group can be deleted" "$(try -X DELETE "$INST/api/admin/teams/
 while [ $(($(date +%s) - raised)) -lt 66 ]; do sleep 1; done
 expect "the open alarm escalates as its rule said" "$(desktop eve PC-BOSS-1)" "Help for fred"
 expect "and only there" "$(alarm fred@PC-FIN-1 | jq -c .targets)" '^\["host:PC-COUNCIL-\*","host:PC-BOSS-\*"\]$'
+# ---- AI template: prompt, schema and an example that imports without problems ----
+for name in EDV Bauamt IT "Building office"; do
+  inst -X POST "$INST/api/admin/teams" -d "$(jq -cn --arg n "$name" '{name:$n,targets:["host:PC-BOSS-*"]}')" >/dev/null
+done
+expect "the AI template needs the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/alarm/rules/ai-template")" 401
+for kind in alarm monitoring; do
+  if [ "$kind" = alarm ]; then at="$INST/api/admin/alarm/rules"; else at="$INST/api/admin/rules"; fi
+  for lang in de en; do
+    dir="$work/ai-$kind-$lang"; mkdir -p "$dir"
+    inst -D "$dir/headers" -o "$dir/template.zip" "$at/ai-template?lang=$lang"
+    python3 -m zipfile -e "$dir/template.zip" "$dir/files"
+    if [ "$lang" = de ]; then example=beispiel.json; readme=LIESMICH.md; zip=ki-vorlage; else example=example.json; readme=README.md; zip=ai-template; fi
+    expect "$kind/$lang: a ZIP to download" "$(cat "$dir/headers")" "notiflag-$kind-rules-$zip.zip"
+    expect "$kind/$lang: prompt, schema, example, read-me" "$(cd "$dir/files" && ls | LC_ALL=C sort | tr '\n' ' ')" \
+      "^$readme $example notiflag-$kind-rules.v1.schema.json prompt.md \$"
+    cmp -s <(jq -S . "$dir/files/notiflag-$kind-rules.v1.schema.json") <(jq -S . "docs/schemas/notiflag-$kind-rules.v1.schema.json") \
+      && echo "ok   $kind/$lang: the schema is the published one" \
+      || { echo "FAIL $kind/$lang: schema differs from docs/schemas"; exit 1; }
+    expect "$kind/$lang: the prompt names this server's groups" "$(cat "$dir/files/prompt.md")" '`team:Building office`'
+    refuse "$kind/$lang: and nothing left to fill in" "$(cat "$dir/files/prompt.md")" '{server}\|{max_'
+    expect "$kind/$lang: the read-me says what not to pass on" "$(cat "$dir/files/$readme")" 'Datenschutz\|Data protection'
+    expect "$kind/$lang: the example imports without problems" \
+      "$(inst -X POST "$at/import" -d "{\"file\":$(cat "$dir/files/$example"),\"apply\":true}" | jq -c '[.applied,(.problems|length),.after]')" \
+      '^\[true,0,4\]$'
+  done
+done
+
 echo "All silent alarm checks passed."

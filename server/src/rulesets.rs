@@ -21,7 +21,13 @@ use tracing::info;
 pub const MAX_RULES: usize = 5000;
 /// Keywords per rule at most, and their length.
 pub const MAX_TAGS: usize = 10;
-const MAX_TAG_LEN: usize = 40;
+pub const MAX_TAG_LEN: usize = 40;
+/// Lengths in a rule at most. The JSON schema is built from these too (see `ai_template`).
+pub const MAX_ID: usize = 40;
+pub const MAX_NAME: usize = 60;
+pub const MAX_PATTERN: usize = 200;
+pub const MAX_TITLE: usize = 120;
+pub const MAX_MESSAGE: usize = 1500;
 /// Version of the export format; files of this version and older are read.
 pub const FORMAT_VERSION: u64 = 1;
 
@@ -75,6 +81,8 @@ pub trait Kind: Send + Sync + 'static {
     fn targets(r: &Self::R) -> Vec<String>;
     /// Checks one rule and brings it into its stored form.
     fn check(app: &App, r: &mut Self::R) -> Result<(), HttpError>;
+    /// The part of [`Kind::check`] that needs no running server.
+    fn tidy(r: &mut Self::R) -> Result<(), HttpError>;
     fn current(app: &App) -> Arc<Vec<Self::R>>;
     /// Stores the complete list and puts it in place for matching.
     fn store(app: &App, rules: Vec<Self::R>) -> Result<(), HttpError>;
@@ -116,6 +124,9 @@ impl Kind for Alarm {
     }
     fn check(app: &App, r: &mut AlarmRule) -> Result<(), HttpError> {
         crate::alarm::check_rule(app, r)
+    }
+    fn tidy(r: &mut AlarmRule) -> Result<(), HttpError> {
+        crate::alarm::tidy_rule(r)
     }
     fn current(app: &App) -> Arc<Vec<AlarmRule>> {
         app.alarm_rules.read().unwrap().clone()
@@ -164,6 +175,9 @@ impl Kind for Monitoring {
         r.targets = check_targets(app, &r.targets)?;
         Ok(())
     }
+    fn tidy(r: &mut Rule) -> Result<(), HttpError> {
+        tidy_monitoring(r)
+    }
     fn current(app: &App) -> Arc<Vec<Rule>> {
         app.monitoring_rules.read().unwrap().clone()
     }
@@ -179,9 +193,9 @@ impl Kind for Monitoring {
 
 /// The part of the checks of a monitoring rule that needs no running server.
 fn tidy_monitoring(r: &mut Rule) -> Result<(), HttpError> {
-    r.pattern = clean(&r.pattern, 200).replace('\n', " ");
-    r.title = clean(&r.title, 120).replace('\n', " ");
-    r.message = clean(&r.message, 1500);
+    r.pattern = clean(&r.pattern, MAX_PATTERN).replace('\n', " ");
+    r.title = clean(&r.title, MAX_TITLE).replace('\n', " ");
+    r.message = clean(&r.message, MAX_MESSAGE);
     if r.pattern.is_empty() || r.title.is_empty() {
         return Err(bad("err_rule"));
     }
@@ -190,12 +204,26 @@ fn tidy_monitoring(r: &mut Rule) -> Result<(), HttpError> {
     Ok(())
 }
 
+/// What the import would find wrong with these rules, apart from what needs a running server
+/// (recipients that exist). For the examples of the AI template.
+#[cfg(test)]
+pub fn tidy_for_template<K: Kind>(rules: &mut [K::R]) -> Vec<String> {
+    let mut problems: Vec<String> = Vec::new();
+    for (n, r) in rules.iter_mut().enumerate() {
+        if let Err(e) = K::tidy(r) {
+            problems.push(format!("rule {n}: {e:?}"));
+        }
+    }
+    problems.extend(tidy_list::<K>(rules).into_iter().map(|(n, e)| format!("rule {n}: {e:?}")));
+    problems
+}
+
 /// Gives every rule an id of its own (keeping the ones that are fine) and checks the names.
 /// Returns the position and the error of each rule whose name is taken.
 fn tidy_list<K: Kind>(rules: &mut [K::R]) -> Vec<(usize, HttpError)> {
     let (mut ids, mut names, mut errors) = (HashSet::new(), HashSet::new(), Vec::new());
     for (n, r) in rules.iter_mut().enumerate() {
-        let id = clean(K::id(r), 40);
+        let id = clean(K::id(r), MAX_ID);
         if id.is_empty() || !ids.insert(id.clone()) {
             let fresh = uuid::Uuid::new_v4().to_string();
             ids.insert(fresh.clone());

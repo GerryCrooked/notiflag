@@ -306,6 +306,8 @@
  "rules_filter": "Filter: Wörter oder tag:schlagwort",
  "rules_filter_tag": "Regeln mit dem Schlagwort {tag} zeigen",
  "rules_import": "Importieren…",
+ "rules_ai_template": "KI-Vorlage",
+ "rules_ai_template_hint": "Schema, Beispiel und Prompt, damit ein KI-Assistent Regeln für den Import vorbereitet",
  "rules_import_append": "Hinter den vorhandenen Regeln anhängen",
  "rules_import_sync": "Abgleichen: vorhandene Regeln aktualisieren, neue hinten anhängen",
  "rules_import_delete_missing": "Auch Regeln löschen, die nicht in der Datei stehen",

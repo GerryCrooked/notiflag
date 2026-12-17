@@ -306,6 +306,8 @@
  "rules_filter": "Filtro: parole o tag:parola",
  "rules_filter_tag": "Mostra le regole con la parola chiave {tag}",
  "rules_import": "Importa…",
+ "rules_ai_template": "Modello per l’IA",
+ "rules_ai_template_hint": "Schema, esempio e prompt per far preparare a un assistente IA le regole da importare",
  "rules_import_append": "Aggiungi dopo le regole esistenti",
  "rules_import_sync": "Sincronizza: aggiorna le regole esistenti, aggiungi le nuove in fondo",
  "rules_import_delete_missing": "Elimina anche le regole che non sono nel file",

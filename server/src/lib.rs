@@ -6,6 +6,7 @@
 //! binary is `src/main.rs`.
 
 mod ad;
+mod ai_template;
 pub mod alarm;
 mod entra;
 pub mod glob;
@@ -635,15 +636,23 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
 
 // ---- incidents (admin) ---------------------------------------------------------------
 
+/// Recipients (and sources) per list at most, and the length of the part after `kind:`.
+pub const MAX_TARGETS: usize = 50;
+pub const MAX_TARGET_VALUE: usize = 400;
+/// The kinds of recipients this server itself knows; add-ons may bring more.
+pub const TARGET_KINDS: [&str; 7] = ["host", "user", "group", "ou", "team", "entra-group", "entra-user"];
+/// Severities of a message.
+pub const SEVERITIES: [&str; 3] = ["error", "warning", "info"];
+
 pub(crate) fn check_targets(app: &App, targets: &[String]) -> Result<Vec<String>, HttpError> {
-    if targets.len() > 50 {
+    if targets.len() > MAX_TARGETS {
         return Err(bad("err_targets_max"));
     }
     let mut out = Vec::new();
     for t in targets {
         let (kind, value) = t.split_once(':').ok_or_else(|| bad("err_target_format"))?;
         let value = value.trim();
-        if value.is_empty() || value.len() > 400 {
+        if value.is_empty() || value.len() > MAX_TARGET_VALUE {
             return Err(bad("err_target_value"));
         }
         match kind {
@@ -674,7 +683,7 @@ pub(crate) fn check_targets(app: &App, targets: &[String]) -> Result<Vec<String>
 
 pub(crate) fn check_severity(raw: Option<&str>) -> Result<String, HttpError> {
     let s = raw.unwrap_or("error").to_ascii_lowercase();
-    if ["error", "warning", "info"].contains(&s.as_str()) {
+    if SEVERITIES.contains(&s.as_str()) {
         Ok(s)
     } else {
         Err(bad("err_severity"))
@@ -1654,6 +1663,7 @@ pub async fn run(ext: Option<Extension>) {
         )
         .route("/api/admin/alarm/rules/export", get(rulesets::export::<Alarm>))
         .route("/api/admin/alarm/rules/import", post(rulesets::import::<Alarm>))
+        .route("/api/admin/alarm/rules/ai-template", get(ai_template::download::<Alarm>))
         .route("/api/admin/alarm/rules/move", post(rulesets::move_one::<Alarm>))
         .route("/api/admin/alarm/rules/delete", post(rulesets::delete_many::<Alarm>))
         .route("/api/admin/alarm/rules/snapshots", get(rulesets::snapshots::<Alarm>))
@@ -1684,6 +1694,7 @@ pub async fn run(ext: Option<Extension>) {
         )
         .route("/api/admin/rules/export", get(rulesets::export::<Monitoring>))
         .route("/api/admin/rules/import", post(rulesets::import::<Monitoring>))
+        .route("/api/admin/rules/ai-template", get(ai_template::download::<Monitoring>))
         .route("/api/admin/rules/move", post(rulesets::move_one::<Monitoring>))
         .route("/api/admin/rules/delete", post(rulesets::delete_many::<Monitoring>))
         .route("/api/admin/rules/suggest", get(suggest::suggest))

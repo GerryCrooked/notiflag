@@ -158,7 +158,33 @@ The complete description, also for AI assistants and validators, is in the JSON 
 `host:PC-FIN-*`, `user:anna`, `group:CN=HR,OU=Groups,DC=corp,DC=local`, `ou:OU=Sales,DC=corp,DC=local`,
 `team:Reception`, `entra-group:<object ID>`, `entra-user:<object ID>`. Notification groups must exist before the import.
 
+## AI template
+
+Next to **Import…**, **AI template** downloads a ZIP for the kind of rules. With it you let an AI assistant prepare an
+import file, for example from a list of your groups from Entra ID:
+
+- `prompt.md`: the text for the AI. It explains the format, that the first rule that fits from the top applies, and
+  how to write sources and recipients. It tells the AI to ask when an assignment is unclear instead of inventing
+  groups. Filled in are the kinds of recipients switched on on your server and the names of your notification groups.
+  You paste your documents at the bottom.
+- the JSON schema of the kind of rules, the same as under [File format](#file-format)
+- `example.json`: a few typical rules
+- `README.md`: the steps and a note on data protection
+
+The texts are German when the UI is German, otherwise English.
+
+**Data protection:** only pass on group names and object IDs, no lists of users or members, and only to an AI service
+that your company has approved for this. From your Notiflag, the template only contains the names of the notification
+groups and which kinds of recipients are switched on.
+
+Open the AI's file with **Import…**. The preview checks every rule; nothing is stored before **Apply**.
+
+The schema in the template and in `docs/schemas` is built by the server from the same limits it checks an import with.
+A test makes sure both agree.
+
 ## Prompt templates for AI assistants
+
+For tasks the AI template does not cover (analysing errors, tidying existing rules), here are more templates.
 
 Copy a template, replace the parts in `<…>` and paste your data below it. Check the result with the import preview: it
 finds every formal error before anything is stored. Whether a rule does what you mean, only you can judge; for the silent

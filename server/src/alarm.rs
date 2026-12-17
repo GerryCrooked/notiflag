@@ -8,6 +8,7 @@
 //! computers that have connected before.
 
 use crate::entra::Verified;
+use crate::rulesets::{MAX_MESSAGE, MAX_NAME, MAX_TITLE};
 use crate::store::{self, now, AlarmPlan, AlarmRule, Incident};
 use crate::{
     actor, admin, bad, bearer, check_targets, clean, i18n, internal, matches_any, ok, refresh, same, Api, App, Desk,
@@ -345,7 +346,7 @@ pub fn check_settings(app: &App, s: &mut store::Settings) -> Result<(), HttpErro
 }
 
 fn check_fallback(app: &App, fallback: &str, targets: &mut Vec<String>) -> Result<(), HttpError> {
-    if !["off", "targets", "all"].contains(&fallback) {
+    if !FALLBACKS.contains(&fallback) {
         return Err(bad("alarm_fallback must be off, targets or all"));
     }
     *targets = check_targets(app, targets)?;
@@ -372,8 +373,8 @@ pub(crate) fn check_rule(app: &App, r: &mut AlarmRule) -> Result<(), HttpError> 
 }
 
 /// The part of the checks that needs no running server.
-fn tidy_rule(r: &mut AlarmRule) -> Result<(), HttpError> {
-    r.name = clean(&r.name, 60).replace('\n', " ");
+pub(crate) fn tidy_rule(r: &mut AlarmRule) -> Result<(), HttpError> {
+    r.name = clean(&r.name, MAX_NAME).replace('\n', " ");
     if r.name.is_empty() {
         return Err(bad("err_alarm_rule_name"));
     }
@@ -382,13 +383,12 @@ fn tidy_rule(r: &mut AlarmRule) -> Result<(), HttpError> {
         return Err(bad("err_alarm_rule_sources"));
     }
     // Only what describes a desktop of this server, so nothing from add-ons (customers of a hub).
-    let known = ["host", "user", "group", "ou", "team", "entra-group", "entra-user"];
-    if r.sources.iter().any(|t| !known.contains(&t.split(':').next().unwrap_or(""))) {
+    if r.sources.iter().any(|t| !crate::TARGET_KINDS.contains(&t.split(':').next().unwrap_or(""))) {
         return Err(bad("err_target_kind"));
     }
     let own = |text: &Option<String>, max| text.as_deref().map(|t| clean(t, max)).filter(|t| !t.is_empty());
-    r.title = own(&r.title, 120).map(|t| t.replace('\n', " "));
-    r.message = own(&r.message, 1500);
+    r.title = own(&r.title, MAX_TITLE).map(|t| t.replace('\n', " "));
+    r.message = own(&r.message, MAX_MESSAGE);
     Ok(())
 }
 
@@ -397,7 +397,7 @@ fn check_steps(app: &App, steps: &mut [store::EscalationStep]) -> Result<(), Htt
         return Err(bad("err_escalation_max"));
     }
     for step in steps.iter_mut() {
-        if !(1..=1440).contains(&step.minutes) {
+        if !(1..=MAX_STEP_MINUTES).contains(&step.minutes) {
             return Err(bad("err_escalation_minutes"));
         }
         step.targets = if step.all { Vec::new() } else { check_targets(app, &step.targets)? };
@@ -409,8 +409,11 @@ fn check_steps(app: &App, steps: &mut [store::EscalationStep]) -> Result<(), Htt
     Ok(())
 }
 
-/// Escalation steps per alarm.
+/// Escalation steps per alarm, and the latest step in minutes after the alarm.
 pub const MAX_STEPS: usize = 10;
+pub const MAX_STEP_MINUTES: i64 = 1440;
+/// What happens when none of the recipients is online.
+pub const FALLBACKS: [&str; 3] = ["off", "targets", "all"];
 
 /// Recipients widened by `extra`, or to every desktop. An empty list already means everyone.
 fn widen(targets: &[String], all: bool, extra: &[String]) -> Vec<String> {
