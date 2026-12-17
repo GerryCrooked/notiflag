@@ -1,0 +1,13 @@
+<div class="s"><div class="wrap">
+<h2 class="h2">Fragen</h2>
+<div class="faq3"><div><h3>Geht etwas in eine Cloud?</h3><p>Nein. Nur mit Lizenzschlüssel fragt der Server alle sechs Stunden das Lizenzportal und schickt dabei Schlüssel, Version und die Zahl der PCs. Keine Benutzernamen, keine Meldungen.</p></div><div><h3>Welche Clients gibt es?</h3><p>Windows 10 und 11, als EXE oder MSI. Der Server läuft unter Linux mit Docker.</p></div><div><h3>Mein Monitoring fehlt in der Liste.</h3><p>Ein HTTP-POST mit Status, Host und Dienst reicht. Das kann fast jedes System.</p></div></div>
+<p><a href="/doku/faq/" style="font-size:1.12rem;font-weight:600">Alle häufigen Fragen in der Doku</a></p>
+</div></div>
+<div class="s yel"><div class="wrap"><div class="start">
+<div><p class="flagcap"><svg viewBox="0 0 30 20" aria-hidden="true"><rect x="0" y="0" width="30" height="20" fill="var(--flag-blue)"/><rect x="10" y="6.7" width="10" height="6.6" fill="var(--flag-white)"/></svg><span>Flagge P: „Alle an Bord, das Schiff läuft aus.“</span></p><h2 class="h2">In etwa 15 Minuten läuft dein Testserver.</h2><div class="btns"><a class="btn btn-primary" href="/doku/schnellstart/">Zum Schnellstart</a><a class="btn btn-ghost" href="https://github.com/GerryCrooked/notiflag" rel="noopener">Auf GitHub ansehen</a></div></div>
+<pre tabindex="0" aria-label="Befehle zum Starten"><code>mkdir notiflag &amp;&amp; cd notiflag
+base=https://github.com/GerryCrooked/notiflag/releases/latest/download
+curl -fsSL -O "$base/compose.yaml" -O "$base/setup.sh"
+sh setup.sh
+docker compose up -d</code></pre>
+</div></div></div>

@@ -4,8 +4,9 @@ The docs (`docs/de`, `docs/en`) and the integration pages (`website/integrations
 to notiflag.de as WordPress pages (`/doku/…`, `/en/docs/…`, `/integrationen/…`, `/en/integrations/…`).
 The workflow `.github/workflows/website.yml` does this on every push to `main` that touches them.
 
-- `build.mjs` renders the Markdown into the page shell of the legal pages (`shell/de.html`, `shell/en.html`:
-  fonts, styles, header, footer) and writes `out/` plus a manifest per collection.
+- `theme.mjs` and `theme*.css` hold the look of the whole site: styles, signal flags, header, footer.
+- `build.mjs` renders the Markdown into that look and writes `out/` plus a manifest per collection. A new docs
+  chapter must be added to `GROUPS` in this file, a new integration page to `RAW`; the build stops otherwise.
 - `upload.py` creates or updates the pages (Polylang language and translations, Rank Math title,
   description and share image), leaves unchanged pages alone, then purges the SiteGround cache and sends the
   changed URLs to IndexNow.
@@ -46,8 +47,14 @@ through the REST API, so the workflow does not copy them: after a rebuild of the
   (Overpass in 18 styles, unused: the start pages only use the self-hosted Archivo and IBM Plex fonts).
   Check after upload and purging the SiteGround cache: `curl -s https://notiflag.de/ | grep -c bunny` must print 0.
 
-The start pages (`/`, `/en/`) are Brizy pages and are edited in WordPress; this workflow does not touch them.
-If the header or footer of the legal pages changes, copy their HTML into `shell/` again.
+### Start pages and legal pages
+
+`node build.mjs site` writes what the workflow does not publish. It is pasted in WordPress by hand:
+
+- `home/<lang>/0.html` to `6.html`: the seven embed blocks of the Brizy start pages (`/`, `/en/`), texts in
+  `home.mjs`. Block 0 keeps its two `application/ld+json` scripts at `<!--LD-->`. Block 6 is the footer, followed by
+  the page script with the shop dialogs (only in Brizy) and `home/script.html`. That order matters.
+- `shell/<lang>.html`: frame of the legal pages; their text goes into `<main class="legal">`.
 
 ## llms.txt
 

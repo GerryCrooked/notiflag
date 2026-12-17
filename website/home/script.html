@@ -1,0 +1,28 @@
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var bar = $('pbar');
+  document.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      var v = JSON.parse(c.dataset.v);
+      bar.dataset.state = c.dataset.s;
+      bar.querySelector('b').textContent = v[0]; bar.querySelector('strong').textContent = v[1]; bar.querySelector('span').textContent = 'IT · ' + v[2];
+      $('nf-t1').textContent = v[3]; $('nf-t2').textContent = v[4]; $('nf-pat').textContent = v[5]; $('nf-rule').textContent = v[6];
+    });
+  });
+  var n = $('nf-n'), r = $('nf-r'), t = JSON.parse($('nf-calc').dataset.t), q = 60;
+  var eur = function (c) { return t.eur.replace('{n}', window.nf.money(c, t.loc)); };
+  function show() {
+    var tier = q < 11 ? 0 : q >= window.nf.entFrom() ? 2 : 1, s, d;
+    if (tier === 1) { s = eur(q * window.nf.unit(q, false)); d = t.txt.replace('{p}', eur(window.nf.unit(q, false))).replace('{y}', eur(q * window.nf.unit(q, true))); }
+    else { var f = tier ? t.ent : t.free; s = f[0]; d = f[1]; }
+    $('nf-sum').textContent = s; $('nf-det').textContent = d;
+    document.querySelectorAll('.price').forEach(function (p) { p.classList.toggle('on', p.dataset.tier === String(tier)); });
+    window.nfPcs = q;
+  }
+  n.addEventListener('input', function () { q = Math.max(0, parseInt(n.value, 10) || 0); r.value = q; show(); });
+  r.addEventListener('input', function () { q = +r.value; n.value = q; show(); });
+  document.addEventListener('nf-prices', show);
+  show();
+})();
+</script>

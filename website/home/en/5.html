@@ -1,0 +1,13 @@
+<div class="s"><div class="wrap">
+<h2 class="h2">Questions</h2>
+<div class="faq3"><div><h3>Does anything go to a cloud?</h3><p>No. Only with a license key does the server ask the license portal, every six hours, sending the key, version and number of PCs. No user names, no messages.</p></div><div><h3>Which clients are there?</h3><p>Windows 10 and 11, as EXE or MSI. The server runs on Linux with Docker.</p></div><div><h3>My monitoring is not listed.</h3><p>An HTTP POST with status, host and service is enough. Almost any system can send one.</p></div></div>
+<p><a href="/en/docs/faq/" style="font-size:1.12rem;font-weight:600">The full FAQ in the docs</a></p>
+</div></div>
+<div class="s yel"><div class="wrap"><div class="start">
+<div><p class="flagcap"><svg viewBox="0 0 30 20" aria-hidden="true"><rect x="0" y="0" width="30" height="20" fill="var(--flag-blue)"/><rect x="10" y="6.7" width="10" height="6.6" fill="var(--flag-white)"/></svg><span>Flag P: “All aboard, we are about to sail.”</span></p><h2 class="h2">Your test server is up in about 15 minutes.</h2><div class="btns"><a class="btn btn-primary" href="/en/docs/quickstart/">Go to the quick start</a><a class="btn btn-ghost" href="https://github.com/GerryCrooked/notiflag" rel="noopener">View on GitHub</a></div></div>
+<pre tabindex="0" aria-label="Commands to start"><code>mkdir notiflag &amp;&amp; cd notiflag
+base=https://github.com/GerryCrooked/notiflag/releases/latest/download
+curl -fsSL -O "$base/compose.yaml" -O "$base/setup.sh"
+sh setup.sh
+docker compose up -d</code></pre>
+</div></div></div>

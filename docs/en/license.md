@@ -40,7 +40,7 @@ charged retroactively. The key stays the same.
 
 ## Enter the license key
 
-After purchase the key (`SBL-…`) arrives by e-mail. In the server's `.env`:
+After purchase the confirmation page shows the key (`SBL-…`); it is not sent by e-mail. In the server's `.env`:
 
 ```dotenv
 LICENSE_KEY=SBL-…
