@@ -35,11 +35,11 @@ export const flagWord = { de: 'Flagge', en: 'Flag' };
 export const GH = 'https://github.com/GerryCrooked/notiflag';
 export const X = {
   de: { home: '/', docs: '/doku/', int: '/integrationen/', quick: '/doku/schnellstart/', faq: '/doku/faq/', hint: ['/en/', 'en', 'English version →', 'Schließen'], nav: 'Seitenbereiche', lang: 'Sprache', menu: 'Menü', go: 'Kostenlos starten',
-    links: ['So geht’s', 'Integrationen', 'Für Dienstleister', 'Preise', 'Doku'], hoist: 'NOTIFLAG in Signalflaggen', by: 'Notiflag von IT-Klein',
+    links: ['So geht’s', 'Integrationen', 'Für Dienstleister', 'Preise', 'Doku'], hoist: 'NOTIFLAG in Signalflaggen', abc: ['https://de.wikipedia.org/wiki/Flaggenalphabet', 'Was bedeuten die Flaggen? Das Flaggenalphabet bei Wikipedia'], by: 'Notiflag von IT-Klein',
     product: 'Produkt', docsT: 'Doku', quickT: 'Schnellstart', all: 'Alle Kapitel', faqT: 'Häufige Fragen', legal: 'Rechtliches',
     legalLinks: [['/impressum/', 'Impressum'], ['/datenschutz/', 'Datenschutz'], ['/agb/', 'AGB']] },
   en: { home: '/en/', docs: '/en/docs/', int: '/en/integrations/', quick: '/en/docs/quickstart/', faq: '/en/docs/faq/', hint: ['/', 'de', 'Deutsche Version →', 'Close'], nav: 'Sections', lang: 'Language', menu: 'Menu', go: 'Start for free',
-    links: ['How it works', 'Integrations', 'For MSPs', 'Pricing', 'Docs'], hoist: 'NOTIFLAG in signal flags', by: 'Notiflag by IT-Klein',
+    links: ['How it works', 'Integrations', 'For MSPs', 'Pricing', 'Docs'], hoist: 'NOTIFLAG in signal flags', abc: ['https://en.wikipedia.org/wiki/International_maritime_signal_flags', 'What do the flags mean? Maritime signal flags on Wikipedia'], by: 'Notiflag by IT-Klein',
     product: 'Product', docsT: 'Docs', quickT: 'Quick start', all: 'All chapters', faqT: 'FAQ', legal: 'Legal',
     legalLinks: [['/en/legal-notice/', 'Legal notice'], ['/en/privacy/', 'Privacy'], ['/en/terms/', 'Terms']] },
 };
@@ -95,6 +95,7 @@ export function footer(lang, onHome = false) {
   const col = (t, ls) => `<nav aria-label="${t}"><strong>${t}</strong>${ls.map(([u, n]) => a(u, n)).join('')}</nav>`;
   return `<footer class="nf-foot">
   <div class="wrap"><div class="hoist" role="img" aria-label="${x.hoist}">${[...'NOTIFLAG'].map((c) => `<figure>${flag(c)}<figcaption>${c}</figcaption></figure>`).join('')}</div>
+  <p class="hoist-link"><a href="${x.abc[0]}" rel="noopener">${x.abc[1]}</a></p>
   <div class="foot-cols">
     <div><strong>${x.by}</strong>${a('mailto:vertrieb@notiflag.de', 'vertrieb@notiflag.de')}</div>
     ${col(x.product, l.slice(0, 4))}
