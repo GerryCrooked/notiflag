@@ -194,3 +194,139 @@ test('5000 rules in folders stay quick to use', async ({ page, api }) => {
   await timed('switch a folder off', () => s1.getByRole('button', { name: 'Alle ausschalten' }).click(),
     () => expect(page.locator('#rules > .item.folder[data-folder="Standort 1"]')).toContainText('250 aus'));
 });
+
+// Found in the click test of 17.12.: each of these once did not work.
+test('click test: in front of its own folder, menus close, Alt+arrows again, start of a folder, errors seen', async ({ page, api }) => {
+  for (const r of [rule('klicktest-a', ''), rule('klicktest-n1', 'Nord'), rule('klicktest-n2', 'Nord'), rule('klicktest-s1', 'Süd'), rule('klicktest-b', '')]) {
+    expect((await api.post('/api/admin/rules', { data: r })).ok()).toBeTruthy();
+  }
+  await signIn(page);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/#settings/monitoring');
+  await page.reload();
+  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ hasText: pattern + '  →' });
+  const folder = (name) => page.locator(`#rules > .item.folder[data-folder="${name}"]`);
+  const order = async () => (await listed(api)).map((r) => `${r.folder || ''}:${r.pattern}`);
+
+  // F1: the first rule of a folder dropped on the upper half of that folder goes out, in front of it.
+  await row('klicktest-n1').dragTo(folder('Nord'), { sourcePosition: { x: 60, y: 12 }, targetPosition: { x: 60, y: 3 } });
+  await expect.poll(order).toEqual([':klicktest-a', ':klicktest-n1', 'Nord:klicktest-n2', 'Süd:klicktest-s1', ':klicktest-b']);
+  await sameOrder(page, api);
+
+  // F3: Alt+↓ twice, without clicking again: the focus stays on the rule.
+  await row('klicktest-a').focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(order).toEqual([':klicktest-n1', ':klicktest-a', 'Nord:klicktest-n2', 'Süd:klicktest-s1', ':klicktest-b']);
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(order).toEqual([':klicktest-n1', 'Nord:klicktest-n2', ':klicktest-a', 'Süd:klicktest-s1', ':klicktest-b']);
+  await expect(row('klicktest-a')).toBeFocused();
+
+  // F2: Esc and a click elsewhere close the menu; only one is open at a time.
+  const summary = (f) => f.locator(':scope > .acts > details.menu > summary');
+  const open = () => page.locator('#rules details.menu[open]');
+  await summary(folder('Nord')).click();
+  await expect(open()).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(open()).toHaveCount(0);
+  await summary(folder('Nord')).click();
+  await summary(folder('Süd')).click();
+  await expect(open()).toHaveCount(1);
+  await page.locator('#rulesTools .rfilter').click();
+  await expect(open()).toHaveCount(0);
+
+  // Some rules off: the menu offers both.
+  await api.put('/api/admin/rules', { data: { rules: (await listed(api)).map((r) => ({ ...r, enabled: r.pattern !== 'klicktest-n2' })) } });
+  await api.post('/api/admin/rules', { data: rule('klicktest-n3', 'Nord') });
+  await page.reload();
+  await summary(folder('Nord')).click();
+  await expect(folder('Nord').getByRole('button', { name: 'Alle einschalten' })).toBeVisible();
+  await expect(folder('Nord').getByRole('button', { name: 'Alle ausschalten' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // F4: "Move to…" can put it at the start of a folder, and of the top level.
+  await row('klicktest-b').getByRole('button', { name: 'Verschieben…' }).click();
+  await expect(page.locator('#moveTarget option').first()).toHaveText('Oberste Ebene (ohne Ordner)');
+  // The labels match what they do (they were once swapped).
+  await expect(page.locator('#moveWhere option[value=start]')).toHaveText('An den Anfang');
+  await expect(page.locator('#moveWhere option[value=end]')).toHaveText('Ans Ende');
+  await page.locator('#moveWhere').selectOption({ label: 'An den Anfang' });
+  await page.locator('.askbox').getByRole('button', { name: 'Verschieben', exact: true }).click();
+  await expect.poll(async () => (await order())[0]).toBe(':klicktest-b');
+  await row('klicktest-a').getByRole('button', { name: 'Verschieben…' }).click();
+  await page.locator('#moveTarget').selectOption('Nord');
+  await page.locator('#moveWhere').selectOption('start');
+  await page.locator('.askbox').getByRole('button', { name: 'Verschieben', exact: true }).click();
+  await expect.poll(order).toEqual([':klicktest-b', ':klicktest-n1', 'Nord:klicktest-a', 'Nord:klicktest-n2', 'Nord:klicktest-n3', 'Süd:klicktest-s1']);
+  await sameOrder(page, api);
+
+  // Renaming: a / is refused in the box; onto a folder that exists, it asks first.
+  await summary(folder('Süd')).click();
+  await folder('Süd').getByRole('button', { name: 'Umbenennen…' }).click();
+  await page.locator('#folderName').fill('x/y');
+  await page.locator('#folderName').press('Enter');
+  await expect(page.locator('.askbox .msg.bad')).toContainText('kein /');
+  page.dialogs.length = 0;
+  await page.locator('#folderName').fill('nord');
+  await page.locator('#folderName').press('Enter');
+  await expect.poll(() => page.dialogs[0]).toContain('Den Ordner „nord“ gibt es schon. Beide zusammenlegen? Ihre Regeln stehen danach zusammen an der Stelle des oberen Ordners');
+  await expect.poll(order).toEqual([':klicktest-b', ':klicktest-n1', 'Nord:klicktest-a', 'Nord:klicktest-n2', 'Nord:klicktest-n3', 'Nord:klicktest-s1']);
+});
+
+test('click test: a long list, dragged across pages; a refusal far down is seen; an empty file', async ({ page, api }) => {
+  const many = Array.from({ length: 60 }, (_, n) => rule(`klicktest-${String(n).padStart(2, '0')}`, n >= 58 ? (n === 58 ? 'A' : 'A/S') : ''));
+  expect((await (await api.post('/api/admin/rules/import', { data: { file: many, mode: 'replace', apply: true } })).json()).applied).toBeTruthy();
+  await signIn(page);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/#settings/monitoring');
+  await page.reload();
+  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ hasText: pattern + '  →' });
+  const order = async () => (await listed(api)).map((r) => r.pattern);
+
+  // F4: on page 2, dragged onto ‹ the list turns to page 1, and the rule goes to the top.
+  await page.locator('#rules + .pager').getByRole('button', { name: '›' }).click();
+  // The browser does not scroll while dragging here: the rule and ‹ both in view.
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  const from = row('klicktest-57');
+  await from.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+  const box = await from.boundingBox();
+  await page.mouse.move(box.x + 60, box.y + 12);
+  await page.mouse.down();
+  // Once dragging, the drop zone below the list grows: where ‹ is, is known only then.
+  await page.mouse.move(box.x + 60, box.y + 40, { steps: 3 });
+  const back = page.locator('#rules + .pager').getByRole('button', { name: '‹' });
+  const b = await back.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+  for (let i = 0; i < 8; i++) { await page.waitForTimeout(120); await page.mouse.move(b.x + b.width / 2 + (i % 2), b.y + b.height / 2); }
+  await expect(page.locator('#rules + .pager')).toContainText('Seite 1 von 2');
+  await page.mouse.wheel(0, -100000);
+  await page.waitForTimeout(200);
+  const t = await row('klicktest-00').boundingBox();
+  await page.mouse.move(t.x + 60, t.y + 12, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await order())[0]).toBe('klicktest-57');
+  await sameOrder(page, api);
+
+  // F6: a folder dropped into its own sub-folder, far down: the refusal is said where it is seen.
+  await page.locator('#rules + .pager').getByRole('button', { name: '›' }).click();
+  const a = page.locator('#rules > .item.folder[data-folder="A"]');
+  const s = page.locator('#rules > .item.folder[data-folder="A/S"]');
+  await s.scrollIntoViewIfNeeded();
+  page.dialogs.length = 0;
+  page.expectRefused();
+  await a.dragTo(s, { sourcePosition: { x: 60, y: 12 }, targetPosition: { x: 60, y: 30 } });
+  await expect.poll(() => page.dialogs.join()).toContain('nicht in sich selbst');
+
+  // F5: an empty file in place of all rules empties the list; it can be applied.
+  const tools = page.locator('#rulesTools');
+  await tools.locator('input[type=file]').setInputFiles({ name: 'leer.json', mimeType: 'application/json', buffer: Buffer.from('{"rules":[]}') });
+  const apply = tools.locator('.importbox').getByRole('button', { name: 'Übernehmen' });
+  await tools.locator('.importbox select').selectOption('replace');
+  await expect(apply).toBeEnabled();
+  await expect(tools.locator('.importbox')).toContainText('Nach dem Import ist die Liste leer.');
+  await apply.click();
+  await expect.poll(async () => (await listed(api)).length).toBe(0);
+  // With nothing there (and when updating), an empty file changes nothing, and the box says so.
+  await tools.locator('input[type=file]').setInputFiles({ name: 'leer.json', mimeType: 'application/json', buffer: Buffer.from('{"rules":[]}') });
+  await expect(tools.locator('.importbox')).toContainText('Die Datei enthält keine Regeln');
+  await expect(apply).toBeDisabled();
+});

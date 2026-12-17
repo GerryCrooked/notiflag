@@ -532,8 +532,14 @@ fn rearrange<K: Kind>(current: &[K::R], f: &ArrangeForm) -> Result<Vec<K::R>, Ht
     let at = if f.keep {
         was.unwrap_or(rest.len())
     } else if !f.before.is_empty() {
-        // Not one of the rules moved: they cannot go in front of themselves.
-        rest.iter().position(|r| K::id(r) == f.before).ok_or_else(not_found)?
+        // In front of a rule that moves itself (the first rule of a folder dropped in front of
+        // that folder): the place it leaves, in front of the next rule that stays.
+        let from = current.iter().position(|r| K::id(r) == f.before).ok_or_else(not_found)?;
+        let moved: HashSet<&str> = moving.iter().map(K::id).collect();
+        match current[from..].iter().find(|r| !moved.contains(K::id(r))) {
+            Some(next) => rest.iter().position(|r| K::id(r) == K::id(next)).ok_or_else(not_found)?,
+            None => rest.len(),
+        }
     } else {
         // The end of `into`; a folder that has no rules yet starts at the end of its parent.
         let mut probe = into.clone();
@@ -1225,11 +1231,25 @@ mod tests {
         );
         assert_eq!(refused(ArrangeForm { ids: vec!["nope".into()], ..Default::default() }), en("err_not_found"));
         assert_eq!(refused(ArrangeForm { folder: "Nope".into(), ..Default::default() }), en("err_not_found"));
-        // Not in front of itself.
         assert_eq!(
-            refused(ArrangeForm { ids: vec!["a".into()], before: "a".into(), ..Default::default() }),
+            refused(ArrangeForm { ids: vec!["a".into()], before: "nope".into(), ..Default::default() }),
             en("err_not_found")
         );
+    }
+
+    #[test]
+    fn in_front_of_itself_is_the_place_it_leaves() {
+        let list = tree(&[("a", ""), ("n1", "Nord"), ("e1", "Nord/EDV"), ("n2", "Nord"), ("b", "")]);
+        // The first rule of a folder dropped onto the upper half of that folder: out, in front of it.
+        let f = ArrangeForm { ids: vec!["n1".into()], before: "n1".into(), ..Default::default() };
+        assert_eq!(moved(&list, f).unwrap(), ["a", "n1", "Nord/EDV:e1", "Nord:n2", "b"]);
+        // The same for a sub-folder that comes first in its folder.
+        let list = tree(&[("x", "A/S"), ("y", "A"), ("z", "")]);
+        let f = ArrangeForm { folder: "A/S".into(), before: "x".into(), ..Default::default() };
+        assert_eq!(moved(&list, f).unwrap(), ["S:x", "A:y", "z"]);
+        // In front of itself, and nothing after it stays: the end.
+        let f = ArrangeForm { ids: vec!["z".into()], before: "z".into(), ..Default::default() };
+        assert_eq!(moved(&list, f).unwrap(), ["A/S:x", "A:y", "z"]);
     }
 
     #[test]

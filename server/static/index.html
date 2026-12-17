@@ -161,10 +161,10 @@ h2+div,.hint+div{margin-top:8px}
 #alarmRules .item,#rules .item{flex-wrap:wrap}
 #alarmRules .acts,#rules .acts{align-items:flex-start}
 #alarmRules .item .body,#rules .item .body{flex:1 1 260px}
-.menu{position:relative;display:flex}
-.menu>summary{list-style:none;cursor:pointer}
+.menu{position:relative;display:flex;margin-top:0}
+.menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center}
 .menu>summary::-webkit-details-marker{display:none}
-.menu-items{position:absolute;right:0;z-index:5;display:flex;flex-direction:column;gap:4px;padding:8px;min-width:190px;
+.menu-items{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;gap:4px;padding:8px;min-width:190px;
   background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
 .menu-items .btn{text-align:left}
 .dragmode .dropend{height:36px;border:2px dashed var(--line);border-radius:6px;margin-top:6px}

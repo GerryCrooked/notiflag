@@ -580,7 +580,7 @@
  "rules_move_title": "移动“{name}”",
  "rules_move_into": "目标文件夹",
  "rules_move": "移动",
- "rules_move_hint": "将移到文件夹末尾。哪条规则生效，由列表从上到下的顺序决定。",
+ "rules_move_hint": "哪条规则生效，由列表从上到下的顺序决定。",
  "rules_move_never_confirm": "移动后，{count} 条规则将永远不会生效：",
  "rules_move_anyway": "仍要移动吗？",
  "rules_shown_on": "开启所有显示的规则",
@@ -595,5 +595,11 @@
  "err_folder_name": "文件夹名称最多 60 个字符，且不能包含 /",
  "err_folder_depth": "文件夹最多只能嵌套 3 级",
  "err_folder_into_itself": "不能将文件夹移到其自身或其子文件夹中",
- "err_bulk_action": "未知操作"
+ "err_bulk_action": "未知操作",
+ "rules_move_where": "在文件夹中的位置",
+ "rules_move_start": "开头",
+ "rules_move_end": "末尾",
+ "rules_folder_merge_confirm": "文件夹“{name}”已存在。要将两者合并吗？合并后规则会集中到靠上的那个文件夹的位置，因此部分规则会排到其他规则之前。",
+ "rules_import_empty": "文件中没有规则：导入不会改变任何内容。",
+ "rules_import_emptied": "导入后列表将为空。"
 }

@@ -580,7 +580,7 @@
  "rules_move_title": "「{name}」を移動",
  "rules_move_into": "移動先フォルダー",
  "rules_move": "移動",
- "rules_move_hint": "フォルダーの末尾に移動します。どのルールが適用されるかは、リストの上からの順番で決まります。",
+ "rules_move_hint": "どのルールが適用されるかは、リストの上からの順番で決まります。",
  "rules_move_never_confirm": "移動すると、{count} 件のルールが適用されなくなります：",
  "rules_move_anyway": "それでも移動しますか？",
  "rules_shown_on": "表示中のルールをすべてオンにする",
@@ -595,5 +595,11 @@
  "err_folder_name": "フォルダー名は 60 文字以内で、/ は使えません",
  "err_folder_depth": "フォルダーの入れ子は最大 3 階層です",
  "err_folder_into_itself": "フォルダーを自分自身やそのサブフォルダーには移動できません",
- "err_bulk_action": "不明な操作です"
+ "err_bulk_action": "不明な操作です",
+ "rules_move_where": "フォルダー内の位置",
+ "rules_move_start": "先頭",
+ "rules_move_end": "末尾",
+ "rules_folder_merge_confirm": "フォルダー「{name}」はすでにあります。2 つをまとめますか？ ルールは上にあるフォルダーの位置にまとめられるため、一部のルールの順番が前後します。",
+ "rules_import_empty": "ファイルにルールがありません。インポートしても何も変わりません。",
+ "rules_import_emptied": "インポート後、リストは空になります。"
 }

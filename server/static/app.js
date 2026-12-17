@@ -416,8 +416,18 @@ async function change(method, path) {
 
 function alertError(e) {
   if (e.status === 401 || e.status === 403) return showLogin();
-  console.error(e);
+  // A refusal (4xx) is said on the page; the console is for what went wrong unexpectedly.
+  if (!(e.status >= 400 && e.status < 500)) console.error(e);
 }
+
+// Menus (details.menu): a click elsewhere or Esc closes them, so only one is open at a time.
+document.addEventListener('click', (ev) => {
+  for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(ev.target)) d.open = false;
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape') return;
+  for (const d of document.querySelectorAll('details.menu[open]')) { d.open = false; d.querySelector('summary').focus(); }
+});
 
 // Something the user clicked was refused: say why, where there is no place for a message nearby.
 function refused(e) {
@@ -949,6 +959,12 @@ function ruleList(o) {
     return el;
   }
   const fail = (e) => { alertError(e); say(msg, e.message); };
+  // Refused while the message line is not wholly in sight (far down the list): say it in a dialog.
+  const failHere = (e) => {
+    fail(e);
+    const r = msg.getBoundingClientRect();
+    if (e.status !== 401 && e.status !== 403 && e.status !== 409 && (r.top < 0 || r.bottom > innerHeight)) alert(e.message);
+  };
   // A change that deleted or replaced rules: say so, with a button that puts the list back.
   const done = (text, snapshot) => {
     say(msg, text, true);
@@ -1031,7 +1047,7 @@ function ruleList(o) {
 
   // Moving: first ask the server what the list would be, and if rules would then never apply,
   // say which before anything is stored.
-  async function arrange(form) {
+  async function arrange(form, focus) {
     try {
       const pre = await api('POST', o.base + '/arrange', { ...form, apply: false });
       const newly = pre.new_never || [];
@@ -1040,16 +1056,31 @@ function ruleList(o) {
         + '\n\n' + t('rules_move_anyway', 'Move it anyway?'))) return false;
       const d = await api('POST', o.base + '/arrange', { ...form, apply: true, base: pre.base });
       set(d.rules, d.never, d.base); say(msg, '');
+      follow(form.ids ? { id: form.ids[0] } : { folder: form.into ? form.into + '/' + (form.name || nameOf(form.folder)) : (form.name || nameOf(form.folder)) }, focus);
       return true;
     } catch (e) {
-      fail(e);
+      failHere(e);
       if (e.status === 409) { const text = msg.textContent; await load(); say(msg, text); }
       return false;
     }
   }
   const what = (x) => (x.folder != null ? { folder: x.folder } : { ids: [x.rule.id] });
+  // After a move: show the page it is on now and keep the focus on it (or on its ↑ or ↓), so
+  // Alt+↑, Alt+↓ and the buttons can be pressed again.
+  function follow(key, focus) {
+    const all = rows();
+    const at = all.findIndex((x) => (key.id ? x.rule && x.rule.id === key.id : x.folder != null && lc(x.folder) === lc(key.folder)));
+    if (at < 0) return;
+    const page = Math.floor(at / RULES_PAGE);
+    if (page !== st.page) { st.page = page; draw(); }
+    const el = o.box.querySelector(key.id ? `[data-rule="${CSS.escape(key.id)}"]` : `[data-folder="${CSS.escape(all[at].folder)}"]`);
+    if (!el || !focus) return;
+    const b = focus !== 'row' && el.querySelector(`button[data-step="${focus}"]:not([disabled])`);
+    (b || el).focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'nearest' });
+  }
   // One place up or down among the rules and folders of the same folder.
-  function step(x, by) {
+  function step(x, by, focus) {
     const sib = siblings();
     const key = x.folder != null ? 'f:' + lc(x.folder) : 'r:' + x.rule.id;
     const me = sib.get(key);
@@ -1057,10 +1088,10 @@ function ruleList(o) {
     const into = me.parent;
     if (by < 0) {
       const prev = me.list[me.i - 1];
-      if (prev) arrange({ ...what(x), into, before: prev.first });
+      if (prev) arrange({ ...what(x), into, before: prev.first }, focus);
     } else {
       const after = me.list[me.i + 2];
-      if (me.list[me.i + 1]) arrange({ ...what(x), into, before: after ? after.first : '' });
+      if (me.list[me.i + 1]) arrange({ ...what(x), into, before: after ? after.first : '' }, focus);
     }
   }
   function stepButtons(x) {
@@ -1069,18 +1100,23 @@ function ruleList(o) {
     const first = !me || me.i === 0; const last = !me || me.i === me.list.length - 1;
     return [
       h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_up', 'Move up'), title: t('alarm_rule_up', 'Move up') + ' (Alt+↑)',
-        disabled: first ? '' : null, onclick: () => step(x, -1) }, '↑'),
+        'data-step': 'up', disabled: first ? '' : null, onclick: () => step(x, -1, 'up') }, '↑'),
       h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_down', 'Move down'), title: t('alarm_rule_down', 'Move down') + ' (Alt+↓)',
-        disabled: last ? '' : null, onclick: () => step(x, 1) }, '↓'),
+        'data-step': 'down', disabled: last ? '' : null, onclick: () => step(x, 1, 'down') }, '↓'),
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => askMove(x) }, t('rules_move_to', 'Move to…'))];
   }
 
   // A small form above the list; ok(value) returns true when done.
   function ask(title, field, okText, ok) {
     const close = () => { askBox.hidden = true; askBox.replaceChildren(); };
-    const go = async () => { if (await ok()) close(); };
+    const why = h('p', { class: 'msg bad', hidden: '' });
+    const go = async () => {
+      const r = await ok();
+      if (r === true) close();
+      else if (typeof r === 'string') { why.textContent = r; why.hidden = false; }
+    };
     field.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } if (ev.key === 'Escape') close(); });
-    askBox.replaceChildren(h('h3', {}, title), field,
+    askBox.replaceChildren(h('h3', {}, title), field, why,
       h('div', { class: 'rtools' }, h('button', { type: 'button', class: 'btn', onclick: go }, okText),
         h('button', { type: 'button', class: 'btn ghost', onclick: close }, t('cancel', 'Cancel'))));
     askBox.hidden = false;
@@ -1094,25 +1130,34 @@ function ruleList(o) {
       ...options.map((f) => h('option', { value: f }, f.split('/').join(' / '))));
     if (x.rule) target.value = x.rule.folder || '';
     else target.value = parentOf(moving);
-    const fresh = h('input', { id: 'moveNew', maxlength: '60', placeholder: t('rules_folder_new_ph', 'Name') });
+    const fresh = h('input', { id: 'moveNew', maxlength: '186', placeholder: t('rules_folder_new_ph', 'Name') });
+    const where = h('select', { id: 'moveWhere' },
+      h('option', { value: 'end' }, t('rules_move_end', 'At the end')), h('option', { value: 'start' }, t('rules_move_start', 'At the start')));
     const field = h('div', {},
       h('label', { for: 'moveTarget' }, t('rules_move_into', 'Into folder')), target,
       h('label', { for: 'moveNew' }, t('rules_folder_new', 'Or a new folder in it (optional)')), fresh,
-      h('p', { class: 'hint' }, t('rules_move_hint', 'It goes to the end of the folder. The order of the list, from top to bottom, decides which rule applies.')));
+      h('label', { for: 'moveWhere' }, t('rules_move_where', 'Where in the folder')), where,
+      h('p', { class: 'hint' }, t('rules_move_hint', 'The order of the list, from top to bottom, decides which rule applies.')));
     const label = x.rule ? o.name(x.rule) : nameOf(moving);
     ask(fill(t('rules_move_title', 'Move “{name}”'), { name: label }), field, t('rules_move', 'Move'), async () => {
-      const name = fresh.value.trim().replaceAll('/', ' ');
+      const name = fresh.value.trim();
       const into = name ? (target.value ? target.value + '/' + name : name) : target.value;
-      return arrange({ ...what(x), into });
+      // At the start: in front of the first rule in it (the server skips what moves itself).
+      const first = where.value === 'start' ? st.rules.find((r) => within(r.folder, into)) : null;
+      return arrange({ ...what(x), into, before: first ? first.id : '' }, 'row');
     });
   }
   function askRename(f) {
     const input = h('input', { id: 'folderName', maxlength: '60', value: nameOf(f) });
     ask(fill(t('rules_folder_rename_title', 'Rename folder “{name}”'), { name: nameOf(f) }), h('div', {},
       h('label', { for: 'folderName' }, t('name', 'Name')), input), t('save', 'Save'), async () => {
-      const name = input.value.trim().replaceAll('/', ' ');
+      const name = input.value.trim();
       if (!name) return false;
-      return arrange({ folder: f, into: parentOf(f), name, keep: true });
+      if (name.includes('/')) return t('err_folder_name', 'A folder name can have at most 60 characters and no /');
+      const into = parentOf(f); const merged = into ? into + '/' + name : name;
+      if (lc(merged) !== lc(f) && folders().some((g) => lc(g) === lc(merged))
+        && !confirm(fill(t('rules_folder_merge_confirm', 'There is a folder “{name}” already. Put both together? Their rules then stand together where the upper of the two folders is, so some rules can come before others.'), { name: merged }))) return false;
+      return arrange({ folder: f, into, name, keep: true }, 'row');
     });
   }
   function askTag(ids) {
@@ -1131,7 +1176,7 @@ function ruleList(o) {
       set(d.rules, d.never, d.base);
       done(fill(t('rules_bulk_done', '{count} rules changed.', d.changed), { count: d.changed }), d.changed ? d.snapshot : null);
       return true;
-    } catch (e) { fail(e); return false; }
+    } catch (e) { failHere(e); return false; }
   }
   async function removeIds(ids, question) {
     if (!ids.length || !confirm(question)) return;
@@ -1144,16 +1189,16 @@ function ruleList(o) {
 
   // Dragging a rule or a folder: onto a rule puts it in front of it, onto the upper half of a
   // folder in front of the folder, onto the lower half at the end of the folder.
-  let dragging = null;
+  let dragging = null; let dragSource = null;
   function draggable(el, x) {
     el.draggable = true;
     el.addEventListener('dragstart', (ev) => {
-      dragging = x; el.classList.add('dragging');
+      dragging = x; dragSource = el; el.classList.add('dragging');
       ev.dataTransfer.effectAllowed = 'move';
       ev.dataTransfer.setData('text/plain', x.folder != null ? x.folder : o.name(x.rule));
       o.box.classList.add('dragmode');
     });
-    el.addEventListener('dragend', () => { dragging = null; el.classList.remove('dragging'); o.box.classList.remove('dragmode'); clearDrop(); });
+    el.addEventListener('dragend', endDrag);
     const target = (ev) => {
       if (x.rule) return { into: x.rule.folder || '', before: x.rule.id, cls: 'drop-before' };
       const r = el.getBoundingClientRect();
@@ -1172,13 +1217,30 @@ function ruleList(o) {
       const from = dragging; const to = target(ev);
       clearDrop(); dragging = null;
       if (!from || (from.rule && x.rule && from.rule.id === x.rule.id)) return;
-      arrange({ ...what(from), into: to.into, before: to.before });
+      arrange({ ...what(from), into: to.into, before: to.before }, 'row');
     });
     // Alt+↑ and Alt+↓ move it with the keyboard.
     el.addEventListener('keydown', (ev) => {
       if (!ev.altKey || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
-      ev.preventDefault(); step(x, ev.key === 'ArrowUp' ? -1 : 1);
+      ev.preventDefault(); ev.stopPropagation(); step(x, ev.key === 'ArrowUp' ? -1 : 1, 'row');
     });
+  }
+  // The row dragged can be gone (the page was turned while dragging): then its dragend never comes.
+  function endDrag() {
+    dragging = null; o.box.classList.remove('dragmode'); clearDrop();
+    for (const e of o.box.querySelectorAll('.dragging')) e.classList.remove('dragging');
+  }
+  document.addEventListener('mousemove', () => { if (dragging && !dragSource.isConnected) endDrag(); });
+  // While dragging, resting on ‹ or › turns the page: a rule can go to any page.
+  let turning = null;
+  function turnOnDrag(button, by) {
+    button.addEventListener('dragover', (ev) => {
+      if (!dragging) return;
+      ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
+      if (!turning) turning = setTimeout(() => { turning = null; st.page = Math.max(0, st.page + by); draw(); }, 600);
+    });
+    button.addEventListener('dragleave', () => { clearTimeout(turning); turning = null; });
+    return button;
   }
   const clearDrop = () => { for (const e of o.box.querySelectorAll('.drop-before, .drop-into')) e.classList.remove('drop-before', 'drop-into'); };
   // Dropped below the last row: to the end of the list, out of any folder.
@@ -1188,7 +1250,7 @@ function ruleList(o) {
   endZone.addEventListener('drop', (ev) => {
     ev.preventDefault(); endZone.classList.remove('drop-before');
     const from = dragging; dragging = null;
-    if (from) arrange({ ...what(from), into: '', before: '' });
+    if (from) arrange({ ...what(from), into: '', before: '' }, 'row');
   });
 
   function folderRow(x) {
@@ -1212,7 +1274,8 @@ function ruleList(o) {
         // What applies to all rules of the folder, in a menu: the row stays readable when narrow.
         h('details', { class: 'menu' }, h('summary', { class: 'btn small ghost' }, t('rules_folder_menu', 'Folder'), ' ▾'),
           h('div', { class: 'menu-items', onclick: (ev) => { ev.currentTarget.closest('details').open = false; } },
-            button({ onclick: () => bulk(s.ids, allOff ? 'on' : 'off') }, allOff ? t('rules_folder_on', 'Turn all on') : t('rules_folder_off_all', 'Turn all off')),
+            s.off ? button({ onclick: () => bulk(s.ids, 'on') }, t('rules_folder_on', 'Turn all on')) : null,
+            allOff ? null : button({ onclick: () => bulk(s.ids, 'off') }, t('rules_folder_off_all', 'Turn all off')),
             button({ onclick: () => askTag(s.ids) }, t('rules_shown_tag_short', 'Keyword…')),
             button({ onclick: () => exportIds(s.ids) }, t('rules_export', 'Export')),
             button({ onclick: () => askRename(x.folder) }, t('rules_folder_rename', 'Rename…')),
@@ -1240,9 +1303,9 @@ function ruleList(o) {
     openAll.hidden = closeAll.hidden = !anyFolder || !!st.filter.trim();
     if (o.folderList) $(o.folderList).replaceChildren(...folders().map((f) => h('option', { value: f })));
     pager.replaceChildren(...(pages > 1 ? [
-      h('button', { type: 'button', class: 'btn small ghost', disabled: st.page === 0 ? '' : null, onclick: () => { st.page--; draw(); } }, '‹'),
+      turnOnDrag(h('button', { type: 'button', class: 'btn small ghost', disabled: st.page === 0 ? '' : null, onclick: () => { st.page--; draw(); } }, '‹'), -1),
       h('span', { class: 'hint' }, fill(t('rules_page', 'Page {page} of {pages}'), { page: st.page + 1, pages })),
-      h('button', { type: 'button', class: 'btn small ghost', disabled: st.page >= pages - 1 ? '' : null, onclick: () => { st.page++; draw(); } }, '›'),
+      turnOnDrag(h('button', { type: 'button', class: 'btn small ghost', disabled: st.page >= pages - 1 ? '' : null, onclick: () => { st.page++; draw(); } }, '›'), 1),
     ] : []));
   }
 
@@ -1394,6 +1457,7 @@ function ruleList(o) {
             : fill(t('rules_imported', '{count} rules imported. Rules in total: {after}.', d.total), { count: d.total, after: d.after }), d.snapshot);
         }
         base = d.base;
+        const nothing = d.total === 0 && d.after === d.before;
         const summary = fill(t('rules_import_summary', 'Rules in the file: {total}. After the import: {after} (now {before}).'), d);
         // With sync: what each rule of the list gets, and which rules the file does not name.
         const details = sync ? [
@@ -1416,8 +1480,10 @@ function ruleList(o) {
             p.index == null ? '' : fill(t('rules_import_at', 'Rule {n}'), { n: p.index + 1 }) + (p.rule ? ' (' + p.rule + ')' : '') + ': ',
             translateError(p.error)))),
           d.problems.length > 200 ? h('p', { class: 'hint' }, fill(t('rules_import_more', 'and {count} more'), { count: d.problems.length - 200 })) : null,
-        ].filter(Boolean) : [h('p', { class: 'msg good' }, t('rules_import_ok', 'No problems found. Apply stores the rules.'))]));
-        apply.disabled = d.problems.length > 0 || d.total === 0;
+        ].filter(Boolean) : [nothing ? h('p', { class: 'msg bad' }, t('rules_import_empty', 'The file holds no rules: importing it would change nothing.'))
+          : h('p', { class: 'msg good' }, t('rules_import_ok', 'No problems found. Apply stores the rules.'),
+            d.after === 0 && d.before > 0 ? ' ' + t('rules_import_emptied', 'After the import the list is empty.') : '')]));
+        apply.disabled = d.problems.length > 0 || nothing;
       } catch (e) {
         // The list changed since the preview: show the new preview and say why.
         if (e.status === 409) { await load(); await check(); return say(msg, e.message); }
