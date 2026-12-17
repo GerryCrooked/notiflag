@@ -573,14 +573,14 @@
  "rules_folder_rename": "Renomear…",
  "rules_folder_rename_title": "Renomear a pasta “{name}”",
  "rules_folder_delete_confirm": {"one": "Excluir a pasta “{name}” com sua {count} regra?", "other": "Excluir a pasta “{name}” com suas {count} regras?"},
- "rules_folder_top": "No topo (sem pasta)",
+ "rules_folder_top": "Nível superior (sem pasta)",
  "rules_folder_new": "Ou uma nova pasta dentro dela (opcional)",
  "rules_folder_new_ph": "Nome",
  "rules_move_to": "Mover…",
  "rules_move_title": "Mover “{name}”",
  "rules_move_into": "Para a pasta",
  "rules_move": "Mover",
- "rules_move_hint": "Vai para o final da pasta. A ordem da lista, de cima para baixo, decide qual regra se aplica.",
+ "rules_move_hint": "A ordem da lista, de cima para baixo, decide qual regra se aplica.",
  "rules_move_never_confirm": {"one": "Depois de mover, {count} regra nunca seria aplicada:", "other": "Depois de mover, {count} regras nunca seriam aplicadas:"},
  "rules_move_anyway": "Mover mesmo assim?",
  "rules_shown_on": "Ativar todas as exibidas",
@@ -595,5 +595,10 @@
  "err_folder_name": "O nome de uma pasta pode ter no máximo 60 caracteres e nenhuma /",
  "err_folder_depth": "As pastas podem ser aninhadas em no máximo 3 níveis",
  "err_folder_into_itself": "Uma pasta não pode ser movida para dentro de si mesma nem de uma de suas subpastas",
- "err_bulk_action": "Ação desconhecida"
+ "err_bulk_action": "Ação desconhecida",
+ "rules_move_where": "Onde na pasta",
+ "rules_move_start": "No final",
+ "rules_move_end": "No início",
+ "rules_folder_merge_confirm": "Já existe uma pasta “{name}”. Juntar as duas?",
+ "rules_import_empty": "O arquivo não contém regras: importá-lo não mudaria nada."
 }

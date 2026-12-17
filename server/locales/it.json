@@ -573,14 +573,14 @@
  "rules_folder_rename": "Rinomina…",
  "rules_folder_rename_title": "Rinomina la cartella «{name}»",
  "rules_folder_delete_confirm": {"one": "Eliminare la cartella «{name}» con la sua {count} regola?", "other": "Eliminare la cartella «{name}» con le sue {count} regole?"},
- "rules_folder_top": "In cima (senza cartella)",
+ "rules_folder_top": "Livello principale (senza cartella)",
  "rules_folder_new": "Oppure una nuova cartella al suo interno (facoltativa)",
  "rules_folder_new_ph": "Nome",
  "rules_move_to": "Sposta…",
  "rules_move_title": "Sposta «{name}»",
  "rules_move_into": "Nella cartella",
  "rules_move": "Sposta",
- "rules_move_hint": "Va alla fine della cartella. Quale regola si applica lo decide l’ordine della lista, dall’alto in basso.",
+ "rules_move_hint": "Quale regola si applica lo decide l’ordine della lista, dall’alto in basso.",
  "rules_move_never_confirm": {"one": "Dopo lo spostamento, {count} regola non si applicherebbe mai:", "other": "Dopo lo spostamento, {count} regole non si applicherebbero mai:"},
  "rules_move_anyway": "Spostare comunque?",
  "rules_shown_on": "Attiva tutte quelle mostrate",
@@ -595,5 +595,10 @@
  "err_folder_name": "Il nome di una cartella può avere al massimo 60 caratteri e nessuna /",
  "err_folder_depth": "Le cartelle si possono annidare al massimo su 3 livelli",
  "err_folder_into_itself": "Una cartella non può essere spostata in sé stessa né in una delle sue sottocartelle",
- "err_bulk_action": "Azione sconosciuta"
+ "err_bulk_action": "Azione sconosciuta",
+ "rules_move_where": "Dove nella cartella",
+ "rules_move_start": "Alla fine",
+ "rules_move_end": "All’inizio",
+ "rules_folder_merge_confirm": "Esiste già una cartella «{name}». Unire le due?",
+ "rules_import_empty": "Il file non contiene regole: importarlo non cambierebbe nulla."
 }

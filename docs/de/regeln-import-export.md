@@ -42,19 +42,20 @@ und der Zustand bleibt in deinem Browser gespeichert.
 **Es gilt weiterhin die erste passende Regel von oben nach unten.** Ausgewertet wird der Baum so, wie er ausgeklappt
 dasteht. Die laufende Nummer an jeder Regel ist ihr Platz in dieser Reihenfolge, auch in einem Ordner. Die Regeln eines
 Ordners stehen immer zusammen, und ein Ordner steht dort, wo seine erste Regel steht. Kommt eine Regel in einen Ordner,
-landet sie an dessen Ende.
+landet sie an dessen Ende, außer du wählst unter **Verschieben…** „An den Anfang“.
 
 - **Ordner anlegen:** im Formular der Regel das Feld **Ordner** ausfüllen, oder eine Regel mit **Verschieben…** in einen
   neuen Ordner legen. Ein Ordner besteht, solange eine Regel darin liegt, und hat keinen eigenen Zustand.
 - **Verschieben:** Regeln und ganze Ordner mit ↑ und ↓ innerhalb ihres Ordners, mit **Verschieben…** in einen anderen
-  Ordner, per Ziehen (auf eine Regel: davor; auf die obere Hälfte eines Ordners: davor; auf die untere Hälfte: an sein
-  Ende) oder mit Alt+↑ und Alt+↓. Würden danach Regeln [nie mehr greifen](#regeln-die-nie-greifen), fragt Notiflag
+  Ordner (an seinen Anfang oder sein Ende), per Ziehen (auf eine Regel: davor; auf die obere Hälfte eines Ordners:
+  davor; auf die untere Hälfte: an sein Ende) oder mit Alt+↑ und Alt+↓. Hat die Liste mehrere Seiten, blättert sie beim
+  Ziehen um, wenn du kurz über ‹ oder › verweilst. Würden danach Regeln [nie mehr greifen](#regeln-die-nie-greifen), fragt Notiflag
   vorher nach und nennt sie.
 - **Zugeklappte Ordner** zeigen, welche Plätze ihre Regeln haben, wie viele es sind, wie viele ausgeschaltet sind und wie
   viele nie greifen.
 - Der **Filter** klappt Ordner mit Treffern automatisch auf.
 - Das Menü **Ordner** eines Ordners hat: alle einschalten bzw. ausschalten, Schlagwort ergänzen, exportieren, umbenennen,
-  löschen. Dasselbe (außer Umbenennen) gibt es für alle Regeln, die ein Filter zeigt. Einen Ordner auszuschalten heißt,
+  löschen. Umbenennen auf den Namen eines vorhandenen Ordners legt beide nach einer Rückfrage zusammen. Dasselbe (außer Umbenennen) gibt es für alle Regeln, die ein Filter zeigt. Einen Ordner auszuschalten heißt,
   seine Regeln auszuschalten. Einschalten, Ausschalten, Schlagwort und Löschen lassen sich [rückgängig
   machen](#rückgängig-und-frühere-stände).
 - Schlagwörter bleiben daneben bestehen: Ordner regeln Platz und Reihenfolge, Schlagwörter das Suchen.

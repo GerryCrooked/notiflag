@@ -573,14 +573,14 @@
  "rules_folder_rename": "Yeniden adlandır…",
  "rules_folder_rename_title": "“{name}” klasörünü yeniden adlandır",
  "rules_folder_delete_confirm": "“{name}” klasörü içindeki {count} kuralla birlikte silinsin mi?",
- "rules_folder_top": "En üstte (klasörsüz)",
+ "rules_folder_top": "En üst düzey (klasörsüz)",
  "rules_folder_new": "Veya içinde yeni bir klasör (isteğe bağlı)",
  "rules_folder_new_ph": "Ad",
  "rules_move_to": "Taşı…",
  "rules_move_title": "“{name}” öğesini taşı",
  "rules_move_into": "Hedef klasör",
  "rules_move": "Taşı",
- "rules_move_hint": "Klasörün sonuna gider. Hangi kuralın uygulanacağını listenin yukarıdan aşağıya sırası belirler.",
+ "rules_move_hint": "Hangi kuralın uygulanacağını listenin yukarıdan aşağıya sırası belirler.",
  "rules_move_never_confirm": "Taşıdıktan sonra {count} kural hiçbir zaman uygulanmayacak:",
  "rules_move_anyway": "Yine de taşınsın mı?",
  "rules_shown_on": "Gösterilenlerin tümünü etkinleştir",
@@ -595,5 +595,10 @@
  "err_folder_name": "Klasör adı en fazla 60 karakter olabilir ve / içeremez",
  "err_folder_depth": "Klasörler en fazla 3 düzey iç içe olabilir",
  "err_folder_into_itself": "Bir klasör kendi içine veya alt klasörlerinden birine taşınamaz",
- "err_bulk_action": "Bilinmeyen işlem"
+ "err_bulk_action": "Bilinmeyen işlem",
+ "rules_move_where": "Klasörde nereye",
+ "rules_move_start": "Sona",
+ "rules_move_end": "Başa",
+ "rules_folder_merge_confirm": "“{name}” klasörü zaten var. İkisi birleştirilsin mi?",
+ "rules_import_empty": "Dosyada kural yok: içe aktarmak hiçbir şeyi değiştirmez."
 }

@@ -40,18 +40,21 @@ is kept in your browser.
 
 **The first rule that fits, from top to bottom, still applies.** The tree is evaluated as it reads fully opened. The
 running number of each rule is its place in that order, also inside a folder. The rules of a folder always stand
-together, and a folder stands where its first rule is. A rule put into a folder goes to its end.
+together, and a folder stands where its first rule is. A rule put into a folder goes to its end, unless you choose
+“At the start” in **Move to…**.
 
 - **Create a folder:** fill in the field **Folder** in the form of a rule, or put a rule into a new folder with
   **Move to…**. A folder exists as long as a rule is in it and has no state of its own.
-- **Move:** rules and whole folders with ↑ and ↓ within their folder, with **Move to…** into another folder, by
-  dragging (onto a rule: in front of it; onto the upper half of a folder: in front of it; onto the lower half: to its
-  end) or with Alt+↑ and Alt+↓. If rules would then [never apply](#rules-that-never-apply), Notiflag asks first and
+- **Move:** rules and whole folders with ↑ and ↓ within their folder, with **Move to…** into another folder (to its
+  start or its end), by dragging (onto a rule: in front of it; onto the upper half of a folder: in front of it; onto the
+  lower half: to its end) or with Alt+↑ and Alt+↓. If the list has several pages, resting on ‹ or › for a moment while
+  dragging turns the page. If rules would then [never apply](#rules-that-never-apply), Notiflag asks first and
   names them.
 - **Closed folders** show the places of their rules, how many there are, how many are switched off and how many never
   apply.
 - The **filter** opens folders that hold matches.
-- The menu **Folder** of a folder has: turn all on or off, add a keyword, export, rename, delete. The same (except
+- The menu **Folder** of a folder has: turn all on or off, add a keyword, export, rename, delete. Renaming to the name of
+  a folder that exists puts both together, after asking. The same (except
   renaming) exists for all rules a filter shows. Switching a folder off means switching its rules off. Turning on and
   off, keywords and deleting can be [undone](#undo-and-earlier-states).
 - Keywords stay as well: folders decide place and order, keywords help finding.
