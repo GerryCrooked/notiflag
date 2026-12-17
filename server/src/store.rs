@@ -172,6 +172,9 @@ pub struct AlarmRule {
     pub fallback_targets: Vec<String>,
     pub title: Option<String>,
     pub message: Option<String>,
+    /// The folder the rule is in (`Site North/IT`, at most three levels), empty for none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub folder: String,
 }
 
 /// One escalation step: `minutes` after the alarm, it also goes to `targets`, or to every
@@ -246,7 +249,7 @@ pub struct Integration {
 
 /// A rule for monitoring events: the first whose pattern fits an event decides its text,
 /// severity and recipients.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Rule {
     pub id: String,
@@ -257,6 +260,27 @@ pub struct Rule {
     pub targets: Vec<String>,
     /// Keywords for finding rules again.
     pub tags: Vec<String>,
+    /// Switched off, the rule is skipped. Left out (files and rules before 0.12), it is on.
+    pub enabled: bool,
+    /// The folder the rule is in (`Site North/IT`, at most three levels), empty for none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub folder: String,
+}
+
+impl Default for Rule {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            pattern: String::new(),
+            title: String::new(),
+            message: String::new(),
+            severity: String::new(),
+            targets: Vec::new(),
+            tags: Vec::new(),
+            enabled: true,
+            folder: String::new(),
+        }
+    }
 }
 
 const COLS: &str = "id,title,message,severity,targets,status,source,ext_key,created_at,starts_at,ends_at,resolved_at,\
@@ -364,6 +388,8 @@ pub fn open_for(path: &str, hub: bool) -> DbResult<Connection> {
         ("teams", "shared", "INTEGER NOT NULL DEFAULT 0"),
         ("rules", "position", "INTEGER NOT NULL DEFAULT 0"),
         ("rules", "tags", "TEXT NOT NULL DEFAULT '[]'"),
+        ("rules", "enabled", "INTEGER NOT NULL DEFAULT 1"),
+        ("rules", "folder", "TEXT NOT NULL DEFAULT ''"),
     ] {
         let present: i64 =
             tx.query_row("SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2", params![table, column], |r| {
@@ -862,7 +888,7 @@ pub fn touch_integration(conn: &Connection, id: &str, events: i64) -> DbResult<(
 /// Rules for monitoring events, in the order they are tried.
 pub fn rules(conn: &Connection) -> DbResult<Vec<Rule>> {
     let mut st = conn.prepare(
-        "SELECT id,pattern,title,message,severity,targets,tags FROM rules ORDER BY position, created_at, id",
+        "SELECT id,pattern,title,message,severity,targets,tags,enabled,folder FROM rules ORDER BY position, created_at, id",
     )?;
     let rows = st.query_map([], |r| {
         Ok(Rule {
@@ -873,6 +899,8 @@ pub fn rules(conn: &Connection) -> DbResult<Vec<Rule>> {
             severity: r.get(4)?,
             targets: list_json(r.get(5)?),
             tags: list_json(r.get(6)?),
+            enabled: r.get(7)?,
+            folder: r.get(8)?,
         })
     })?;
     rows.collect()
@@ -894,10 +922,11 @@ pub fn save_rules(conn: &Connection, rules: &[Rule]) -> DbResult<()> {
     {
         let t = now();
         let mut put = tx.prepare(
-            "INSERT INTO rules(id,pattern,title,message,severity,targets,tags,position,created_at)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)
+            "INSERT INTO rules(id,pattern,title,message,severity,targets,tags,position,created_at,enabled,folder)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
              ON CONFLICT(id) DO UPDATE SET pattern=excluded.pattern, title=excluded.title, message=excluded.message,
-               severity=excluded.severity, targets=excluded.targets, tags=excluded.tags, position=excluded.position",
+               severity=excluded.severity, targets=excluded.targets, tags=excluded.tags, position=excluded.position,
+               enabled=excluded.enabled, folder=excluded.folder",
         )?;
         for (n, r) in rules.iter().enumerate() {
             put.execute(params![
@@ -909,7 +938,9 @@ pub fn save_rules(conn: &Connection, rules: &[Rule]) -> DbResult<()> {
                 to_json(&r.targets),
                 to_json(&r.tags),
                 n as i64,
-                t
+                t,
+                r.enabled,
+                r.folder
             ])?;
         }
     }

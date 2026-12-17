@@ -4,35 +4,57 @@
   "rules": [
     {
       "pattern": "srv-dc*/*",
+      "folder": "Server",
       "title": "Anmeldung gestört ({host})",
       "message": "Die Anmeldung an Computern kann gerade langsam sein oder scheitern. Die EDV kümmert sich darum.",
       "severity": "error",
       "targets": [],
-      "tags": ["beispiel", "server"]
+      "tags": [
+        "beispiel",
+        "server"
+      ]
     },
     {
       "pattern": "*/backup*",
+      "folder": "Server",
       "title": "Datensicherung auf {host} fehlgeschlagen",
       "message": "{message}",
       "severity": "warning",
-      "targets": ["team:EDV"],
-      "tags": ["beispiel", "backup"]
+      "targets": [
+        "team:EDV"
+      ],
+      "tags": [
+        "beispiel",
+        "backup"
+      ]
     },
     {
       "pattern": "kasse-*/*",
       "title": "Kassensystem gestört",
       "message": "Bitte bis auf Weiteres nur bar kassieren.",
       "severity": "warning",
-      "targets": ["team:Bauamt", "host:KASSE-*"],
-      "tags": ["beispiel", "rathaus"]
+      "targets": [
+        "team:Bauamt",
+        "host:KASSE-*"
+      ],
+      "tags": [
+        "beispiel",
+        "rathaus"
+      ]
     },
     {
       "pattern": "drucker-*/*toner*",
+      "folder": "Drucker",
       "title": "Toner bald leer: {host}",
       "message": "",
       "severity": "info",
-      "targets": ["team:EDV"],
-      "tags": ["beispiel", "drucker"]
+      "targets": [
+        "team:EDV"
+      ],
+      "tags": [
+        "beispiel",
+        "drucker"
+      ]
     }
   ]
 }

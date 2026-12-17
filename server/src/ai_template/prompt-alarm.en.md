@@ -33,8 +33,9 @@ On terminal servers computer names do not help as sources; user groups are bette
 2. Invent nothing: no groups, object IDs, computer names or notification groups that are not in my documents or above.
 3. If an assignment is unclear, **ask me before you create the file**. Unclear is, for example: who should see an alarm, which department a room belongs to, or two groups with similar names.
 4. Every rule gets a short, unique name (at most {max_name} characters), `"enabled": true` and the keyword `ai-import`.
-5. Leave out `escalation`, `fallback`, `title` and `message` unless I say something about them. The standard settings apply then.
-6. After the file, list briefly which assumptions you made and which rules might hide each other.
+5. If I name sites or departments, put the rules into folders (`folder`, e.g. `Site North/IT`, at most 3 levels). Folders change nothing about how rules apply: the rules of a folder stand together in the list, and the first rule that fits from the top still applies.
+6. Leave out `escalation`, `fallback`, `title` and `message` unless I say something about them. The standard settings apply then.
+7. After the file, list briefly which assumptions you made and which rules might hide each other.
 
 ## My documents
 

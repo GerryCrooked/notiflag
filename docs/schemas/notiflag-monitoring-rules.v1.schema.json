@@ -29,6 +29,8 @@
         },
         "title": { "type": "string", "minLength": 1, "maxLength": 120, "description": "What users read. Placeholders {host} {service} {title} {message}." },
         "message": { "type": "string", "maxLength": 1500, "default": "" },
+        "enabled": {"default": true, "description": "Left out, the rule is switched on.", "type": "boolean"},
+        "folder": {"description": "Optional folder, levels separated by / (\"Site North/IT\"), at most 3 levels of at most 60 characters. Left out or \"\": no folder. The rules of a folder always stand together: a rule that names a folder joins it at its end. When an import updates rules (sync), a rule whose entry leaves the field out stays in its folder.", "maxLength": 183, "type": "string"},
         "severity": { "enum": ["", "error", "warning", "info"], "default": "", "description": "\"\" = as reported by the monitoring." },
         "targets": {
           "type": "array", "maxItems": 50,

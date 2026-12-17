@@ -496,7 +496,7 @@ pub fn find_rule<'a>(rules: &'a [Rule], e: &Event) -> Option<&'a Rule> {
 /// `subject` (host/service), `key` or `title`.
 pub fn find_rule_at(rules: &[Rule], e: &Event) -> Option<(usize, &'static str)> {
     let subject = format!("{}/{}", e.host, e.service);
-    rules.iter().enumerate().find_map(|(at, r)| {
+    rules.iter().enumerate().filter(|(_, r)| r.enabled).find_map(|(at, r)| {
         if glob::matches(&r.pattern, &subject) {
             Some((at, "subject"))
         } else if glob::matches(&r.pattern, &e.key) {
@@ -845,6 +845,7 @@ mod tests {
             severity: String::new(),
             targets: vec![],
             tags: vec![],
+            ..Default::default()
         }];
         let e = parse(&json!({"status":"down","host":"MAIL01","service":"SMTP"})).remove(0);
         let r = find_rule(&rules, &e).expect("rule");

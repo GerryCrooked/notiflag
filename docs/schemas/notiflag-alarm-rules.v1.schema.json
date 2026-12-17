@@ -42,6 +42,7 @@
         "id": { "type": "string", "maxLength": 40, "description": "Optional. Kept when the import replaces all rules; new rules get a new one." },
         "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Unique among the rules, case-insensitive." },
         "enabled": { "type": "boolean", "description": "Left out, the rule is switched OFF." },
+        "folder": {"description": "Optional folder, levels separated by / (\"Site North/IT\"), at most 3 levels of at most 60 characters. Left out or \"\": no folder. The rules of a folder always stand together: a rule that names a folder joins it at its end. When an import updates rules (sync), a rule whose entry leaves the field out stays in its folder.", "maxLength": 183, "type": "string"},
         "tags": {
           "type": "array", "maxItems": 10,
           "items": { "type": "string", "pattern": "^[a-z0-9._-]{1,40}$" },

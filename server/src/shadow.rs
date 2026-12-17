@@ -115,8 +115,14 @@ pub fn monitoring(rules: &[Rule]) -> Vec<Never> {
     let quick: Vec<(u64, u64)> = pats.iter().map(|p| (p.chars, p.pairs)).collect();
     let mut out = Vec::new();
     for (j, inner) in pats.iter().enumerate() {
+        // A rule switched off is skipped: it neither applies nor takes the place of others.
+        if !rules[j].enabled {
+            continue;
+        }
         let (chars, pairs) = quick[j];
-        let by = (0..j).find(|&i| quick[i].0 & !chars == 0 && quick[i].1 & !pairs == 0 && pats[i].covers(inner));
+        let by = (0..j).find(|&i| {
+            rules[i].enabled && quick[i].0 & !chars == 0 && quick[i].1 & !pairs == 0 && pats[i].covers(inner)
+        });
         if let Some(by) = by {
             out.push(Never { rule: j, by });
         }

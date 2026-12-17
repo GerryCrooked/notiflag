@@ -33,8 +33,9 @@ Auf Terminalservern helfen Computernamen als Auslöser nicht weiter, dort sind B
 2. Erfinde nichts: keine Gruppen, Objekt-IDs, Computernamen oder Benachrichtigungsgruppen, die nicht in meinen Unterlagen oder oben stehen.
 3. Ist eine Zuordnung unklar, **frag mich, bevor du die Datei erstellst**. Unklar ist zum Beispiel: wer einen Alarm sehen soll, zu welcher Abteilung ein Raum gehört, oder zwei Gruppen mit ähnlichem Namen.
 4. Jede Regel bekommt einen kurzen, eindeutigen Namen (höchstens {max_name} Zeichen), `"enabled": true` und das Schlagwort `ki-import`.
-5. Lass `escalation`, `fallback`, `title` und `message` weg, solange ich nichts dazu sage. Dann gelten die Standardeinstellungen.
-6. Nenne mir nach der Datei in einer kurzen Liste, welche Annahmen du getroffen hast und welche Regeln einander verdecken könnten.
+5. Nenne ich Standorte oder Abteilungen, leg die Regeln in Ordner (`folder`, z. B. `Standort Nord/EDV`, höchstens 3 Ebenen). Ordner ändern nichts an der Auswertung: Die Regeln eines Ordners stehen in der Liste zusammen, und es gilt weiter die erste passende Regel von oben.
+6. Lass `escalation`, `fallback`, `title` und `message` weg, solange ich nichts dazu sage. Dann gelten die Standardeinstellungen.
+7. Nenne mir nach der Datei in einer kurzen Liste, welche Annahmen du getroffen hast und welche Regeln einander verdecken könnten.
 
 ## Meine Unterlagen
 

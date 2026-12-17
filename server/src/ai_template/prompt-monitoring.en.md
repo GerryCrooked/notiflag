@@ -30,7 +30,8 @@ Attached:
 2. Invent nothing: no hosts, services, groups or object IDs that are not in my documents or above.
 3. If an assignment is unclear, **ask me before you create the file**. Unclear is, for example: who should see a fault, whether it concerns everybody, or how urgent it is.
 4. Every rule gets the keyword `ai-import`.
-5. After the file, list briefly which assumptions you made and which rules might hide each other.
+5. If I name sites, systems or departments, put the rules into folders (`folder`, e.g. `Servers/Mail`, at most 3 levels). Folders change nothing about how rules apply: the rules of a folder stand together in the list, and the first rule that fits from the top still applies.
+6. After the file, list briefly which assumptions you made and which rules might hide each other.
 
 ## My documents
 

@@ -30,7 +30,8 @@ Beigefügt sind:
 2. Erfinde nichts: keine Hosts, Dienste, Gruppen oder Objekt-IDs, die nicht in meinen Unterlagen oder oben stehen.
 3. Ist eine Zuordnung unklar, **frag mich, bevor du die Datei erstellst**. Unklar ist zum Beispiel: wer eine Störung sehen soll, ob sie alle betrifft, oder wie dringend sie ist.
 4. Jede Regel bekommt das Schlagwort `ki-import`.
-5. Nenne mir nach der Datei in einer kurzen Liste, welche Annahmen du getroffen hast und welche Regeln einander verdecken könnten.
+5. Nenne ich Standorte, Systeme oder Abteilungen, leg die Regeln in Ordner (`folder`, z. B. `Server/Mail`, höchstens 3 Ebenen). Ordner ändern nichts an der Auswertung: Die Regeln eines Ordners stehen in der Liste zusammen, und es gilt weiter die erste passende Regel von oben.
+6. Nenne mir nach der Datei in einer kurzen Liste, welche Annahmen du getroffen hast und welche Regeln einander verdecken könnten.
 
 ## Meine Unterlagen
 

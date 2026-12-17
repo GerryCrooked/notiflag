@@ -107,18 +107,24 @@ Höchstens 5000 Regeln je Art; jede Änderung gilt sofort.
 | `PUT {basis}/{id}`, `DELETE {basis}/{id}` | Eine Regel ändern oder löschen |
 | `PUT {basis}` `{"rules":[…]}` | Alle Regeln in dieser Reihenfolge ersetzen (wie in 0.10 beim stillen Alarm) |
 | `POST {basis}/move` `{"id","to"}` | Regel an Position `to` (ab 0) verschieben |
+| `POST {basis}/arrange` `{"ids"\|"folder","into","before","name","keep","base","apply"}` | Regeln (`ids`) oder einen ganzen Ordner (`folder`) in den Ordner `into` (`""` = oben) verschieben, vor die Regel `before` oder ohne sie ans Ende von `into`. Mit `name` bekommt der Ordner einen neuen Namen, mit `keep` bleibt er an seinem Platz (Umbenennen). Ohne `"apply": true` wird nichts gespeichert; die Antwort nennt in `new_never` die Regeln, die danach nie greifen würden. `base` aus dieser Vorschau: Hat sich die Liste seither geändert, 409 |
+| `POST {basis}/bulk` `{"ids","action":"on\|off\|tag","tag"}` | Mehrere Regeln ein- oder ausschalten oder ihnen ein Schlagwort geben. Antwort: `changed`, `snapshot` |
+| `POST {basis}/export` `{"ids"}` | Nur diese Regeln als Datei (ein Ordner oder was ein Filter zeigt) |
 | `POST {basis}/delete` `{"ids":[…]}` | Mehrere Regeln löschen; Antwort enthält `deleted` |
-| `GET {basis}/snapshots` | Die letzten 10 Stände der Liste, neueste zuerst: `id`, `created_at`, `trigger` (`import`, `delete`, `delete_shown`, `replace`, `restore`), `actor`, `count` |
+| `GET {basis}/snapshots` | Die letzten 10 Stände der Liste, neueste zuerst: `id`, `created_at`, `trigger` (`import`, `delete`, `delete_shown`, `replace`, `restore`, `bulk`), `actor`, `count` |
 | `POST {basis}/snapshots/{id}/restore` | Einen Stand zurückholen (die jetzige Liste wird vorher gesichert). Antwort: `restored`; bei `false` hat sich nichts geändert, und `problems` und `missing_teams` sagen, warum |
 | `GET {basis}/export` | Die Regeln als Datei zum Herunterladen |
 | `GET {basis}/ai-template?lang=de\|en` | Die [KI-Vorlage](regeln-import-export.md#ki-vorlage) als ZIP: Prompt, JSON-Schema, Beispiel, Hinweise. Ohne `lang` oder bei einer anderen Sprache: Englisch |
 | `POST {basis}/import` `{"file","mode":"replace\|append\|sync","delete_missing","tag","base","apply"}` | Import prüfen und mit `"apply": true` speichern, wenn es kein Problem gibt. `file`: exportierte Datei oder bloße Liste. Antwort: `applied`, `total`, `before`, `after`, `problems` (`index` ab 0 in der Datei, `rule`, `error`), `new`, `changed` (`index`, `rule`, `fields` mit `field`, `old`, `new`), `unchanged`, `missing`, `base`. Ohne `mode`: `replace`. `sync` ordnet über Name bzw. Muster zu; `base` aus der Vorschau: Hat sich die Liste seither geändert, 409 und nichts wird gespeichert |
 
+Vor dem Speichern stellt der Server die Regeln jedes Ordners zusammen, dort, wo die erste Regel des Ordners steht: Die
+Reihenfolge von `GET {basis}` ist immer die, in der probiert wird, und zugleich der ausgeklappte Baum.
+
 Jede Antwort mit der Liste der Regeln und die Importvorschau enthalten außerdem `never`: die Regeln, die nie greifen, weil
 eine frühere alles nimmt, was sie nehmen würden (`id`, `position` ab 1, `rule`, `by_id`, `by_position`, `by_rule`). Das
 blockiert nichts.
 
-Löschen, Ersetzen, `delete` und ein übernommener Import antworten mit `snapshot`: der id des vorher gesicherten Stands,
+Löschen, Ersetzen, `delete`, `bulk` und ein übernommener Import antworten mit `snapshot`: der id des vorher gesicherten Stands,
 zum Rückgängigmachen (`null`, wenn sich die Liste nicht geändert hat).
 
 ## Entra ID

@@ -144,6 +144,31 @@ h2+div,.hint+div{margin-top:8px}
 .item p{margin:2px 0 0;color:var(--soft);overflow-wrap:anywhere;white-space:pre-wrap}
 .meta{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.8rem;color:var(--soft);margin-top:6px}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
+/* Rule lists as a tree: indented by folder level; a folder's row opens and closes it. */
+#alarmRules .item,#rules .item{padding-left:calc(14px + var(--depth,0) * 24px)}
+#alarmRules .item::before,#rules .item::before{left:calc(var(--depth,0) * 24px)}
+.item.folder{background:var(--sunk);border-radius:6px}
+.item.folder::before{background:var(--soft)}
+.item.folder .fold{all:unset;cursor:pointer;font-weight:600;display:inline-flex;gap:4px;align-items:center}
+.item.folder .fold:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+.item.folder .caret{display:inline-block;width:1em}
+.never-count{color:var(--red)}
+.item[draggable=true]{cursor:grab}
+.item.dragging{opacity:.5}
+.item.drop-before{box-shadow:inset 0 3px 0 var(--blue)}
+.item.drop-into{outline:2px dashed var(--blue);outline-offset:-2px}
+.dropend{height:10px}
+#alarmRules .item,#rules .item{flex-wrap:wrap}
+#alarmRules .acts,#rules .acts{align-items:flex-start}
+#alarmRules .item .body,#rules .item .body{flex:1 1 260px}
+.menu{position:relative;display:flex}
+.menu>summary{list-style:none;cursor:pointer}
+.menu>summary::-webkit-details-marker{display:none}
+.menu-items{position:absolute;right:0;z-index:5;display:flex;flex-direction:column;gap:4px;padding:8px;min-width:190px;
+  background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+.menu-items .btn{text-align:left}
+.dragmode .dropend{height:36px;border:2px dashed var(--line);border-radius:6px;margin-top:6px}
+.dropend.drop-before{border-color:var(--blue)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{background:var(--sunk);border:1px solid var(--line);border-radius:99px;padding:2px 11px;font-size:.8rem;display:inline-flex;gap:6px;align-items:center;max-width:100%;overflow-wrap:anywhere}
 .chip.pending{border-style:dashed;border-color:var(--field)}
@@ -171,8 +196,8 @@ details{margin-top:14px}
 .pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:10px}
 .tags{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:8px;vertical-align:middle}
 .chip.tag{cursor:pointer;font:inherit;font-size:.78rem}
-.importbox,.histbox{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
-.importbox h3,.histbox h3{margin:0 0 4px;font-size:1rem}
+.importbox,.histbox,.askbox{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.importbox h3,.histbox h3,.askbox h3{margin:0 0 4px;font-size:1rem}
 .snapshots{list-style:none;margin:8px 0;padding:0}
 .snapshots li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
 .msg .undo{margin-left:6px}
@@ -488,6 +513,8 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <label for="arName" data-i18n="name">Name</label><input id="arName" maxlength="60" required>
         <label for="arTags" data-i18n="rule_tags">Keywords</label><input id="arTags" maxlength="440" autocomplete="off" placeholder="standort-nord kritis">
         <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
+        <label for="arFolder" data-i18n="rule_folder">Folder</label><input id="arFolder" maxlength="185" autocomplete="off" list="arFolders" placeholder="Rathaus/Erdgeschoss"><datalist id="arFolders"></datalist>
+        <p class="hint" data-i18n="rule_folder_hint">Optional. Levels separated by /, at most 3, e.g. Site North/IT. The rules of a folder stand together; a rule put into a folder goes to its end.</p>
         <label data-i18n="alarm_rule_sources">Who raises the alarm</label>
         <div id="arSources"></div>
         <p class="hint" data-i18n="alarm_rule_sources_hint">Recommended: user groups. Computer names do not help on terminal servers, because the client reports the name of the server there.</p>
@@ -625,6 +652,8 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
           <div id="rTargets"></div>
           <label for="rTags" data-i18n="rule_tags">Keywords</label><input id="rTags" maxlength="440" autocomplete="off" placeholder="mail exchange">
           <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
+          <label for="rFolder" data-i18n="rule_folder">Folder</label><input id="rFolder" maxlength="185" autocomplete="off" list="rFolders" placeholder="Server/Mail"><datalist id="rFolders"></datalist>
+          <p class="hint" data-i18n="rule_folder_hint">Optional. Levels separated by /, at most 3, e.g. Site North/IT. The rules of a folder stand together; a rule put into a folder goes to its end.</p>
           <button class="btn" id="rSave" data-i18n="create">Create</button>
           <button type="button" class="btn ghost" id="rCancel" data-i18n="cancel" hidden>Cancel</button>
           <div class="msg" id="ruleMsg" role="status"></div>
