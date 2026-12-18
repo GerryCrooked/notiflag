@@ -45,14 +45,14 @@ docker compose up -d
 | In `.env` | Default | Meaning |
 |---|---|---|
 | `NOTIFLAG_IMAGE` | `docker.io/notiflag/server` | Alternative: `ghcr.io/gerrycrooked/notiflag` (GitHub Container Registry, same image) |
-| `NOTIFLAG_VERSION` | the release line of `compose.yaml`, e.g. `0.11` | `0.11` = newest 0.11.x, updated by `docker compose pull`; `0.11.0` = exactly this version |
+| `NOTIFLAG_VERSION` | the release line of `compose.yaml`, e.g. `0.12` | `0.12` = newest 0.12.x, updated by `docker compose pull`; `0.12.0` = exactly this version |
 
-Tags: `0.11.0` = exactly this release, `0.11` = newest of the release line, `latest` = newest release, `edge` = current
+Tags: `0.12.0` = exactly this release, `0.12` = newest of the release line, `latest` = newest release, `edge` = current
 development state (GitHub Container Registry only, not for production). Every release image carries an SBOM and build
 provenance and is checked for known vulnerabilities before it is published.
 
-The web UI shows the exact version at the bottom left: release candidates as `0.11.0-rc.1`, the `edge` image as
-`0.11.0-edge`, a server built from source (`compose.dev.yaml`) as `0.11.0-dev`.
+The web UI shows the exact version at the bottom left: release candidates as `0.12.0-rc.1`, the `edge` image as
+`0.12.0-edge`, a server built from source (`compose.dev.yaml`) as `0.12.0-dev`.
 
 ### Build from source
 
@@ -161,6 +161,10 @@ the installer of the server.
 version number, with a link to this section and to the release notes. Nothing is installed automatically. The server
 asks GitHub for the newest release every 6 hours; GitHub sees the server's address, nothing else is sent. Without
 internet access or by policy: `UPDATE_CHECK=no` in `.env`.
+
+**Before updating to 0.12.0:** from 0.12, rules can sit in folders, and monitoring rules can be switched off. Going back
+to 0.11, switched-off monitoring rules apply again, and the first change to the rules of the silent alarm removes all of
+their folders. Export the rules, or back up the database, before updating.
 
 **Before updating to 0.11.0:** the rules of the silent alarm move from the settings into a table of their own at the
 first start. Going back to 0.10 they are missing there: the standard settings apply until you update again or import the

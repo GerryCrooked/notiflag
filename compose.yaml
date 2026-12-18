@@ -5,11 +5,11 @@
 #
 # Image: Docker Hub by default; GitHub Container Registry as an alternative:
 #   NOTIFLAG_IMAGE=ghcr.io/gerrycrooked/notiflag
-# Version: the newest 0.11.x by default (updates by "docker compose pull"); pin an exact one
-# in .env, for example NOTIFLAG_VERSION=0.11.0. To build from source, see compose.dev.yaml.
+# Version: the newest 0.12.x by default (updates by "docker compose pull"); pin an exact one
+# in .env, for example NOTIFLAG_VERSION=0.12.0. To build from source, see compose.dev.yaml.
 services:
   notiflag:
-    image: ${NOTIFLAG_IMAGE:-docker.io/notiflag/server}:${NOTIFLAG_VERSION:-0.11}
+    image: ${NOTIFLAG_IMAGE:-docker.io/notiflag/server}:${NOTIFLAG_VERSION:-0.12}
     restart: unless-stopped
     env_file: .env
     ports:
