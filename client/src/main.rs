@@ -114,6 +114,10 @@ mod win {
         fn GetWindowRect(hwnd: HWND, rect: *mut RECT) -> i32;
         fn MonitorFromWindow(hwnd: HWND, flags: u32) -> HMONITOR;
         fn IsZoomed(hwnd: HWND) -> i32;
+        fn GetWindowLongW(hwnd: HWND, index: i32) -> i32;
+        fn GetForegroundWindow() -> HWND;
+        fn GetWindowRgn(hwnd: HWND, region: *mut c_void) -> i32;
+        fn GetLayeredWindowAttributes(hwnd: HWND, key: *mut u32, alpha: *mut u8, flags: *mut u32) -> i32;
         fn RegisterHotKey(hwnd: HWND, id: i32, modifiers: u32, key: u32) -> i32;
         fn UnregisterHotKey(hwnd: HWND, id: i32) -> i32;
         fn VkKeyScanW(ch: u16) -> i16;
@@ -126,6 +130,11 @@ mod win {
         fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
         fn QueryFullProcessImageNameW(process: *mut c_void, flags: u32, buffer: *mut u16, size: *mut u32) -> i32;
         fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+    #[link(name = "gdi32")]
+    extern "system" {
+        fn CreateRectRgn(left: i32, top: i32, right: i32, bottom: i32) -> *mut c_void;
+        fn PtInRegion(region: *mut c_void, x: i32, y: i32) -> i32;
     }
     #[link(name = "dwmapi")]
     extern "system" {
@@ -1122,8 +1131,66 @@ mod win {
         1
     }
 
-    /// The frontmost window in `windows` (front to back) that covers `at`, leaving out `ours`
-    /// and windows that are hidden by the desktop window manager (cloaked apps).
+    /// Windows already described in the log as overlays (diagnostics, once each).
+    static OVERLAY_SEEN: OnceLock<Mutex<HashSet<usize>>> = OnceLock::new();
+
+    /// The file name of the process that owns `hwnd`, for example `mstsc.exe`.
+    unsafe fn process_name(hwnd: HWND) -> Option<String> {
+        let mut pid = 0u32;
+        if GetWindowThreadProcessId(hwnd, &mut pid) == 0 || pid == 0 {
+            return None;
+        }
+        let process = OpenProcess(0x1000, 0, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+        if process.is_null() {
+            return None;
+        }
+        let mut path = [0u16; 1024];
+        let mut size = path.len() as u32;
+        let ok = QueryFullProcessImageNameW(process, 0, path.as_mut_ptr(), &mut size) != 0;
+        CloseHandle(process);
+        ok.then(|| {
+            String::from_utf16_lossy(&path[..size as usize]).rsplit(['\\', '/']).next().unwrap_or("").to_string()
+        })
+    }
+
+    /// Why a window that lies over `at` only overlays the screen instead of showing content
+    /// there, or None for a normal window. Such windows are the coloured frame Teams and other
+    /// tools draw around a shared screen, recording frames and similar: always on top, as large
+    /// as the monitor, but see-through and not meant to be used. They must not count as the
+    /// window in front, or a Remote Desktop session would no longer hide the bar while it is
+    /// shared.
+    unsafe fn overlay_reason(hwnd: HWND, rect: &RECT, at: &Point) -> Option<&'static str> {
+        let ex = GetWindowLongW(hwnd, -20) as u32; // GWL_EXSTYLE
+        if ex & 0x20 != 0 {
+            return Some("click-through"); // WS_EX_TRANSPARENT
+        }
+        // A window shaped like a frame: its region leaves out the point.
+        let region = CreateRectRgn(0, 0, 0, 0);
+        if !region.is_null() {
+            let shaped = GetWindowRgn(hwnd, region) > 1; // SIMPLEREGION or COMPLEXREGION
+            let inside = !shaped || PtInRegion(region, at.x - rect.left, at.y - rect.top) != 0;
+            DeleteObject(region);
+            if !inside {
+                return Some("shaped");
+            }
+        }
+        if ex & 0x80000 != 0 {
+            // WS_EX_LAYERED
+            let (mut key, mut alpha, mut flags) = (0u32, 255u8, 0u32);
+            if GetLayeredWindowAttributes(hwnd, &mut key, &mut alpha, &mut flags) != 0 && flags & 2 != 0 && alpha == 0 {
+                return Some("invisible"); // LWA_ALPHA with alpha 0
+            }
+            // Always on top and see-through, but not the window being worked in.
+            if ex & 0x8 != 0 && hwnd != GetForegroundWindow() {
+                return Some("layered on top"); // WS_EX_TOPMOST
+            }
+        }
+        None
+    }
+
+    /// The frontmost window in `windows` (front to back) that covers `at`, leaving out `ours`,
+    /// windows that are hidden by the desktop window manager (cloaked apps) and windows that
+    /// only overlay the screen (see `overlay_reason`).
     unsafe fn front_window_at(windows: &[usize], ours: &[usize], at: &Point) -> HWND {
         for &id in windows {
             if ours.contains(&id) {
@@ -1136,35 +1203,32 @@ mod win {
                 continue;
             }
             let mut r: RECT = zeroed();
-            if GetWindowRect(hwnd, &mut r) != 0 && at.x >= r.left && at.x < r.right && at.y >= r.top && at.y < r.bottom
+            if GetWindowRect(hwnd, &mut r) == 0 || at.x < r.left || at.x >= r.right || at.y < r.top || at.y >= r.bottom
             {
-                return hwnd;
+                continue;
             }
+            if let Some(reason) = overlay_reason(hwnd, &r, at) {
+                let mut seen =
+                    OVERLAY_SEEN.get_or_init(|| Mutex::new(HashSet::new())).lock().unwrap_or_else(|p| p.into_inner());
+                if seen.insert(id) {
+                    log(&format!(
+                        "remote desktop: ignoring overlay window class={} process={} at {} ({reason})",
+                        class_name(hwnd),
+                        process_name(hwnd).unwrap_or_else(|| "?".into()),
+                        show_rect(&r)
+                    ));
+                }
+                continue;
+            }
+            return hwnd;
         }
         null_mut()
     }
 
     /// True only for the main window of the classic Remote Desktop client.
     unsafe fn is_remote_desktop(hwnd: HWND) -> bool {
-        if class_name(hwnd) != "TscShellContainerClass" {
-            return false;
-        }
-        let mut pid = 0u32;
-        if GetWindowThreadProcessId(hwnd, &mut pid) == 0 || pid == 0 {
-            return false;
-        }
-        let process = OpenProcess(0x1000, 0, pid); // PROCESS_QUERY_LIMITED_INFORMATION
-        if process.is_null() {
-            return false;
-        }
-        let mut path = [0u16; 1024];
-        let mut size = path.len() as u32;
-        let ok = QueryFullProcessImageNameW(process, 0, path.as_mut_ptr(), &mut size) != 0;
-        CloseHandle(process);
-        ok && String::from_utf16_lossy(&path[..size as usize])
-            .rsplit(['\\', '/'])
-            .next()
-            .is_some_and(|name| name.eq_ignore_ascii_case("mstsc.exe"))
+        class_name(hwnd) == "TscShellContainerClass"
+            && process_name(hwnd).is_some_and(|name| name.eq_ignore_ascii_case("mstsc.exe"))
     }
 
     unsafe fn remote_desktop_windows() {
