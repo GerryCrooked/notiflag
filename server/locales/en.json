@@ -552,6 +552,7 @@
  "check_bar_after_approval": "The bar after approval",
  "check_delay": "Shown after {seconds} s, unless it has recovered by then.",
  "check_open": "A message for this alert is open right now: a real alert would only count as a repeat of it.",
+ "check_after_close": "Once that message is resolved",
  "check_path": "How it would be decided",
  "check_no_integration": "Create an integration first",
  "err_check_event": "Enter a host, a service or a title.",

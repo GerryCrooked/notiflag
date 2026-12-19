@@ -552,6 +552,7 @@
  "check_bar_after_approval": "승인 후 표시줄",
  "check_delay": "{seconds}초 후에 표시됩니다(그 전에 복구되면 표시되지 않음).",
  "check_open": "이 알림에 대해 지금 열려 있는 메시지가 있습니다. 지금 실제 알림이 들어오면 반복으로만 집계됩니다.",
+ "check_after_close": "그 메시지가 해결된 후",
  "check_path": "판정 과정",
  "check_no_integration": "먼저 연동을 만드세요",
  "err_check_event": "호스트, 서비스 또는 제목을 입력하세요.",

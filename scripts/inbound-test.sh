@@ -79,9 +79,9 @@ refuse "its data without the password" "$(detail "$(printf '%s' "$e" | jq -r .id
 sug() { inst "$INST/api/admin/rules/suggest?$1"; }
 id_of() { inst "$INST/api/admin/inbound?limit=500$1" | jq -r '.entries[0].id'; }
 expect "proposals need the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/rules/suggest?inbound=1")" 401
-expect "from an entry with host and service: three ways" "$(sug "inbound=$(id_of '&result=rule&q=mail01')" | jq -c '[.from,.host,.service,.title,.integration_name,[.choices[]|.kind+"="+.pattern]]')" \
-  '^\["inbound","mail01","SMTP","SMTP down","Zabbix",\["exact=mail01/SMTP","host=mail01/\*","service=\*/SMTP"\]\]$'
-expect "from a dropped alert with a host only" "$(sug "inbound=$(id_of '&result=dropped')" | jq -c '[.title,.severity,[.choices[]|.kind+"="+.pattern]]')" '^\["Toner low","error",\["host=printer3/\*"\]\]$'
+expect "from an entry with host, service and title: four ways" "$(sug "inbound=$(id_of '&result=rule&q=mail01')" | jq -c '[.from,.host,.service,.title,.integration_name,[.choices[]|.kind+"="+.pattern]]')" \
+  '^\["inbound","mail01","SMTP","SMTP down","Zabbix",\["exact=mail01/SMTP","host=mail01/\*","service=\*/SMTP","title=SMTP down"\]\]$'
+expect "from a dropped alert with a host and a title" "$(sug "inbound=$(id_of '&result=dropped')" | jq -c '[.title,.severity,[.choices[]|.kind+"="+.pattern]]')" '^\["Toner low","error",\["host=printer3/\*","title=Toner low"\]\]$'
 expect "not from a refused request" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $IA" "$INST/api/admin/rules/suggest?inbound=$(id_of '&result=rejected')")" 404
 hook "$held" '{"status":"DOWN","host":"nas1","service":"RAID","title":"RAID degraded","severity":"warning"}' >/dev/null
 draft=$(newest | jq -r .incident)

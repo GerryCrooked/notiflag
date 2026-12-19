@@ -196,11 +196,12 @@ als Nachricht `{message}`. Für das Muster wählst du:
 | genau diesen Dienst auf diesem Host | `mail01/SMTP` | nur diesen Alarm |
 | alle Dienste dieses Hosts | `mail01/*` | alles von `mail01` |
 | diesen Dienst auf allen Hosts | `*/SMTP` | SMTP auf jedem Host |
+| Ereignisse mit diesem Titel | `SMTP antwortet nicht` | jeden Alarm mit diesem Titel, egal von welchem Host |
 
 Bei den beiden weiter gefassten Mustern schlägt Notiflag `{title}` als Titel vor, damit jeder Alarm seinen eigenen
 Titel behält. Einen Titel, den du selbst geschrieben hast, ändert die Auswahl nicht mehr. Gespeichert wird erst, wenn
-du **Anlegen** klickst; neue Regeln kommen ans Ende der Liste. Hat ein Alarm weder Host noch Dienst, wird der Titel
-zum Muster.
+du **Anlegen** klickst; neue Regeln kommen ans Ende der Liste. Hat ein Alarm weder Host noch Dienst, gibt es nur die
+Auswahl nach dem Titel; fehlt auch der Titel, wird der Schlüssel zum Muster.
 
 ### Welche Regel greift?
 
@@ -211,7 +212,8 @@ Mit **Welche Regel greift?** an einem Eintrag im [Eingangsprotokoll](#eingangspr
 wie es angekommen ist, samt seiner Integration.
 
 Es wird nichts gespeichert und nichts gesendet. Der Probelauf nutzt dieselbe Auswertung wie ein echter Alarm. Ist zu dem
-Alarm gerade eine Meldung offen, steht das dabei: Ein echter Alarm zählte dann nur als Wiederholung.
+Alarm gerade eine Meldung offen, steht das zuerst da: Ein echter Alarm zählte dann nur als Wiederholung. Was die
+Regeln entscheiden, gilt erst, sobald die Meldung behoben ist.
 
 Beispiele:
 
