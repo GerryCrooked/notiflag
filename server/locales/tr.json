@@ -552,6 +552,7 @@
  "check_bar_after_approval": "Onaydan sonra çubuk",
  "check_delay": "{seconds} sn sonra gösterilirdi; sorun o zamana kadar düzelirse gösterilmezdi.",
  "check_open": "Bu uyarı için şu anda açık bir bildirim var: Gerçek bir uyarı yalnızca tekrar olarak sayılırdı.",
+ "check_after_close": "O bildirim çözüldükten sonra",
  "check_path": "Karar nasıl verilirdi",
  "check_no_integration": "Önce bir entegrasyon oluşturun",
  "err_check_event": "Bir ana bilgisayar, hizmet veya başlık girin.",

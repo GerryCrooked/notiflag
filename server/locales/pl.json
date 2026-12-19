@@ -552,6 +552,7 @@
  "check_bar_after_approval": "Pasek po zatwierdzeniu",
  "check_delay": "Zostałby wyświetlony po {seconds} s, chyba że problem do tego czasu ustąpi.",
  "check_open": "Dla tego alertu jest teraz otwarty komunikat: prawdziwy alert liczyłby się tylko jako powtórzenie.",
+ "check_after_close": "Gdy ten komunikat zostanie rozwiązany",
  "check_path": "Jak zapadłaby decyzja",
  "check_no_integration": "Najpierw utwórz integrację",
  "err_check_event": "Podaj host, usługę lub tytuł.",

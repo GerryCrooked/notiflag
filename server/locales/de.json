@@ -552,6 +552,7 @@
  "check_bar_after_approval": "Die Leiste nach der Freigabe",
  "check_delay": "Angezeigt nach {seconds} s, falls es sich bis dahin nicht erholt hat.",
  "check_open": "Zu diesem Alarm ist gerade eine Meldung offen: Ein echter Alarm zählte jetzt nur als Wiederholung.",
+ "check_after_close": "Sobald die Meldung behoben ist",
  "check_path": "So würde entschieden",
  "check_no_integration": "Lege zuerst eine Integration an",
  "err_check_event": "Gib einen Host, einen Dienst oder einen Titel an.",

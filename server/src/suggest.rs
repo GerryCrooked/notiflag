@@ -40,7 +40,8 @@ fn fit(text: &str) -> String {
 }
 
 /// The patterns to choose from, most precise first. Rules compare with "host/service", the key
-/// and the title (see [`hooks::find_rule_at`]): without host and service, the title decides.
+/// and the title (see [`hooks::find_rule_at`]): the title is a choice whenever there is one, the key
+/// only stands in for it when there is nothing else.
 pub fn choices(host: &str, service: &str, title: &str, key: &str) -> Vec<Choice> {
     // A line break cannot be part of a pattern (the form keeps it on one line).
     let one = |s: &str| s.trim().replace(['\r', '\n'], " ");
@@ -55,11 +56,16 @@ pub fn choices(host: &str, service: &str, title: &str, key: &str) -> Vec<Choice>
     if !service.is_empty() {
         out.push(Choice { kind: "service", pattern: fit(&format!("*/{service}")) });
     }
-    if out.is_empty() {
-        let text = if title.is_empty() { key } else { title };
-        if !text.is_empty() {
-            out.push(Choice { kind: "title", pattern: fit(&text) });
-        }
+    // Events with this title, from any host: one title often stands for one kind of problem.
+    let text = if !title.is_empty() {
+        title
+    } else if out.is_empty() {
+        key
+    } else {
+        String::new()
+    };
+    if !text.is_empty() {
+        out.push(Choice { kind: "title", pattern: fit(&text) });
     }
     out
 }
@@ -250,10 +256,13 @@ mod tests {
     }
 
     #[test]
-    fn three_ways_for_host_and_service() {
+    fn four_ways_for_host_service_and_title() {
         let c = choices("mail01", "SMTP", "SMTP down", "k1");
         let got: Vec<_> = c.iter().map(|c| (c.kind, c.pattern.as_str())).collect();
-        assert_eq!(got, [("exact", "mail01/SMTP"), ("host", "mail01/*"), ("service", "*/SMTP")]);
+        assert_eq!(
+            got,
+            [("exact", "mail01/SMTP"), ("host", "mail01/*"), ("service", "*/SMTP"), ("title", "SMTP down")]
+        );
         // Each one fits the event it was made from.
         let e = event("mail01", "SMTP", "SMTP down");
         for c in &c {
@@ -264,7 +273,12 @@ mod tests {
     #[test]
     fn host_only_service_only_and_title_only() {
         let kinds = |c: Vec<Choice>| c.into_iter().map(|c| (c.kind, c.pattern)).collect::<Vec<_>>();
-        assert_eq!(kinds(choices("web01", "", "Ping lost", "")), [("host", "web01/*".to_string())]);
+        assert_eq!(
+            kinds(choices("web01", "", "Ping lost", "")),
+            [("host", "web01/*".to_string()), ("title", "Ping lost".to_string())]
+        );
+        // Without a title, the key does not stand in once host or service give a choice.
+        assert_eq!(kinds(choices("web01", "", "", "k1")), [("host", "web01/*".to_string())]);
         assert_eq!(kinds(choices("", "Backup", "", "")), [("service", "*/Backup".to_string())]);
         assert_eq!(kinds(choices("", "", "Certificate expires", "k")), [("title", "Certificate expires".to_string())]);
         assert_eq!(kinds(choices(" ", "", "", "azure:123")), [("title", "azure:123".to_string())]);

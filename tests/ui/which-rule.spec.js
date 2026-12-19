@@ -59,8 +59,10 @@ test('which rule applies: typed in and from the inbound log, nothing stored', as
     await expect(page.locator('#mcTitle')).toHaveValue('RAID beeinträchtigt');
     await expect(page.locator('#mcMessage')).toHaveValue('Platte 3 fehlt');
     await expect(page.locator('#mcSeverity')).toHaveValue('info');
-    await expect(result.locator('> strong')).toHaveText('Keine Regel greift: Die Meldung würde zur Freigabe vorgehalten.');
-    await expect(result.locator('.warn')).toHaveText('Zu diesem Alarm ist gerade eine Meldung offen: Ein echter Alarm zählte jetzt nur als Wiederholung.');
+    // A message is open for it: that comes first, what the rules decide only once it is resolved.
+    await expect(result.locator('> .warn')).toHaveText('Zu diesem Alarm ist gerade eine Meldung offen: Ein echter Alarm zählte jetzt nur als Wiederholung.');
+    await expect(result.locator('> .line').first()).toHaveText('Sobald die Meldung behoben ist: Keine Regel greift: Die Meldung würde zur Freigabe vorgehalten.');
+    await expect(result.locator('> strong')).toHaveCount(0);
     await checkPage(page, request, 'which rule applies, from the inbound log');
     // Only the alert that came in made a message; the checks made none.
     expect(await incidents()).toBe(1);

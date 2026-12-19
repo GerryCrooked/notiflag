@@ -1669,15 +1669,19 @@ const ruleCheck = (() => {
     if (!last) return box.replaceChildren();
     const r = last, i = r.incident;
     const line = (name, text) => h('div', { class: 'line' }, h('strong', {}, name + ': '), text);
+    const result = (RESULTS[r.result] || (() => r.result))(r);
     box.replaceChildren(...[
-      h('strong', {}, (RESULTS[r.result] || (() => r.result))(r)),
+      // With a message open, a real alert would only repeat it: that comes first, the rules after.
+      r.open ? [
+        h('p', { class: 'warn' }, h('strong', {}, t('check_open', 'A message for this alert is open right now: a real alert would only count as a repeat of it.'))),
+        line(t('check_after_close', 'Once that message is resolved'), result),
+      ] : h('strong', {}, result),
       i ? [
         line(t('recipients', 'Recipients'), i.targets.length ? i.targets.map(targetLabel).join(', ') : everyone()),
         h('div', { class: 'line' }, h('strong', {}, (i.status === 'draft' ? t('check_bar_after_approval', 'The bar after approval') : t('check_bar', 'The bar would read')) + ':')),
         h('div', { class: 'bar ' + i.severity }, barText(barLabel(i.severity), i.title, i.message)),
         i.delay_seconds > 0 && i.status !== 'draft' ? h('p', { class: 'hint' }, fill(t('check_delay', 'Shown after {seconds} s, unless it has recovered by then.'), { seconds: i.delay_seconds })) : null,
       ] : null,
-      r.open ? h('p', { class: 'warn' }, t('check_open', 'A message for this alert is open right now: a real alert would only count as a repeat of it.')) : null,
       h('div', { class: 'line' }, h('strong', {}, t('check_path', 'How it would be decided'))),
       h('ol', {}, r.path.map((s) => h('li', {}, inbound.stepText(s)))),
     ].flat().filter(Boolean));

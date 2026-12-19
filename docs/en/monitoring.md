@@ -193,10 +193,12 @@ choose:
 | Exactly this service on this host | `mail01/SMTP` | only this alert |
 | All services of this host | `mail01/*` | everything from `mail01` |
 | This service on all hosts | `*/SMTP` | SMTP on every host |
+| Events with this title | `SMTP not responding` | every alert with this title, from any host |
 
 For the two wider patterns Notiflag proposes `{title}` as the title, so that every alert keeps its own. A title you
 wrote yourself stays when you change the choice. Nothing is saved until you click **Create**; new rules go to the end
-of the list. If an alert has neither host nor service, its title becomes the pattern.
+of the list. If an alert has neither host nor service, the title is the only choice; without a title either, the key
+becomes the pattern.
 
 ### Which rule applies?
 
@@ -206,7 +208,8 @@ how the bar would read with the placeholders filled in, the waiting time and the
 applies?** on an entry of the [inbound log](#inbound-log) takes an event as it came in, with its integration.
 
 Nothing is stored or sent. The trial uses the same evaluation as a real alert. If a message for the alert is open right
-now, it says so: a real alert would then only count as a repeat.
+now, that comes first: a real alert would then only count as a repeat. What the rules decide applies only once that
+message is resolved.
 
 Examples:
 

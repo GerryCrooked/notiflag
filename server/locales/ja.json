@@ -552,6 +552,7 @@
  "check_bar_after_approval": "承認後のバーのプレビュー",
  "check_delay": "{seconds} 秒後に表示されます (それまでに復旧した場合は表示されません)。",
  "check_open": "このアラートには現在、終了していないメッセージがあります。今アラートが届いた場合は、繰り返しとしてのみ扱われます。",
+ "check_after_close": "そのメッセージが解決された後",
  "check_path": "判定の流れ",
  "check_no_integration": "先に連携を作成してください",
  "err_check_event": "ホスト、サービス、タイトルのいずれかを入力してください。",

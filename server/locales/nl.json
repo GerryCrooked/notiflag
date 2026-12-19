@@ -552,6 +552,7 @@
  "check_bar_after_approval": "De balk na goedkeuring",
  "check_delay": "Zou na {seconds} s worden getoond, tenzij het probleem dan al verholpen is.",
  "check_open": "Voor deze waarschuwing staat nu een melding open: een echte waarschuwing zou alleen als herhaling tellen.",
+ "check_after_close": "Zodra die melding is opgelost",
  "check_path": "Zo zou worden beslist",
  "check_no_integration": "Maak eerst een integratie aan",
  "err_check_event": "Geef een host, een dienst of een titel op.",

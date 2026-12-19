@@ -552,6 +552,7 @@
  "check_bar_after_approval": "批准后的通知栏",
  "check_delay": "将在 {seconds} 秒后显示，除非在此之前已恢复。",
  "check_open": "此告警目前有一条未关闭的消息：真实告警只会计为重复。",
+ "check_after_close": "该消息解决后",
  "check_path": "判定过程",
  "check_no_integration": "请先创建集成",
  "err_check_event": "请输入主机、服务或标题。",

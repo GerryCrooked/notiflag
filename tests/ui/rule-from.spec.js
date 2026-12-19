@@ -30,6 +30,12 @@ test('make a rule from an inbound log entry and from a waiting message', async (
     await expect(form.locator('#rTrial')).toHaveText('Hätte auf 1 von 1 Ereignis im Eingangsprotokoll gepasst.');
     await checkPage(page, request, 'rule form from an inbound log entry');
 
+    // With host, service and title: four ways, the title one too.
+    await expect(form.locator('input[name=rScope]')).toHaveCount(4);
+    await form.getByLabel('Ereignisse mit diesem Titel').check();
+    await expect(form.locator('#rPattern')).toHaveValue('Toner fast leer');
+    await expect(form.locator('#rTitle')).toHaveValue('Toner fast leer');
+
     // Another scope: pattern and proposed title follow; a title of one's own stays.
     await form.getByLabel('diesen Dienst auf allen Hosts').check();
     await expect(form.locator('#rPattern')).toHaveValue('*/Toner');

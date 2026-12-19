@@ -552,6 +552,7 @@
  "check_bar_after_approval": "La barra dopo l’approvazione",
  "check_delay": "Verrebbe mostrato dopo {seconds} s, a meno che nel frattempo il problema non sia rientrato.",
  "check_open": "Per questa segnalazione c’è ora un messaggio aperto: una segnalazione reale conterebbe solo come ripetizione.",
+ "check_after_close": "Quando quel messaggio sarà risolto",
  "check_path": "Come verrebbe deciso",
  "check_no_integration": "Crea prima un’integrazione",
  "err_check_event": "Indica un host, un servizio o un titolo.",
