@@ -1,4 +1,4 @@
-// Settings → Bar → "Server not reachable" (0.13, causes 0.14): off by default, fields greyed out
+// Settings → Bar → "Server not reachable" (0.13): off by default, fields greyed out
 // until the box is ticked, the attempts hint with the client's waiting times, targets with
 // local/external, texts per cause with a preview, saving and loading, and what desktops get in
 // display.offline.
@@ -40,13 +40,13 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   const preview = page.locator('#sOfflinePreview');
   const cause = page.locator('#sOfflinePreviewCause');
   await expect(preview).toHaveClass(/warning/);
-  await expect(preview).toHaveText(/^Eingeschränkt: Keine Netzwerkverbindung\s+–\s+Dieser PC hat keine Netzwerkverbindung\. Bitte Kabel oder WLAN prüfen\./);
+  await expect(preview).toHaveText(/^Einschränkung: Keine Netzwerkverbindung\s+–\s+Dieser PC hat keine Netzwerkverbindung\. Bitte Kabel oder WLAN prüfen\./);
   for (const [value, text] of [
-    ['dns', /^Eingeschränkt: Störung der Namensauflösung\s+–\s+Die Namensauflösung \(DNS\) ist gestört\./],
-    ['local_network', /^Eingeschränkt: Netzwerkstörung\s+–\s+Netzwerkstörung in diesem Bereich\./],
-    ['internet', /^Eingeschränkt: Internetstörung\s+–\s+Das Internet ist gestört\. Interne Systeme laufen weiter\./],
-    ['unknown', /^Eingeschränkt: Verbindungsstörung\s+–\s+Die Verbindung zum Statusserver ist unterbrochen\./],
-    ['server_only', /^Eingeschränkt: Notiflag-Server nicht erreichbar/],
+    ['dns', /^Einschränkung: Störung der Namensauflösung\s+–\s+Die Namensauflösung \(DNS\) ist gestört\./],
+    ['local_network', /^Einschränkung: Netzwerkstörung\s+–\s+Netzwerkstörung in diesem Bereich\./],
+    ['internet', /^Einschränkung: Internetstörung\s+–\s+Das Internet ist gestört\. Interne Systeme laufen weiter\./],
+    ['unknown', /^Einschränkung: Verbindungsstörung\s+–\s+Die Verbindung zum Statusserver ist unterbrochen\./],
+    ['server_only', /^Einschränkung: Notiflag-Server nicht erreichbar/],
   ]) {
     await cause.selectOption(value);
     await expect(preview).toHaveText(text);
@@ -61,7 +61,8 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await page.locator('#sOfflineValue').fill('5');
   await expect(hint).toContainText('5 Versuche ≈ 50 Sekunden');
   await page.locator('#sOfflineValue').fill('20');
-  await expect(hint).toContainText('20 Versuche ≈ etwa 14 Minuten');
+  await expect(hint).toContainText('20 Versuche ≈ 14 Minuten');
+  await expect(hint).not.toContainText('≈ etwa');
   await page.locator('#sOfflineValue').fill('5');
   // Own texts with {since}; typing shows that cause in the preview, which fills in the time.
   await page.locator('#sOfflineSeverity').selectOption('error');
@@ -72,8 +73,11 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await expect(preview).toHaveText(/^Störung: Netz weg\s+–\s+Seit \d\d:\d\d keine Verbindung\./);
   await expect(cause).toHaveValue('unknown');
   await page.locator('summary', { hasText: 'Internet' }).click();
-  await page.locator('#sOfflineInternetTitle').fill('Internet weg');
+  // {since} in a title becomes the time as well (feedback 20.12.).
+  await page.locator('#sOfflineInternetTitle').fill('Internet weg seit {since}');
   await expect(cause).toHaveValue('internet');
+  await expect(preview).toHaveText(/^Störung: Internet weg seit \d\d:\d\d\s+–\s+Das Internet ist gestört\./);
+  await page.locator('#sOfflineInternetTitle').fill('Internet weg');
   await expect(preview).toHaveText(/^Störung: Internet weg\s+–\s+Das Internet ist gestört\./);
   // Targets: a name is optional; the second row suggests "external".
   const rows = page.locator('#sOfflineChecks .checkrow');
@@ -84,15 +88,26 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await rows.nth(0).locator('input').nth(1).fill('DC01.firma.local:445');
   await rows.nth(1).locator('input').nth(1).fill('https://www.example.com');
   await rows.nth(3).locator('input').nth(1).fill('10.0.0.10:445');
-  // A target that is neither host:port nor a web address is refused.
-  await rows.nth(2).locator('input').nth(1).fill('nur-ein-name');
+  // A target that is neither host:port nor a web address is refused, naming the row and marking
+  // the field (feedback 20.12.); nothing is sent.
+  const bad = rows.nth(2).locator('input').nth(1);
+  await rows.nth(2).locator('input').nth(0).fill('nur-ein-name');
   const msg = page.locator('#offlineMsg');
-  page.expectRefused();
   await page.locator('[data-msg="offlineMsg"]').click();
-  await expect(msg).toHaveText('Ein Prüfziel muss Host:Port oder eine Webadresse mit http:// oder https:// sein');
-  await rows.nth(2).locator('input').nth(1).fill('');
+  await expect(msg).toHaveText('Prüfziel 3 („nur-ein-name“): Ein Prüfziel muss Host:Port oder eine Webadresse mit http:// oder https:// sein');
+  await expect(bad).toHaveAttribute('aria-invalid', 'true');
+  await expect(bad).toBeFocused();
+  await bad.fill('fs01');
+  await page.locator('[data-msg="offlineMsg"]').click();
+  await expect(msg).toContainText('Prüfziel 3 („nur-ein-name“)');
+  await rows.nth(2).locator('input').nth(0).fill('');
+  await bad.fill('');
   await page.locator('[data-msg="offlineMsg"]').click();
   await expect(msg).toHaveText('Gespeichert.');
+  await expect(bad).not.toHaveAttribute('aria-invalid');
+  // The server refuses such a target as well (API, other clients).
+  const refused = await api.put('/api/admin/settings', { data: { ...(await settings()), offline_checks: [{ name: 'x', target: 'nur-ein-name', scope: 'local' }] } });
+  expect(refused.status()).toBe(400);
   await checkPage(page, request, 'offline settings');
 
   // Saved as entered, normalised by the server.

@@ -2394,15 +2394,17 @@ const offline = (() => {
     hint.hidden = unit !== 'attempts';
     if (!hint.hidden) {
       const seconds = untilAttempt(Math.max(2, Math.min(100, n)));
-      const time = seconds < 120 ? fill(t('offline_seconds', '{n} seconds'), { n: seconds }) : fill(t('offline_minutes', 'about {n} minutes'), { n: Math.round(seconds / 60) });
+      const time = seconds < 120 ? fill(t('offline_seconds', '{n} seconds'), { n: seconds }) : fill(t('offline_minutes', '{n} minutes'), { n: Math.round(seconds / 60) });
       hint.textContent = fill(t('offline_attempts_hint', 'The client waits longer between attempts (5 s, 10 s, … up to 60 s): {count} attempts ≈ {time}, longer when each attempt only fails after waiting for an answer.'), { count: Math.max(2, Math.min(100, n)), time });
     }
     const sev = $('sOfflineSeverity').value;
     // The text of the cause chosen for the preview: own text, else the standard one of that cause.
     const cause = $('sOfflinePreviewCause').value;
     const [titleId, messageId, key] = CAUSES[cause];
-    const title = $(titleId).value.trim() || t(key + '_title_default', '');
-    const message = ($(messageId).value.trim() || t(key + '_message_default', '')).replaceAll('{since}', hhmm());
+    // {since} becomes a time in the title and in the text, as on the desktops.
+    const since = hhmm();
+    const title = ($(titleId).value.trim() || t(key + '_title_default', '')).replaceAll('{since}', since);
+    const message = ($(messageId).value.trim() || t(key + '_message_default', '')).replaceAll('{since}', since);
     const bar = $('sOfflinePreview');
     bar.className = 'bar ' + sev;
     bar.textContent = barText(barLabel(sev), title, message);
@@ -2430,7 +2432,29 @@ const offline = (() => {
     rows = rows || makeRows();
     rows.forEach((r, i) => { r.name.value = list[i]?.name || ''; r.target.value = list[i]?.target || ''; r.scope.value = list[i]?.scope || (i === 1 ? 'external' : 'local'); });
   };
-  const checks = () => (rows || []).map((r) => ({ name: r.name.value.trim(), target: r.target.value.trim(), scope: r.scope.value })).filter((c) => c.name || c.target);
+  // The same rule as the server (offline_target in lib.rs): host:port, [IPv6]:port or a web address.
+  const validTarget = (raw) => {
+    if (!raw || raw.length > 300 || /\s/.test(raw)) return false;
+    const web = raw.match(/^https?:\/\/([^/?#]*)/i);
+    if (web) { const host = web[1].split('@').pop(); return host !== '' && !host.startsWith(':'); }
+    const m = raw.match(/^(.*):(\d{1,5})$/);
+    if (!m || Number(m[2]) < 1 || Number(m[2]) > 65535) return false;
+    const v6 = m[1].match(/^\[([0-9a-f:.]+)\]$/i);
+    return v6 ? v6[1].includes(':') : /^[a-z0-9_][a-z0-9._-]*$/i.test(m[1]);
+  };
+  // Throws with the number and name of the first wrong row, and marks that field.
+  const checks = () => {
+    const list = [];
+    (rows || []).forEach((r, i) => {
+      const c = { name: r.name.value.trim(), target: r.target.value.trim(), scope: r.scope.value };
+      const bad = (c.name || c.target) && !validTarget(c.target);
+      if (bad) r.target.setAttribute('aria-invalid', 'true'); else r.target.removeAttribute('aria-invalid');
+      if (bad && !list.error) list.error = { field: r.target, text: fill(t('offline_check_row', 'Target {n} ("{name}"): {error}'), { n: i + 1, name: c.name || c.target, error: t('err_offline_check_target', 'A cross-check target must be host:port or a web address starting with http:// or https://') }) };
+      if (c.name || c.target) list.push(c);
+    });
+    if (list.error) { list.error.field.focus(); throw new Error(list.error.text); }
+    return list;
+  };
   return { draw, untilAttempt, setChecks, checks };
 })();
 
