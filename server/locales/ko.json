@@ -716,5 +716,17 @@
  "offline_informed_hint": "기본 문구에는 'IT 부서에서 이미 알고 있다'는 내용이 없습니다. PC 한 대만 네트워크가 끊긴 경우 IT 부서는 아직 모르기 때문입니다. 모니터링으로 확실히 알 수 있는 경우에만 추가하세요.",
  "offline_scope": "대상 {n} 종류",
  "offline_scope_local": "내부",
- "offline_scope_external": "외부"
+ "offline_scope_external": "외부",
+ "overdue_note_since": "{time}부터 컴퓨터 {count}대가 응답하지 않습니다",
+ "overdue_note": "컴퓨터 {count}대가 더 이상 응답하지 않습니다",
+ "overdue_show": "목록 보기",
+ "overdue_title": "응답이 끊긴 컴퓨터",
+ "overdue_hint": "최근 24시간 안에 서버에 접속했고 아래 시간보다 오래 응답이 없는 컴퓨터입니다. 종료, 로그아웃, 절전으로 정상적으로 빠진 컴퓨터(클라이언트 0.14 이상)와 오랫동안 꺼져 있는 컴퓨터는 포함하지 않습니다. 대부분은 단순히 퇴근 시간 때문입니다.",
+ "overdue_group_by": "그룹 기준",
+ "overdue_group_none": "그룹으로 묶지 않음",
+ "overdue_group_groups": "수신자로 쓰는 그룹",
+ "overdue_no_group": "수신자로 쓰는 그룹에 속하지 않음",
+ "overdue_minutes": "응답 없음 기준(분)",
+ "overdue_count": "최근 24시간 동안 활성이던 컴퓨터 {active}대 중 {count}대",
+ "overdue_none": "켜져 있는 모든 컴퓨터가 정상적으로 응답하고 있습니다."
 }

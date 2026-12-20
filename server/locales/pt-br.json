@@ -716,5 +716,17 @@
  "offline_informed_hint": "Os textos padrão não dizem que a TI já sabe – um único computador sem rede é novidade para a TI. Acrescente isso só se o seu monitoramento realmente garantir.",
  "offline_scope": "Tipo do destino {n}",
  "offline_scope_local": "local",
- "offline_scope_external": "externo"
+ "offline_scope_external": "externo",
+ "overdue_note_since": {"one": "{count} computador não se comunica desde {time}", "other": "{count} computadores não se comunicam desde {time}"},
+ "overdue_note": {"one": "{count} computador parou de se comunicar", "other": "{count} computadores pararam de se comunicar"},
+ "overdue_show": "Mostrar lista",
+ "overdue_title": "Computadores que pararam de se comunicar",
+ "overdue_hint": "Computadores que se comunicaram com o servidor nas últimas 24 horas e estão em silêncio há mais tempo do que o indicado abaixo. Não contam os que se despediram – desligados, com sessão encerrada ou em suspensão – (clientes a partir da 0.14), nem os desligados há mais tempo. Muitas vezes é só o fim do expediente.",
+ "overdue_group_by": "Agrupar por",
+ "overdue_group_none": "Sem agrupamento",
+ "overdue_group_groups": "Grupos usados como destinatários",
+ "overdue_no_group": "Em nenhum grupo usado como destinatário",
+ "overdue_minutes": "Em silêncio há mais de (minutos)",
+ "overdue_count": "{count} de {active} computadores ativos nas últimas 24 horas",
+ "overdue_none": "Todos os computadores ligados se comunicam regularmente."
 }

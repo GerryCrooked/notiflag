@@ -80,6 +80,12 @@ mod win {
     };
 
     const UPDATE_MESSAGE: u32 = WM_APP + 12;
+    const WM_POWERBROADCAST: u32 = 0x0218;
+    const PBT_APMSUSPEND: WPARAM = 4;
+    const PBT_APMRESUMESUSPEND: WPARAM = 7;
+    const PBT_APMRESUMEAUTOMATIC: WPARAM = 0x12;
+    /// Set once the client said goodbye; cleared when the computer wakes up again.
+    static SIGNED_OFF: AtomicBool = AtomicBool::new(false);
     const APPBAR_MESSAGE: u32 = WM_APP + 13;
     const TIMER_ID: usize = 1;
     const HOTKEY_ID: i32 = 1;
@@ -536,6 +542,14 @@ mod win {
         let mut identity = crate::entra::Identity::default();
         *CONNECTION.lock().unwrap_or_else(|p| p.into_inner()) = Some(cfg.clone());
         loop {
+            // Said goodbye (shutdown, sign-out, sleep): no new contact that would undo it. Waking
+            // up clears it; should Windows not say so, a minute awake does too.
+            let mut quiet = 0;
+            while SIGNED_OFF.load(Ordering::Relaxed) && quiet < 60 {
+                thread::sleep(Duration::from_secs(1));
+                quiet += 1;
+            }
+            SIGNED_OFF.store(false, Ordering::Relaxed);
             // A reinstall with a new server or token takes effect without restarting the client.
             if let Some((server_url, client_token)) = registry_config() {
                 let https = server_url.starts_with("https://")
@@ -619,6 +633,36 @@ mod win {
                 }
             }
         }
+    }
+
+    /// Tells the server that this computer goes away on purpose (sign-out, shutdown, sleep), so
+    /// it does not count as "stopped contacting the server". Waits two seconds at most: Windows
+    /// does not wait long, and a missing goodbye only means the computer shows up in that list.
+    fn say_goodbye(why: &str) {
+        SIGNED_OFF.store(true, Ordering::Relaxed);
+        let Some(cfg) = CONNECTION.lock().unwrap_or_else(|p| p.into_inner()).clone() else { return };
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let url = format!("{}/api/client/bye", cfg.server_url.trim().trim_end_matches('/'));
+            let user = env::var("USERNAME").unwrap_or_default();
+            let computer = env::var("COMPUTERNAME").unwrap_or_default();
+            let sent = reqwest::blocking::Client::builder()
+                .timeout(Duration::from_secs(2))
+                .user_agent(format!("notiflag-client/{VERSION}"))
+                .build()
+                .and_then(|agent| {
+                    agent
+                        .post(url)
+                        .bearer_auth(cfg.client_token.trim())
+                        .query(&[("user", user.as_str()), ("computer", computer.as_str()), ("version", VERSION)])
+                        .send()
+                })
+                .and_then(|r| r.error_for_status())
+                .is_ok();
+            let _ = tx.send(sent);
+        });
+        let sent = rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false);
+        log(&format!("{why}: goodbye {}", if sent { "sent" } else { "not sent" }));
     }
 
     // ---- server out of reach -------------------------------------------------------
@@ -1918,9 +1962,18 @@ mod win {
             }
             WM_ENDSESSION if is_controller => {
                 if wp != 0 {
+                    say_goodbye("session ends");
                     remove_bars();
                 }
                 0
+            }
+            WM_POWERBROADCAST if is_controller && wp == PBT_APMSUSPEND => {
+                say_goodbye("going to sleep");
+                1
+            }
+            WM_POWERBROADCAST if is_controller && (wp == PBT_APMRESUMEAUTOMATIC || wp == PBT_APMRESUMESUSPEND) => {
+                SIGNED_OFF.store(false, Ordering::Relaxed);
+                1
             }
             WM_CLOSE if is_controller => {
                 remove_bars();

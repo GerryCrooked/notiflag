@@ -515,6 +515,7 @@ async function loadIncidents() {
   let data;
   try { data = await api('GET', '/api/admin/incidents'); } catch (e) { return alertError(e); }
   noteAlarms(data.incidents);
+  overdue.note();
   const part = (status) => data.incidents.filter((i) => i.status === status);
   const fill = (id, list) => $(id).replaceChildren(...(list.length
     ? list.map((i) => incidentRow(i, data.now)) : [h('div', { class: 'empty' }, t('nothing', 'Nothing here.'))]));
@@ -2187,7 +2188,7 @@ function showTab(name, fromUrl) {
   if (name !== 'settings') setHash('#' + name, fromUrl); // settings: showSub sets #settings/…
   if (name === 'incidents') { loadIncidents(); timer = setInterval(loadIncidents, 5000); }
   if (name === 'settings') { loadSettings(); showSub(sub, fromUrl); }
-  if (name === 'deploy') { loadDeploy(); timer = setInterval(loadComputers, 15000); }
+  if (name === 'deploy') { loadDeploy(); overdue.load(); timer = setInterval(() => { loadComputers(); overdue.load(); }, 15000); }
   const added = ext.loaders[name];
   if (added) { added.load(); if (added.every) timer = setInterval(added.load, added.every * 1000); }
 }
@@ -2431,6 +2432,82 @@ const offline = (() => {
   };
   const checks = () => (rows || []).map((r) => ({ name: r.name.value.trim(), target: r.target.value.trim(), scope: r.scope.value })).filter((c) => c.name || c.target);
   return { draw, untilAttempt, setChecks, checks };
+})();
+
+// ---- computers that stopped reporting -----------------------------------------------------
+// A quiet line on the start page and a list on the Computers page; no red, no sound: often it is
+// simply the end of the working day.
+const overdue = (() => {
+  let data = null, fetched = 0;
+  const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString(meta.language || undefined, { hour: '2-digit', minute: '2-digit' });
+  async function get() {
+    data = await api('GET', '/api/admin/overdue');
+    fetched = Date.now();
+    return data;
+  }
+  // "12 computers have not reported since 10:31" – with a time only when they went quiet together.
+  function sentence(d) {
+    const n = d.computers.length, times = d.computers.map((c) => c.last_seen);
+    const first = Math.min(...times), last = Math.max(...times);
+    return last - first <= 900 ? fill(t('overdue_note_since', '{count} computers have not reported since {time}', n), { count: n, time: hhmm(first) })
+      : fill(t('overdue_note', '{count} computers have stopped reporting', n), { count: n });
+  }
+  // The start page asks at most every 30 seconds (it refreshes every 5).
+  async function note() {
+    if (Date.now() - fetched < 30000 && data) return drawNote();
+    try { await get(); } catch { return; }
+    drawNote();
+  }
+  function drawNote() {
+    const el = $('overdueNote');
+    el.hidden = !data.computers.length;
+    if (!el.hidden) {
+      el.replaceChildren(sentence(data) + ' \u00b7 ', h('button', { type: 'button', onclick: () => {
+        showTab('deploy');
+        $('overduePanel').scrollIntoView({ block: 'start' });
+      } }, t('overdue_show', 'Show list')));
+    }
+  }
+  function row(c) {
+    return h('tr', {},
+      h('td', {}, h('span', { class: 'dot' }), c.computer.toUpperCase()),
+      h('td', {}, c.user || '\u2013'),
+      h('td', {}, c.version || t('version_unknown', 'unknown')),
+      h('td', {}, when(c.last_seen)));
+  }
+  function draw() {
+    const d = data;
+    $('odMinutes').value = d.minutes;
+    $('odCount').textContent = d.computers.length
+      ? fill(t('overdue_count', '{count} of {active} computers active in the last 24 hours'), { count: d.computers.length, active: d.active })
+      : t('overdue_none', 'Every computer that is on reports regularly.');
+    let rows = d.computers.map(row);
+    if ($('odGroup').value === 'groups' && d.computers.length) {
+      // A computer appears under every group of its last user; those in none at the end.
+      const by = new Map();
+      for (const c of d.computers) for (const g of c.groups.length ? c.groups : ['']) (by.get(g) || by.set(g, []).get(g)).push(c);
+      const names = [...by.keys()].sort((a, b) => (a === '') - (b === '') || targetLabel(a).localeCompare(targetLabel(b)));
+      rows = names.flatMap((g) => [
+        h('tr', { class: 'group' }, h('th', { colspan: '4' }, (g ? targetLabel(g) : t('overdue_no_group', 'In no group used as recipient')) + ' (' + by.get(g).length + ')')),
+        ...by.get(g).map(row)]);
+    }
+    $('odList').replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: '4', class: 'empty' }, t('overdue_none', 'Every computer that is on reports regularly.')))]));
+  }
+  async function load() {
+    try { await get(); } catch (e) { return alertError(e); }
+    draw();
+  }
+  async function save() {
+    try {
+      const s = await api('GET', '/api/admin/settings');
+      await api('PUT', '/api/admin/settings', { ...s, overdue_minutes: Number($('odMinutes').value) });
+      say('odMsg', t('saved', 'Saved.'), true);
+      await load();
+    } catch (e) { say('odMsg', e.message); }
+  }
+  $('odGroup').addEventListener('change', () => data && draw());
+  $('odSave').addEventListener('click', save);
+  return { note, load };
 })();
 
 // ---- backups ------------------------------------------------------------------------------

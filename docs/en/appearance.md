@@ -52,10 +52,11 @@ reachable** you can have them show a message of your own after a while.
 | *Show a message when the server cannot be reached* | off | | Off = everything as before. The fields below are greyed out then |
 | *Show it after* | 3 minutes | 1–60 minutes or 2–100 failed connection attempts | The server limits values outside |
 | *Kind of message* | Warning | Info, warning, outage | Colour and label as for normal messages |
-| *Title* | "Network problem" | up to 120 characters | Empty: standard text in the server language |
-| *Text* | "The connection to the status server is interrupted. IT knows about it – no need to call." | up to 1500 characters | `{since}` becomes the time (HH:MM) of the first failed attempt |
+| *Targets* | none | up to 5, each local or external | see [Finding the cause](#finding-the-cause) |
+| *Title and text per cause* | standard texts, see below | title up to 120, text up to 1500 characters | Empty: standard text in the server language. `{since}` becomes the time (HH:MM) of the first failed attempt |
 
-A preview below the fields shows how the message looks in the bar.
+A preview below the fields shows for each cause how the message looks in the bar. The kind of message applies to all
+causes alike.
 
 How the client behaves:
 
@@ -75,41 +76,58 @@ How the client behaves:
   of the bar (position, height, labels). That is what makes the message appear after a restart or a new sign-in while
   the server is away. Messages are not kept there: showing an old outage again after a restart could be wrong. When
   the setting is off, the client deletes the file.
-- From client 0.13 on. Older clients ignore the setting; a new client with an older server shows nothing.
+- From client 0.13 on, causes from 0.14 on. Older clients ignore the setting; a new client with an older server shows
+  nothing. A 0.13 client shows the text for "unknown"; a 0.14 client with an `offline.json` from 0.13 treats the
+  targets as local and uses the old text for "unknown".
 
-### Cross-check: the network, or only the server?
+### Finding the cause
 
-If the server runs in the cloud, for example, and fails while the customer's network works, IT has a problem – the
-users do not. For this you enter up to 5 **cross-check targets**, each with a name for the log:
+Once the threshold is reached, **each computer looks for the cause from where it stands** and shows the matching
+message. If, say, the switch of one department fails, only its computers cannot reach their local targets – only there
+does "Network problem" appear; every other computer still reaches the server and shows nothing at all. The server is
+not needed for this.
+
+For this you enter up to 5 **targets**, each with a name for the log and the kind **local** (in your own network:
+domain controller, file server) or **external** (outside: a DNS server on the internet, a website):
 
 - `host:port` for a TCP connection, e.g. `dc01.example.local:445` or `8.8.8.8:53`
 - a web address, e.g. `https://www.example.com`. Any answer counts as reachable, 4xx and 5xx too; only a timeout,
   DNS or connection error counts as not reachable.
 
-Best enter at least one local target (domain controller, file server) and one outside your network.
+Best enter at least one local and one external target. **To recognise a DNS problem, at least one target needs an IP
+address instead of a name**, e.g. `8.8.8.8:53` (external) or the IP address of the domain controller (local). Without
+one, the client never claims a DNS problem. Targets entered before 0.14 count as local.
 
-Once the threshold is reached, the client checks all targets at the same time, 3 seconds each, and repeats this at
-most every 30 seconds while the server is away:
+The client goes through the causes in this order; the first that applies wins:
 
-| Notiflag server | Targets | Assessment | Shown |
-|---|---|---|---|
-| not reachable | none entered | cannot tell | message for everyone |
-| not reachable | at least one not reachable | network or internet outage | message for everyone |
-| not reachable | **all** reachable | only the Notiflag server has a problem | **only** the admin message for admin recipients; everyone else sees nothing new |
+| # | Cause | How the client recognises it | Who sees the message | Standard text |
+|---|---|---|---|---|
+| 1 | **No network** | Windows has no active network adapter with an IP address (loopback and 169.254.x.x do not count). Always checked, even without targets, and causes no network traffic; the targets are not asked then | everyone | "This computer has no network connection. Please check the cable or Wi-Fi. If that does not help, please contact IT." |
+| 2 | **Name resolution (DNS)** | at least one target with an IP address is reachable, and at least one target with a name already fails at name resolution. A name that resolves to a target that does not answer is not a DNS problem | everyone | "Name resolution (DNS) is failing. Some services cannot be reached at the moment." |
+| 3 | **Local network** | at least one local target is not reachable | everyone | "There is a network problem in this area. Some systems cannot be reached at the moment." |
+| 4 | **Internet** | all local targets are reachable, at least one external one is not | everyone | "The internet connection is disrupted. Internal systems keep working." |
+| 5 | **Only the server** | all targets are reachable | **only** the admin recipients; everyone else sees nothing new | "The network works, but the Notiflag server has not answered since {since}. Please check the server." |
+| – | **Unknown** | no targets entered, and Windows has a network | everyone | "The connection to the status server is interrupted. New messages cannot arrive at the moment." |
 
-When the result changes, the display changes with the next check. When the server is back, both messages disappear at
-once. Until the first check is done (a little over 3 seconds), the client shows nothing yet.
+No standard text says "IT knows about it": a single computer without network is news to IT. Add that to your texts
+only if your monitoring really makes sure of it.
+
+The client checks all targets at the same time, 3 seconds each, and repeats this at most every 30 seconds while the
+server is away. When the cause changes, the message changes with the next round, and the
+[client log](windows-client.md#log) gets one line with the cause and the result of each target, e.g.
+`cause: internet (DC (local): reachable, Web (external): not reachable)`. When the server is back, the messages disappear
+at once. Until the first check is done (a little over 3 seconds), the client shows nothing yet.
 
 You choose **admin recipients** like the recipients of a message: computers, AD users, groups and OUs, Entra ID,
 notification groups. The server decides for each computer and user whether they belong to them and sends only this
-yes or no with *Title for admins* and *Text for admins* (empty: "Notiflag server not reachable" / "The network works,
-but the Notiflag server has not answered since {since}. Please check the server."). So groups are not resolved on the
-computers, and no computer gets a list of people. As the client keeps the answer in `offline.json`, it also applies
-after a restart without the server. When a group changes, that applies from the server's next answer.
+yes or no with *Title for admins* and *Text for admins*. So groups are not resolved on the computers, and no computer
+gets a list of people. As the client keeps the answer in `offline.json`, it also applies after a restart without the
+server. When a group changes, that applies from the server's next answer.
 
 There is deliberately no webhook to the admin team triggered by the client: its address would have to be readable on
 every computer for every user and could be misused. Also watch the server with your monitoring (`GET /health`) – the
-clients only notice an outage while they are running.
+clients only notice an outage while they are running. Which computers stopped contacting the server is shown in the
+[overview under Computers](windows-client.md#computers-that-stopped-reporting).
 
 ## Sounds
 

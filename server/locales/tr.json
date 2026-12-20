@@ -716,5 +716,17 @@
  "offline_informed_hint": "Standart metinler BT’nin durumdan haberdar olduğunu söylemez – ağı olmayan tek bir bilgisayar BT için yeni bir bilgidir. Bunu yalnızca izleme sisteminiz gerçekten sağlıyorsa ekleyin.",
  "offline_scope": "{n}. hedefin türü",
  "offline_scope_local": "yerel",
- "offline_scope_external": "harici"
+ "offline_scope_external": "harici",
+ "overdue_note_since": "{count} bilgisayar {time} saatinden beri bildirimde bulunmadı",
+ "overdue_note": "{count} bilgisayar bildirimde bulunmayı bıraktı",
+ "overdue_show": "Listeyi göster",
+ "overdue_title": "Bildirimde bulunmayı bırakan bilgisayarlar",
+ "overdue_hint": "Son 24 saatte sunucuya bağlanmış ve aşağıdaki süreden uzun süredir sessiz olan bilgisayarlar. Oturumu kapatılan, kapatılan veya uyku moduna geçen bilgisayarlar sayılmaz (0.14 ve sonraki istemciler); daha uzun süredir kapalı olanlar da sayılmaz. Çoğu zaman bu yalnızca mesai bitişidir.",
+ "overdue_group_by": "Gruplama",
+ "overdue_group_none": "Gruplama yok",
+ "overdue_group_groups": "Alıcı olarak kullanılan gruplar",
+ "overdue_no_group": "Alıcı olarak kullanılan hiçbir grupta değil",
+ "overdue_minutes": "Şu süreden uzun sessiz (dakika)",
+ "overdue_count": "Son 24 saatte etkin olan {active} bilgisayardan {count} tanesi",
+ "overdue_none": "Açık olan tüm bilgisayarlar düzenli olarak bildirimde bulunuyor."
 }

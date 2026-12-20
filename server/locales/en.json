@@ -716,5 +716,17 @@
  "offline_informed_hint": "The standard texts do not say that IT already knows – a single computer without network is news to IT. Add it yourself only if your monitoring really makes sure of it.",
  "offline_scope": "Kind of target {n}",
  "offline_scope_local": "local",
- "offline_scope_external": "external"
+ "offline_scope_external": "external",
+ "overdue_note_since": {"one": "{count} computer has not reported since {time}", "other": "{count} computers have not reported since {time}"},
+ "overdue_note": {"one": "{count} computer has stopped reporting", "other": "{count} computers have stopped reporting"},
+ "overdue_show": "Show list",
+ "overdue_title": "Computers that stopped reporting",
+ "overdue_hint": "Computers that contacted the server within the last 24 hours and have been quiet for longer than the time below. Computers that signed off – shut down, signed out or asleep – do not count (clients from 0.14 on), nor computers switched off for longer. Often this is simply the end of the working day.",
+ "overdue_group_by": "Group by",
+ "overdue_group_none": "No grouping",
+ "overdue_group_groups": "Groups used as recipients",
+ "overdue_no_group": "In no group used as recipient",
+ "overdue_minutes": "Quiet for longer than (minutes)",
+ "overdue_count": "{count} of {active} computers active in the last 24 hours",
+ "overdue_none": "Every computer that is on reports regularly."
 }

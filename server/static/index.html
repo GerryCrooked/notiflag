@@ -82,6 +82,7 @@ fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{o
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:20px}
 .login{max-width:400px;margin:12vh auto 0}
 .note{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:10px;padding:10px 16px;margin-bottom:20px;font-size:.92rem;max-width:90ch}
+.table tr.group th{background:var(--sunk);text-align:left;font-size:.85rem;padding-top:10px}.note.quiet{border-left-color:var(--field);color:var(--soft)}.note.quiet button{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 
 label{display:block;font-weight:600;font-size:.87rem;margin:16px 0 5px}
 input,textarea,select{width:100%;padding:9px 11px;border:1px solid var(--field);border-radius:8px;font:inherit;background:var(--surface);color:inherit}
@@ -279,6 +280,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 </section>
 
 <section id="tab-incidents" hidden>
+  <div class="note quiet" id="overdueNote" role="status" hidden></div>
   <div class="stage" id="stage">
     <div class="screen" aria-hidden="true">
       <div class="bar error" id="preview"></div>
@@ -821,6 +823,25 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <tbody id="computers"></tbody>
       </table>
     </div>
+  </div>
+  <div class="panel" id="overduePanel">
+    <div class="row" style="align-items:flex-end">
+      <div style="flex:3"><h2 data-i18n="overdue_title">Computers that stopped reporting</h2><p class="hint" id="odCount"></p></div>
+      <div style="flex:1;min-width:300px"><label for="odGroup" data-i18n="overdue_group_by">Group by</label>
+        <select id="odGroup"><option value="" data-i18n="overdue_group_none">No grouping</option><option value="groups" data-i18n="overdue_group_groups">Groups used as recipients</option></select></div>
+    </div>
+    <p class="hint" data-i18n="overdue_hint">Computers that contacted the server within the last 24 hours and have been quiet for longer than the time below. Computers that signed off – shut down, signed out or asleep – do not count (clients from 0.14 on), nor computers switched off for longer. Often this is simply the end of the working day.</p>
+    <div class="table">
+      <table>
+        <thead><tr><th data-i18n="computer">Computer</th><th data-i18n="last_user">Last user</th><th data-i18n="client_version">Client version</th><th data-i18n="last_contact">Last contact</th></tr></thead>
+        <tbody id="odList"></tbody>
+      </table>
+    </div>
+    <div class="row" style="align-items:flex-end;margin-top:12px">
+      <div style="flex:0 0 220px"><label for="odMinutes" data-i18n="overdue_minutes">Quiet for longer than (minutes)</label><input id="odMinutes" type="number" min="2" max="60"></div>
+      <div style="flex:0 0 auto"><button type="button" class="btn small" id="odSave" data-i18n="save">Save</button></div>
+    </div>
+    <div class="msg" id="odMsg" role="status"></div>
   </div>
   <div class="grid even">
     <div class="panel">

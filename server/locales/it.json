@@ -716,5 +716,17 @@
  "offline_informed_hint": "I testi standard non dicono che l’IT è già informato: un singolo computer senza rete per l’IT è una novità. Aggiungilo solo se il tuo monitoraggio lo garantisce davvero.",
  "offline_scope": "Tipo dell’obiettivo {n}",
  "offline_scope_local": "locale",
- "offline_scope_external": "esterno"
+ "offline_scope_external": "esterno",
+ "overdue_note_since": {"one": "{count} computer non si fa sentire dalle {time}", "other": "{count} computer non si fanno sentire dalle {time}"},
+ "overdue_note": {"one": "{count} computer non si fa più sentire", "other": "{count} computer non si fanno più sentire"},
+ "overdue_show": "Mostra l’elenco",
+ "overdue_title": "Computer che non si fanno più sentire",
+ "overdue_hint": "Computer che hanno contattato il server nelle ultime 24 ore e sono silenziosi da più del tempo indicato sotto. Non contano i computer che si sono congedati – spenti, disconnessi o in sospensione – (client dalla 0.14), né quelli spenti da più tempo. Spesso è semplicemente la fine della giornata lavorativa.",
+ "overdue_group_by": "Raggruppa per",
+ "overdue_group_none": "Nessun raggruppamento",
+ "overdue_group_groups": "Gruppi usati come destinatari",
+ "overdue_no_group": "In nessun gruppo usato come destinatario",
+ "overdue_minutes": "Silenziosi da più di (minuti)",
+ "overdue_count": "{count} su {active} computer attivi nelle ultime 24 ore",
+ "overdue_none": "Tutti i computer accesi si fanno sentire regolarmente."
 }

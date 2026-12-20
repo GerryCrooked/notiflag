@@ -716,5 +716,17 @@
  "offline_informed_hint": "De standaardteksten zeggen niet dat IT het al weet – één computer zonder netwerk is nieuw voor IT. Voeg het alleen toe als je monitoring dat echt garandeert.",
  "offline_scope": "Soort doel {n}",
  "offline_scope_local": "lokaal",
- "offline_scope_external": "extern"
+ "offline_scope_external": "extern",
+ "overdue_note_since": {"one": "{count} computer heeft zich sinds {time} niet meer gemeld", "other": "{count} computers hebben zich sinds {time} niet meer gemeld"},
+ "overdue_note": {"one": "{count} computer meldt zich niet meer", "other": "{count} computers melden zich niet meer"},
+ "overdue_show": "Lijst tonen",
+ "overdue_title": "Computers die zich niet meer melden",
+ "overdue_hint": "Computers die zich de afgelopen 24 uur bij de server hebben gemeld en al langer stil zijn dan de tijd hieronder. Computers die zich hebben afgemeld – uitgeschakeld, afgemeld of in slaapstand – tellen niet mee (clients vanaf 0.14), net als computers die langer uit staan. Vaak is het gewoon het einde van de werkdag.",
+ "overdue_group_by": "Groeperen op",
+ "overdue_group_none": "Niet groeperen",
+ "overdue_group_groups": "Groepen die als ontvanger dienen",
+ "overdue_no_group": "In geen groep die als ontvanger dient",
+ "overdue_minutes": "Langer stil dan (minuten)",
+ "overdue_count": "{count} van {active} computers die de afgelopen 24 uur actief waren",
+ "overdue_none": "Alle ingeschakelde computers melden zich regelmatig."
 }

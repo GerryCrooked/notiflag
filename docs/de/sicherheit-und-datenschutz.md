@@ -42,7 +42,7 @@ Alles liegt in einer SQLite-Datei auf deinem Server:
 | Daten | Inhalt | Aufbewahrung |
 |---|---|---|
 | Meldungen | Titel, Text, Dringlichkeit, Empfänger, Zeiten, wer angelegt/freigegeben/beendet hat (Benutzername, `api`, Integration, Dienstleister, `alarm:<benutzer>@<computer>`) | beendet: `RETENTION_DAYS` (Standard 90) Tage |
-| Computer | Computername, zuletzt angemeldeter Benutzer, Client-Version, letzter Kontakt | angezeigt und gezählt 30 Tage; ein Eintrag je Computer bleibt gespeichert (derzeit ohne automatische Löschung) |
+| Computer | Computername, zuletzt angemeldeter Benutzer, Client-Version, letzter Kontakt, Zeitpunkt der letzten Abmeldung (ab 0.14, für die Übersicht „Computer, die sich nicht mehr melden“) | angezeigt und gezählt 30 Tage; ein Eintrag je Computer bleibt gespeichert (derzeit ohne automatische Löschung) |
 | Sitzungen | Computername, Benutzer, letzter Kontakt, mit Entra ID auch die Objekt-ID des geprüften Kontos; nötig für den stillen Alarm auf Terminalservern | etwa 10 Minuten nach dem letzten Kontakt |
 | Einstellungen | Branding, Leiste, Töne, stiller Alarm, Benachrichtigungsgruppen, Integrationen (Token als Hash), Regeln | bis zur Änderung |
 | Sicherungen auf dem Server | alles aus dieser Tabelle, was in der Datenbank steht, als Kopie in `/data/backups` | automatische: die letzten 7 (einstellbar, `0` = keine); vor einer Wiederherstellung: die letzten 5; von Hand angelegte: bis zum Löschen |
@@ -89,7 +89,8 @@ Sonst nichts: keine Telemetrie, keine Nutzungsstatistik, keine externen Schrifte
   Verzeichnisabgleich, stille Alarme mit Benutzer, Computer und Absenderadresse. Rotation über die Log-Einstellungen
   von Docker.
 - **Client-Log** `%LOCALAPPDATA%\Notiflag\client.log`: Start, Verbindung, Entscheidungen zur Anzeige, Namen der
-  Prüfziele mit erreichbar/nicht erreichbar. Nie der Token, nie Titel oder Text einer Meldung.
+  Prüfziele mit erreichbar/nicht erreichbar, erkannte Ursache bei nicht erreichbarem Server. Nie der Token, nie Titel
+  oder Text einer Meldung.
 
 Es gibt noch kein eigenes Audit-Log für Änderungen an Einstellungen.
 

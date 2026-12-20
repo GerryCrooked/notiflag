@@ -18,6 +18,7 @@ pub(crate) mod inbound;
 pub mod license;
 mod m365;
 mod mst;
+mod overdue;
 mod probe;
 pub mod rulesets;
 mod shadow;
@@ -547,6 +548,65 @@ fn visible(i: &Incident, user: &str, computer: &str, person: Option<&ad::Person>
     visible_with(i, &Desk { user, computer, person, ..Desk::default() }, &[])
 }
 
+/// A client says goodbye (sign-out, shutdown, sleep), so the overview of computers that stopped
+/// contacting the server leaves it out. Its next request makes it count again.
+async fn client_bye(State(app): State<App>, headers: HeaderMap, Query(q): Query<ClientQuery>) -> Api {
+    if !same(bearer(&headers), &app.cfg.client_token) {
+        return Err((StatusCode::UNAUTHORIZED, "Client token required".into()));
+    }
+    let user = clean(q.user.as_deref().unwrap_or(""), 200);
+    let computer = clean(q.computer.as_deref().unwrap_or(""), 200).to_lowercase();
+    let key = if computer.is_empty() { user.to_lowercase() } else { computer };
+    if !key.is_empty() {
+        // Contacts still waiting to be written are older than this, so they do not undo it.
+        let db = app.db.lock().unwrap();
+        store::sign_off(&db, &key, now()).map_err(internal)?;
+    }
+    ok()
+}
+
+/// Computers that stopped contacting the server (see overdue.rs), with the groups in use they
+/// belong to through their last user, for grouping the list.
+async fn overdue_api(State(app): State<App>, headers: HeaderMap) -> Api {
+    admin(&app, &headers)?;
+    let t = now();
+    let minutes = app.settings.read().unwrap().overdue_minutes;
+    let list = { store::computers(&app.db.lock().unwrap(), t - overdue::ACTIVE_WINDOW) }.map_err(internal)?;
+    let started = overdue::server_started();
+    let active = list.iter().filter(|c| overdue::active(c, t)).count();
+    // Groups worth grouping by: AD groups and OUs, Entra groups and notification groups used as
+    // recipients somewhere. No new sources: what the server knows anyway.
+    let mut groups: Vec<String> = entra::recipients_in_use(&app)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?
+        .into_iter()
+        .filter(|t| matches!(t.split_once(':').map(|(k, _)| k), Some("group" | "ou" | "entra-group" | "team")))
+        .collect();
+    groups.sort();
+    groups.dedup();
+    let teams = app.teams.read().unwrap().clone();
+    let dir = app.directory.read().unwrap();
+    let snapshot = app.entra.read().unwrap();
+    let computers: Vec<Value> = list
+        .iter()
+        .filter(|c| overdue::overdue(c, t, minutes, started))
+        .map(|c| {
+            let user = c.user.rsplit('\\').next().unwrap_or("").to_lowercase();
+            let who = (!c.entra_oid.is_empty()).then(|| entra::Verified { oid: c.entra_oid.clone() });
+            let desk = Desk {
+                user: &user,
+                computer: &c.computer,
+                person: dir.users.get(&user),
+                entra: who.as_ref(),
+                snapshot: Some(&snapshot),
+            };
+            let mine: Vec<&String> =
+                groups.iter().filter(|g| matches_any(std::slice::from_ref(*g), &desk, &teams)).collect();
+            json!({"computer": c.computer, "user": c.user, "version": c.version, "last_seen": c.last_seen, "groups": mine})
+        })
+        .collect();
+    Ok(Json(json!({"minutes": minutes, "now": t, "active": active, "computers": computers})))
+}
+
 async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Query<ClientQuery>) -> Api {
     if !same(bearer(&headers), &app.cfg.client_token) {
         return Err((StatusCode::UNAUTHORIZED, "Client token required".into()));
@@ -868,6 +928,7 @@ fn sanitize(mut s: Settings) -> Result<Settings, HttpError> {
     s.inbound_log_days = s.inbound_log_days.clamp(0, 90);
     s.inbound_log_max = s.inbound_log_max.clamp(100, 50_000);
     s.backup_keep = s.backup_keep.clamp(0, 365);
+    s.overdue_minutes = s.overdue_minutes.clamp(2, 60);
     sanitize_offline(&mut s);
     sanitize_offline_checks(&mut s)?;
     Ok(s)
@@ -1697,6 +1758,7 @@ pub async fn run(ext: Option<Extension>) {
         i18n::add_builtin(e.locales);
     }
     let addr: SocketAddr = env_get("LISTEN_ADDR", "0.0.0.0:8080").parse().expect("LISTEN_ADDR");
+    overdue::started(now());
     if env::args().any(|a| a == "--healthcheck") {
         let probe = SocketAddr::from(([127, 0, 0, 1], addr.port()));
         std::process::exit(if std::net::TcpStream::connect_timeout(&probe, Duration::from_secs(3)).is_ok() {
@@ -1784,6 +1846,8 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/logout", post(logout))
         .route("/api/me", get(me))
         .route("/api/client/state", get(client_state))
+        .route("/api/client/bye", post(client_bye))
+        .route("/api/admin/overdue", get(overdue_api))
         .route("/api/client/alarm", post(alarm::trigger))
         .route("/api/client/alarm/claim", post(alarm::claim_from_desktop))
         .route("/api/client/alarm/clear", post(alarm::clear_from_desktop))

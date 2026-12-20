@@ -716,5 +716,17 @@
  "offline_informed_hint": "Teksty standardowe nie mówią, że dział IT już wie – pojedynczy komputer bez sieci jest dla IT nowością. Dodaj to tylko, jeśli twój monitoring naprawdę to zapewnia.",
  "offline_scope": "Rodzaj celu {n}",
  "offline_scope_local": "lokalny",
- "offline_scope_external": "zewnętrzny"
+ "offline_scope_external": "zewnętrzny",
+ "overdue_note_since": {"one": "{count} komputer nie zgłasza się od {time}", "few": "{count} komputery nie zgłaszają się od {time}", "many": "{count} komputerów nie zgłasza się od {time}", "other": "{count} komputera nie zgłasza się od {time}"},
+ "overdue_note": {"one": "{count} komputer przestał się zgłaszać", "few": "{count} komputery przestały się zgłaszać", "many": "{count} komputerów przestało się zgłaszać", "other": "{count} komputera przestało się zgłaszać"},
+ "overdue_show": "Pokaż listę",
+ "overdue_title": "Komputery, które przestały się zgłaszać",
+ "overdue_hint": "Komputery, które w ciągu ostatnich 24 godzin łączyły się z serwerem i milczą dłużej niż czas podany niżej. Nie liczą się komputery, które się wylogowały – wyłączone, z zamkniętą sesją lub uśpione – (klienci od 0.14), ani te wyłączone na dłużej. Często to po prostu koniec dnia pracy.",
+ "overdue_group_by": "Grupuj według",
+ "overdue_group_none": "Bez grupowania",
+ "overdue_group_groups": "Grupy używane jako odbiorcy",
+ "overdue_no_group": "W żadnej grupie używanej jako odbiorca",
+ "overdue_minutes": "Cisza dłużej niż (minuty)",
+ "overdue_count": "{count} z {active} komputerów aktywnych w ostatnich 24 godzinach",
+ "overdue_none": "Wszystkie włączone komputery zgłaszają się regularnie."
 }

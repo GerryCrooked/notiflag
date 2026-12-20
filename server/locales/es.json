@@ -716,5 +716,17 @@
  "offline_informed_hint": "Los textos estándar no dicen que TI ya lo sepa: un solo equipo sin red es una novedad para TI. Añádelo solo si tu monitorización lo garantiza de verdad.",
  "offline_scope": "Tipo del destino {n}",
  "offline_scope_local": "local",
- "offline_scope_external": "externo"
+ "offline_scope_external": "externo",
+ "overdue_note_since": {"one": "{count} equipo no se comunica desde las {time}", "other": "{count} equipos no se comunican desde las {time}"},
+ "overdue_note": {"one": "{count} equipo ha dejado de comunicarse", "other": "{count} equipos han dejado de comunicarse"},
+ "overdue_show": "Ver lista",
+ "overdue_title": "Equipos que han dejado de comunicarse",
+ "overdue_hint": "Equipos que se comunicaron con el servidor en las últimas 24 horas y llevan más tiempo en silencio que el indicado abajo. No cuentan los equipos que se despidieron —apagados, con la sesión cerrada o en suspensión— (clientes desde la 0.14) ni los que llevan más tiempo apagados. A menudo es simplemente el final de la jornada.",
+ "overdue_group_by": "Agrupar por",
+ "overdue_group_none": "Sin agrupar",
+ "overdue_group_groups": "Grupos usados como destinatarios",
+ "overdue_no_group": "En ningún grupo usado como destinatario",
+ "overdue_minutes": "En silencio más de (minutos)",
+ "overdue_count": "{count} de {active} equipos activos en las últimas 24 horas",
+ "overdue_none": "Todos los equipos encendidos se comunican con regularidad."
 }

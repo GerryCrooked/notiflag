@@ -716,5 +716,17 @@
  "offline_informed_hint": "默认文本不会说 IT 部门已知悉——单台电脑断网时，IT 部门并不知道。只有在监控确实能保证这一点时，才自行加上。",
  "offline_scope": "目标 {n} 的类型",
  "offline_scope_local": "内部",
- "offline_scope_external": "外部"
+ "offline_scope_external": "外部",
+ "overdue_note_since": "自 {time} 起，有 {count} 台计算机没有响应",
+ "overdue_note": "有 {count} 台计算机已停止响应",
+ "overdue_show": "查看列表",
+ "overdue_title": "已停止响应的计算机",
+ "overdue_hint": "过去 24 小时内连接过服务器、且无响应时间超过下方设置的计算机。已正常离开的计算机（关机、注销或睡眠，客户端 0.14 及以上）以及长时间关机的计算机不计入。很多时候只是下班了。",
+ "overdue_group_by": "分组方式",
+ "overdue_group_none": "不分组",
+ "overdue_group_groups": "用作接收者的组",
+ "overdue_no_group": "不属于任何用作接收者的组",
+ "overdue_minutes": "无响应超过（分钟）",
+ "overdue_count": "过去 24 小时内活跃的 {active} 台计算机中有 {count} 台",
+ "overdue_none": "所有开机的计算机都在定期响应。"
 }

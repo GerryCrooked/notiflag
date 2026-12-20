@@ -152,6 +152,9 @@ pub struct Settings {
     pub inbound_log_max: i64,
     /// Automatic backups: one a day, this many are kept (0 = off).
     pub backup_keep: i64,
+    /// Computers quiet for longer than this (2–60 minutes) show up in the overview of computers
+    /// that stopped contacting the server.
+    pub overdue_minutes: i64,
     /// A message the desktops show on their own when they cannot reach this server (off by
     /// default). Kept by the desktops, so it also appears after a restart while the server is away.
     pub offline_enabled: bool,
@@ -276,6 +279,7 @@ impl Default for Settings {
             inbound_log_days: 7,
             inbound_log_max: 5000,
             backup_keep: 7,
+            overdue_minutes: 5,
             offline_enabled: false,
             offline_after_value: 3,
             offline_after_unit: "minutes".into(),
@@ -455,6 +459,7 @@ pub fn migrate(conn: &mut Connection, hub: bool) -> DbResult<()> {
         ("clients", "version", "TEXT NOT NULL DEFAULT ''"),
         ("incidents", "alarm", "TEXT"),
         ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
+        ("clients", "signed_off_at", "INTEGER NOT NULL DEFAULT 0"),
         ("teams", "shared", "INTEGER NOT NULL DEFAULT 0"),
         ("rules", "position", "INTEGER NOT NULL DEFAULT 0"),
         ("rules", "tags", "TEXT NOT NULL DEFAULT '[]'"),
@@ -840,6 +845,14 @@ pub struct Computer {
     pub entra: bool,
     #[serde(skip)]
     pub entra_oid: String,
+    /// When the client last said goodbye (sign-out, shutdown, sleep); 0 = never.
+    pub signed_off_at: i64,
+}
+
+/// A client says goodbye: the user signs out, Windows shuts down or goes to sleep.
+pub fn sign_off(conn: &Connection, computer: &str, at: i64) -> DbResult<()> {
+    conn.execute("UPDATE clients SET signed_off_at=?2 WHERE computer=?1", params![computer, at])?;
+    Ok(())
 }
 
 /// Whether this computer (lower case) has contacted the server since `since`.
@@ -854,7 +867,7 @@ pub fn client_seen_since(conn: &Connection, computer: &str, since: i64) -> DbRes
 /// Computers seen since `since`, most recent first.
 pub fn computers(conn: &Connection, since: i64) -> DbResult<Vec<Computer>> {
     let mut st = conn.prepare(
-        "SELECT computer,user,version,last_seen,entra_oid FROM clients
+        "SELECT computer,user,version,last_seen,entra_oid,signed_off_at FROM clients
          WHERE last_seen>=?1 ORDER BY last_seen DESC LIMIT 5000",
     )?;
     let rows = st.query_map([since], |r| {
@@ -866,6 +879,7 @@ pub fn computers(conn: &Connection, since: i64) -> DbResult<Vec<Computer>> {
             last_seen: r.get(3)?,
             entra: !entra_oid.is_empty(),
             entra_oid,
+            signed_off_at: r.get(5)?,
         })
     })?;
     rows.collect()
@@ -1147,6 +1161,32 @@ mod tests {
         }
     }
 
+    /// A goodbye keeps the computer out of the overview until its next contact; 0.13 databases
+    /// get the column.
+    #[test]
+    fn signing_off_until_the_next_contact() {
+        let (dir, path) = temp_db();
+        let conn = open(&path).unwrap();
+        let seen = |at: i64| SeenClient {
+            computer: "pc-1".into(),
+            user: "CORP\\anna".into(),
+            version: "0.14.0".into(),
+            seen: at,
+            entra_oid: String::new(),
+        };
+        record_clients(&conn, &[seen(100)]).unwrap();
+        assert_eq!(computers(&conn, 0).unwrap()[0].signed_off_at, 0);
+        sign_off(&conn, "pc-1", 130).unwrap();
+        let c = &computers(&conn, 0).unwrap()[0];
+        assert!(crate::overdue::signed_off(c) && !crate::overdue::overdue(c, 1000, 5, 0));
+        record_clients(&conn, &[seen(200)]).unwrap();
+        let c = &computers(&conn, 0).unwrap()[0];
+        assert_eq!((c.last_seen, c.signed_off_at), (200, 130));
+        assert!(!crate::overdue::signed_off(c) && crate::overdue::overdue(c, 1000, 5, 0));
+        drop(conn);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     fn temp_db() -> (std::path::PathBuf, String) {
         let dir = std::env::temp_dir().join(format!("notiflag-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1253,7 +1293,7 @@ mod tests {
         {
             let conn = open(path).unwrap();
             conn.execute_batch(
-                "DROP TABLE sessions; INSERT INTO clients VALUES('pc-1','CORP\\Anna',100,'0.9.0','o1');",
+                "DROP TABLE sessions; INSERT INTO clients(computer,user,last_seen,version,entra_oid) VALUES('pc-1','CORP\\Anna',100,'0.9.0','o1');",
             )
             .unwrap();
         }

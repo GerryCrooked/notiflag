@@ -55,10 +55,11 @@ Leiste → Server nicht erreichbar** legst du fest, dass sie nach einer Weile ei
 | *Meldung anzeigen, wenn der Server nicht erreichbar ist* | aus | | Aus = alles wie bisher. Die Felder darunter sind dann ausgegraut |
 | *Auslösen nach* | 3 Minuten | 1–60 Minuten oder 2–100 fehlgeschlagene Verbindungsversuche | Werte außerhalb begrenzt der Server |
 | *Art der Meldung* | Einschränkung | Hinweis, Einschränkung, Störung | Farbe und Bezeichnung wie bei normalen Meldungen |
-| *Titel* | „Netzwerkstörung“ | bis 120 Zeichen | Leer: Standardtext der Serversprache |
-| *Text* | „Die Verbindung zum Statusserver ist unterbrochen. Die IT ist informiert, bitte nicht anrufen.“ | bis 1500 Zeichen | `{since}` wird zur Uhrzeit (HH:MM) des ersten fehlgeschlagenen Versuchs |
+| *Prüfziele* | keine | bis zu 5, je lokal oder extern | siehe [Ursache erkennen](#ursache-erkennen) |
+| *Titel und Text je Ursache* | Standardtexte, siehe unten | Titel bis 120, Text bis 1500 Zeichen | Leer: Standardtext der Serversprache. `{since}` wird zur Uhrzeit (HH:MM) des ersten fehlgeschlagenen Versuchs |
 
-Eine Vorschau unter den Feldern zeigt, wie die Meldung in der Leiste aussieht.
+Eine Vorschau unter den Feldern zeigt für jede Ursache, wie die Meldung in der Leiste aussieht. Die Art der Meldung
+gilt für alle Ursachen gemeinsam.
 
 So verhält sich der Client:
 
@@ -78,42 +79,60 @@ So verhält sich der Client:
   mit dem Aussehen der Leiste (Position, Höhe, Bezeichnungen). Nur so erscheint die Meldung auch nach einem Neustart
   oder einer neuen Anmeldung, während der Server weg ist. Meldungen speichert er dort nicht: eine alte Störung nach
   einem Neustart wieder anzuzeigen, könnte falsch sein. Ist die Einstellung aus, löscht der Client die Datei.
-- Ab Client 0.13. Ältere Clients ignorieren die Einstellung; ein neuer Client an einem älteren Server zeigt nichts.
+- Ab Client 0.13, Ursachen ab 0.14. Ältere Clients ignorieren die Einstellung; ein neuer Client an einem älteren
+  Server zeigt nichts. Ein Client 0.13 zeigt den Text für „unbekannt“; ein Client 0.14 mit einer `offline.json` von
+  0.13 behandelt die Prüfziele als lokal und nimmt den alten Text für „unbekannt“.
 
-### Gegenprüfung: das Netz oder nur der Server?
+### Ursache erkennen
 
-Steht der Server zum Beispiel in der Cloud und fällt aus, während das Netz beim Kunden läuft, hat die IT ein Problem –
-die Anwender nicht. Dafür trägst du bis zu 5 **Prüfziele** ein, jeweils mit einem Namen für das Log:
+Ist die Schwelle erreicht, sucht **jeder Computer aus seiner eigenen Sicht** nach der Ursache und zeigt die passende
+Meldung. Fällt zum Beispiel der Switch einer Abteilung aus, erreichen nur deren Computer ihre lokalen Prüfziele
+nicht – nur dort erscheint „Netzwerkstörung“; alle anderen Computer erreichen den Server weiter und zeigen gar nichts.
+Der Server ist dafür nicht nötig.
+
+Dafür trägst du bis zu 5 **Prüfziele** ein, jeweils mit einem Namen für das Log und der Art **lokal** (im eigenen
+Netz: Domain-Controller, Fileserver) oder **extern** (außerhalb: ein DNS-Server im Internet, eine Website):
 
 - `host:port` für eine TCP-Verbindung, z. B. `dc01.firma.local:445` oder `8.8.8.8:53`
 - eine Webadresse, z. B. `https://www.example.com`. Jede Antwort zählt als erreichbar, auch 4xx und 5xx; nur
   Zeitüberschreitung, DNS- oder Verbindungsfehler zählen als nicht erreichbar.
 
-Am besten mindestens ein lokales Ziel (Domain-Controller, Fileserver) und eines außerhalb deines Netzes.
+Am besten mindestens ein lokales und ein externes Ziel. **Für die DNS-Erkennung muss mindestens ein Ziel eine
+IP-Adresse statt eines Namens haben**, z. B. `8.8.8.8:53` (extern) oder die IP-Adresse des Domain-Controllers
+(lokal). Fehlt so ein Ziel, behauptet der Client nie ein DNS-Problem. Prüfziele, die vor 0.14 eingetragen wurden,
+gelten als lokal.
 
-Ist die Schwelle erreicht, prüft der Client alle Ziele gleichzeitig, je 3 Sekunden lang, und wiederholt das
-höchstens alle 30 Sekunden, solange der Server weg ist:
+Der Client geht die Ursachen in dieser Reihenfolge durch; die erste, die zutrifft, gilt:
 
-| Notiflag-Server | Prüfziele | Bewertung | Anzeige |
-|---|---|---|---|
-| nicht erreichbar | keine eingetragen | keine Unterscheidung möglich | Meldung für alle |
-| nicht erreichbar | mindestens eines nicht erreichbar | Netz- bzw. Internetausfall | Meldung für alle |
-| nicht erreichbar | **alle** erreichbar | nur der Notiflag-Server hat ein Problem | **nur** die Admin-Meldung bei den Admin-Empfängern; alle anderen sehen nichts Neues |
+| # | Ursache | Woran der Client sie erkennt | Wer die Meldung sieht | Standardtext |
+|---|---|---|---|---|
+| 1 | **Kein Netzwerk** | Windows hat keinen aktiven Netzwerkadapter mit einer IP-Adresse (Loopback und 169.254.x.x zählen nicht). Wird immer geprüft, auch ohne Prüfziele, und kostet keinen Netzverkehr; die Prüfziele werden dann nicht gefragt | alle | „Dieser PC hat keine Netzwerkverbindung. Bitte Kabel oder WLAN prüfen. Wenn das nicht hilft, bitte bei der IT melden.“ |
+| 2 | **Namensauflösung (DNS)** | mindestens ein Ziel mit IP-Adresse ist erreichbar, und mindestens ein Ziel mit Namen scheitert schon an der Namensauflösung. Wird ein Name aufgelöst und das Ziel antwortet nicht, ist das kein DNS-Problem | alle | „Die Namensauflösung (DNS) ist gestört. Einige Dienste sind gerade nicht erreichbar.“ |
+| 3 | **Lokales Netzwerk** | mindestens ein lokales Ziel ist nicht erreichbar | alle | „Netzwerkstörung in diesem Bereich. Einige Systeme sind gerade nicht erreichbar.“ |
+| 4 | **Internet** | alle lokalen Ziele sind erreichbar, mindestens ein externes nicht | alle | „Das Internet ist gestört. Interne Systeme laufen weiter.“ |
+| 5 | **Nur der Server** | alle Ziele sind erreichbar | **nur** die Admin-Empfänger; alle anderen sehen nichts Neues | „Das Netzwerk läuft, aber der Notiflag-Server antwortet seit {since} nicht. Bitte den Server prüfen.“ |
+| – | **Unbekannt** | keine Prüfziele eingetragen, und Windows hat ein Netzwerk | alle | „Die Verbindung zum Statusserver ist unterbrochen. Neue Meldungen kommen gerade nicht an.“ |
 
-Ändert sich das Ergebnis, wechselt die Anzeige beim nächsten Prüfzyklus. Kommt der Server zurück, verschwinden beide
+Kein Standardtext sagt „Die IT ist informiert“: Ein einzelner PC ohne Netz ist für die IT neu. Ergänze das in deinen
+Texten nur, wenn dein Monitoring es wirklich sicherstellt.
+
+Der Client prüft alle Ziele gleichzeitig, je 3 Sekunden lang, und wiederholt das höchstens alle 30 Sekunden, solange
+der Server weg ist. Ändert sich die Ursache, wechselt die Meldung beim nächsten Durchlauf, und im
+[Client-Log](windows-client.md#log) steht eine Zeile mit der Ursache und dem Ergebnis jedes Ziels, z. B.
+`cause: internet (DC (local): reachable, Web (external): not reachable)`. Kommt der Server zurück, verschwinden die
 Meldungen sofort. Bis die erste Prüfung fertig ist (gut 3 Sekunden), zeigt der Client noch nichts.
 
 **Admin-Empfänger** wählst du wie die Empfänger einer Meldung: Computer, AD-Benutzer, -Gruppen und OUs, Entra ID,
 Benachrichtigungsgruppen. Der Server entscheidet für jeden Computer und Benutzer selbst, ob er dazugehört, und
-schickt ihm nur dieses Ja oder Nein mit *Titel für Admins* und *Text für Admins* (leer: „Notiflag-Server nicht
-erreichbar“ / „Das Netzwerk läuft, aber der Notiflag-Server antwortet seit {since} nicht. Bitte den Server
-prüfen.“). Gruppen werden also nicht auf den Computern aufgelöst, und kein Computer bekommt eine Liste von Personen.
-Weil der Client die Antwort in `offline.json` speichert, gilt sie auch nach einem Neustart ohne Server. Ändert sich
-eine Gruppe, gilt das ab der nächsten Antwort des Servers.
+schickt ihm nur dieses Ja oder Nein mit *Titel für Admins* und *Text für Admins*. Gruppen werden also nicht auf den
+Computern aufgelöst, und kein Computer bekommt eine Liste von Personen. Weil der Client die Antwort in `offline.json`
+speichert, gilt sie auch nach einem Neustart ohne Server. Ändert sich eine Gruppe, gilt das ab der nächsten Antwort
+des Servers.
 
 Einen Webhook an das Admin-Team, vom Client ausgelöst, gibt es bewusst nicht: Seine Adresse müsste auf jedem Computer
 für jeden Benutzer lesbar liegen und ließe sich missbrauchen. Überwache den Server zusätzlich mit deinem Monitoring
-(`GET /health`) – die Clients merken einen Ausfall nur, solange sie laufen.
+(`GET /health`) – die Clients merken einen Ausfall nur, solange sie laufen. Welche Computer sich nicht mehr beim
+Server melden, siehst du in der [Übersicht unter Computer](windows-client.md#computer-die-sich-nicht-mehr-melden).
 
 ## Töne
 
