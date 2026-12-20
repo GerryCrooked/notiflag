@@ -26,10 +26,13 @@ name() { api "$S/api/meta" | jq -r .name; }
 download() { curl -fsS --max-time 60 -H "Authorization: Bearer $A" -H 'Content-Type: application/json' -X POST "$S/api/admin/backup/download" -d "$1" -o "$2"; }
 check_file() { curl -sS --max-time 60 -H "Authorization: Bearer $A" -H "X-Backup-Password: $(b64 "$2")" --data-binary "@$1" "$S/api/admin/backup/check"; }
 
+# The folder first: a server that finds no folder for its database stops at once.
+mkdir -p "$work/data"
 ADMIN_TOKEN=$A CLIENT_TOKEN=$C DATABASE_PATH="$work/data/notiflag.sqlite" LISTEN_ADDR=127.0.0.1:18097 UPDATE_CHECK=no \
   BACKUP_MAX_MB=1 "$BIN" >"$work/server.log" 2>&1 &
-mkdir -p "$work/data"
-for _ in $(seq 1 30); do curl -fsS "$S/health" >/dev/null 2>&1 && break; sleep 1; done
+up=
+for _ in $(seq 1 30); do curl -fsS "$S/health" >/dev/null 2>&1 && { up=1; break; }; sleep 1; done
+[ -n "$up" ] || { echo "FAIL the server did not start"; logs; exit 1; }
 
 # ---- data to back up ----
 rename "Vorher"

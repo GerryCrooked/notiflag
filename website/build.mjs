@@ -89,7 +89,7 @@ function renderBody(lang, page) {
             h = t.url + (m[2] || '');
           } else h = m[2];
         }
-        const ext = /^https?:/.test(h) && !h.startsWith('https://notiflag.de');
+        const ext = /^https?:/.test(h) && host(h) !== 'notiflag.de';
         return `<a href="${esc(h)}"${title ? ` title="${esc(title)}"` : ''}${ext ? ' rel="noopener"' : ''}>${text}</a>`;
       },
       table(token) {
@@ -118,7 +118,10 @@ if (coll === 'docs') for (const lang of ['de', 'en']) {
   for (const p of pages[lang]) if (!ids.includes(p.id)) throw new Error(`${lang}/${p.file}: chapter "${p.id}" is in no group (GROUPS in build.mjs)`);
   pages[lang].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
-const strip = (h) => h.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
+const host = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+// Removes tags until none are left (one pass would turn "<<b>b>" into "<b>").
+const untag = (h) => { let prev; do { prev = h; h = h.replace(/<[^>]*>/g, ''); } while (h !== prev); return h; };
+const strip = (h) => untag(h).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim();
 const PRODUCTS = /\b(Zabbix|Checkmk|PRTG|Nagios|Icinga|Grafana|Uptime Kuma|Intune|GPO|Docker|NinjaOne|Datto|Zammad|Terminalserver|terminal server|Webhook|nginx|Caddy|DSGVO|GDPR|SQLite|MSI)\b/gi;
 // Words the chapter search finds besides title and description
 const keywords = (p) => [...new Set([...p.body.matchAll(/^#+ (.+)$/gm), ...p.body.matchAll(/\*\*([^*]{3,60})\*\*/g), ...p.body.matchAll(PRODUCTS)]
@@ -177,7 +180,7 @@ function intMain(lang, p, body, list) {
   if (index) out.push(''); // the introduction goes with the cards
   for (const part of parts) {
     const m = part.match(/^(<h2[\s\S]*?<\/h2>)([\s\S]*)$/), h = head(m[1]); let c = m[2].trim();
-    if (/^<p>(<a [^>]*>[\s\S]*?<\/a>( · )?)+\.?<\/p>$/.test(c) || part === parts.at(-1)) continue; // "Get started": the yellow band below
+    if (/^<p>(?:\0(?: · )?)+\.?<\/p>$/.test(c.replace(/<a [^>]*>[\s\S]*?<\/a>/g, '\0')) || part === parts.at(-1)) continue; // "Get started": the yellow band below
     c = c.replace(/<li>\s*<strong>([\s\S]*?)\.?<\/strong>/g, index && /<ul/.test(c) ? '$&' : '<li><strong class="lt">$1</strong>');
     const rest = (re) => { const r = c.match(re); return [r[0], c.replace(re, '').trim()]; };
     if (/<h3/.test(c)) {
@@ -217,7 +220,7 @@ for (const lang of ['de', 'en']) {
     const faq = [];
     const fm = bodyHtml.match(/<h2 id="(häufige-fragen|faq)">[\s\S]*?(?=<h2 |$)/);
     if (fm) for (const q of fm[0].matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>\s*([\s\S]*?)(?=<h3|<h2|$)/g))
-      faq.push({ '@type': 'Question', name: q[1].replace(/<[^>]+>/g, '').trim(), acceptedAnswer: { '@type': 'Answer', text: q[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() } });
+      faq.push({ '@type': 'Question', name: untag(q[1]).trim(), acceptedAnswer: { '@type': 'Answer', text: untag(q[2]).replace(/\s+/g, ' ').trim() } });
     const ld = {
       '@context': 'https://schema.org',
       '@graph': [
@@ -236,7 +239,7 @@ for (const lang of ['de', 'en']) {
     const html = `${css}
 ${header(lang, { here: p.url, alt: tr.url, active: coll === 'int' ? 'int' : 'docs' })}
 ${main}
-<script type="application/ld+json">${JSON.stringify(ld)}</script>
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 ${footer(lang)}
 `;
     const out = path.join(outDir, coll, lang, `${p.slug}.html`);

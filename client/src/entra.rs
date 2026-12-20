@@ -186,9 +186,11 @@ fn shape(token: &str) -> String {
 pub fn join_info() -> Option<(u32, String, String)> {
     unsafe {
         let mut info: *mut DSREG_JOIN_INFO = null_mut();
-        if NetGetAadJoinInformation(std::ptr::null(), &mut info) != 0 || info.is_null() {
+        if NetGetAadJoinInformation(std::ptr::null(), &mut info) != 0 {
             return None;
         }
+        // A reference only when Windows filled the pointer in; nothing is read through a null one.
+        let joined = info.as_ref()?;
         let read = |p: *mut u16| {
             if p.is_null() {
                 return String::new();
@@ -199,7 +201,7 @@ pub fn join_info() -> Option<(u32, String, String)> {
             }
             String::from_utf16_lossy(std::slice::from_raw_parts(p, n))
         };
-        let out = ((*info).joinType as u32, read((*info).pszDeviceId), read((*info).pszTenantId));
+        let out = (joined.joinType as u32, read(joined.pszDeviceId), read(joined.pszTenantId));
         NetFreeAadJoinInformation(info);
         Some(out)
     }
