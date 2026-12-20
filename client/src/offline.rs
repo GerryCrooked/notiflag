@@ -4,6 +4,10 @@
 //! `offline.json`, so the message also appears after a restart while the server is away. Only
 //! the settings are kept, never messages: an old outage shown again after a restart could be wrong.
 //!
+//! Once the server has been away long enough, the client looks for the cause from where it stands
+//! (see [`cause`]): no network on this computer, name resolution, the local network, the internet,
+//! or only the server. Each cause has its own text.
+//!
 //! Everything here is plain logic without Windows calls, so it is tested on any system.
 
 use serde::{Deserialize, Serialize};
@@ -12,9 +16,12 @@ use std::io::Read;
 use std::{
     fs,
     io::Write,
-    net::{TcpStream, ToSocketAddrs},
+    net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs},
     path::Path,
-    sync::{mpsc, Arc},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -24,7 +31,7 @@ pub const USERS_ID: &str = "__offline__";
 pub const ADMINS_ID: &str = "__offline_admin__";
 /// Each cross-check target gets this long to answer.
 pub const CHECK_TIMEOUT: Duration = Duration::from_secs(3);
-/// While the server is away, the targets are checked at most this often.
+/// While the server is away, the cause is looked for at most this often.
 pub const CHECK_EVERY: Duration = Duration::from_secs(30);
 const MAX_CHECKS: usize = 5;
 
@@ -37,8 +44,11 @@ pub struct Offline {
     /// `minutes` or `attempts`.
     pub after_unit: String,
     pub severity: String,
+    /// The text when the cause is unknown (no targets). Settings of 0.13.0 had only this one.
     pub title: String,
     pub message: String,
+    /// Texts per cause; empty ones fall back to `title` / `message`.
+    pub causes: Causes,
     pub checks: Vec<Check>,
     /// This desktop is one of the admin recipients (decided by the server).
     pub admin: bool,
@@ -58,6 +68,7 @@ impl Default for Offline {
             severity: "warning".into(),
             title: String::new(),
             message: String::new(),
+            causes: Causes::default(),
             checks: Vec::new(),
             admin: false,
             admin_pending: false,
@@ -69,9 +80,33 @@ impl Default for Offline {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct Text {
+    pub title: String,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Causes {
+    pub no_network: Text,
+    pub dns: Text,
+    pub local_network: Text,
+    pub internet: Text,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Check {
     pub name: String,
     pub target: String,
+    /// `local` or `external`; missing (settings of 0.13.0): local.
+    pub scope: String,
+}
+
+impl Check {
+    pub fn external(&self) -> bool {
+        self.scope == "external"
+    }
 }
 
 impl Offline {
@@ -86,6 +121,11 @@ impl Offline {
         }
         self.checks.retain(|c| !c.target.trim().is_empty());
         self.checks.truncate(MAX_CHECKS);
+        for c in &mut self.checks {
+            if c.scope != "external" {
+                c.scope = "local".into();
+            }
+        }
         if !self.admin {
             self.admin_title.clear();
             self.admin_message.clear();
@@ -168,38 +208,114 @@ pub fn seconds_until_attempt(n: u64) -> u64 {
     (1..n).map(|i| wait_after(i).as_secs()).sum()
 }
 
-/// What the cross-check found.
+// ---- cause -----------------------------------------------------------------------------
+
+/// What one cross-check target did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verdict {
+pub enum Outcome {
+    Reachable,
+    /// Its name could not be resolved (or the lookup did not finish in time).
+    NameFailed,
+    /// Resolved (or an IP address), but nothing answered.
+    Unreachable,
+}
+
+impl Outcome {
+    fn text(self) -> &'static str {
+        match self {
+            Outcome::Reachable => "reachable",
+            Outcome::NameFailed => "name not resolved",
+            Outcome::Unreachable => "not reachable",
+        }
+    }
+}
+
+/// Why the server is out of reach, as far as this computer can tell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause {
+    /// Windows has no connected network on this computer.
+    NoNetwork,
+    /// Addresses work, names do not.
+    Dns,
+    /// A local target does not answer.
+    LocalNetwork,
+    /// The local targets answer, an external one does not.
+    Internet,
     /// Every target answers: only the server is away.
     ServerOnly,
-    /// At least one target does not answer: the network is down.
-    Network,
+    /// No targets entered: nothing to tell causes apart.
+    Unknown,
+}
+
+impl Cause {
+    pub fn key(self) -> &'static str {
+        match self {
+            Cause::NoNetwork => "no_network",
+            Cause::Dns => "dns",
+            Cause::LocalNetwork => "local_network",
+            Cause::Internet => "internet",
+            Cause::ServerOnly => "server_only",
+            Cause::Unknown => "unknown",
+        }
+    }
+}
+
+/// The cause, first match wins: no network on this computer; names fail while addresses work
+/// (needs at least one target given as an IP address – without one, a DNS problem is not
+/// claimed); a local target out of reach; an external one out of reach; everything answers.
+pub fn cause(network_up: bool, checks: &[Check], outcomes: &[Outcome]) -> Cause {
+    if !network_up {
+        return Cause::NoNetwork;
+    }
+    if checks.is_empty() {
+        return Cause::Unknown;
+    }
+    let results: Vec<(&Check, Outcome)> =
+        checks.iter().zip(outcomes.iter().copied().chain(std::iter::repeat(Outcome::Unreachable))).collect();
+    let by_address = |c: &Check| is_ip(&host_of(&c.target).0);
+    if results.iter().any(|(c, o)| by_address(c) && *o == Outcome::Reachable)
+        && results.iter().any(|(c, o)| !by_address(c) && *o == Outcome::NameFailed)
+    {
+        return Cause::Dns;
+    }
+    if results.iter().any(|(c, o)| !c.external() && *o != Outcome::Reachable) {
+        return Cause::LocalNetwork;
+    }
+    if results.iter().any(|(c, o)| c.external() && *o != Outcome::Reachable) {
+        return Cause::Internet;
+    }
+    Cause::ServerOnly
+}
+
+/// A usable address of a network adapter: not loopback, not self-assigned (169.254.x.x, fe80::),
+/// not unspecified. Windows gives such addresses to adapters without a working network.
+pub fn usable_address(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => !v4.is_loopback() && !v4.is_link_local() && !v4.is_unspecified(),
+        IpAddr::V6(v6) => !v6.is_loopback() && !v6.is_unspecified() && (v6.segments()[0] & 0xffc0) != 0xfe80,
+    }
 }
 
 /// What to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Show {
     Nothing,
-    Users,
+    Users(Cause),
     Admins,
 }
 
-/// The rule from the settings: without targets everyone gets the message; with targets only
-/// when one of them is out of reach too. When all of them answer, only admins get their message.
-/// Until the first check is done, nothing is shown (it takes three seconds at most).
-pub fn decide(cfg: &Offline, due: bool, verdict: Option<Verdict>) -> Show {
+/// Who sees what: every cause but "only the server" goes to everyone at this computer; that one
+/// only to admin recipients. Before the threshold, or before the first look for the cause (a
+/// few seconds at most), nothing.
+pub fn decide(cfg: &Offline, due: bool, cause: Option<Cause>) -> Show {
     if !cfg.enabled || !due {
         return Show::Nothing;
     }
-    if cfg.checks.is_empty() {
-        return Show::Users;
-    }
-    match verdict {
+    match cause {
         None => Show::Nothing,
-        Some(Verdict::Network) => Show::Users,
-        Some(Verdict::ServerOnly) if cfg.admin => Show::Admins,
-        Some(Verdict::ServerOnly) => Show::Nothing,
+        Some(Cause::ServerOnly) if cfg.admin => Show::Admins,
+        Some(Cause::ServerOnly) => Show::Nothing,
+        Some(c) => Show::Users(c),
     }
 }
 
@@ -213,8 +329,8 @@ pub struct Tracker {
     first_failure: Option<Instant>,
     /// Local time of the first failed attempt, HH:MM, for `{since}`.
     since: String,
-    /// Cross-check: last result, per target, and when it was made.
-    results: Option<Vec<bool>>,
+    /// Last cause found, and when.
+    cause: Option<Cause>,
     checked: Option<Instant>,
 }
 
@@ -226,7 +342,7 @@ impl Tracker {
             failures: 0,
             first_failure: None,
             since: String::new(),
-            results: None,
+            cause: None,
             checked: None,
         }
     }
@@ -244,7 +360,7 @@ impl Tracker {
         self.failures = 0;
         self.first_failure = None;
         self.since.clear();
-        self.results = None;
+        self.cause = None;
         self.checked = None;
     }
 
@@ -269,92 +385,147 @@ impl Tracker {
         now.saturating_duration_since(from) >= Duration::from_secs(cfg.after_value * 60)
     }
 
-    /// Whether the targets should be checked now.
+    /// Whether to look for the cause now (also without targets: "no network" is always checked).
     pub fn check_now(&self, cfg: &Offline, now: Instant) -> bool {
-        !cfg.checks.is_empty()
-            && self.due(cfg, now)
-            && self.checked.is_none_or(|at| now.duration_since(at) >= CHECK_EVERY)
+        self.due(cfg, now) && self.checked.is_none_or(|at| now.duration_since(at) >= CHECK_EVERY)
     }
 
-    /// Keeps a check result; returns true when it differs from the one before (for the log).
-    pub fn checked(&mut self, now: Instant, results: Vec<bool>) -> bool {
+    /// Keeps the cause found; returns true when it differs from the one before (for the log).
+    pub fn checked(&mut self, now: Instant, cause: Cause) -> bool {
         self.checked = Some(now);
-        let changed = self.results.as_ref() != Some(&results);
-        self.results = Some(results);
+        let changed = self.cause != Some(cause);
+        self.cause = Some(cause);
         changed
     }
 
-    pub fn verdict(&self) -> Option<Verdict> {
-        self.results.as_ref().map(|r| if r.iter().all(|ok| *ok) { Verdict::ServerOnly } else { Verdict::Network })
+    #[cfg(test)]
+    pub fn cause(&self) -> Option<Cause> {
+        self.cause
     }
 
     pub fn show(&self, cfg: &Offline, now: Instant) -> Show {
-        decide(cfg, self.due(cfg, now), self.verdict())
+        decide(cfg, self.due(cfg, now), self.cause)
     }
 }
 
-/// One log line for a check result: names and reachable / not reachable.
-pub fn describe(checks: &[Check], results: &[bool]) -> String {
-    checks
-        .iter()
-        .zip(results)
-        .map(|(c, ok)| format!("{}: {}", c.name, if *ok { "reachable" } else { "not reachable" }))
-        .collect::<Vec<_>>()
-        .join(", ")
+/// One log line for a cause: the cause and what each target did.
+pub fn describe(cause: Cause, checks: &[Check], outcomes: &[Outcome]) -> String {
+    let parts: Vec<String> =
+        checks.iter().zip(outcomes).map(|(c, o)| format!("{} ({}): {}", c.name, c.scope, o.text())).collect();
+    if parts.is_empty() {
+        format!("cause: {}", cause.key())
+    } else {
+        format!("cause: {} ({})", cause.key(), parts.join(", "))
+    }
 }
 
-/// Title and text with `{since}` filled in.
+/// Title and text with `{since}` filled in. A cause without its own text uses the general one.
 pub fn texts(cfg: &Offline, show: Show, since: &str) -> (String, String) {
+    let own = |t: &Text| {
+        (
+            if t.title.is_empty() { cfg.title.clone() } else { t.title.clone() },
+            if t.message.is_empty() { cfg.message.clone() } else { t.message.clone() },
+        )
+    };
     let (title, message) = match show {
-        Show::Admins => (&cfg.admin_title, &cfg.admin_message),
-        _ => (&cfg.title, &cfg.message),
+        Show::Admins => (cfg.admin_title.clone(), cfg.admin_message.clone()),
+        Show::Users(Cause::NoNetwork) => own(&cfg.causes.no_network),
+        Show::Users(Cause::Dns) => own(&cfg.causes.dns),
+        Show::Users(Cause::LocalNetwork) => own(&cfg.causes.local_network),
+        Show::Users(Cause::Internet) => own(&cfg.causes.internet),
+        _ => (cfg.title.clone(), cfg.message.clone()),
     };
     (title.replace("{since}", since), message.replace("{since}", since))
 }
 
-/// A TCP target (`host:port`) answers when a connection opens within the time.
-pub fn tcp_reachable(target: &str, timeout: Duration) -> bool {
-    let Ok(addrs) = target.to_socket_addrs() else { return false };
-    addrs.into_iter().any(|addr| TcpStream::connect_timeout(&addr, timeout).is_ok())
-}
+// ---- checking targets --------------------------------------------------------------------
 
-/// A web address without TLS answers when anything comes back. (https goes through the
-/// HTTP client of the program, see `run_checks`.)
+/// A web address (checked through the HTTP client of the program).
 pub fn is_url(target: &str) -> bool {
     let t = target.to_ascii_lowercase();
     t.starts_with("http://") || t.starts_with("https://")
 }
 
-/// Checks all targets at once; each one that has not answered within `CHECK_TIMEOUT` (plus a
-/// little for name lookups) counts as out of reach. `http` checks web addresses.
-pub fn run_checks(checks: &[Check], http: Arc<dyn Fn(&str) -> bool + Send + Sync>) -> Vec<bool> {
+/// Host and port of a target: `host:port`, `[v6]:port` or a web address (port 80/443 by default).
+pub fn host_of(target: &str) -> (String, u16) {
+    let lower = target.trim().to_ascii_lowercase();
+    let (rest, default) = if let Some(r) = lower.strip_prefix("https://") {
+        (r, 443)
+    } else if let Some(r) = lower.strip_prefix("http://") {
+        (r, 80)
+    } else {
+        (lower.as_str(), 0)
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let authority = authority.rsplit_once('@').map_or(authority, |(_, a)| a);
+    if let Some(v6) = authority.strip_prefix('[') {
+        let (host, after) = v6.split_once(']').unwrap_or((v6, ""));
+        let port = after.strip_prefix(':').and_then(|p| p.parse().ok()).unwrap_or(default);
+        return (host.to_string(), port);
+    }
+    match authority.rsplit_once(':') {
+        Some((host, port)) => (host.to_string(), port.parse().unwrap_or(default)),
+        None => (authority.to_string(), default),
+    }
+}
+
+/// Whether the host is an IP address rather than a name.
+pub fn is_ip(host: &str) -> bool {
+    host.parse::<IpAddr>().is_ok()
+}
+
+/// Checks all targets at once. A target that has not finished in time counts as not reachable,
+/// or as a failed name lookup when it was still looking up its name. `http` checks web addresses
+/// (after the name was resolved here).
+pub fn run_checks(checks: &[Check], http: Arc<dyn Fn(&str) -> bool + Send + Sync>) -> Vec<Outcome> {
     let (tx, rx) = mpsc::channel();
+    let mut resolved = Vec::new();
     for (n, c) in checks.iter().enumerate() {
         let (tx, target, http) = (tx.clone(), c.target.clone(), http.clone());
+        let (host, port) = host_of(&target);
+        let done_lookup = Arc::new(AtomicBool::new(is_ip(&host)));
+        resolved.push(done_lookup.clone());
         thread::spawn(move || {
-            let ok = if is_url(&target) { http(&target) } else { tcp_reachable(&target, CHECK_TIMEOUT) };
-            let _ = tx.send((n, ok));
+            let addrs: Vec<SocketAddr> = match (host.as_str(), port).to_socket_addrs() {
+                Ok(a) => a.collect(),
+                Err(_) => Vec::new(),
+            };
+            if addrs.is_empty() {
+                let _ = tx.send((n, Outcome::NameFailed));
+                return;
+            }
+            done_lookup.store(true, Ordering::Relaxed);
+            let ok = if is_url(&target) {
+                http(&target)
+            } else {
+                addrs.iter().any(|addr| TcpStream::connect_timeout(addr, CHECK_TIMEOUT).is_ok())
+            };
+            let _ = tx.send((n, if ok { Outcome::Reachable } else { Outcome::Unreachable }));
         });
     }
     drop(tx);
-    let mut results = vec![false; checks.len()];
+    let mut results: Vec<Option<Outcome>> = vec![None; checks.len()];
     let deadline = Instant::now() + CHECK_TIMEOUT + Duration::from_millis(500);
     while let Some(left) = deadline.checked_duration_since(Instant::now()) {
         match rx.recv_timeout(left) {
-            Ok((n, ok)) => results[n] = ok,
+            Ok((n, o)) => results[n] = Some(o),
             Err(_) => break,
         }
     }
     results
+        .into_iter()
+        .zip(resolved)
+        .map(|(r, looked_up)| {
+            r.unwrap_or(if looked_up.load(Ordering::Relaxed) { Outcome::Unreachable } else { Outcome::NameFailed })
+        })
+        .collect()
 }
 
 /// For tests: a plain HTTP request without TLS; any answer counts.
 #[cfg(test)]
 pub fn plain_http_reachable(url: &str, timeout: Duration) -> bool {
-    let Some(rest) = url.strip_prefix("http://") else { return false };
-    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let target = if host.contains(':') && !host.ends_with(']') { host.to_string() } else { format!("{host}:80") };
-    let Ok(addrs) = target.to_socket_addrs() else { return false };
+    let (host, port) = host_of(url);
+    let Ok(addrs) = (host.as_str(), port).to_socket_addrs() else { return false };
     for addr in addrs {
         if let Ok(mut s) = TcpStream::connect_timeout(&addr, timeout) {
             let _ = s.set_read_timeout(Some(timeout));
@@ -372,14 +543,19 @@ pub fn plain_http_reachable(url: &str, timeout: Duration) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::net::TcpListener;
+    use std::net::{Ipv4Addr, Ipv6Addr, TcpListener};
+    use Outcome::{NameFailed as N, Reachable as R, Unreachable as U};
 
     fn on(value: u64, unit: &str) -> Offline {
         Offline { enabled: true, after_value: value, after_unit: unit.into(), ..Offline::default() }
     }
 
     fn check(name: &str, target: &str) -> Check {
-        Check { name: name.into(), target: target.into() }
+        Check { name: name.into(), target: target.into(), scope: "local".into() }
+    }
+
+    fn ext(name: &str, target: &str) -> Check {
+        Check { scope: "external".into(), ..check(name, target) }
     }
 
     #[test]
@@ -397,6 +573,20 @@ mod tests {
         let o =
             Offline { checks: vec![check("a", "a:1"); 7], admin_title: "x".into(), ..Offline::default() }.normalized();
         assert_eq!((o.checks.len(), o.admin_title.as_str()), (5, ""), "at most 5 targets; admin texts only for admins");
+    }
+
+    #[test]
+    fn offline_json_of_0_13_0() {
+        // Targets without a scope count as local; the one message becomes the text for "unknown"
+        // and stands in for causes without a text of their own.
+        let saved: Saved = serde_json::from_str(
+            r#"{"offline":{"enabled":true,"title":"Netz weg","message":"Seit {since}","checks":[{"name":"DC","target":"dc01:445"}]}}"#,
+        )
+        .unwrap();
+        let cfg = saved.offline.normalized();
+        assert_eq!(cfg.checks[0].scope, "local");
+        assert_eq!(texts(&cfg, Show::Users(Cause::Unknown), "08:00"), ("Netz weg".into(), "Seit 08:00".into()));
+        assert_eq!(texts(&cfg, Show::Users(Cause::Dns), "08:00"), ("Netz weg".into(), "Seit 08:00".into()));
     }
 
     #[test]
@@ -461,59 +651,135 @@ mod tests {
     }
 
     #[test]
-    fn verdict_table() {
-        let none = on(1, "minutes");
-        let with = Offline { checks: vec![check("DC", "dc:445"), check("Internet", "https://x")], ..none.clone() };
-        let admin = Offline { admin: true, ..with.clone() };
-        // Not reachable, no targets: everyone.
-        assert_eq!(decide(&none, true, None), Show::Users);
-        // A target not reachable: network down, everyone.
-        assert_eq!(decide(&with, true, Some(Verdict::Network)), Show::Users);
-        assert_eq!(decide(&admin, true, Some(Verdict::Network)), Show::Users);
-        // All reachable: only the server; admins get their message, others nothing new.
-        assert_eq!(decide(&with, true, Some(Verdict::ServerOnly)), Show::Nothing);
-        assert_eq!(decide(&admin, true, Some(Verdict::ServerOnly)), Show::Admins);
-        // Before the threshold, before the first check, or switched off: nothing.
-        assert_eq!(decide(&admin, false, Some(Verdict::Network)), Show::Nothing);
-        assert_eq!(decide(&admin, true, None), Show::Nothing);
-        assert_eq!(decide(&Offline { enabled: false, ..none }, true, None), Show::Nothing);
+    fn targets_by_name_or_address() {
+        assert_eq!(host_of("dc01.firma.local:445"), ("dc01.firma.local".into(), 445));
+        assert_eq!(host_of("8.8.8.8:53"), ("8.8.8.8".into(), 53));
+        assert_eq!(host_of("[2001:db8::1]:53"), ("2001:db8::1".into(), 53));
+        assert_eq!(host_of("https://www.example.com/x"), ("www.example.com".into(), 443));
+        assert_eq!(host_of("http://10.0.0.1:8080/"), ("10.0.0.1".into(), 8080));
+        assert_eq!(host_of("https://[2001:db8::1]/"), ("2001:db8::1".into(), 443));
+        assert!(is_ip("8.8.8.8") && is_ip("2001:db8::1") && !is_ip("dc01"));
     }
 
     #[test]
-    fn checks_in_the_tracker() {
+    fn adapter_addresses() {
+        assert!(usable_address(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20))));
+        assert!(usable_address("2a01:4f8::1".parse().unwrap()));
+        assert!(!usable_address(IpAddr::V4(Ipv4Addr::LOCALHOST)));
+        assert!(!usable_address(IpAddr::V4(Ipv4Addr::new(169, 254, 3, 7))), "self-assigned (APIPA)");
+        assert!(!usable_address(IpAddr::V6(Ipv6Addr::LOCALHOST)));
+        assert!(!usable_address("fe80::1".parse().unwrap()), "link-local only");
+        assert!(!usable_address(IpAddr::V4(Ipv4Addr::UNSPECIFIED)));
+    }
+
+    /// Every combination of the order in the order: no targets, names only, addresses only,
+    /// mixed, local and external.
+    #[test]
+    fn cause_order() {
+        let dc_name = check("DC", "dc01.firma.local:445");
+        let dc_ip = check("DC-IP", "10.0.0.10:445");
+        let web_name = ext("Web", "https://www.example.com");
+        let dns_ip = ext("Google DNS", "8.8.8.8:53");
+        // 1. No network wins over everything, with or without targets.
+        assert_eq!(cause(false, &[], &[]), Cause::NoNetwork);
+        assert_eq!(cause(false, std::slice::from_ref(&dc_ip), &[R]), Cause::NoNetwork);
+        // No targets: nothing to tell apart.
+        assert_eq!(cause(true, &[], &[]), Cause::Unknown);
+        // 2. DNS: an address answers, a name fails to resolve.
+        assert_eq!(cause(true, &[dc_ip.clone(), dc_name.clone()], &[R, N]), Cause::Dns);
+        assert_eq!(cause(true, &[dns_ip.clone(), web_name.clone()], &[R, N]), Cause::Dns, "external pair");
+        assert_eq!(cause(true, &[dns_ip.clone(), dc_name.clone()], &[R, N]), Cause::Dns, "mixed scopes");
+        // …not when the name resolved and only timed out afterwards,
+        assert_eq!(cause(true, &[dc_ip.clone(), dc_name.clone()], &[R, U]), Cause::LocalNetwork);
+        // …not without any target given by address (names only: cannot tell DNS apart),
+        assert_eq!(cause(true, &[dc_name.clone(), web_name.clone()], &[N, N]), Cause::LocalNetwork);
+        assert_eq!(cause(true, &[dc_name.clone(), web_name.clone()], &[R, N]), Cause::Internet);
+        // …and not when the address target does not answer either.
+        assert_eq!(cause(true, &[dns_ip.clone(), web_name.clone()], &[U, N]), Cause::Internet);
+        // 3. A local target out of reach (addresses only).
+        assert_eq!(cause(true, &[dc_ip.clone(), dns_ip.clone()], &[U, R]), Cause::LocalNetwork);
+        assert_eq!(cause(true, &[dc_ip.clone(), dns_ip.clone()], &[U, U]), Cause::LocalNetwork, "local first");
+        // 4. Local fine, external out of reach.
+        assert_eq!(cause(true, &[dc_ip.clone(), dns_ip.clone()], &[R, U]), Cause::Internet);
+        assert_eq!(cause(true, &[dc_name.clone(), web_name.clone()], &[R, U]), Cause::Internet);
+        // Only external targets / only local targets.
+        assert_eq!(cause(true, std::slice::from_ref(&dns_ip), &[U]), Cause::Internet);
+        assert_eq!(cause(true, std::slice::from_ref(&dc_name), &[U]), Cause::LocalNetwork);
+        // 5. Everything answers: only the server.
+        assert_eq!(
+            cause(true, &[dc_ip.clone(), dc_name.clone(), web_name.clone(), dns_ip.clone()], &[R, R, R, R]),
+            Cause::ServerOnly
+        );
+        assert_eq!(cause(true, std::slice::from_ref(&dc_name), &[R]), Cause::ServerOnly);
+        // Missing outcomes count as not reachable.
+        assert_eq!(cause(true, &[dc_ip, dns_ip], &[R]), Cause::Internet);
+    }
+
+    #[test]
+    fn who_sees_what() {
+        let user = on(1, "minutes");
+        let admin = Offline { admin: true, ..user.clone() };
+        for c in [Cause::NoNetwork, Cause::Dns, Cause::LocalNetwork, Cause::Internet, Cause::Unknown] {
+            assert_eq!(decide(&user, true, Some(c)), Show::Users(c), "{c:?}: everyone");
+            assert_eq!(decide(&admin, true, Some(c)), Show::Users(c), "{c:?}: admins too");
+        }
+        assert_eq!(
+            decide(&user, true, Some(Cause::ServerOnly)),
+            Show::Nothing,
+            "only the server: users see nothing new"
+        );
+        assert_eq!(decide(&admin, true, Some(Cause::ServerOnly)), Show::Admins);
+        assert_eq!(decide(&admin, false, Some(Cause::Dns)), Show::Nothing, "before the threshold");
+        assert_eq!(decide(&admin, true, None), Show::Nothing, "before the first look");
+        assert_eq!(decide(&Offline { enabled: false, ..user }, true, Some(Cause::Dns)), Show::Nothing);
+    }
+
+    #[test]
+    fn causes_in_the_tracker() {
         let t0 = Instant::now();
-        let cfg = Offline {
-            checks: vec![check("DC", "dc:445"), check("Web", "https://x")],
-            admin: true,
-            ..on(2, "attempts")
-        };
+        let cfg = Offline { admin: true, ..on(2, "attempts") };
         let mut t = Tracker::new(t0);
         t.failed(t0, "07:00");
         assert!(!t.check_now(&cfg, t0), "not before the threshold");
         t.failed(t0, "07:00");
-        assert!(t.check_now(&cfg, t0));
-        assert!(t.checked(t0, vec![true, true]), "first result is a change");
+        assert!(t.check_now(&cfg, t0), "also without targets: no network is always checked");
+        assert!(t.checked(t0, Cause::ServerOnly), "first cause is a change");
         assert_eq!(t.show(&cfg, t0), Show::Admins);
         assert!(!t.check_now(&cfg, t0 + Duration::from_secs(29)), "at most every 30 seconds");
         assert!(t.check_now(&cfg, t0 + CHECK_EVERY));
-        assert!(!t.checked(t0 + CHECK_EVERY, vec![true, true]), "same result: no new log line");
-        assert!(t.checked(t0 + CHECK_EVERY, vec![true, false]));
-        assert_eq!(t.show(&cfg, t0 + CHECK_EVERY), Show::Users);
-        assert_eq!(describe(&cfg.checks, &[true, false]), "DC: reachable, Web: not reachable");
+        assert!(!t.checked(t0 + CHECK_EVERY, Cause::ServerOnly), "same cause: no new log line");
+        assert!(t.checked(t0 + CHECK_EVERY, Cause::Internet));
+        assert_eq!(t.show(&cfg, t0 + CHECK_EVERY), Show::Users(Cause::Internet));
+        let checks = [check("DC", "10.0.0.10:445"), ext("Web", "https://x")];
+        assert_eq!(
+            describe(Cause::Internet, &checks, &[R, N]),
+            "cause: internet (DC (local): reachable, Web (external): name not resolved)"
+        );
+        assert_eq!(describe(Cause::NoNetwork, &[], &[]), "cause: no_network");
         t.answered();
-        assert_eq!((t.show(&cfg, t0), t.verdict()), (Show::Nothing, None), "the server is back: both gone");
+        assert_eq!((t.show(&cfg, t0), t.cause()), (Show::Nothing, None), "the server is back: gone");
     }
 
     #[test]
-    fn since_in_texts() {
+    fn texts_per_cause() {
         let cfg = Offline {
-            title: "Netz weg".into(),
+            title: "Verbindung".into(),
             message: "Seit {since} keine Verbindung.".into(),
+            causes: Causes {
+                no_network: Text { title: "Kein Netz".into(), message: "Kabel prüfen.".into() },
+                dns: Text { title: "DNS".into(), message: String::new() },
+                ..Causes::default()
+            },
             admin_title: "Server {since}".into(),
             admin_message: "Bitte prüfen".into(),
             ..on(1, "minutes")
         };
-        assert_eq!(texts(&cfg, Show::Users, "09:41"), ("Netz weg".into(), "Seit 09:41 keine Verbindung.".into()));
+        assert_eq!(texts(&cfg, Show::Users(Cause::NoNetwork), "09:41"), ("Kein Netz".into(), "Kabel prüfen.".into()));
+        assert_eq!(
+            texts(&cfg, Show::Users(Cause::Dns), "09:41"),
+            ("DNS".into(), "Seit 09:41 keine Verbindung.".into())
+        );
+        assert_eq!(texts(&cfg, Show::Users(Cause::Internet), "09:41").0, "Verbindung", "no own text: the general one");
         assert_eq!(texts(&cfg, Show::Admins, "09:41").0, "Server 09:41");
     }
 
@@ -525,7 +791,8 @@ mod tests {
         assert_eq!(load(&path), Ok(None), "no file yet");
         let saved = Saved {
             offline: Offline {
-                checks: vec![check("DC", "dc01:445")],
+                checks: vec![check("DC", "dc01:445"), ext("DNS", "8.8.8.8:53")],
+                causes: Causes { internet: Text { title: "I".into(), message: "M".into() }, ..Causes::default() },
                 admin: true,
                 admin_title: "A".into(),
                 ..on(4, "minutes")
@@ -573,10 +840,11 @@ mod tests {
             check("closed", &closed_addr),
             check("web", &web_url),
             check("no name", "does-not-exist.invalid:445"),
+            check("by name", &format!("localhost:{}", open.local_addr().unwrap().port())),
         ];
         let http: Arc<dyn Fn(&str) -> bool + Send + Sync> = Arc::new(|u: &str| plain_http_reachable(u, CHECK_TIMEOUT));
         let started = Instant::now();
-        assert_eq!(run_checks(&checks, http), vec![true, false, true, false]);
+        assert_eq!(run_checks(&checks, http), vec![R, U, R, N, R]);
         assert!(started.elapsed() < CHECK_TIMEOUT + Duration::from_secs(1));
     }
 }

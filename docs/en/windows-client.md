@@ -147,12 +147,37 @@ there like on a local desktop and shows the messages of the signed-in user.
 - With [Server not reachable](appearance.md#server-not-reachable) it shows a message of your own after a time you
   choose – without a sound, and also after a restart while the server is away (`offline.json`).
 - The client only talks HTTPS (except to `localhost`). The certificate must be valid for Windows.
+- From 0.14 on it says goodbye to the server when the user signs out, Windows shuts down or goes to sleep (2 seconds
+  at most, without holding up the sign-out). It then does not ask again until the computer wakes up.
+
+### Computers that stopped reporting
+
+On the **Computers** page the server lists the computers that stopped contacting it; the **Messages** page then shows
+a quiet line at the top such as "12 computers have not reported since 10:31 · Show list". No red and no sound – often
+it is simply the end of the working day.
+
+A computer counts when it
+
+- contacted the server in the **last 24 hours** – computers switched off for longer (weekend, holidays) do not count,
+- has been quiet for **more than 5 minutes** (adjustable below the list, 2–60 minutes). A running client contacts the
+  server about every 25 seconds, so 5 minutes are more than ten missed rounds,
+- and did **not say goodbye** (sign-out, shutdown, sleep, from client 0.14 on). Older clients do not say goodbye; a
+  switched-off computer with an older client therefore stays in the list for up to 24 hours.
+
+After a restart of the server, quiet time only counts from the start, so an update does not raise a false alarm. The
+time "since 10:31" is only shown when the computers went quiet within a quarter of an hour, otherwise only the number.
+
+The list shows computer, last user, client version and last contact. With *Group by → Groups used as recipients* it
+sorts the computers by the AD groups, OUs, Entra ID groups and notification groups that are used as recipients
+somewhere and that the last user belongs to. The server only uses what it knows for recipients anyway; a computer can
+appear in several groups.
 
 ## Log
 
 `%LOCALAPPDATA%\Notiflag\client.log` in the user's profile: start, configuration errors, connection changes,
 decisions about full screen and Remote Desktop, the silent alarm key combination, when the message for an
-unreachable server appears and disappears (without title and text) and the results of the cross-check. Never the
+unreachable server appears and disappears with the cause found (without title and text), the results of the targets
+and the goodbye at sign-out or sleep. Never the
 token.
 
 ## Uninstall

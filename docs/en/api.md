@@ -165,6 +165,7 @@ jq -n --arg p "$BACKUP_PASSWORD" '{password: $p}' |
 | Call | Effect |
 |---|---|
 | `GET /api/admin/computers` | Computers with the client: name, last user, client version, last contact, `entra` = Entra account verified |
+| `GET /api/admin/overdue` | [Computers that stopped reporting](windows-client.md#computers-that-stopped-reporting): `minutes` (setting `overdue_minutes`), `active` = computers active in the last 24 hours, `computers` with `computer`, `user`, `version`, `last_seen` and `groups` (recipient groups of the last user) |
 | `GET /api/admin/client.msi` | The installer |
 | `GET /api/admin/client.mst?server=https://…` | Transform with address and client token |
 | `GET /api/admin/client-package.zip?server=https://…` | ZIP with installer, `install.cmd`, `uninstall.cmd` and `Notiflag.mst` for this server |
@@ -181,4 +182,5 @@ The Windows client uses these calls; they are listed for completeness.
 |---|---|
 | `GET /api/client/state?user=&computer=&version=&rev=&wait=` | What a desktop should show; long-poll up to `wait` seconds (at most 55) |
 | `POST /api/client/alarm` `{"user","computer"}` | Silent alarm (only when switched on) |
+| `POST /api/client/bye?user=&computer=&version=` | The computer goes away on purpose (sign-out, shutdown, sleep); from 0.14 |
 | `GET /api/sounds/{kind}` | An uploaded sound |

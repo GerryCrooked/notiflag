@@ -67,7 +67,7 @@ async function visibleTexts(page) {
 }
 
 // Data the tests themselves enter (rule names, keywords, patterns) is not UI text.
-const TEST_DATA = /^(klicktest|kaputt|kasse|empfang|edv|standort|kritis|mail|vpn|homeoffice|import-|pc-|host:|team:|\*|e-mail ist|vpn fällt)/i;
+const TEST_DATA = /^(klicktest|kaputt|kasse|empfang|edv|standort|kritis|mail|vpn|homeoffice|import-|pc-|host:|team:|\*|e-mail ist|vpn fällt|other$)/i; // other: a user of messages.spec.js
 
 // english: false for other languages than German (they are checked by scripts/i18n-check.py and review).
 async function checkPage(page, request, step, { english: checkEnglish = true } = {}) {

@@ -42,7 +42,7 @@ Everything is in one SQLite file on your server:
 | Data | Content | Retention |
 |---|---|---|
 | Messages | Title, text, severity, recipients, times, who created/approved/resolved (user name, `api`, integration, service provider, `alarm:<user>@<computer>`) | resolved: `RETENTION_DAYS` (default 90) days |
-| Computers | Computer name, last signed-in user, client version, last contact | shown and counted for 30 days; one record per computer is kept (currently without automatic deletion) |
+| Computers | Computer name, last signed-in user, client version, last contact, time of the last goodbye (from 0.14, for the overview "Computers that stopped reporting") | shown and counted for 30 days; one record per computer is kept (currently without automatic deletion) |
 | Sessions | Computer name, user, last contact, with Entra ID also the object ID of the verified account; needed for the silent alarm on terminal servers | about 10 minutes after the last contact |
 | Settings | Branding, bar, sounds, silent alarm, notification groups, integrations (token as hash), rules | until changed |
 | Backups on the server | everything of this table that is in the database, as a copy in `/data/backups` | automatic ones: the newest 7 (adjustable, `0` = none); before a restore: the newest 5; saved by hand: until deleted |
@@ -52,7 +52,7 @@ Everything is in one SQLite file on your server:
 
 **On the computers** the client only keeps, in the user's profile (`%LOCALAPPDATA%\Notiflag`): own sounds, the log
 and – when [Server not reachable](appearance.md#server-not-reachable) is on – `offline.json` with the settings of that
-message including the cross-check targets (host names, addresses), the look of the bar and a yes or no whether this
+message including the targets (host names, addresses), the look of the bar and a yes or no whether this
 user at this computer is an admin recipient. No messages, no lists of users or groups, no identifiers of other people.
 When the setting is off, the client deletes the file.
 
@@ -85,8 +85,9 @@ Nothing else: no telemetry, no usage statistics, no external fonts or scripts in
 
 - **Server log** (`docker compose logs`): starts, monitoring events (integration, key, outcome), directory sync,
   silent alarms with user, computer and sender address. Rotation through Docker's log settings.
-- **Client log** `%LOCALAPPDATA%\Notiflag\client.log`: start, connection, display decisions, names of cross-check
-  targets with reachable/not reachable. Never the token, never the title or text of a message.
+- **Client log** `%LOCALAPPDATA%\Notiflag\client.log`: start, connection, display decisions, names of targets with
+  reachable/not reachable, the cause found while the server is away. Never the token, never the title or text of a
+  message.
 
 There is no separate audit log of settings changes yet.
 

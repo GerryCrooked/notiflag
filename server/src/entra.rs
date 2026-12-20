@@ -367,6 +367,17 @@ fn save_members(
 /// Every Entra recipient in use: messages not yet resolved, notification groups, integrations,
 /// rules and the silent alarm.
 pub fn used(app: &App) -> Result<HashSet<String>, String> {
+    Ok(recipients_in_use(app)?
+        .into_iter()
+        .filter_map(|t| {
+            let (kind, id) = t.split_once(':')?;
+            (KINDS.contains(&kind) && is_guid(id.trim())).then(|| format!("{kind}:{}", id.trim().to_ascii_lowercase()))
+        })
+        .collect())
+}
+
+/// Every recipient used anywhere: messages, notification groups, settings, rules, integrations.
+pub fn recipients_in_use(app: &App) -> Result<Vec<String>, String> {
     let mut all: Vec<String> = Vec::new();
     for i in app.live.read().unwrap().iter() {
         all.extend(i.targets.iter().cloned());
@@ -386,6 +397,7 @@ pub fn used(app: &App) -> Result<HashSet<String>, String> {
         for step in &s.alarm_escalation {
             all.extend(step.targets.iter().cloned());
         }
+        all.extend(s.offline_admin_recipients.iter().cloned());
     }
     for rule in app.alarm_rules.read().unwrap().iter() {
         all.extend(crate::alarm::rule_targets(rule).cloned());
@@ -399,13 +411,7 @@ pub fn used(app: &App) -> Result<HashSet<String>, String> {
             all.extend(i.targets);
         }
     }
-    Ok(all
-        .into_iter()
-        .filter_map(|t| {
-            let (kind, id) = t.split_once(':')?;
-            (KINDS.contains(&kind) && is_guid(id.trim())).then(|| format!("{kind}:{}", id.trim().to_ascii_lowercase()))
-        })
-        .collect())
+    Ok(all)
 }
 
 /// Reads one recipient from Graph: (display name, members).

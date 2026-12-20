@@ -156,13 +156,40 @@ reserviert dort Platz wie auf einem lokalen Desktop und zeigt die Meldungen des 
 - Mit [Server nicht erreichbar](darstellung.md#server-nicht-erreichbar) zeigt er nach einer einstellbaren Zeit eine
   eigene Meldung – ohne Ton, auch nach einem Neustart, während der Server weg ist (`offline.json`).
 - Der Client spricht nur HTTPS (außer mit `localhost`). Das Zertifikat muss für Windows gültig sein.
+- Ab 0.14 verabschiedet er sich beim Server, wenn der Benutzer sich abmeldet, Windows herunterfährt oder in den
+  Ruhezustand geht (höchstens 2 Sekunden, ohne die Anmeldung aufzuhalten). Bis zum Aufwachen fragt er dann nicht
+  mehr nach.
+
+### Computer, die sich nicht mehr melden
+
+Auf der Seite **Computer** listet der Server die Computer auf, die sich nicht mehr melden; auf der Seite
+**Meldungen** steht dann oben eine ruhige Zeile wie „12 Computer haben sich seit 10:31 nicht mehr gemeldet ·
+Liste anzeigen“. Ohne Rot und ohne Ton, denn oft ist das einfach der Feierabend.
+
+Ein Computer zählt, wenn er
+
+- sich in den **letzten 24 Stunden** gemeldet hat – länger ausgeschaltete Computer (Wochenende, Urlaub) zählen nicht,
+- seit **mehr als 5 Minuten** still ist (einstellbar unter der Liste, 2–60 Minuten). Ein laufender Client meldet sich
+  etwa alle 25 Sekunden; 5 Minuten sind also gut zehn verpasste Runden,
+- und sich **nicht verabschiedet** hat (Abmelden, Herunterfahren, Ruhezustand, ab Client 0.14). Ältere Clients
+  verabschieden sich nicht; ein ausgeschalteter Computer mit einem älteren Client steht deshalb bis zu 24 Stunden
+  in der Liste.
+
+Nach einem Neustart des Servers zählt die stille Zeit erst ab dem Start, damit ein Update keinen Fehlalarm auslöst.
+Die Uhrzeit „seit 10:31“ steht nur da, wenn die Computer innerhalb einer Viertelstunde verstummt sind, sonst nur die
+Anzahl.
+
+Die Liste zeigt Computer, letzten Benutzer, Client-Version und letzten Kontakt. Mit *Gruppieren nach → Gruppen, die
+als Empfänger dienen* ordnet sie die Computer nach den AD-Gruppen, OUs, Entra-ID-Gruppen und
+Benachrichtigungsgruppen, die irgendwo als Empfänger eingetragen sind und zu denen der letzte Benutzer gehört. Der
+Server nutzt dafür nur, was er für die Empfänger ohnehin weiß; ein Computer kann in mehreren Gruppen stehen.
 
 ## Log
 
 `%LOCALAPPDATA%\Notiflag\client.log` im Profil des Benutzers: Start, Konfigurationsfehler, Verbindungswechsel,
 Entscheidungen zu Vollbild und Remotedesktop, Tastenkombination des stillen Alarms, Erscheinen und Verschwinden der
-Meldung bei nicht erreichbarem Server (ohne Titel und Text) und Ergebnisse der Gegenprüfung. Der Token steht nie im
-Log.
+Meldung bei nicht erreichbarem Server mit der erkannten Ursache (ohne Titel und Text), Ergebnisse der Prüfziele und
+das Verabschieden beim Abmelden oder Ruhezustand. Der Token steht nie im Log.
 
 ## Entfernen
 

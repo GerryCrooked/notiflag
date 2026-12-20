@@ -165,6 +165,7 @@ jq -n --arg p "$BACKUP_PASSWORD" '{password: $p}' |
 | Aufruf | Wirkung |
 |---|---|
 | `GET /api/admin/computers` | Computer mit Client: Name, letzter Benutzer, Client-Version, letzter Kontakt, `entra` = Entra-Konto geprüft |
+| `GET /api/admin/overdue` | [Computer, die sich nicht mehr melden](windows-client.md#computer-die-sich-nicht-mehr-melden): `minutes` (Einstellung `overdue_minutes`), `active` = in den letzten 24 Stunden aktive Computer, `computers` mit `computer`, `user`, `version`, `last_seen` und `groups` (Empfänger-Gruppen des letzten Benutzers) |
 | `GET /api/admin/client.msi` | Der Installer |
 | `GET /api/admin/client.mst?server=https://…` | Transformationsdatei mit Adresse und Client-Token |
 | `GET /api/admin/client-package.zip?server=https://…` | ZIP mit Installer, `install.cmd`, `uninstall.cmd` und `Notiflag.mst` für diesen Server |
@@ -181,4 +182,5 @@ Diese Aufrufe nutzt der Windows-Client; sie sind hier zur Vollständigkeit aufge
 |---|---|
 | `GET /api/client/state?user=&computer=&version=&rev=&wait=` | Was ein Arbeitsplatz zeigen soll; Long-Poll bis `wait` Sekunden (höchstens 55) |
 | `POST /api/client/alarm` `{"user","computer"}` | Stiller Alarm (nur wenn eingeschaltet) |
+| `POST /api/client/bye?user=&computer=&version=` | Der Computer geht bewusst weg (Abmelden, Herunterfahren, Ruhezustand); ab 0.14 |
 | `GET /api/sounds/{art}` | Ein hochgeladener Ton |
