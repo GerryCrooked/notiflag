@@ -44,7 +44,7 @@ pub struct Offline {
     /// `minutes` or `attempts`.
     pub after_unit: String,
     pub severity: String,
-    /// The text when the cause is unknown (no targets). Settings of 0.13.0 had only this one.
+    /// The text when the cause is unknown (no targets). Settings saved before the causes (never released) had only this one.
     pub title: String,
     pub message: String,
     /// Texts per cause; empty ones fall back to `title` / `message`.
@@ -99,7 +99,7 @@ pub struct Causes {
 pub struct Check {
     pub name: String,
     pub target: String,
-    /// `local` or `external`; missing (settings of 0.13.0): local.
+    /// `local` or `external`; missing (settings saved before the causes): local.
     pub scope: String,
 }
 
@@ -332,6 +332,23 @@ pub struct Tracker {
     /// Last cause found, and when.
     cause: Option<Cause>,
     checked: Option<Instant>,
+    /// "Only the server" was found at this time and is not shown yet: first one more attempt at
+    /// the server has to fail, one that started after it was found. Right after the network comes
+    /// back the targets answer before the client tries the server again; without this the admins
+    /// would see "server not reachable" for up to a minute after every network outage.
+    unconfirmed: Option<Instant>,
+    /// The cause found before "only the server", shown while that one is not confirmed.
+    before: Option<Cause>,
+}
+
+/// What a look for the cause found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Found {
+    /// Another cause than the one before (for the log).
+    pub changed: bool,
+    /// Try the server again now instead of waiting out the pause: the network came back, or only
+    /// the server is left to blame.
+    pub retry: bool,
 }
 
 impl Tracker {
@@ -344,10 +361,17 @@ impl Tracker {
             since: String::new(),
             cause: None,
             checked: None,
+            unconfirmed: None,
+            before: None,
         }
     }
 
-    pub fn failed(&mut self, now: Instant, clock: &str) {
+    /// A failed attempt at the server that started at `attempt`.
+    pub fn failed(&mut self, now: Instant, clock: &str, attempt: Instant) {
+        if self.unconfirmed.is_some_and(|found| attempt >= found) {
+            self.unconfirmed = None;
+            self.before = None;
+        }
         self.failures += 1;
         if self.first_failure.is_none() {
             self.first_failure = Some(now);
@@ -362,6 +386,8 @@ impl Tracker {
         self.since.clear();
         self.cause = None;
         self.checked = None;
+        self.unconfirmed = None;
+        self.before = None;
     }
 
     pub fn failures(&self) -> u64 {
@@ -390,12 +416,26 @@ impl Tracker {
         self.due(cfg, now) && self.checked.is_none_or(|at| now.duration_since(at) >= CHECK_EVERY)
     }
 
-    /// Keeps the cause found; returns true when it differs from the one before (for the log).
-    pub fn checked(&mut self, now: Instant, cause: Cause) -> bool {
+    /// Keeps the cause found by a look that started at `now`.
+    pub fn checked(&mut self, now: Instant, cause: Cause) -> Found {
         self.checked = Some(now);
-        let changed = self.cause != Some(cause);
+        let previous = self.cause;
+        let changed = previous != Some(cause);
         self.cause = Some(cause);
-        changed
+        if !changed {
+            return Found { changed, retry: false };
+        }
+        if cause == Cause::ServerOnly {
+            self.unconfirmed = Some(now);
+            self.before = previous;
+        } else {
+            self.unconfirmed = None;
+            self.before = None;
+        }
+        // To "only the server", or away from a network cause (no network, names, local network,
+        // internet): the server may well answer again.
+        let retry = cause == Cause::ServerOnly || previous.is_some_and(|p| p != Cause::ServerOnly);
+        Found { changed, retry }
     }
 
     #[cfg(test)]
@@ -404,7 +444,8 @@ impl Tracker {
     }
 
     pub fn show(&self, cfg: &Offline, now: Instant) -> Show {
-        decide(cfg, self.due(cfg, now), self.cause)
+        let cause = if self.unconfirmed.is_some() { self.before } else { self.cause };
+        decide(cfg, self.due(cfg, now), cause)
     }
 }
 
@@ -576,7 +617,7 @@ mod tests {
     }
 
     #[test]
-    fn offline_json_of_0_13_0() {
+    fn offline_json_without_causes() {
         // Targets without a scope count as local; the one message becomes the text for "unknown"
         // and stands in for causes without a text of their own.
         let saved: Saved = serde_json::from_str(
@@ -615,10 +656,10 @@ mod tests {
         let cfg = on(3, "attempts");
         let mut t = Tracker::new(t0);
         t.answered();
-        t.failed(t0, "09:41");
-        t.failed(t0, "09:42");
+        t.failed(t0, "09:41", t0);
+        t.failed(t0, "09:42", t0);
         assert!(!t.due(&cfg, t0));
-        t.failed(t0, "09:43");
+        t.failed(t0, "09:43", t0);
         assert!(t.due(&cfg, t0));
         assert_eq!(t.since(), "09:41", "time of the first failed attempt");
         assert!(!t.due(&Offline { enabled: false, ..cfg.clone() }, t0), "switched off: never");
@@ -635,14 +676,14 @@ mod tests {
         let mut t = Tracker::new(t0);
         t.answered();
         let fail = t0 + Duration::from_secs(600);
-        t.failed(fail, "10:00");
+        t.failed(fail, "10:00", fail);
         assert!(!t.due(&cfg, fail + Duration::from_secs(119)));
         assert!(t.due(&cfg, fail + Duration::from_secs(120)));
         t.answered();
         assert!(!t.due(&cfg, fail + Duration::from_secs(500)), "an answer resets");
         // Never reached since the start (restart while the server is away): counted from the start.
         let mut t = Tracker::new(t0);
-        t.failed(t0 + Duration::from_secs(50), "08:01");
+        t.failed(t0 + Duration::from_secs(50), "08:01", t0 + Duration::from_secs(50));
         assert!(!t.due(&cfg, t0 + Duration::from_secs(119)));
         assert!(t.due(&cfg, t0 + Duration::from_secs(120)));
         // No failed attempt yet (the first request still waits): not due.
@@ -739,16 +780,18 @@ mod tests {
         let t0 = Instant::now();
         let cfg = Offline { admin: true, ..on(2, "attempts") };
         let mut t = Tracker::new(t0);
-        t.failed(t0, "07:00");
+        t.failed(t0, "07:00", t0);
         assert!(!t.check_now(&cfg, t0), "not before the threshold");
-        t.failed(t0, "07:00");
+        t.failed(t0, "07:00", t0);
         assert!(t.check_now(&cfg, t0), "also without targets: no network is always checked");
-        assert!(t.checked(t0, Cause::ServerOnly), "first cause is a change");
+        assert!(t.checked(t0, Cause::ServerOnly).changed, "first cause is a change");
+        assert_eq!(t.show(&cfg, t0), Show::Nothing, "only the server: not before one more attempt failed");
+        t.failed(t0, "07:00", t0);
         assert_eq!(t.show(&cfg, t0), Show::Admins);
         assert!(!t.check_now(&cfg, t0 + Duration::from_secs(29)), "at most every 30 seconds");
         assert!(t.check_now(&cfg, t0 + CHECK_EVERY));
-        assert!(!t.checked(t0 + CHECK_EVERY, Cause::ServerOnly), "same cause: no new log line");
-        assert!(t.checked(t0 + CHECK_EVERY, Cause::Internet));
+        assert!(!t.checked(t0 + CHECK_EVERY, Cause::ServerOnly).changed, "same cause: no new log line");
+        assert!(t.checked(t0 + CHECK_EVERY, Cause::Internet).changed);
         assert_eq!(t.show(&cfg, t0 + CHECK_EVERY), Show::Users(Cause::Internet));
         let checks = [check("DC", "10.0.0.10:445"), ext("Web", "https://x")];
         assert_eq!(
@@ -758,6 +801,62 @@ mod tests {
         assert_eq!(describe(Cause::NoNetwork, &[], &[]), "cause: no_network");
         t.answered();
         assert_eq!((t.show(&cfg, t0), t.cause()), (Show::Nothing, None), "the server is back: gone");
+    }
+
+    /// Feedback 20.12.: network back after an outage. The targets answer before the client tries
+    /// the server again; that must not give the admins "server not reachable".
+    #[test]
+    fn network_back_no_false_admin_message() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let cfg = Offline { admin: true, ..on(1, "attempts") };
+        let mut t = Tracker::new(t0);
+        t.answered();
+        t.failed(at(0), "18:12", at(0));
+        assert_eq!(t.checked(at(1), Cause::NoNetwork), Found { changed: true, retry: false });
+        assert_eq!(t.show(&cfg, at(1)), Show::Users(Cause::NoNetwork));
+        // The cable is back: the targets answer, the server is still to be asked.
+        assert_eq!(t.checked(at(30), Cause::ServerOnly), Found { changed: true, retry: true }, "ask the server now");
+        assert_eq!(t.show(&cfg, at(30)), Show::Users(Cause::NoNetwork), "still the message from before");
+        // An attempt that started before the targets answered again proves nothing.
+        t.failed(at(31), "18:12", at(25));
+        assert_eq!(t.show(&cfg, at(31)), Show::Users(Cause::NoNetwork));
+        // The attempt right after it: the server answers. No admin message at any point.
+        t.answered();
+        assert_eq!(t.show(&cfg, at(31)), Show::Nothing);
+    }
+
+    #[test]
+    fn server_only_shown_after_one_more_failed_attempt() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let cfg = Offline { admin: true, ..on(1, "attempts") };
+        let mut t = Tracker::new(t0);
+        t.answered();
+        t.failed(at(0), "09:00", at(0));
+        // Only the server from the first look on: nothing until the next attempt fails.
+        assert_eq!(t.checked(at(1), Cause::ServerOnly), Found { changed: true, retry: true });
+        assert_eq!(t.show(&cfg, at(1)), Show::Nothing);
+        t.failed(at(2), "09:00", at(2));
+        assert_eq!(t.show(&cfg, at(2)), Show::Admins);
+        // Stays shown; the same cause again asks for no extra attempt.
+        assert_eq!(t.checked(at(32), Cause::ServerOnly), Found { changed: false, retry: false });
+        assert_eq!(t.show(&cfg, at(32)), Show::Admins);
+        // Users without the admin message see nothing either way.
+        assert_eq!(t.show(&Offline { admin: false, ..cfg.clone() }, at(32)), Show::Nothing);
+    }
+
+    #[test]
+    fn retry_when_the_network_cause_goes_away() {
+        let t0 = Instant::now();
+        let mut t = Tracker::new(t0);
+        t.failed(t0, "09:00", t0);
+        assert!(!t.checked(t0, Cause::Dns).retry, "first look: nothing came back");
+        assert!(t.checked(t0, Cause::Internet).retry, "names work again");
+        assert!(!t.checked(t0, Cause::Internet).retry, "unchanged");
+        assert!(t.checked(t0, Cause::LocalNetwork).retry);
+        assert!(t.checked(t0, Cause::ServerOnly).retry);
+        assert!(!t.checked(t0, Cause::NoNetwork).retry, "from only the server to no network: no point");
     }
 
     #[test]
@@ -781,6 +880,18 @@ mod tests {
         );
         assert_eq!(texts(&cfg, Show::Users(Cause::Internet), "09:41").0, "Verbindung", "no own text: the general one");
         assert_eq!(texts(&cfg, Show::Admins, "09:41").0, "Server 09:41");
+        // {since} in the title of a cause's own text (feedback 20.12.), title and text alike.
+        let own = Offline {
+            causes: Causes {
+                internet: Text { title: "Internet weg seit {since}".into(), message: "Seit {since}.".into() },
+                ..Causes::default()
+            },
+            ..cfg
+        };
+        assert_eq!(
+            texts(&own, Show::Users(Cause::Internet), "14:46"),
+            ("Internet weg seit 14:46".into(), "Seit 14:46.".into())
+        );
     }
 
     #[test]
