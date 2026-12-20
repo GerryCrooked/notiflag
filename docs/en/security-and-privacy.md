@@ -45,6 +45,7 @@ Everything is in one SQLite file on your server:
 | Computers | Computer name, last signed-in user, client version, last contact | shown and counted for 30 days; one record per computer is kept (currently without automatic deletion) |
 | Sessions | Computer name, user, last contact, with Entra ID also the object ID of the verified account; needed for the silent alarm on terminal servers | about 10 minutes after the last contact |
 | Settings | Branding, bar, sounds, silent alarm, notification groups, integrations (token as hash), rules | until changed |
+| Backups on the server | everything of this table that is in the database, as a copy in `/data/backups` | automatic ones: the newest 7 (adjustable, `0` = none); before a restore: the newest 5; saved by hand: until deleted |
 | Directory | User names, groups, OUs from AD | in memory only, re-read regularly |
 | Entra recipients (only with `ENTRA_ENABLED=yes`) | Name and object ID of the groups and users used as recipients (for users also the sign-in name), plus the object IDs of group members without names | while in use, then 24 hours |
 | Entra account at the computer (only with `ENTRA_ENABLED=yes`) | Object ID of the last verified account per computer; the token itself is never stored | like *Computers* |
@@ -86,6 +87,14 @@ There is no separate audit log of settings changes yet.
 
 The SQLite file in the volume contains all data – see [Backup and restore](server-installation.md#backup-and-restore).
 Treat backups and `.env` like the tokens themselves.
+
+- What the web interface gives out for download is always encrypted with a password (AES-256-GCM,
+  PBKDF2-HMAC-SHA256 with 600,000 rounds, at least 10 characters). There is no unencrypted download.
+- The daily backups in `/data/backups` are not encrypted, like the database in the same volume. Whoever can read the
+  volume can read both.
+- Downloaded backups contain personal data; keeping and deleting them is up to you. Messages deleted after their
+  retention period remain in older backups.
+- Tokens, passwords and keys from `.env` are in no backup.
 
 ## Reporting security issues
 

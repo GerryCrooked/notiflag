@@ -200,8 +200,47 @@ aktualisieren, dann auf 0.8.0.
 
 ## Sichern und Wiederherstellen
 
-Alle Daten – Meldungen, Einstellungen, Logo, eigene Töne – liegen in der Datenbank `/data/notiflag.sqlite` im
-Volume `status-data`, dazu eventuell eigene Sprachdateien unter `/data/locales`. Sichere das ganze Volume:
+Alle Daten – Meldungen, Einstellungen, Logo, eigene Töne, Gruppen, Regeln, Integrationen, Computer – liegen in der
+Datenbank `/data/notiflag.sqlite` im Volume `status-data`, dazu eventuell eigene Sprachdateien unter `/data/locales`.
+Nicht in der Datenbank steht die `.env` mit Tokens, Passwörtern und Lizenzschlüssel: Sichere sie getrennt. Ohne die
+Tokens müssen alle Clients neu verteilt werden.
+
+### In der Weboberfläche
+
+Unter **Einstellungen → Sicherung** (ab 0.13):
+
+- **Sicherung herunterladen** liefert eine Datei `notiflag-backup-<Datum>.nfbackup` mit dem Stand dieses Moments, im
+  laufenden Betrieb. Sie ist immer mit einem Passwort verschlüsselt (mindestens 10 Zeichen; AES-256-GCM, Schlüssel
+  über PBKDF2-HMAC-SHA256 mit 600.000 Runden). Das Passwort lässt sich nicht wiederherstellen – ohne es ist die
+  Sicherung wertlos.
+- **Sicherungen auf dem Server:** Einmal am Tag legt der Server eine Sicherung in `/data/backups` ab (anderer Ordner
+  mit `BACKUP_DIR`). Aufbewahrt werden die letzten 7, einstellbar; `0` schaltet das ab. Die Dateien sind ZIP-Archive
+  mit `manifest.json` und `notiflag.sqlite` und **nicht verschlüsselt** – wie die Datenbank daneben. Weil sie im
+  selben Volume liegen, schützen sie vor Fehlbedienung, nicht vor dem Verlust des Servers: Lade regelmäßig eine
+  Sicherung herunter oder sichere das Volume zusätzlich woanders.
+- **Sicherung wiederherstellen:** Datei und Passwort wählen, dann **Sicherung prüfen**. Der Server prüft Prüfsumme,
+  Datenbank und Version und zeigt, was die Sicherung enthält und was jetzt da ist. Erst **Alle Daten durch diese
+  Sicherung ersetzen** ändert etwas: Der aktuelle Stand wird vorher als *Vor einer Wiederherstellung* auf dem Server
+  gesichert (die letzten 5 bleiben), dann ersetzt die Sicherung alle Daten – ohne Neustart. Desktops, Hub-Verbindung
+  und Entra ID holen sich den neuen Stand von selbst. Sicherungen aus der Liste auf dem Server lassen sich genauso
+  wiederherstellen; ein Fehlgriff ist also mit der Sicherung *Vor einer Wiederherstellung* rückgängig zu machen.
+
+Gut zu wissen:
+
+- Eine Sicherung einer älteren Version lässt sich wiederherstellen und wird dabei auf den aktuellen Stand gebracht.
+  Eine Sicherung einer neueren Version nicht: Aktualisiere zuerst den Server.
+- Sicherungen eines Notiflag-Servers und eines [Hubs](dienstleister-hub.md) lassen sich nicht gegenseitig einspielen.
+- Mit der Datenbank kommt die Installations-ID der Lizenz zurück. Für einen Umzug ist das richtig; zwei Server aus
+  derselben Sicherung zählen aber als eine Installation.
+- Hochgeladene Sicherungen dürfen höchstens 512 MB groß sein (`BACKUP_MAX_MB`). Während einer Sicherung braucht der
+  Server kurz etwa das Zwei- bis Dreifache der Datenbankgröße an Arbeitsspeicher; der Server bleibt dabei erreichbar.
+- Sichern und wiederherstellen darf, wer sich an der Weboberfläche anmelden darf. Jeder Vorgang steht mit dem
+  Namen im Server-Log, das Passwort nie.
+- Per API: siehe [API → Sicherung](api.md#sicherung).
+
+### Das ganze Volume
+
+Auch ohne Weboberfläche, zum Beispiel für eine Sicherung des Hosts:
 
 ```bash
 docker compose stop
@@ -220,7 +259,8 @@ Im laufenden Betrieb geht es auch ohne Stopp, wenn `sqlite3` auf dem Host instal
 ## Server umziehen
 
 1. Auf dem alten Server sichern (siehe oben), `.env` mitnehmen.
-2. Auf dem neuen Server installieren, Volume wiederherstellen, mit derselben `.env` starten.
+2. Auf dem neuen Server installieren, Volume wiederherstellen, mit derselben `.env` starten. Oder: mit derselben
+   `.env` leer starten und unter **Einstellungen → Sicherung** die heruntergeladene Sicherung einspielen.
 3. DNS-Name des Servers auf die neue Adresse zeigen lassen. Clients und Monitoring merken nichts.
 
 Ändert sich die Adresse, verteile die MSI neu mit `SERVERURL=<neu>`: Ein laufender Client übernimmt den neuen

@@ -337,6 +337,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     <button type="button" role="tab" data-sub="sounds" data-i18n="sounds">Sounds</button>
     <button type="button" role="tab" data-sub="groups" data-i18n="sub_groups">Groups</button>
     <button type="button" role="tab" data-sub="monitoring" data-i18n="tab_monitoring">Monitoring</button>
+    <button type="button" role="tab" data-sub="backup" data-i18n="sub_backup">Backup</button>
   </div>
   <form id="settingsForm" class="subpage">
     <div class="panel" data-sub="general">
@@ -687,6 +688,46 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <button type="button" class="btn small danger" id="ibClear" data-i18n="inbound_clear">Empty the log</button>
       <div class="msg" id="ibMsg" role="status"></div>
     </details>
+  </div>
+  <div class="grid even" data-sub="backup" hidden>
+    <div>
+      <div class="panel">
+        <h2 data-i18n="backup_download_title">Download a backup</h2>
+        <p class="hint" data-i18n="backup_download_hint">A backup holds all data of this server: messages, settings, logo, sounds, groups, rules, integrations and computers. Not in it: the .env file with tokens and passwords – keep it safe separately.</p>
+        <label for="bkPassword" data-i18n="backup_password">Password for the backup</label>
+        <input id="bkPassword" type="password" autocomplete="new-password" maxlength="1024">
+        <label for="bkPassword2" data-i18n="backup_password_repeat">Repeat the password</label>
+        <input id="bkPassword2" type="password" autocomplete="new-password" maxlength="1024">
+        <p class="hint" id="bkPasswordHint"></p>
+        <button type="button" class="btn" id="bkDownload" data-i18n="backup_download" style="margin-top:14px">Download backup</button>
+        <div class="msg" id="bkMsg" role="status"></div>
+      </div>
+      <div class="panel">
+        <h2 data-i18n="backup_restore_title">Restore a backup</h2>
+        <p class="hint" data-i18n="backup_restore_hint">Replaces all data of this server with the backup. The current state is saved on the server first, so you can go back to it.</p>
+        <label for="bkFile" data-i18n="backup_file">Backup file</label>
+        <input id="bkFile" type="file" accept=".nfbackup,.zip">
+        <label for="bkRestorePassword" data-i18n="backup_restore_password">Password of the backup</label>
+        <input id="bkRestorePassword" type="password" autocomplete="off" maxlength="1024">
+        <button type="button" class="btn ghost" id="bkCheck" data-i18n="backup_check" style="margin-top:14px">Check backup</button>
+        <div id="bkPreview" hidden></div>
+        <div class="msg" id="bkRestoreMsg" role="status"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="backup_auto_title">Backups on the server</h2>
+      <p class="hint" id="bkAutoHint"></p>
+      <div class="row" style="align-items:flex-end">
+        <div><label for="bkKeep" data-i18n="backup_keep">Automatic backups to keep (0 = off)</label><input id="bkKeep" type="number" min="0" max="365"></div>
+        <div><button type="button" class="btn small" id="bkKeepSave" data-i18n="save">Save</button></div>
+      </div>
+      <button type="button" class="btn ghost small" id="bkNow" data-i18n="backup_now" style="margin-top:14px">Save a backup on the server now</button>
+      <div class="table"><table>
+        <thead><tr><th data-i18n="backup_when">Date</th><th data-i18n="backup_kind">Kind</th><th data-i18n="backup_size">Size</th><th></th></tr></thead>
+        <tbody id="bkList"></tbody>
+      </table></div>
+      <div class="msg" id="bkListMsg" role="status"></div>
+    </div>
   </div>
 </section>
 

@@ -51,6 +51,8 @@ jobs:
         run: scripts/alarm-test.sh server/target/release/notiflag-server
       - name: Inbound log test (every result, secrets, floods)
         run: scripts/inbound-test.sh server/target/release/notiflag-server
+      - name: Backup test (encryption, check, restore, automatic backups)
+        run: scripts/backup-test.sh server/target/release/notiflag-server
       - name: Web UI scripts parse
         run: node --check server/static/app.js
       - name: Language files (keys, placeholders, plural forms)

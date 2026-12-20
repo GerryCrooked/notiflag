@@ -30,6 +30,8 @@ Notiflag has two places for settings:
 | `RUST_LOG` | `info` | Log detail (`warn`, `info`, `debug`) |
 | `DATABASE_PATH` | `/data/notiflag.sqlite` | Database file in the container |
 | `LOCALES_DIR` | `/data/locales` | Folder for uploaded or own language files (see [Appearance and sounds](appearance.md#language)) |
+| `BACKUP_DIR` | `backups` next to the database, so `/data/backups` | Folder of the backups on the server (see [Backup and restore](server-installation.md#backup-and-restore)) |
+| `BACKUP_MAX_MB` | `512` | Largest backup that can be uploaded and restored (1 to 4000) |
 | `CLIENT_MSI` | `/data/Notiflag.msi`, else the one in the image | Installer offered on the **Computers** page |
 | `ADMIN_SESSION_HOURS` | `8` | How long a web UI sign-in lasts |
 | `UPDATE_CHECK` | `yes` | `no` = do not ask GitHub for new releases; the web UI then shows no update notice. See [Updating](server-installation.md#updating) |

@@ -12,7 +12,7 @@ let timer = null;
 let onScreen = [];
 const TABS = ['incidents', 'deploy', 'settings'];
 // Settings is split into sub-pages; Monitoring (integrations and rules) is one of them.
-const SUBS = ['general', 'bar', 'alarm', 'sounds', 'groups', 'monitoring'];
+const SUBS = ['general', 'bar', 'alarm', 'sounds', 'groups', 'monitoring', 'backup'];
 let sub = 'general';
 // Add-on hooks (see Notiflag.extend at the end of this file).
 const ext = { kinds: [], meta: [], loaders: {} };
@@ -2164,6 +2164,7 @@ function showSub(name, fromUrl) {
   for (const el of document.querySelectorAll('#tab-settings > [data-sub], #settingsForm > [data-sub]')) el.hidden = el.dataset.sub !== sub;
   setHash('#settings/' + sub, fromUrl);
   if (sub === 'monitoring') loadMonitoring();
+  if (sub === 'backup') backups.load();
 }
 
 function showTab(name, fromUrl) {
@@ -2354,6 +2355,139 @@ document.addEventListener('DOMContentLoaded', () => {
 
   boot().catch((e) => { document.body.append(h('pre', {}, String(e))); });
 });
+
+// ---- backups ------------------------------------------------------------------------------
+// Downloads are always encrypted with a password; restoring goes check → preview → restore.
+const backups = (() => {
+  let info = { min_password: 10, max_mb: 512, keep: 7, dir: '' };
+  let pending = null;
+  const size = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+  const kindText = (k) => t('backup_kind_' + k.replace('-', '_'), k);
+  // A password for a download, from the two fields; null (with a message) when it does not fit.
+  function password(msg) {
+    const a = $('bkPassword').value, b = $('bkPassword2').value;
+    if (!a) { say(msg, t('backup_password_first', 'Enter a password for the backup first: downloads are always encrypted.')); $('bkPassword').focus(); return null; }
+    if ([...a].length < info.min_password) { say(msg, translateError('The password needs at least 10 characters')); return null; }
+    if (a !== b) { say(msg, t('backup_password_mismatch', 'The two passwords differ.')); $('bkPassword2').focus(); return null; }
+    return a;
+  }
+  async function download(name, msg) {
+    const pw = password(msg);
+    if (pw == null) return;
+    say(msg, t('backup_working', 'One moment…'), true);
+    try {
+      const res = await fetch('/api/admin/backup/download', { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(name ? { password: pw, name } : { password: pw }) });
+      if (!res.ok) throw Object.assign(new Error(translateError(await res.text())), { status: res.status });
+      const file = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+      const a = h('a', { href: URL.createObjectURL(await res.blob()), download: file ? file[1] : 'notiflag-backup.nfbackup' });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      say(msg, t('backup_downloaded', 'Backup downloaded. Keep the password safe: without it the backup cannot be opened.'), true);
+    } catch (e) { alertError(e); say(msg, e.message); }
+  }
+  function drawList(files) {
+    const row = (f) => h('tr', {},
+      h('td', {}, when(f.created_at)), h('td', {}, kindText(f.kind)), h('td', {}, size(f.size)),
+      h('td', {}, h('div', { class: 'acts' },
+        h('button', { type: 'button', class: 'btn ghost small', onclick: () => download(f.name, 'bkListMsg') }, t('backup_download_short', 'Download')),
+        h('button', { type: 'button', class: 'btn ghost small', onclick: () => check(() => api('POST', '/api/admin/backups/' + encodeURIComponent(f.name) + '/check'), 'bkListMsg') }, t('backup_restore', 'Restore')),
+        h('button', { type: 'button', class: 'btn small danger', onclick: () => remove(f) }, t('delete', 'Delete')))));
+    $('bkList').replaceChildren(...(files.length ? files.map(row)
+      : [h('tr', {}, h('td', { colspan: 4, class: 'hint' }, t('backup_none', 'No backups on the server yet.')))]));
+  }
+  async function load() {
+    try { info = await api('GET', '/api/admin/backups'); } catch (e) { alertError(e); return say('bkListMsg', e.message); }
+    $('bkKeep').value = info.keep;
+    $('bkPasswordHint').textContent = fill(t('backup_password_hint', 'At least {min} characters. The password cannot be recovered: without it the backup is useless.'), { min: info.min_password });
+    // The folder as code: a path, not text to translate.
+    const [before, after] = t('backup_auto_hint', 'Once a day the server saves a backup in {dir}, not encrypted, like the database next to it. Before every restore the state at that moment is saved as well.').split('{dir}');
+    $('bkAutoHint').replaceChildren(before, h('code', {}, info.dir), after ?? '');
+    drawList(info.files);
+  }
+  async function remove(f) {
+    if (!confirm(fill(t('backup_delete_confirm', 'Delete the backup of {date}?'), { date: when(f.created_at) }))) return;
+    try { await api('DELETE', '/api/admin/backups/' + encodeURIComponent(f.name)); say('bkListMsg', ''); } catch (e) { say('bkListMsg', e.message); }
+    load();
+  }
+  const COUNTS = ['incidents', 'alarm_rules', 'rules', 'integrations', 'teams', 'clients', 'customers'];
+  const countText = (k) => ({
+    incidents: t('backup_count_incidents', 'Messages'), alarm_rules: t('backup_count_alarm_rules', 'Silent alarm rules'),
+    rules: t('backup_count_rules', 'Monitoring rules'), integrations: t('backup_count_integrations', 'Integrations'),
+    teams: t('backup_count_teams', 'Notification groups'), clients: t('backup_count_clients', 'Computers'),
+    customers: t('backup_count_customers', 'Customers'),
+  })[k];
+  function drawPreview(d, msg) {
+    pending = d;
+    const b = d.backup;
+    const rows = COUNTS.filter((k) => k in d.counts || k in d.current).map((k) => h('tr', {},
+      h('td', {}, countText(k)), h('td', {}, String(d.counts[k] ?? '–')), h('td', {}, String(d.current[k] ?? '–'))));
+    const go = h('button', { type: 'button', class: 'btn danger', onclick: () => restore(msg) }, t('backup_restore_now', 'Replace all data with this backup'));
+    const cancel = h('button', { type: 'button', class: 'btn ghost', onclick: () => { pending = null; $('bkPreview').hidden = true; say(msg, ''); } }, t('cancel', 'Cancel'));
+    $('bkPreview').replaceChildren(
+      h('p', { class: 'hint' }, fill(t('backup_preview_from', 'Backup of {date} from "{name}", version {version}.'), { date: when(b.created_at), name: b.name, version: b.version })),
+      h('div', { class: 'table' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}), h('th', {}, t('backup_in_backup', 'In the backup')), h('th', {}, t('backup_current', 'Now')))),
+        h('tbody', {}, ...rows))),
+      h('div', { class: 'acts', style: 'margin-top:12px' }, go, cancel));
+    $('bkPreview').hidden = false;
+    $('bkPreview').scrollIntoView({ block: 'nearest' });
+  }
+  async function check(ask, msg) {
+    say(msg, t('backup_working', 'One moment…'), true);
+    try {
+      const d = await ask();
+      say('bkListMsg', ''); say('bkRestoreMsg', '');
+      drawPreview(d, 'bkRestoreMsg');
+    } catch (e) {
+      alertError(e);
+      say(msg, e.status === 413 ? fill(t('backup_too_large', 'The file is larger than {max} MB (BACKUP_MAX_MB).'), { max: info.max_mb }) : e.message);
+    }
+  }
+  function checkFile() {
+    const f = $('bkFile').files[0];
+    if (!f) return say('bkRestoreMsg', t('backup_file_first', 'Choose a backup file first.'));
+    const pw = $('bkRestorePassword').value;
+    check(async () => {
+      const res = await fetch('/api/admin/backup/check', { method: 'POST', credentials: 'same-origin', body: f,
+        headers: pw ? { 'X-Backup-Password': btoa(String.fromCharCode(...new TextEncoder().encode(pw))) } : {} });
+      const text = await res.text();
+      if (!res.ok) throw Object.assign(new Error(translateError(text) || res.statusText), { status: res.status });
+      return JSON.parse(text);
+    }, 'bkRestoreMsg');
+  }
+  async function restore(msg) {
+    if (!pending) return;
+    if (!confirm(t('backup_restore_confirm', 'Replace all data of this server with this backup? The current state is saved on the server first.'))) return;
+    say(msg, t('backup_working', 'One moment…'), true);
+    try {
+      const d = await api('POST', '/api/admin/backup/restore', { token: pending.token });
+      pending = null; $('bkPreview').hidden = true; $('bkFile').value = ''; $('bkRestorePassword').value = '';
+      // Settings, language and everything else may have changed.
+      meta = await api('GET', '/api/meta');
+      await loadSettings();
+      await load();
+      say(msg, fill(t('backup_restored', 'Restored. The state before is saved on the server as backup of {date}.'), { date: when(d.saved.created_at) }), true);
+    } catch (e) { alertError(e); say(msg, e.message); }
+  }
+  $('bkDownload').addEventListener('click', () => download(null, 'bkMsg'));
+  $('bkCheck').addEventListener('click', checkFile);
+  $('bkNow').addEventListener('click', async () => {
+    try {
+      const d = await api('POST', '/api/admin/backups');
+      say('bkListMsg', fill(t('backup_saved', 'Backup saved on the server ({size}).'), { size: size(d.file.size) }), true);
+    } catch (e) { alertError(e); say('bkListMsg', e.message); }
+    load();
+  });
+  $('bkKeepSave').addEventListener('click', async () => {
+    try {
+      settings = await api('PUT', '/api/admin/settings', { ...settings, backup_keep: Number($('bkKeep').value) });
+      $('bkKeep').value = settings.backup_keep;
+      say('bkListMsg', t('saved', 'Saved.'), true);
+    } catch (e) { alertError(e); say('bkListMsg', e.message); }
+  });
+  return { load };
+})();
 
 // ---- add-on API -------------------------------------------------------------------------
 // An add-on served as /ext.js calls Notiflag.extend({...}):
