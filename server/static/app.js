@@ -804,7 +804,10 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
   sAlarmHotkey: 'alarm_hotkey', sAlarmTitle: 'alarm_title', sAlarmMessage: 'alarm_message',
   sClaimHint: 'label_claim_hint', sClaimed: 'label_claimed', sClearHint: 'label_clear_hint',
   sClaimQuestion: 'label_claim_question', sClearQuestion: 'label_clear_question',
-  sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes', sAlarmFallback: 'alarm_fallback' };
+  sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes', sAlarmFallback: 'alarm_fallback',
+  sOfflineValue: 'offline_after_value', sOfflineUnit: 'offline_after_unit', sOfflineSeverity: 'offline_severity',
+  sOfflineTitle: 'offline_title', sOfflineMessage: 'offline_message', sOfflineAdminTitle: 'offline_admin_title',
+  sOfflineAdminMessage: 'offline_admin_message' };
 
 // ---- escalation steps of the silent alarm -------------------------------------------------
 
@@ -1885,6 +1888,10 @@ async function loadSettings() {
   for (const [id, key] of Object.entries(FIELDS)) $(id).value = settings[key];
   $('sAllMonitors').checked = settings.all_monitors;
   $('sFullscreen').checked = settings.over_fullscreen;
+  $('sOfflineEnabled').checked = !!settings.offline_enabled;
+  pickers.offlineAdmins.set(settings.offline_admin_recipients || []);
+  offline.setChecks(settings.offline_checks || []);
+  offline.draw();
   $('sAlarmEnabled').checked = settings.alarm_enabled;
   $('sAlarmDouble').checked = settings.alarm_double_press;
   pickers.alarm.set(settings.alarm_targets || []);
@@ -2044,12 +2051,12 @@ async function saveSettings(ev) {
   ev.preventDefault();
   // Both panels have a save button; answer next to the one that was used.
   const msg = (ev.submitter && ev.submitter.dataset.msg) || 'settingsMsg';
-  for (const other of ['brandingMsg', 'settingsMsg', 'alarmMsg', 'soundsMsg', 'arMsg']) if (other !== msg) say(other, '');
-  const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked,
+  for (const other of ['brandingMsg', 'settingsMsg', 'offlineMsg', 'alarmMsg', 'soundsMsg', 'arMsg']) if (other !== msg) say(other, '');
+  const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked, offline_enabled: $('sOfflineEnabled').checked,
     alarm_enabled: $('sAlarmEnabled').checked, alarm_double_press: $('sAlarmDouble').checked };
   try {
     Object.assign(next, { alarm_targets: pickers.alarm.get(), alarm_fallback_targets: pickers.alarmFallback.get(),
-      alarm_escalation: alarmSteps.get() });
+      alarm_escalation: alarmSteps.get(), offline_admin_recipients: pickers.offlineAdmins.get(), offline_checks: offline.checks() });
   } catch (e) { return say(msg, e.message); }
   for (const [id, key] of Object.entries(FIELDS)) next[key] = $(id).type === 'number' ? Number($(id).value) : $(id).value;
   for (const kind of soundInfo.kinds || []) next['sound_' + kind] = $('sound-' + kind).value;
@@ -2240,7 +2247,7 @@ async function boot(keepTab) {
 document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets'), false, true), integration: picker($('gTargets'), false, true),
     rule: picker($('rTargets'), false, true),
-    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')),
+    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')), offlineAdmins: picker($('sOfflineAdmins')),
     ruleSources: picker($('arSources'), false, false, true), ruleTargets: picker($('arTargets')), ruleFallback: picker($('arFallbackTargets')) };
   alarmSteps = stepsEditor($('sAlarmSteps'), $('sAlarmStepAdd'));
   alarmRules = ruleList({ box: $('alarmRules'), tools: $('alarmRulesTools'), base: '/api/admin/alarm/rules', draw: drawAlarmRule, folderList: 'arFolders',
@@ -2355,6 +2362,49 @@ document.addEventListener('DOMContentLoaded', () => {
 
   boot().catch((e) => { document.body.append(h('pre', {}, String(e))); });
 });
+
+// ---- server not reachable (message the desktops show on their own) --------------------------
+const offline = (() => {
+  // Seconds until the n-th failed attempt, as the client waits: 5 s after the first failure,
+  // 10 s after the second, … at most 60 s (client/src/offline.rs, wait_after). Each attempt itself
+  // may take up to 45 s more when the network swallows it.
+  const untilAttempt = (n) => { let s = 0; for (let i = 1; i < n; i += 1) s += Math.min(i * 5, 60); return s; };
+  const hhmm = () => new Date().toLocaleTimeString(meta.language || undefined, { hour: '2-digit', minute: '2-digit' });
+  function draw() {
+    const on = $('sOfflineEnabled').checked, unit = $('sOfflineUnit').value;
+    $('sOfflineBox').disabled = !on;
+    const n = Number($('sOfflineValue').value) || 0;
+    $('sOfflineValue').min = unit === 'attempts' ? 2 : 1;
+    $('sOfflineValue').max = unit === 'attempts' ? 100 : 60;
+    const hint = $('sOfflineAttempts');
+    hint.hidden = unit !== 'attempts';
+    if (!hint.hidden) {
+      const seconds = untilAttempt(Math.max(2, Math.min(100, n)));
+      const time = seconds < 120 ? fill(t('offline_seconds', '{n} seconds'), { n: seconds }) : fill(t('offline_minutes', 'about {n} minutes'), { n: Math.round(seconds / 60) });
+      hint.textContent = fill(t('offline_attempts_hint', 'The client waits longer between attempts (5 s, 10 s, … up to 60 s): {count} attempts ≈ {time}, longer when each attempt only fails after waiting for an answer.'), { count: Math.max(2, Math.min(100, n)), time });
+    }
+    const sev = $('sOfflineSeverity').value;
+    const title = $('sOfflineTitle').value.trim() || t('offline_title_default', 'Network problem');
+    const message = ($('sOfflineMessage').value.trim() || t('offline_message_default', '')).replaceAll('{since}', hhmm());
+    const bar = $('sOfflinePreview');
+    bar.className = 'bar ' + sev;
+    bar.textContent = barText(barLabel(sev), title, message);
+  }
+  for (const id of ['sOfflineEnabled', 'sOfflineUnit', 'sOfflineSeverity']) $(id).addEventListener('change', draw);
+  for (const id of ['sOfflineValue', 'sOfflineTitle', 'sOfflineMessage']) $(id).addEventListener('input', draw);
+  // Five rows of name and target for the cross-check; empty rows are not saved. Made on first use,
+  // when the texts of the page language are there.
+  let rows = null;
+  const makeRows = () => Array.from({ length: 5 }, (_, i) => {
+    const name = h('input', { maxlength: 40, 'aria-label': fill(t('offline_check_name', 'Name of target {n}'), { n: i + 1 }), placeholder: i === 0 ? t('offline_check_name_ph', 'Name, e.g. domain controller') : i === 1 ? t('offline_check_name_ph2', 'Name, e.g. Internet') : '' });
+    const target = h('input', { maxlength: 300, 'aria-label': fill(t('offline_check_target', 'Target {n}'), { n: i + 1 }), placeholder: i === 0 ? 'dc01.example.local:445' : i === 1 ? 'https://www.example.com' : '' });
+    $('sOfflineChecks').append(h('div', { class: 'checkrow' }, name, target));
+    return { name, target };
+  });
+  const setChecks = (list) => { rows = rows || makeRows(); rows.forEach((r, i) => { r.name.value = list[i]?.name || ''; r.target.value = list[i]?.target || ''; }); };
+  const checks = () => (rows || []).map((r) => ({ name: r.name.value.trim(), target: r.target.value.trim() })).filter((c) => c.name || c.target);
+  return { draw, untilAttempt, setChecks, checks };
+})();
 
 // ---- backups ------------------------------------------------------------------------------
 // Downloads are always encrypted with a password; restoring goes check → preview → restore.

@@ -144,12 +144,16 @@ there like on a local desktop and shows the messages of the signed-in user.
 - The client holds a long-poll connection to the server; new messages appear in about a second.
 - If the server is unreachable, it keeps showing the last known state and retries with growing intervals. It never
   reports "resolved" on its own.
+- With [Server not reachable](appearance.md#server-not-reachable) it shows a message of your own after a time you
+  choose – without a sound, and also after a restart while the server is away (`offline.json`).
 - The client only talks HTTPS (except to `localhost`). The certificate must be valid for Windows.
 
 ## Log
 
 `%LOCALAPPDATA%\Notiflag\client.log` in the user's profile: start, configuration errors, connection changes,
-decisions about full screen and Remote Desktop, the silent alarm key combination. Never the token.
+decisions about full screen and Remote Desktop, the silent alarm key combination, when the message for an
+unreachable server appears and disappears (without title and text) and the results of the cross-check. Never the
+token.
 
 ## Uninstall
 

@@ -153,12 +153,16 @@ reserviert dort Platz wie auf einem lokalen Desktop und zeigt die Meldungen des 
 - Der Client hält eine Long-Poll-Verbindung zum Server; neue Meldungen erscheinen in etwa einer Sekunde.
 - Ist der Server nicht erreichbar, zeigt er den letzten bekannten Stand weiter und versucht es mit wachsenden
   Abständen erneut. Er meldet nie von sich aus „Behoben“.
+- Mit [Server nicht erreichbar](darstellung.md#server-nicht-erreichbar) zeigt er nach einer einstellbaren Zeit eine
+  eigene Meldung – ohne Ton, auch nach einem Neustart, während der Server weg ist (`offline.json`).
 - Der Client spricht nur HTTPS (außer mit `localhost`). Das Zertifikat muss für Windows gültig sein.
 
 ## Log
 
 `%LOCALAPPDATA%\Notiflag\client.log` im Profil des Benutzers: Start, Konfigurationsfehler, Verbindungswechsel,
-Entscheidungen zu Vollbild und Remotedesktop, Tastenkombination des stillen Alarms. Der Token steht nie im Log.
+Entscheidungen zu Vollbild und Remotedesktop, Tastenkombination des stillen Alarms, Erscheinen und Verschwinden der
+Meldung bei nicht erreichbarem Server (ohne Titel und Text) und Ergebnisse der Gegenprüfung. Der Token steht nie im
+Log.
 
 ## Entfernen
 

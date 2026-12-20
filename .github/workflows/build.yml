@@ -129,6 +129,9 @@ jobs:
           [ -n "$base" ] || { echo "::error::no version in client/Cargo.toml"; exit 1; }
           echo "version=$base.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           echo "next=${base%%.*}.$(( ${base#*.} + 1 )).0" >> "$GITHUB_OUTPUT"
+      - name: Client unit tests (offline message, offline.json, cross-check)
+        working-directory: client
+        run: cargo test --locked
       - name: Build Windows client
         working-directory: client
         env:

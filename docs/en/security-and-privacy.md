@@ -50,6 +50,12 @@ Everything is in one SQLite file on your server:
 | Entra recipients (only with `ENTRA_ENABLED=yes`) | Name and object ID of the groups and users used as recipients (for users also the sign-in name), plus the object IDs of group members without names | while in use, then 24 hours |
 | Entra account at the computer (only with `ENTRA_ENABLED=yes`) | Object ID of the last verified account per computer; the token itself is never stored | like *Computers* |
 
+**On the computers** the client only keeps, in the user's profile (`%LOCALAPPDATA%\Notiflag`): own sounds, the log
+and – when [Server not reachable](appearance.md#server-not-reachable) is on – `offline.json` with the settings of that
+message including the cross-check targets (host names, addresses), the look of the bar and a yes or no whether this
+user at this computer is an admin recipient. No messages, no lists of users or groups, no identifiers of other people.
+When the setting is off, the client deletes the file.
+
 **Personal data** are mainly user names (last user per computer, admins in the history, who raised a silent alarm)
 and computer names that point to a person. The usual legal basis is the legitimate interest in running IT; for the
 silent alarm, inform the users and, where applicable, involve the works council and data protection officer.
@@ -79,7 +85,8 @@ Nothing else: no telemetry, no usage statistics, no external fonts or scripts in
 
 - **Server log** (`docker compose logs`): starts, monitoring events (integration, key, outcome), directory sync,
   silent alarms with user, computer and sender address. Rotation through Docker's log settings.
-- **Client log** `%LOCALAPPDATA%\Notiflag\client.log`: start, connection, display decisions. Never the token.
+- **Client log** `%LOCALAPPDATA%\Notiflag\client.log`: start, connection, display decisions, names of cross-check
+  targets with reachable/not reachable. Never the token, never the title or text of a message.
 
 There is no separate audit log of settings changes yet.
 

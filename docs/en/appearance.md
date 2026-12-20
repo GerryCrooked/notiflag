@@ -41,6 +41,76 @@ redeployment.
 
 The preview at the top of the **Messages** page shows the bar with these settings.
 
+## Server not reachable
+
+Without this setting, clients that lose the server keep showing the last known state – and nothing else;
+`server unreachable` only appears in the [client log](windows-client.md#log). Under **Settings → Bar → Server not
+reachable** you can have them show a message of your own after a while.
+
+| Setting | Default | Range | Notes |
+|---|---|---|---|
+| *Show a message when the server cannot be reached* | off | | Off = everything as before. The fields below are greyed out then |
+| *Show it after* | 3 minutes | 1–60 minutes or 2–100 failed connection attempts | The server limits values outside |
+| *Kind of message* | Warning | Info, warning, outage | Colour and label as for normal messages |
+| *Title* | "Network problem" | up to 120 characters | Empty: standard text in the server language |
+| *Text* | "The connection to the status server is interrupted. IT knows about it – no need to call." | up to 1500 characters | `{since}` becomes the time (HH:MM) of the first failed attempt |
+
+A preview below the fields shows how the message looks in the bar.
+
+How the client behaves:
+
+- **Minutes** count from the first failed attempt. If the client has not reached the server since it started (restart
+  or sign-in while the server is away), they count from the start of the client.
+- **Attempts** count failed connection attempts. The client waits longer and longer between attempts: 5 s after the
+  first failure, 10 s after the second, … at most 60 s. Up to the n-th attempt that is 5 + 10 + … seconds: for 5
+  attempts 5 + 10 + 15 + 20 = 50 seconds, for 20 attempts about 14 minutes. When an attempt only fails after waiting
+  for an answer (up to 45 s, for example when a firewall drops packets), it takes correspondingly longer. The web
+  interface shows the calculation below the field.
+- The message is shown **in addition** to the last known messages, first in line. It only exists on that computer and
+  is never sent to the server.
+- It plays **no sound** – otherwise every computer would beep at once during a network outage. Full screen, Remote
+  Desktop and monitors are handled as for any other message.
+- The first successful answer from the server removes it at once; from then on the server's state applies again.
+- The client keeps the setting in `%LOCALAPPDATA%\Notiflag\offline.json` whenever it changes, together with the look
+  of the bar (position, height, labels). That is what makes the message appear after a restart or a new sign-in while
+  the server is away. Messages are not kept there: showing an old outage again after a restart could be wrong. When
+  the setting is off, the client deletes the file.
+- From client 0.13 on. Older clients ignore the setting; a new client with an older server shows nothing.
+
+### Cross-check: the network, or only the server?
+
+If the server runs in the cloud, for example, and fails while the customer's network works, IT has a problem – the
+users do not. For this you enter up to 5 **cross-check targets**, each with a name for the log:
+
+- `host:port` for a TCP connection, e.g. `dc01.example.local:445` or `8.8.8.8:53`
+- a web address, e.g. `https://www.example.com`. Any answer counts as reachable, 4xx and 5xx too; only a timeout,
+  DNS or connection error counts as not reachable.
+
+Best enter at least one local target (domain controller, file server) and one outside your network.
+
+Once the threshold is reached, the client checks all targets at the same time, 3 seconds each, and repeats this at
+most every 30 seconds while the server is away:
+
+| Notiflag server | Targets | Assessment | Shown |
+|---|---|---|---|
+| not reachable | none entered | cannot tell | message for everyone |
+| not reachable | at least one not reachable | network or internet outage | message for everyone |
+| not reachable | **all** reachable | only the Notiflag server has a problem | **only** the admin message for admin recipients; everyone else sees nothing new |
+
+When the result changes, the display changes with the next check. When the server is back, both messages disappear at
+once. Until the first check is done (a little over 3 seconds), the client shows nothing yet.
+
+You choose **admin recipients** like the recipients of a message: computers, AD users, groups and OUs, Entra ID,
+notification groups. The server decides for each computer and user whether they belong to them and sends only this
+yes or no with *Title for admins* and *Text for admins* (empty: "Notiflag server not reachable" / "The network works,
+but the Notiflag server has not answered since {since}. Please check the server."). So groups are not resolved on the
+computers, and no computer gets a list of people. As the client keeps the answer in `offline.json`, it also applies
+after a restart without the server. When a group changes, that applies from the server's next answer.
+
+There is deliberately no webhook to the admin team triggered by the client: its address would have to be readable on
+every computer for every user and could be misused. Also watch the server with your monitoring (`GET /health`) – the
+clients only notice an outage while they are running.
+
 ## Sounds
 
 **Settings → Sounds**: for each kind – silent alarm, outage, degraded, notice, resolved – choose

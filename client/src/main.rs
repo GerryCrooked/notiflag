@@ -14,6 +14,10 @@ fn main() {
 #[cfg(windows)]
 mod entra;
 
+// Plain logic, tested on any system; used by the Windows part only.
+#[cfg_attr(not(windows), allow(dead_code))]
+mod offline;
+
 #[cfg(windows)]
 fn main() {
     win::main()
@@ -21,6 +25,7 @@ fn main() {
 
 #[cfg(windows)]
 mod win {
+    use crate::offline::{self, Offline, Saved, Show, Tracker};
     use serde::Deserialize;
     use std::{
         collections::{HashMap, HashSet},
@@ -236,6 +241,8 @@ mod win {
         labels: Labels,
         /// Kind of message -> "alias:<Windows sound>" or "file:<hash>"; missing kinds are silent.
         sounds: HashMap<String, String>,
+        /// The message this desktop shows on its own when the server is out of reach.
+        offline: Offline,
     }
     impl Default for Display {
         fn default() -> Self {
@@ -249,6 +256,7 @@ mod win {
                 rdp_mode: "hide".into(),
                 labels: Labels::default(),
                 sounds: HashMap::new(),
+                offline: Offline::default(),
             }
         }
     }
@@ -320,6 +328,19 @@ mod win {
     }
 
     static UI: OnceLock<Mutex<Ui>> = OnceLock::new();
+    /// Settings and counters for the message shown while the server is out of reach.
+    static OFFLINE: OnceLock<Mutex<OfflineState>> = OnceLock::new();
+
+    struct OfflineState {
+        cfg: Offline,
+        tracker: Tracker,
+        /// What is on screen now, for one log line per change.
+        shown: Show,
+    }
+
+    fn offline_state() -> std::sync::MutexGuard<'static, OfflineState> {
+        OFFLINE.get().expect("offline").lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
     /// Connection currently in use, for sending a silent alarm from another thread.
     static CONNECTION: Mutex<Option<Config>> = Mutex::new(None);
     /// The session's current Entra ID token, for requests outside the poll loop (alarm claims).
@@ -550,13 +571,23 @@ mod win {
                 // Long-poll: the server answers as soon as something changes.
                 request = request.query(&[("rev", current.to_string()), ("wait", "25".to_string())]);
             }
-            let result = request.send().and_then(|r| r.error_for_status()).and_then(|r| r.json::<ServerState>());
+            let result = request
+                .send()
+                .and_then(|r| r.error_for_status())
+                .and_then(|r| r.json::<serde_json::Value>())
+                .map_err(|e| e.to_string())
+                .and_then(|value| {
+                    // The display settings as sent, for offline.json.
+                    let display = value.get("display").cloned();
+                    serde_json::from_value::<ServerState>(value).map(|s| (s, display)).map_err(|e| e.to_string())
+                });
             match result {
-                Ok(state) => {
+                Ok((state, display)) => {
                     if failures > 0 {
                         log("connection restored");
                     }
                     failures = 0;
+                    offline_answered(&state.display.offline, display);
                     fetch_sounds(&agent, &cfg, &state.display.sounds);
                     if let Some(line) = identity.update(state.entra.as_ref().map(|e| e.client_id.as_str())) {
                         log(&line);
@@ -581,11 +612,170 @@ mod win {
                     if failures == 1 || failures.is_multiple_of(30) {
                         log(&format!("server unreachable ({failures}x): {e}"));
                     }
+                    offline_state().tracker.failed(Instant::now(), &clock());
                     rev = None;
-                    thread::sleep(Duration::from_secs((failures * 5).min(60)));
+                    // 5 s, 10 s, … at most 60 s; the web interface shows the same numbers.
+                    thread::sleep(offline::wait_after(failures));
                 }
             }
         }
+    }
+
+    // ---- server out of reach -------------------------------------------------------
+    //
+    // After the time or number of attempts the admin chose, the desktop shows a message of its
+    // own, first in line and without a sound. With cross-check targets it tells a network outage
+    // (everyone sees it) from an outage of the server alone (only admin recipients see theirs).
+
+    fn offline_path() -> Option<PathBuf> {
+        env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join(APP).join("offline.json"))
+    }
+
+    /// Local time as HH:MM, for `{since}`.
+    fn clock() -> String {
+        let mut now: SystemTime = unsafe { zeroed() };
+        unsafe { GetLocalTime(&mut now) };
+        format!("{:02}:{:02}", now.hour, now.minute)
+    }
+
+    /// At the start: the settings kept from the last answer, and how the bar looked then.
+    fn offline_start() -> Option<Display> {
+        let (cfg, display) = match offline_path().map(|path| offline::load(&path)) {
+            Some(Ok(Some(saved))) => {
+                log("offline settings loaded");
+                let display = saved.display.and_then(|d| serde_json::from_value::<Display>(d).ok());
+                (saved.offline, display)
+            }
+            Some(Err(e)) => {
+                log(&format!("offline.json ignored: {e}"));
+                (Offline::default(), None)
+            }
+            _ => (Offline::default(), None),
+        };
+        let _ =
+            OFFLINE.set(Mutex::new(OfflineState { cfg, tracker: Tracker::new(Instant::now()), shown: Show::Nothing }));
+        display.map(Display::normalized)
+    }
+
+    /// An answer from the server: counters back to zero, settings kept on disk when they changed.
+    fn offline_answered(cfg: &Offline, display: Option<serde_json::Value>) {
+        let cfg = {
+            let mut state = offline_state();
+            state.tracker.answered();
+            state.cfg = cfg.clone().merged(&state.cfg).normalized();
+            state.cfg.clone()
+        };
+        // Sounds and the offline block itself are not part of the look.
+        let display = display.map(|mut d| {
+            if let Some(map) = d.as_object_mut() {
+                map.remove("sounds");
+                map.remove("offline");
+            }
+            d
+        });
+        let Some(path) = offline_path() else { return };
+        match offline::store(&path, &Saved { offline: cfg.clone(), display }) {
+            Ok(true) if cfg.enabled => log("offline settings saved"),
+            Ok(true) => log("offline settings removed"),
+            Ok(false) => {}
+            Err(e) => log(&format!("offline.json not written: {e}")),
+        }
+    }
+
+    /// Checks the cross-check targets while the server is away (at most every 30 seconds).
+    fn offline_checker() {
+        let agent = reqwest::blocking::Client::builder()
+            .timeout(offline::CHECK_TIMEOUT)
+            .redirect(reqwest::redirect::Policy::none())
+            // Only "does anything answer?": nothing is sent and nothing read is trusted, so an
+            // internal or expired certificate must not count as "not reachable".
+            .danger_accept_invalid_certs(true)
+            .danger_accept_invalid_hostnames(true)
+            .user_agent(format!("notiflag-client/{VERSION}"))
+            .build();
+        let http: std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync> = match agent {
+            // Any answer counts, error pages too; only no answer at all does not.
+            Ok(agent) => std::sync::Arc::new(move |url: &str| agent.get(url).send().is_ok()),
+            Err(_) => std::sync::Arc::new(|_: &str| false),
+        };
+        loop {
+            thread::sleep(Duration::from_secs(1));
+            let checks = {
+                let state = offline_state();
+                if !state.tracker.check_now(&state.cfg, Instant::now()) {
+                    continue;
+                }
+                state.cfg.checks.clone()
+            };
+            let started = Instant::now();
+            let results = offline::run_checks(&checks, http.clone());
+            let mut state = offline_state();
+            // The server came back meanwhile: this result belongs to the outage that ended.
+            if state.tracker.failures() == 0 {
+                continue;
+            }
+            if state.tracker.checked(started, results.clone()) {
+                log(&format!("cross-check: {}", offline::describe(&checks, &results)));
+            }
+        }
+    }
+
+    /// Puts the offline message in front of the messages on screen, takes it away or leaves
+    /// things as they are. Returns whether the list changed.
+    fn sync_offline(ui: &mut Ui) -> bool {
+        let wanted = {
+            let mut state = offline_state();
+            let show = state.tracker.show(&state.cfg, Instant::now());
+            if show != state.shown {
+                log(match show {
+                    Show::Users => "offline message shown",
+                    Show::Admins => "offline message for admins shown",
+                    Show::Nothing => "offline message removed",
+                });
+                state.shown = show;
+            }
+            (show != Show::Nothing).then(|| {
+                let (title, message) = offline::texts(&state.cfg, show, state.tracker.since());
+                let id = if show == Show::Admins { offline::ADMINS_ID } else { offline::USERS_ID };
+                Incident {
+                    id: id.into(),
+                    title,
+                    message,
+                    severity: state.cfg.severity.clone(),
+                    status: "active".into(),
+                    ..Incident::default()
+                }
+            })
+        };
+        let is_ours = |i: &Incident| i.id == offline::USERS_ID || i.id == offline::ADMINS_ID;
+        let current = ui.incidents.iter().find(|i| is_ours(i));
+        let same = match (current, &wanted) {
+            (None, None) => true,
+            (Some(a), Some(b)) => {
+                a.id == b.id && a.title == b.title && a.message == b.message && a.severity == b.severity
+            }
+            _ => false,
+        };
+        if same {
+            return false;
+        }
+        let appears = current.is_none();
+        ui.incidents.retain(|i| !is_ours(i));
+        if let Some(incident) = wanted {
+            ui.incidents.insert(0, incident);
+            // As big as a new message for a few seconds, but without a sound.
+            if appears && ui.display.initial_seconds > 0 {
+                ui.emphasized_until = Some(Instant::now() + Duration::from_secs(ui.display.initial_seconds));
+                ui.index = 0;
+            }
+        }
+        if ui.incidents.is_empty() {
+            ui.emphasized_until = None;
+        }
+        if ui.index >= ui.incidents.len() {
+            ui.index = 0;
+        }
+        true
     }
 
     // ---- silent alarm ------------------------------------------------------------
@@ -1460,6 +1650,7 @@ mod win {
             }
             ui.incidents = next.incidents;
             ui.display = display;
+            sync_offline(&mut ui);
             sound
         };
         layout(false);
@@ -1477,6 +1668,10 @@ mod win {
             if ui.emphasized_until.is_some_and(|until| Instant::now() >= until) {
                 ui.emphasized_until = None;
                 relayout = true;
+            }
+            if sync_offline(&mut ui) {
+                relayout = true;
+                rotate = true;
             }
             let ready = ui.incidents.iter().filter(|i| clear_ready(i)).count();
             if ready != ui.clear_ready {
@@ -1690,6 +1885,7 @@ mod win {
             SetProcessDpiAwarenessContext(-4);
         }
         log(&format!("{APP} client {VERSION} starting"));
+        let saved_display = offline_start();
         let cfg = wait_for_config();
         let _ = PENDING.set(Mutex::new(None));
         unsafe {
@@ -1734,7 +1930,8 @@ mod win {
                 controller: controller as usize,
                 incidents: Vec::new(),
                 index: 0,
-                display: Display::default(),
+                // Until the first answer: the look kept in offline.json, if any.
+                display: saved_display.unwrap_or_default(),
                 bars: Vec::new(),
                 emphasized_until: None,
                 clear_ready: 0,
@@ -1746,6 +1943,7 @@ mod win {
             build_bars();
             let handle = controller as usize;
             thread::spawn(move || worker(handle, cfg));
+            thread::spawn(offline_checker);
             SetTimer(controller, TIMER_ID, 1000, None);
             let mut message: MSG = zeroed();
             while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {

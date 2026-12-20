@@ -186,6 +186,8 @@ fn rule_for(
 #[derive(Debug, PartialEq)]
 pub enum Place {
     Settings,
+    /// Admin recipients of the message shown when the server is out of reach.
+    Offline,
     /// A rule of the silent alarm, by name.
     Rule(String),
     /// A rule for monitoring events, by pattern.
@@ -200,6 +202,9 @@ pub fn team_used(s: &store::Settings, rules: &[AlarmRule], monitoring: &[store::
     let steps = s.alarm_escalation.iter().flat_map(|step| &step.targets);
     if s.alarm_targets.iter().chain(&s.alarm_fallback_targets).chain(steps).any(|t| is_team(t, name)) {
         return Some(Place::Settings);
+    }
+    if s.offline_admin_recipients.iter().any(|t| is_team(t, name)) {
+        return Some(Place::Offline);
     }
     if let Some(r) = rules.iter().find(|r| rule_targets(r).any(|t| is_team(t, name))) {
         return Some(Place::Rule(r.name.clone()));
@@ -218,7 +223,8 @@ fn rename_in<'a>(lists: impl IntoIterator<Item = &'a mut Vec<String>>, old: &str
 
 /// Carries the new name of a notification group into the settings; returns whether it was used.
 pub fn rename_team(s: &mut store::Settings, old: &str, new: &str) -> bool {
-    let mut lists: Vec<&mut Vec<String>> = vec![&mut s.alarm_targets, &mut s.alarm_fallback_targets];
+    let mut lists: Vec<&mut Vec<String>> =
+        vec![&mut s.alarm_targets, &mut s.alarm_fallback_targets, &mut s.offline_admin_recipients];
     lists.extend(s.alarm_escalation.iter_mut().map(|step| &mut step.targets));
     rename_in(lists, old, new)
 }
@@ -1341,6 +1347,11 @@ mod tests {
         assert_eq!(team_used(&s, &rules, &monitoring, "Reception"), Some(Place::Settings));
         assert!(rename_team(&mut s, "reception", "Lobby"));
         assert_eq!(s.alarm_fallback_targets, ["team:Lobby"]);
+        // Admin recipients of the message for an unreachable server.
+        s.offline_admin_recipients = vec!["team:On call".into()];
+        assert_eq!(team_used(&s, &rules, &monitoring, "on call"), Some(Place::Offline));
+        assert!(rename_team(&mut s, "On call", "Standby"));
+        assert_eq!(s.offline_admin_recipients, ["team:Standby"]);
     }
 
     /// Colleagues on the same terminal server see the alarm; the one who raised it nowhere.
