@@ -173,6 +173,16 @@ pub struct Settings {
     pub offline_admin_recipients: Vec<String>,
     pub offline_admin_title: String,
     pub offline_admin_message: String,
+    /// Texts per cause the desktop finds (empty: standard text). `offline_title`/`offline_message`
+    /// are the text for an unknown cause, and stand in for empty ones on older clients.
+    pub offline_no_network_title: String,
+    pub offline_no_network_message: String,
+    pub offline_dns_title: String,
+    pub offline_dns_message: String,
+    pub offline_local_network_title: String,
+    pub offline_local_network_message: String,
+    pub offline_internet_title: String,
+    pub offline_internet_message: String,
 }
 
 /// A target the desktop checks while this server is out of reach: `host:port` (TCP) or an
@@ -182,6 +192,8 @@ pub struct Settings {
 pub struct OfflineCheck {
     pub name: String,
     pub target: String,
+    /// `local` (default, also for targets saved before 0.14) or `external`.
+    pub scope: String,
 }
 
 /// One rule of the silent alarm. `None` means: as in the standard settings. The first enabled
@@ -274,6 +286,14 @@ impl Default for Settings {
             offline_admin_recipients: Vec::new(),
             offline_admin_title: String::new(),
             offline_admin_message: String::new(),
+            offline_no_network_title: String::new(),
+            offline_no_network_message: String::new(),
+            offline_dns_title: String::new(),
+            offline_dns_message: String::new(),
+            offline_local_network_title: String::new(),
+            offline_local_network_message: String::new(),
+            offline_internet_title: String::new(),
+            offline_internet_message: String::new(),
         }
     }
 }

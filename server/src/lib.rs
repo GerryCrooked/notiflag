@@ -640,6 +640,17 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
                 "severity": s.offline_severity, "title": std(&s.offline_title, "offline_title_default"),
                 "message": std(&s.offline_message, "offline_message_default"),
                 "checks": s.offline_checks,
+                // Clients from 0.14 on; older ones show `title`/`message` for every cause.
+                "causes": {
+                    "no_network": {"title": std(&s.offline_no_network_title, "offline_no_network_title_default"),
+                                   "message": std(&s.offline_no_network_message, "offline_no_network_message_default")},
+                    "dns": {"title": std(&s.offline_dns_title, "offline_dns_title_default"),
+                            "message": std(&s.offline_dns_message, "offline_dns_message_default")},
+                    "local_network": {"title": std(&s.offline_local_network_title, "offline_local_network_title_default"),
+                                      "message": std(&s.offline_local_network_message, "offline_local_network_message_default")},
+                    "internet": {"title": std(&s.offline_internet_title, "offline_internet_title_default"),
+                                 "message": std(&s.offline_internet_message, "offline_internet_message_default")},
+                },
                 "admin": offline_admin,
                 "admin_pending": offline_admin_pending,
                 "admin_title": if offline_admin { std(&s.offline_admin_title, "offline_admin_title_default") } else { String::new() },
@@ -879,6 +890,15 @@ fn sanitize_offline(s: &mut Settings) {
     s.offline_message = clean(&s.offline_message, 1500);
     s.offline_admin_title = clean(&s.offline_admin_title, 120).replace('\n', " ");
     s.offline_admin_message = clean(&s.offline_admin_message, 1500);
+    for (title, message) in [
+        (&mut s.offline_no_network_title, &mut s.offline_no_network_message),
+        (&mut s.offline_dns_title, &mut s.offline_dns_message),
+        (&mut s.offline_local_network_title, &mut s.offline_local_network_message),
+        (&mut s.offline_internet_title, &mut s.offline_internet_message),
+    ] {
+        *title = clean(title, 120).replace('\n', " ");
+        *message = clean(message, 1500);
+    }
 }
 
 pub(crate) const MAX_OFFLINE_CHECKS: usize = 5;
@@ -917,6 +937,9 @@ fn sanitize_offline_checks(s: &mut Settings) -> Result<(), HttpError> {
     for c in &mut s.offline_checks {
         c.target = offline_target(&c.target).ok_or_else(|| bad("err_offline_check_target"))?;
         c.name = clean(&c.name, 40).replace('\n', " ");
+        if c.scope != "external" {
+            c.scope = "local".into();
+        }
         if c.name.is_empty() {
             c.name = c.target.chars().take(40).collect();
         }
@@ -2045,6 +2068,14 @@ mod tests {
         // Every language has standard texts for empty fields.
         assert!(!i18n::text("en", "offline_title_default").is_empty());
         assert!(i18n::text("de", "offline_message_default").contains("Statusserver"));
+        // Honest standard texts: none says that IT already knows (a single computer without
+        // network is news to IT), in any cause.
+        for cause in ["", "_no_network", "_dns", "_local_network", "_internet"] {
+            let de = i18n::text("de", &format!("offline{cause}_message_default"));
+            let en = i18n::text("en", &format!("offline{cause}_message_default"));
+            assert!(!de.is_empty() && !de.contains("informiert") && !de.contains("anrufen"), "{cause}: {de}");
+            assert!(!en.is_empty() && !en.contains("knows") && !en.contains("call"), "{cause}: {en}");
+        }
     }
 
     #[test]
@@ -2067,13 +2098,29 @@ mod tests {
         ] {
             assert_eq!(offline_target(raw).as_deref(), want, "{raw}");
         }
-        let check = |name: &str, target: &str| store::OfflineCheck { name: name.into(), target: target.into() };
+        let check = |name: &str, target: &str| store::OfflineCheck {
+            name: name.into(),
+            target: target.into(),
+            scope: "local".into(),
+        };
         let s = sanitize(Settings {
             offline_checks: vec![check("", "8.8.8.8:53"), check("  ", " "), check("Fileserver", "fs01:445")],
             ..Settings::default()
         })
         .unwrap();
         assert_eq!(s.offline_checks, vec![check("8.8.8.8:53", "8.8.8.8:53"), check("Fileserver", "fs01:445")]);
+        // A target saved without scope (0.13.0) is local; anything but "external" too.
+        let mut old = check("DC", "dc01:445");
+        old.scope = String::new();
+        let mut odd = check("Web", "https://x.example");
+        odd.scope = "outside".into();
+        let mut external = check("DNS", "8.8.8.8:53");
+        external.scope = "external".into();
+        let s = sanitize(Settings { offline_checks: vec![old, odd, external], ..Settings::default() }).unwrap();
+        assert_eq!(
+            s.offline_checks.iter().map(|c| c.scope.as_str()).collect::<Vec<_>>(),
+            ["local", "local", "external"]
+        );
         let six = vec![check("a", "a:1"); 6];
         assert!(sanitize(Settings { offline_checks: six, ..Settings::default() }).is_err());
         assert!(sanitize(Settings { offline_checks: vec![check("x", "nur-ein-name")], ..Settings::default() }).is_err());

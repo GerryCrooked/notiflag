@@ -60,7 +60,7 @@ h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
 .screen{flex:0 0 min(420px,45%);aspect-ratio:16/9;background:var(--sunk);border:6px solid var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .stage.bottom .screen{flex-direction:column-reverse}
 .bar{color:#fff;font:600 .78rem/1 "Segoe UI",system-ui,sans-serif;padding:9px 12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{opacity:.5}.checkrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;margin-top:6px}
+fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{opacity:.5}.checkrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,1.3fr);gap:8px;margin-top:6px}details.cause{border:1px solid var(--line,#e3e3e8);border-radius:8px;padding:6px 12px;margin-top:8px}details.cause summary{cursor:pointer;font-weight:600;padding:4px 0}
 .bar.split{display:flex;padding:0}
 .bar.split .part{padding:9px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar.split .part:first-child{flex:0 0 40%}.bar.split .part:last-child{flex:1;min-width:0}
@@ -437,24 +437,66 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
             <select id="sOfflineSeverity"><option value="info" data-i18n="sev_info">Info</option><option value="warning" data-i18n="sev_warning">Warning</option><option value="error" data-i18n="sev_error">Outage</option></select></div>
         </div>
         <p class="hint" id="sOfflineAttempts" hidden></p>
-        <label for="sOfflineTitle" data-i18n="offline_title">Title</label>
-        <input id="sOfflineTitle" maxlength="120" data-i18n-placeholder="offline_title_default" placeholder="Network problem">
-        <label for="sOfflineMessage" data-i18n="offline_message">Text</label>
-        <textarea id="sOfflineMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_message_default" placeholder="The connection to the status server is interrupted. IT knows about it – no need to call."></textarea>
-        <p class="hint" data-i18n="offline_since_hint">Leave empty for the standard text in the server language. {since} becomes the time of the first failed attempt.</p>
-        <label data-i18n="offline_preview">Preview</label>
-        <div class="bar warning" id="sOfflinePreview"></div>
-        <h3 data-i18n="offline_check_title" style="margin-top:22px">Cross-check: the network, or only this server?</h3>
-        <p class="hint" data-i18n="offline_check_hint">With targets entered here, a desktop that cannot reach this server checks them (3 seconds each, at most every 30 seconds). If all of them answer, only this server is down: then only the admin recipients get a message, everyone else sees nothing new. If one of them does not answer, everyone sees the message above. Best enter at least one local target (domain controller, file server) and one outside your network.</p>
+        <h3 data-i18n="offline_check_title" style="margin-top:22px">Finding the cause</h3>
+        <p class="hint" data-i18n="offline_check_hint">Each computer looks for the cause from where it stands, at most every 30 seconds: first whether Windows has a network at all, then the targets below (3 seconds each). A switch failure is therefore only reported in the department behind it. Without targets, only "no network" and "unknown" can be told apart.</p>
         <div id="sOfflineChecks"></div>
         <p class="hint" data-i18n="offline_check_format">Target: host:port for a TCP connection (dc01.example.local:445, 8.8.8.8:53) or a web address (https://www.example.com) – any answer counts, error pages too.</p>
-        <label data-i18n="offline_admins">Admin recipients</label>
-        <div id="sOfflineAdmins"></div>
-        <label for="sOfflineAdminTitle" data-i18n="offline_admin_title">Title for admins</label>
-        <input id="sOfflineAdminTitle" maxlength="120" data-i18n-placeholder="offline_admin_title_default" placeholder="Notiflag server not reachable">
-        <label for="sOfflineAdminMessage" data-i18n="offline_admin_message">Text for admins</label>
-        <textarea id="sOfflineAdminMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_admin_message_default" placeholder="The network works, but the Notiflag server does not answer. Please check the server."></textarea>
-        <p class="hint" data-i18n="offline_monitoring_hint">Desktops only notice while they run. Watch this server with your monitoring as well (GET /health), so an outage is reported even at night.</p>
+        <p class="hint" data-i18n="offline_dns_hint">To recognise a DNS problem, at least one target needs an IP address instead of a name, e.g. 8.8.8.8:53 (external) or the address of your domain controller (local). Without one, the computer does not claim a DNS problem.</p>
+        <h3 data-i18n="offline_texts" style="margin-top:22px">Texts per cause</h3>
+        <p class="hint" data-i18n="offline_since_hint">Leave empty for the standard text in the server language. {since} becomes the time of the first failed attempt.</p>
+        <details class="cause" open><summary data-i18n="offline_cause_no_network">No network on this computer</summary>
+          <label for="sOfflineNoNetworkTitle" data-i18n="offline_title">Title</label>
+          <input id="sOfflineNoNetworkTitle" maxlength="120" data-i18n-placeholder="offline_no_network_title_default" placeholder="No network connection">
+          <label for="sOfflineNoNetworkMessage" data-i18n="offline_message">Text</label>
+          <textarea id="sOfflineNoNetworkMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_no_network_message_default" placeholder="This computer has no network connection. Please check the cable or Wi-Fi. If that does not help, please contact IT."></textarea>
+        </details>
+        <details class="cause"><summary data-i18n="offline_cause_dns">Name resolution (DNS)</summary>
+          <label for="sOfflineDnsTitle" data-i18n="offline_title">Title</label>
+          <input id="sOfflineDnsTitle" maxlength="120" data-i18n-placeholder="offline_dns_title_default" placeholder="Name resolution problem">
+          <label for="sOfflineDnsMessage" data-i18n="offline_message">Text</label>
+          <textarea id="sOfflineDnsMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_dns_message_default" placeholder="Name resolution is failing. Some services cannot be reached at the moment."></textarea>
+        </details>
+        <details class="cause"><summary data-i18n="offline_cause_local_network">Local network</summary>
+          <label for="sOfflineLocalNetworkTitle" data-i18n="offline_title">Title</label>
+          <input id="sOfflineLocalNetworkTitle" maxlength="120" data-i18n-placeholder="offline_local_network_title_default" placeholder="Network problem">
+          <label for="sOfflineLocalNetworkMessage" data-i18n="offline_message">Text</label>
+          <textarea id="sOfflineLocalNetworkMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_local_network_message_default" placeholder="There is a network problem in your area. Some systems cannot be reached at the moment."></textarea>
+        </details>
+        <details class="cause"><summary data-i18n="offline_cause_internet">Internet</summary>
+          <label for="sOfflineInternetTitle" data-i18n="offline_title">Title</label>
+          <input id="sOfflineInternetTitle" maxlength="120" data-i18n-placeholder="offline_internet_title_default" placeholder="Internet problem">
+          <label for="sOfflineInternetMessage" data-i18n="offline_message">Text</label>
+          <textarea id="sOfflineInternetMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_internet_message_default" placeholder="The internet connection is disrupted. Internal systems keep working."></textarea>
+        </details>
+        <details class="cause"><summary data-i18n="offline_cause_unknown">Unknown (no targets)</summary>
+          <label for="sOfflineTitle" data-i18n="offline_title">Title</label>
+          <input id="sOfflineTitle" maxlength="120" data-i18n-placeholder="offline_title_default" placeholder="Connection problem">
+          <label for="sOfflineMessage" data-i18n="offline_message">Text</label>
+          <textarea id="sOfflineMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_message_default" placeholder="The connection to the status server is interrupted. New messages cannot arrive at the moment."></textarea>
+        </details>
+        <details class="cause"><summary data-i18n="offline_cause_server_only">Only this server (all targets answer) – admin recipients only</summary>
+          <p class="hint" data-i18n="offline_admins_hint">Everyone else sees nothing new: for them, everything works.</p>
+          <label data-i18n="offline_admins">Admin recipients</label>
+          <div id="sOfflineAdmins"></div>
+          <label for="sOfflineAdminTitle" data-i18n="offline_admin_title">Title for admins</label>
+          <input id="sOfflineAdminTitle" maxlength="120" data-i18n-placeholder="offline_admin_title_default" placeholder="Notiflag server not reachable">
+          <label for="sOfflineAdminMessage" data-i18n="offline_admin_message">Text for admins</label>
+          <textarea id="sOfflineAdminMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_admin_message_default" placeholder="The network works, but the Notiflag server does not answer. Please check the server."></textarea>
+        </details>
+        <p class="hint" data-i18n="offline_informed_hint">The standard texts do not say that IT already knows – a single computer without network is news to IT. Add it yourself only if your monitoring really makes sure of it.</p>
+        <div class="row" style="align-items:flex-end;margin-top:10px">
+          <div style="flex:0 1 auto"><label for="sOfflinePreviewCause" data-i18n="offline_preview">Preview</label>
+            <select id="sOfflinePreviewCause">
+              <option value="no_network" data-i18n="offline_cause_no_network">No network on this computer</option>
+              <option value="dns" data-i18n="offline_cause_dns">Name resolution (DNS)</option>
+              <option value="local_network" data-i18n="offline_cause_local_network">Local network</option>
+              <option value="internet" data-i18n="offline_cause_internet">Internet</option>
+              <option value="unknown" data-i18n="offline_cause_unknown">Unknown (no targets)</option>
+              <option value="server_only" data-i18n="offline_cause_server_only">Only this server (all targets answer) – admin recipients only</option>
+            </select></div>
+        </div>
+        <div class="bar warning" id="sOfflinePreview" style="margin-top:8px"></div>
+        <p class="hint" data-i18n="offline_monitoring_hint">Desktops only notice an outage while they are running. Also watch this server with your monitoring (GET /health), so an outage is reported at night too.</p>
       </fieldset>
       <button class="btn" data-i18n="save" data-msg="offlineMsg" style="margin-top:16px">Save</button>
       <div class="msg" id="offlineMsg" role="status"></div>

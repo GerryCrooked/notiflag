@@ -807,7 +807,11 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
   sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes', sAlarmFallback: 'alarm_fallback',
   sOfflineValue: 'offline_after_value', sOfflineUnit: 'offline_after_unit', sOfflineSeverity: 'offline_severity',
   sOfflineTitle: 'offline_title', sOfflineMessage: 'offline_message', sOfflineAdminTitle: 'offline_admin_title',
-  sOfflineAdminMessage: 'offline_admin_message' };
+  sOfflineAdminMessage: 'offline_admin_message',
+  sOfflineNoNetworkTitle: 'offline_no_network_title', sOfflineNoNetworkMessage: 'offline_no_network_message',
+  sOfflineDnsTitle: 'offline_dns_title', sOfflineDnsMessage: 'offline_dns_message',
+  sOfflineLocalNetworkTitle: 'offline_local_network_title', sOfflineLocalNetworkMessage: 'offline_local_network_message',
+  sOfflineInternetTitle: 'offline_internet_title', sOfflineInternetMessage: 'offline_internet_message' };
 
 // ---- escalation steps of the silent alarm -------------------------------------------------
 
@@ -2365,6 +2369,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ---- server not reachable (message the desktops show on their own) --------------------------
 const offline = (() => {
+  // Cause -> its title field, text field and the start of its standard-text keys.
+  const CAUSES = {
+    no_network: ['sOfflineNoNetworkTitle', 'sOfflineNoNetworkMessage', 'offline_no_network'],
+    dns: ['sOfflineDnsTitle', 'sOfflineDnsMessage', 'offline_dns'],
+    local_network: ['sOfflineLocalNetworkTitle', 'sOfflineLocalNetworkMessage', 'offline_local_network'],
+    internet: ['sOfflineInternetTitle', 'sOfflineInternetMessage', 'offline_internet'],
+    unknown: ['sOfflineTitle', 'sOfflineMessage', 'offline'],
+    server_only: ['sOfflineAdminTitle', 'sOfflineAdminMessage', 'offline_admin'],
+  };
   // Seconds until the n-th failed attempt, as the client waits: 5 s after the first failure,
   // 10 s after the second, … at most 60 s (client/src/offline.rs, wait_after). Each attempt itself
   // may take up to 45 s more when the network swallows it.
@@ -2384,25 +2397,39 @@ const offline = (() => {
       hint.textContent = fill(t('offline_attempts_hint', 'The client waits longer between attempts (5 s, 10 s, … up to 60 s): {count} attempts ≈ {time}, longer when each attempt only fails after waiting for an answer.'), { count: Math.max(2, Math.min(100, n)), time });
     }
     const sev = $('sOfflineSeverity').value;
-    const title = $('sOfflineTitle').value.trim() || t('offline_title_default', 'Network problem');
-    const message = ($('sOfflineMessage').value.trim() || t('offline_message_default', '')).replaceAll('{since}', hhmm());
+    // The text of the cause chosen for the preview: own text, else the standard one of that cause.
+    const cause = $('sOfflinePreviewCause').value;
+    const [titleId, messageId, key] = CAUSES[cause];
+    const title = $(titleId).value.trim() || t(key + '_title_default', '');
+    const message = ($(messageId).value.trim() || t(key + '_message_default', '')).replaceAll('{since}', hhmm());
     const bar = $('sOfflinePreview');
     bar.className = 'bar ' + sev;
     bar.textContent = barText(barLabel(sev), title, message);
   }
-  for (const id of ['sOfflineEnabled', 'sOfflineUnit', 'sOfflineSeverity']) $(id).addEventListener('change', draw);
-  for (const id of ['sOfflineValue', 'sOfflineTitle', 'sOfflineMessage']) $(id).addEventListener('input', draw);
+  for (const id of ['sOfflineEnabled', 'sOfflineUnit', 'sOfflineSeverity', 'sOfflinePreviewCause']) $(id).addEventListener('change', draw);
+  $('sOfflineValue').addEventListener('input', draw);
+  // Typing in the texts of a cause shows that cause in the preview.
+  for (const [cause, [titleId, messageId]] of Object.entries(CAUSES)) {
+    for (const id of [titleId, messageId]) $(id).addEventListener('input', () => { $('sOfflinePreviewCause').value = cause; draw(); });
+  }
   // Five rows of name and target for the cross-check; empty rows are not saved. Made on first use,
   // when the texts of the page language are there.
   let rows = null;
   const makeRows = () => Array.from({ length: 5 }, (_, i) => {
     const name = h('input', { maxlength: 40, 'aria-label': fill(t('offline_check_name', 'Name of target {n}'), { n: i + 1 }), placeholder: i === 0 ? t('offline_check_name_ph', 'Name, e.g. domain controller') : i === 1 ? t('offline_check_name_ph2', 'Name, e.g. Internet') : '' });
-    const target = h('input', { maxlength: 300, 'aria-label': fill(t('offline_check_target', 'Target {n}'), { n: i + 1 }), placeholder: i === 0 ? 'dc01.example.local:445' : i === 1 ? 'https://www.example.com' : '' });
-    $('sOfflineChecks').append(h('div', { class: 'checkrow' }, name, target));
-    return { name, target };
+    const target = h('input', { maxlength: 300, 'aria-label': fill(t('offline_check_target', 'Target {n}'), { n: i + 1 }), placeholder: i === 0 ? 'dc01.example.local:445' : i === 1 ? '8.8.8.8:53' : '' });
+    const scope = h('select', { 'aria-label': fill(t('offline_scope', 'Kind of target {n}'), { n: i + 1 }) },
+      h('option', { value: 'local' }, t('offline_scope_local', 'local')), h('option', { value: 'external' }, t('offline_scope_external', 'external')));
+    if (i === 1) scope.value = 'external';
+    $('sOfflineChecks').append(h('div', { class: 'checkrow' }, name, target, scope));
+    return { name, target, scope };
   });
-  const setChecks = (list) => { rows = rows || makeRows(); rows.forEach((r, i) => { r.name.value = list[i]?.name || ''; r.target.value = list[i]?.target || ''; }); };
-  const checks = () => (rows || []).map((r) => ({ name: r.name.value.trim(), target: r.target.value.trim() })).filter((c) => c.name || c.target);
+  // Rows without an entry keep the suggestion local / external / local …; saved targets bring their own.
+  const setChecks = (list) => {
+    rows = rows || makeRows();
+    rows.forEach((r, i) => { r.name.value = list[i]?.name || ''; r.target.value = list[i]?.target || ''; r.scope.value = list[i]?.scope || (i === 1 ? 'external' : 'local'); });
+  };
+  const checks = () => (rows || []).map((r) => ({ name: r.name.value.trim(), target: r.target.value.trim(), scope: r.scope.value })).filter((c) => c.name || c.target);
   return { draw, untilAttempt, setChecks, checks };
 })();
 

@@ -682,7 +682,72 @@ mod win {
         }
     }
 
-    /// Checks the cross-check targets while the server is away (at most every 30 seconds).
+    /// Whether Windows has a connected network: an adapter that is up and has an address other
+    /// than loopback or a self-assigned one (169.254.x.x, fe80::). Asks Windows only, no traffic.
+    fn network_up() -> bool {
+        use windows_sys::Win32::{
+            NetworkManagement::{
+                IpHelper::{
+                    GetAdaptersAddresses, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST,
+                    IF_TYPE_SOFTWARE_LOOPBACK, IP_ADAPTER_ADDRESSES_LH,
+                },
+                Ndis::IfOperStatusUp,
+            },
+            Networking::WinSock::{AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_IN, SOCKADDR_IN6},
+        };
+        const TUNNEL: u32 = 131;
+        let flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+        let mut size: u32 = 16 * 1024;
+        for _ in 0..3 {
+            // u64 words: the buffer is aligned for the structures Windows writes into it.
+            let mut buffer = vec![0u64; (size as usize).div_ceil(8)];
+            let first = buffer.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH;
+            let result = unsafe { GetAdaptersAddresses(AF_UNSPEC as u32, flags, null(), first, &mut size) };
+            if result == 111 {
+                continue; // ERROR_BUFFER_OVERFLOW: `size` now holds what is needed
+            }
+            if result != 0 {
+                // No adapters at all (ERROR_NO_DATA) means no network; other errors: assume one,
+                // so a failing call never claims "no network".
+                return result != 232;
+            }
+            let mut adapter = first;
+            while !adapter.is_null() {
+                let a = unsafe { &*adapter };
+                if a.OperStatus == IfOperStatusUp && a.IfType != IF_TYPE_SOFTWARE_LOOPBACK && a.IfType != TUNNEL {
+                    let mut unicast = a.FirstUnicastAddress;
+                    while !unicast.is_null() {
+                        let u = unsafe { &*unicast };
+                        let sa = u.Address.lpSockaddr;
+                        if !sa.is_null() {
+                            let ip = match unsafe { (*sa).sa_family } {
+                                AF_INET => {
+                                    let v4 = unsafe { &*(sa as *const SOCKADDR_IN) };
+                                    let raw = unsafe { v4.sin_addr.S_un.S_addr };
+                                    // In memory in network order: a.b.c.d as bytes.
+                                    Some(std::net::IpAddr::from(raw.to_ne_bytes()))
+                                }
+                                AF_INET6 => {
+                                    let v6 = unsafe { &*(sa as *const SOCKADDR_IN6) };
+                                    Some(std::net::IpAddr::from(unsafe { v6.sin6_addr.u.Byte }))
+                                }
+                                _ => None,
+                            };
+                            if ip.is_some_and(offline::usable_address) {
+                                return true;
+                            }
+                        }
+                        unicast = u.Next;
+                    }
+                }
+                adapter = a.Next;
+            }
+            return false;
+        }
+        true
+    }
+
+    /// Looks for the cause while the server is away (at most every 30 seconds).
     fn offline_checker() {
         let agent = reqwest::blocking::Client::builder()
             .timeout(offline::CHECK_TIMEOUT)
@@ -708,14 +773,18 @@ mod win {
                 state.cfg.checks.clone()
             };
             let started = Instant::now();
-            let results = offline::run_checks(&checks, http.clone());
+            // No network on this computer: nothing else to ask, and no target is contacted.
+            let up = network_up();
+            let outcomes = if up { offline::run_checks(&checks, http.clone()) } else { Vec::new() };
+            let cause = offline::cause(up, &checks, &outcomes);
             let mut state = offline_state();
             // The server came back meanwhile: this result belongs to the outage that ended.
             if state.tracker.failures() == 0 {
                 continue;
             }
-            if state.tracker.checked(started, results.clone()) {
-                log(&format!("cross-check: {}", offline::describe(&checks, &results)));
+            if state.tracker.checked(started, cause) {
+                let shown = if up { &checks[..] } else { &[] };
+                log(&offline::describe(cause, shown, &outcomes));
             }
         }
     }
@@ -727,10 +796,10 @@ mod win {
             let mut state = offline_state();
             let show = state.tracker.show(&state.cfg, Instant::now());
             if show != state.shown {
-                log(match show {
-                    Show::Users => "offline message shown",
-                    Show::Admins => "offline message for admins shown",
-                    Show::Nothing => "offline message removed",
+                log(&match show {
+                    Show::Users(cause) => format!("offline message shown ({})", cause.key()),
+                    Show::Admins => "offline message for admins shown (server_only)".into(),
+                    Show::Nothing => "offline message removed".into(),
                 });
                 state.shown = show;
             }

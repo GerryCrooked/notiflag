@@ -1,6 +1,7 @@
-// Settings → Bar → "Server not reachable" (0.13): off by default, fields greyed out until the box
-// is ticked, the attempts hint with the client's waiting times, a preview, cross-check targets,
-// saving and loading, and what desktops get in display.offline.
+// Settings → Bar → "Server not reachable" (0.13, causes 0.14): off by default, fields greyed out
+// until the box is ticked, the attempts hint with the client's waiting times, targets with
+// local/external, texts per cause with a preview, saving and loading, and what desktops get in
+// display.offline.
 const { test, expect, signIn, checkPage } = require('./fixtures');
 
 test('message when the server is not reachable', async ({ page, request, api }) => {
@@ -35,10 +36,23 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await box.check();
   await expect(page.locator('#sOfflineTitle')).toBeEnabled();
   await expect(page.locator('#sOfflineValue')).toHaveValue('3');
-  // Preview with the standard texts of the server language.
+  // Preview with the standard texts of the server language, per cause; none says IT knows.
   const preview = page.locator('#sOfflinePreview');
+  const cause = page.locator('#sOfflinePreviewCause');
   await expect(preview).toHaveClass(/warning/);
-  await expect(preview).toHaveText(/^Eingeschränkt: Netzwerkstörung\s+–\s+Die Verbindung zum Statusserver ist unterbrochen\./);
+  await expect(preview).toHaveText(/^Eingeschränkt: Keine Netzwerkverbindung\s+–\s+Dieser PC hat keine Netzwerkverbindung\. Bitte Kabel oder WLAN prüfen\./);
+  for (const [value, text] of [
+    ['dns', /^Eingeschränkt: Störung der Namensauflösung\s+–\s+Die Namensauflösung \(DNS\) ist gestört\./],
+    ['local_network', /^Eingeschränkt: Netzwerkstörung\s+–\s+Netzwerkstörung in diesem Bereich\./],
+    ['internet', /^Eingeschränkt: Internetstörung\s+–\s+Das Internet ist gestört\. Interne Systeme laufen weiter\./],
+    ['unknown', /^Eingeschränkt: Verbindungsstörung\s+–\s+Die Verbindung zum Statusserver ist unterbrochen\./],
+    ['server_only', /^Eingeschränkt: Notiflag-Server nicht erreichbar/],
+  ]) {
+    await cause.selectOption(value);
+    await expect(preview).toHaveText(text);
+    await expect(preview).not.toContainText('informiert');
+  }
+  await expect(page.locator('.cause')).toHaveCount(6);
   // Attempts: the hint shows the time with the waiting times of the client (5 + 10 + 15 + 20 s;
   // for 20: 5 + … + 60 = 390 s, then 7 × 60 s = 810 s).
   const hint = page.locator('#sOfflineAttempts');
@@ -49,18 +63,27 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await page.locator('#sOfflineValue').fill('20');
   await expect(hint).toContainText('20 Versuche ≈ etwa 14 Minuten');
   await page.locator('#sOfflineValue').fill('5');
-  // Own texts with {since}; the preview fills in the time.
+  // Own texts with {since}; typing shows that cause in the preview, which fills in the time.
   await page.locator('#sOfflineSeverity').selectOption('error');
+  await page.locator('summary', { hasText: 'Unbekannt (keine Prüfziele)' }).click();
   await page.locator('#sOfflineTitle').fill('Netz weg');
   await page.locator('#sOfflineMessage').fill('Seit {since} keine Verbindung. Bitte nicht anrufen.');
   await expect(preview).toHaveClass(/error/);
   await expect(preview).toHaveText(/^Störung: Netz weg\s+–\s+Seit \d\d:\d\d keine Verbindung\./);
-  // Cross-check targets: a name is optional.
+  await expect(cause).toHaveValue('unknown');
+  await page.locator('summary', { hasText: 'Internet' }).click();
+  await page.locator('#sOfflineInternetTitle').fill('Internet weg');
+  await expect(cause).toHaveValue('internet');
+  await expect(preview).toHaveText(/^Störung: Internet weg\s+–\s+Das Internet ist gestört\./);
+  // Targets: a name is optional; the second row suggests "external".
   const rows = page.locator('#sOfflineChecks .checkrow');
   await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0).locator('select')).toHaveValue('local');
+  await expect(rows.nth(1).locator('select')).toHaveValue('external');
   await rows.nth(0).locator('input').nth(0).fill('Domain-Controller');
   await rows.nth(0).locator('input').nth(1).fill('DC01.firma.local:445');
   await rows.nth(1).locator('input').nth(1).fill('https://www.example.com');
+  await rows.nth(3).locator('input').nth(1).fill('10.0.0.10:445');
   // A target that is neither host:port nor a web address is refused.
   await rows.nth(2).locator('input').nth(1).fill('nur-ein-name');
   const msg = page.locator('#offlineMsg');
@@ -77,14 +100,20 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   expect([s.offline_enabled, s.offline_after_value, s.offline_after_unit, s.offline_severity, s.offline_title])
     .toEqual([true, 5, 'attempts', 'error', 'Netz weg']);
   expect(s.offline_checks).toEqual([
-    { name: 'Domain-Controller', target: 'dc01.firma.local:445' },
-    { name: 'https://www.example.com', target: 'https://www.example.com' },
+    { name: 'Domain-Controller', target: 'dc01.firma.local:445', scope: 'local' },
+    { name: 'https://www.example.com', target: 'https://www.example.com', scope: 'external' },
+    { name: '10.0.0.10:445', target: '10.0.0.10:445', scope: 'local' },
   ]);
+  expect([s.offline_internet_title, s.offline_dns_title]).toEqual(['Internet weg', '']);
   expect(s.offline_admin_recipients).toEqual(['host:ADM-*']);
   // Desktops: everything they need while the server is away; admin texts only for admins.
   const desk = await state('PC-01');
   expect(desk).toMatchObject({ enabled: true, after_value: 5, after_unit: 'attempts', severity: 'error', title: 'Netz weg', admin: false, admin_title: '' });
-  expect(desk.checks).toHaveLength(2);
+  expect(desk.checks).toHaveLength(3);
+  // Texts per cause: own ones, else the standard ones of the server language.
+  expect(desk.causes.internet.title).toBe('Internet weg');
+  expect(desk.causes.no_network).toEqual({ title: 'Keine Netzwerkverbindung', message: 'Dieser PC hat keine Netzwerkverbindung. Bitte Kabel oder WLAN prüfen. Wenn das nicht hilft, bitte bei der IT melden.' });
+  expect(desk.causes.dns.title).toBe('Störung der Namensauflösung');
   const admin = await state('ADM-07');
   expect(admin).toMatchObject({ admin: true, admin_title: 'Notiflag-Server nicht erreichbar' });
   expect(admin.admin_message).toContain('{since}');
@@ -96,6 +125,9 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await expect(page.locator('#sOfflineValue')).toHaveValue('5');
   await expect(page.locator('#sOfflineTitle')).toHaveValue('Netz weg');
   await expect(rows.nth(0).locator('input').nth(1)).toHaveValue('dc01.firma.local:445');
+  await expect(rows.nth(1).locator('select')).toHaveValue('external');
+  await expect(rows.nth(2).locator('select')).toHaveValue('local');
+  await expect(page.locator('#sOfflineInternetTitle')).toHaveValue('Internet weg');
   await expect(hint).toContainText('5 Versuche');
 
   // Switched off: fields greyed out again, desktops get it off, the rest is kept.
