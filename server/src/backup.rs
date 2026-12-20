@@ -690,22 +690,29 @@ mod tests {
 
     const FAST: u32 = MIN_ITERATIONS;
 
+    /// A new random password per test: no fixed secret in the code (CodeQL flags those).
+    fn password() -> String {
+        crate::random_token()
+    }
+
     #[test]
     fn encryption_round_trip() {
         for size in [0, 1, CHUNK - 1, CHUNK, CHUNK + 1, 3 * CHUNK + 17] {
             let plain: Vec<u8> = (0..size).map(|i| (i % 251) as u8).collect();
-            let sealed = encrypt_with(&plain, "correct horse battery", FAST);
+            let pw = password();
+            let sealed = encrypt_with(&plain, &pw, FAST);
             assert!(is_encrypted(&sealed));
-            assert_eq!(decrypt(&sealed, "correct horse battery").unwrap(), plain, "size {size}");
+            assert_eq!(decrypt(&sealed, &pw).unwrap(), plain, "size {size}");
         }
     }
 
     #[test]
     fn wrong_password_changed_or_short_file() {
         let plain = vec![7u8; CHUNK + 100];
-        let sealed = encrypt_with(&plain, "geheimes passwort", FAST);
-        let wrong = |data: &[u8]| decrypt(data, "geheimes passwort").unwrap_err().1;
-        assert_eq!(decrypt(&sealed, "anderes passwort").unwrap_err().1, crate::i18n::en("err_backup_password"));
+        let pw = password();
+        let sealed = encrypt_with(&plain, &pw, FAST);
+        let wrong = |data: &[u8]| decrypt(data, &pw).unwrap_err().1;
+        assert_eq!(decrypt(&sealed, &password()).unwrap_err().1, crate::i18n::en("err_backup_password"));
         let mut changed = sealed.clone();
         changed[HEADER_LEN + 5] ^= 1;
         assert_eq!(wrong(&changed), crate::i18n::en("err_backup_password"));
@@ -716,9 +723,10 @@ mod tests {
         header[30] ^= 1;
         assert_eq!(wrong(&header), crate::i18n::en("err_backup_password"));
         // Too few rounds are refused before any work.
-        let weak = encrypt_with(b"x", "geheimes passwort", 1000);
+        let weak = encrypt_with(b"x", &pw, 1000);
         assert_eq!(wrong(&weak), crate::i18n::en("err_backup_format"));
-        assert_eq!(wrong(b"PK\x03\x04 not encrypted"), crate::i18n::en("err_backup_format"));
+        // A file that is not encrypted (random text, so that no fixed bytes end up as the salt).
+        assert_eq!(wrong(password().repeat(4).as_bytes()), crate::i18n::en("err_backup_format"));
     }
 
     #[test]
