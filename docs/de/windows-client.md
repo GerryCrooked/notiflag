@@ -156,7 +156,7 @@ reserviert dort Platz wie auf einem lokalen Desktop und zeigt die Meldungen des 
 - Mit [Server nicht erreichbar](darstellung.md#server-nicht-erreichbar) zeigt er nach einer einstellbaren Zeit eine
   eigene Meldung – ohne Ton, auch nach einem Neustart, während der Server weg ist (`offline.json`).
 - Der Client spricht nur HTTPS (außer mit `localhost`). Das Zertifikat muss für Windows gültig sein.
-- Ab 0.14 verabschiedet er sich beim Server, wenn der Benutzer sich abmeldet, Windows herunterfährt oder in den
+- Ab 0.13 verabschiedet er sich beim Server, wenn der Benutzer sich abmeldet, Windows herunterfährt oder in den
   Ruhezustand geht (höchstens 2 Sekunden, ohne die Anmeldung aufzuhalten). Bis zum Aufwachen fragt er dann nicht
   mehr nach.
 
@@ -171,7 +171,7 @@ Ein Computer zählt, wenn er
 - sich in den **letzten 24 Stunden** gemeldet hat – länger ausgeschaltete Computer (Wochenende, Urlaub) zählen nicht,
 - seit **mehr als 5 Minuten** still ist (einstellbar unter der Liste, 2–60 Minuten). Ein laufender Client meldet sich
   etwa alle 25 Sekunden; 5 Minuten sind also gut zehn verpasste Runden,
-- und sich **nicht verabschiedet** hat (Abmelden, Herunterfahren, Ruhezustand, ab Client 0.14). Ältere Clients
+- und sich **nicht verabschiedet** hat (Abmelden, Herunterfahren, Ruhezustand, ab Client 0.13). Ältere Clients
   verabschieden sich nicht; ein ausgeschalteter Computer mit einem älteren Client steht deshalb bis zu 24 Stunden
   in der Liste.
 

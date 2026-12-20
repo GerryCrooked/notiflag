@@ -195,7 +195,7 @@ pub struct Settings {
 pub struct OfflineCheck {
     pub name: String,
     pub target: String,
-    /// `local` (default, also for targets saved before 0.14) or `external`.
+    /// `local` (default, also for targets saved without one) or `external`.
     pub scope: String,
 }
 
@@ -1161,7 +1161,7 @@ mod tests {
         }
     }
 
-    /// A goodbye keeps the computer out of the overview until its next contact; 0.13 databases
+    /// A goodbye keeps the computer out of the overview until its next contact; older databases
     /// get the column.
     #[test]
     fn signing_off_until_the_next_contact() {
@@ -1170,7 +1170,7 @@ mod tests {
         let seen = |at: i64| SeenClient {
             computer: "pc-1".into(),
             user: "CORP\\anna".into(),
-            version: "0.14.0".into(),
+            version: "0.13.0".into(),
             seen: at,
             entra_oid: String::new(),
         };

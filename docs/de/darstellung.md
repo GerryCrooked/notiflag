@@ -37,7 +37,7 @@ auf allen Clients – ohne Neuverteilung.
 | *Auf jedem Monitor anzeigen* | an | | Aus = nur auf dem Hauptmonitor |
 | *Über Vollbildfenstern sichtbar bleiben* | an | | Siehe [Windows-Client](windows-client.md#vollbild-und-remotedesktop) |
 | *Wenn eine Remotedesktop-Sitzung einen Monitor ausfüllt* | Ausblenden | | Ausblenden, darüber anzeigen oder (experimentell) aus dem Vollbild nehmen |
-| *Bezeichnungen vor dem Titel* | Standardtext der Sprache | | Das Etikett vor dem Titel pro Art. Leer: „Störung“, „Eingeschränkt“, „Hinweis“, „Behoben“, „Stiller Alarm“ in der Serversprache |
+| *Bezeichnungen vor dem Titel* | Standardtext der Sprache | | Das Etikett vor dem Titel pro Art. Leer: „Störung“, „Einschränkung“, „Hinweis“, „Behoben“, „Stiller Alarm“ in der Serversprache |
 
 Die Vorschau oben auf der Seite **Meldungen** zeigt, wie die Leiste mit diesen Einstellungen aussieht.
 
@@ -79,9 +79,7 @@ So verhält sich der Client:
   mit dem Aussehen der Leiste (Position, Höhe, Bezeichnungen). Nur so erscheint die Meldung auch nach einem Neustart
   oder einer neuen Anmeldung, während der Server weg ist. Meldungen speichert er dort nicht: eine alte Störung nach
   einem Neustart wieder anzuzeigen, könnte falsch sein. Ist die Einstellung aus, löscht der Client die Datei.
-- Ab Client 0.13, Ursachen ab 0.14. Ältere Clients ignorieren die Einstellung; ein neuer Client an einem älteren
-  Server zeigt nichts. Ein Client 0.13 zeigt den Text für „unbekannt“; ein Client 0.14 mit einer `offline.json` von
-  0.13 behandelt die Prüfziele als lokal und nimmt den alten Text für „unbekannt“.
+- Ab Client 0.13. Ältere Clients ignorieren die Einstellung; ein neuer Client an einem älteren Server zeigt nichts.
 
 ### Ursache erkennen
 
@@ -99,8 +97,7 @@ Netz: Domain-Controller, Fileserver) oder **extern** (außerhalb: ein DNS-Server
 
 Am besten mindestens ein lokales und ein externes Ziel. **Für die DNS-Erkennung muss mindestens ein Ziel eine
 IP-Adresse statt eines Namens haben**, z. B. `8.8.8.8:53` (extern) oder die IP-Adresse des Domain-Controllers
-(lokal). Fehlt so ein Ziel, behauptet der Client nie ein DNS-Problem. Prüfziele, die vor 0.14 eingetragen wurden,
-gelten als lokal.
+(lokal). Fehlt so ein Ziel, behauptet der Client nie ein DNS-Problem.
 
 Der Client geht die Ursachen in dieser Reihenfolge durch; die erste, die zutrifft, gilt:
 
@@ -121,6 +118,17 @@ der Server weg ist. Ändert sich die Ursache, wechselt die Meldung beim nächste
 [Client-Log](windows-client.md#log) steht eine Zeile mit der Ursache und dem Ergebnis jedes Ziels, z. B.
 `cause: internet (DC (local): reachable, Web (external): not reachable)`. Kommt der Server zurück, verschwinden die
 Meldungen sofort. Bis die erste Prüfung fertig ist (gut 3 Sekunden), zeigt der Client noch nichts.
+
+Kommt das Netz zurück, antworten die Prüfziele oft schon, bevor der Client den Server wieder fragt: Er wartet nach
+jedem Fehlversuch länger, bis zu 60 Sekunden. Deshalb fragt er den Server **sofort** neu, sobald eine Netzursache
+(kein Netzwerk, DNS, lokales Netzwerk, Internet) wegfällt oder nur noch der Server bleibt; im Log steht dann
+`trying the server again now`. Die Meldung **Nur der Server** erscheint erst, wenn auch dieser Versuch scheitert. So
+bekommt das Admin-Team nach einem Netzausfall keinen kurzen Fehlalarm, und die Meldung verschwindet schneller.
+
+Eine bestehende Verbindung zum Server läuft weiter, auch wenn danach DNS oder eine Firewall-Regel ausfällt. Ein
+DNS-Ausfall fällt dem Client deshalb erst auf, wenn er eine neue Verbindung aufbauen muss, zum Beispiel nach einem
+Neustart oder wenn der Server die Verbindung schließt. Das ist gewollt: Solange der Server erreichbar ist, gibt es
+keine Störung zu melden.
 
 **Admin-Empfänger** wählst du wie die Empfänger einer Meldung: Computer, AD-Benutzer, -Gruppen und OUs, Entra ID,
 Benachrichtigungsgruppen. Der Server entscheidet für jeden Computer und Benutzer selbst, ob er dazugehört, und

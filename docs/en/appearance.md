@@ -76,9 +76,7 @@ How the client behaves:
   of the bar (position, height, labels). That is what makes the message appear after a restart or a new sign-in while
   the server is away. Messages are not kept there: showing an old outage again after a restart could be wrong. When
   the setting is off, the client deletes the file.
-- From client 0.13 on, causes from 0.14 on. Older clients ignore the setting; a new client with an older server shows
-  nothing. A 0.13 client shows the text for "unknown"; a 0.14 client with an `offline.json` from 0.13 treats the
-  targets as local and uses the old text for "unknown".
+- From client 0.13 on. Older clients ignore the setting; a new client with an older server shows nothing.
 
 ### Finding the cause
 
@@ -96,7 +94,7 @@ domain controller, file server) or **external** (outside: a DNS server on the in
 
 Best enter at least one local and one external target. **To recognise a DNS problem, at least one target needs an IP
 address instead of a name**, e.g. `8.8.8.8:53` (external) or the IP address of the domain controller (local). Without
-one, the client never claims a DNS problem. Targets entered before 0.14 count as local.
+one, the client never claims a DNS problem.
 
 The client goes through the causes in this order; the first that applies wins:
 
@@ -117,6 +115,17 @@ server is away. When the cause changes, the message changes with the next round,
 [client log](windows-client.md#log) gets one line with the cause and the result of each target, e.g.
 `cause: internet (DC (local): reachable, Web (external): not reachable)`. When the server is back, the messages disappear
 at once. Until the first check is done (a little over 3 seconds), the client shows nothing yet.
+
+When the network comes back, the targets often answer before the client asks the server again: after each failed
+attempt it waits longer, up to 60 seconds. So it asks the server **at once** as soon as a network cause (no network,
+DNS, local network, internet) goes away or only the server is left; the log then says `trying the server again now`.
+The message for **only the server** appears only when that attempt fails as well. This way the admin team gets no
+short false alarm after a network outage, and the message goes away sooner.
+
+A connection to the server that is already open keeps working, even if DNS or a firewall rule fails afterwards. The
+client therefore only notices a DNS outage when it has to open a new connection, for example after a restart or when
+the server closes the connection. That is intended: as long as the server can be reached, there is no outage to
+report.
 
 You choose **admin recipients** like the recipients of a message: computers, AD users, groups and OUs, Entra ID,
 notification groups. The server decides for each computer and user whether they belong to them and sends only this
