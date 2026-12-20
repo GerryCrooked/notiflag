@@ -150,6 +150,8 @@ pub struct Settings {
     /// and at most `inbound_log_max` of them.
     pub inbound_log_days: i64,
     pub inbound_log_max: i64,
+    /// Automatic backups: one a day, this many are kept (0 = off).
+    pub backup_keep: i64,
 }
 
 /// One rule of the silent alarm. `None` means: as in the standard settings. The first enabled
@@ -231,6 +233,7 @@ impl Default for Settings {
             alarm_escalation: Vec::new(),
             inbound_log_days: 7,
             inbound_log_max: 5000,
+            backup_keep: 7,
         }
     }
 }
@@ -371,6 +374,13 @@ pub fn open(path: &str) -> DbResult<Connection> {
 pub fn open_for(path: &str, hub: bool) -> DbResult<Connection> {
     let mut conn = Connection::open(path)?;
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")?;
+    migrate(&mut conn, hub)?;
+    Ok(conn)
+}
+
+/// Adds the tables and columns that are missing, so a database of an older version (also one
+/// just restored from a backup) gets the current layout. `hub` as for [`open_for`].
+pub fn migrate(conn: &mut Connection, hub: bool) -> DbResult<()> {
     let tx = conn.transaction()?;
     let exists = |table: &str| -> DbResult<bool> {
         tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name=?1)", [table], |r| r.get(0))
@@ -421,8 +431,7 @@ pub fn open_for(path: &str, hub: bool) -> DbResult<Connection> {
             [],
         )?;
     }
-    tx.commit()?;
-    Ok(conn)
+    tx.commit()
 }
 
 // ---- settings / logo -------------------------------------------------------

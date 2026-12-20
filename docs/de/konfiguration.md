@@ -31,6 +31,8 @@ Notiflag hat zwei Orte für Einstellungen:
 | `RUST_LOG` | `info` | Ausführlichkeit des Logs (`warn`, `info`, `debug`) |
 | `DATABASE_PATH` | `/data/notiflag.sqlite` | Datenbankdatei im Container |
 | `LOCALES_DIR` | `/data/locales` | Ordner für hochgeladene oder eigene Sprachdateien (siehe [Darstellung und Töne](darstellung.md#sprache)) |
+| `BACKUP_DIR` | `backups` neben der Datenbank, also `/data/backups` | Ordner der Sicherungen auf dem Server (siehe [Sichern und Wiederherstellen](server-installation.md#sichern-und-wiederherstellen)) |
+| `BACKUP_MAX_MB` | `512` | Größte Sicherung, die sich hochladen und wiederherstellen lässt (1 bis 4000) |
 | `CLIENT_MSI` | `/data/Notiflag.msi`, sonst der im Image | Installer, den die Seite **Computer** anbietet |
 | `ADMIN_SESSION_HOURS` | `8` | Wie lange eine Anmeldung an der Weboberfläche gilt |
 | `UPDATE_CHECK` | `yes` | `no` = nicht bei GitHub nach neuen Releases fragen; die Weboberfläche zeigt dann keinen Update-Hinweis. Siehe [Aktualisieren](server-installation.md#aktualisieren) |

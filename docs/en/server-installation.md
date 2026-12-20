@@ -192,8 +192,46 @@ empty. Set `DATABASE_PATH=/data/statusbar.sqlite` in `.env` first. If your own
 
 ## Backup and restore
 
-All data – messages, settings, logo, own sounds – is in the database `/data/notiflag.sqlite` in the volume
-`status-data`, plus any own language files in `/data/locales`. Back up the whole volume:
+All data – messages, settings, logo, own sounds, groups, rules, integrations, computers – is in the database
+`/data/notiflag.sqlite` in the volume `status-data`, plus any own language files in `/data/locales`. The `.env` file
+with tokens, passwords and license key is not in the database: back it up separately. Without the tokens every client
+has to be redeployed.
+
+### In the web interface
+
+Under **Settings → Backup** (from 0.13):
+
+- **Download backup** gives you a file `notiflag-backup-<date>.nfbackup` with the state of this moment, taken while
+  the server runs. It is always encrypted with a password (at least 10 characters; AES-256-GCM, key derived with
+  PBKDF2-HMAC-SHA256 and 600,000 rounds). The password cannot be recovered – without it the backup is useless.
+- **Backups on the server:** once a day the server saves a backup in `/data/backups` (another folder with
+  `BACKUP_DIR`). The newest 7 are kept, adjustable; `0` turns this off. The files are ZIP archives with
+  `manifest.json` and `notiflag.sqlite` and are **not encrypted** – like the database next to them. As they are in the
+  same volume, they protect against mistakes, not against losing the server: download a backup regularly or also back
+  up the volume somewhere else.
+- **Restore a backup:** choose the file and its password, then **Check backup**. The server checks checksum, database
+  and version and shows what the backup holds and what is there now. Only **Replace all data with this backup**
+  changes anything: the current state is saved on the server first as *Before a restore* (the newest 5 are kept),
+  then the backup replaces all data – without a restart. Desktops, the hub connection and Entra ID pick up the new
+  state by themselves. Backups from the list on the server are restored the same way, so a mistake can be undone with
+  the backup *Before a restore*.
+
+Good to know:
+
+- A backup of an older version can be restored and is brought up to date on the way. A backup of a newer version
+  cannot: update the server first.
+- Backups of a Notiflag server and of a [hub](service-provider-hub.md) cannot be restored into each other.
+- The database brings back the installation ID of the license. That is right for a move; two servers restored from
+  the same backup count as one installation, though.
+- Uploaded backups may be at most 512 MB (`BACKUP_MAX_MB`). While taking or restoring a backup, the server briefly
+  needs about two to three times the size of the database in memory; it stays reachable meanwhile.
+- Whoever may sign in to the web interface may back up and restore. Every action is in the server log with the name,
+  the password never.
+- By API: see [API → Backup](api.md#backup).
+
+### The whole volume
+
+Also without the web interface, for example for a backup of the host:
 
 ```bash
 docker compose stop
@@ -212,7 +250,8 @@ Without stopping, if `sqlite3` is installed on the host:
 ## Moving the server
 
 1. Back up the old server (see above), take `.env` along.
-2. Install on the new server, restore the volume, start with the same `.env`.
+2. Install on the new server, restore the volume, start with the same `.env`. Or: start empty with the same `.env`
+   and restore the downloaded backup under **Settings → Backup**.
 3. Point the server's DNS name at the new address. Clients and monitoring notice nothing.
 
 If the address changes, redeploy the MSI with `SERVERURL=<new>`: a running client picks up the new value within half

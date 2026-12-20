@@ -138,6 +138,28 @@ Only with `ENTRA_ENABLED=yes`, see [Entra ID](entra-id.md).
 | `GET /api/admin/entra/search?kind=group\|user&q=…` | Up to 25 results with object ID and name, from 2 characters |
 | `GET /api/admin/entra/members?target=entra-group:<ID>` | Whom a recipient reaches: name, sign-in name and the computers on which the account was last verified (at most 999, `more` = there are others). Names are read live for this and not stored |
 
+## Backup
+
+See [Backup and restore](server-installation.md#backup-and-restore).
+
+| Call | Effect |
+|---|---|
+| `GET /api/admin/backups` | Backups on the server (`name`, `kind` = `auto`, `manual` or `before-restore`, `size`, `created_at`), plus `keep`, `dir`, `max_mb` and `min_password` |
+| `POST /api/admin/backups` | Save a backup on the server now |
+| `DELETE /api/admin/backups/{name}` | Delete a backup on the server |
+| `POST /api/admin/backup/download` `{"password","name"}` | Encrypted backup (`.nfbackup`) of the current state, with `name` that of a backup on the server. Without a password of at least 10 characters: 400 |
+| `POST /api/admin/backup/check` (the file as raw data; the password Base64-encoded in the header `X-Backup-Password`) | Checks a backup and keeps it ready for 30 minutes. Answer: `token`, `backup` (version, time, name), `counts` (in the backup) and `current` (now). An unencrypted ZIP from the backup folder needs no password. Too large for `BACKUP_MAX_MB`: 413 |
+| `POST /api/admin/backups/{name}/check` | The same for a backup on the server |
+| `POST /api/admin/backup/restore` `{"token"}` | Replaces all data with the checked backup. Answer with `saved`, the backup of the state before. 409 if the token has expired or was used, or another restore is running |
+
+Downloading a backup from a script, the password from an environment variable:
+
+```bash
+jq -n --arg p "$BACKUP_PASSWORD" '{password: $p}' |
+  curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d @- \
+    -o "notiflag-$(date +%F).nfbackup" https://status.example.com/api/admin/backup/download
+```
+
 ## Computers, deployment, status
 
 | Call | Effect |

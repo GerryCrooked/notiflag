@@ -8,6 +8,7 @@
 mod ad;
 mod ai_template;
 pub mod alarm;
+mod backup;
 mod entra;
 pub mod glob;
 mod graph;
@@ -179,7 +180,7 @@ fn env_get(key: &str, default: &str) -> String {
     env::var(key).ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| default.to_owned())
 }
 /// DATABASE_PATH, else /data/notiflag.sqlite.
-fn database_path() -> String {
+pub(crate) fn database_path() -> String {
     env_get("DATABASE_PATH", "/data/notiflag.sqlite")
 }
 fn env_bool(key: &str, default: bool) -> bool {
@@ -208,7 +209,7 @@ fn hub_config(url: &str, token: &str) -> Result<Option<(String, String)>, &'stat
         _ => Ok(Some((url.to_string(), token.to_string()))),
     }
 }
-fn env_num<T: std::str::FromStr>(key: &str, default: T) -> T {
+pub(crate) fn env_num<T: std::str::FromStr>(key: &str, default: T) -> T {
     env::var(key).ok().and_then(|v| v.trim().parse().ok()).unwrap_or(default)
 }
 pub fn internal(e: impl std::fmt::Display) -> HttpError {
@@ -838,6 +839,7 @@ fn sanitize(mut s: Settings) -> Result<Settings, HttpError> {
     s.alarm_minutes = s.alarm_minutes.clamp(0, 7 * 24 * 60);
     s.inbound_log_days = s.inbound_log_days.clamp(0, 90);
     s.inbound_log_max = s.inbound_log_max.clamp(100, 50_000);
+    s.backup_keep = s.backup_keep.clamp(0, 365);
     Ok(s)
 }
 
@@ -1067,6 +1069,35 @@ async fn computers(State(app): State<App>, headers: HeaderMap) -> Api {
         "computers": list, "now": t, "server_version": VERSION, "msi_version": msi_version(&app),
         "entra_min_version": app.cfg.entra.as_ref().map(|_| entra::CLIENT_MIN),
     })))
+}
+
+/// After a restore: everything kept in memory is read again from the database.
+pub(crate) fn reload_after_restore(app: &App) -> Result<(), HttpError> {
+    let (settings, teams, alarm_rules, monitoring_rules, entra) = {
+        let db = app.db.lock().unwrap();
+        let settings = sanitize(initial_settings(&db)).unwrap_or_default();
+        store::save_settings(&db, &settings).map_err(internal)?;
+        (
+            settings,
+            store::teams(&db).map_err(internal)?,
+            store::alarm_rules(&db).map_err(internal)?,
+            store::rules(&db).map_err(internal)?,
+            entra::load(&db).map_err(internal)?,
+        )
+    };
+    *app.settings.write().unwrap() = settings;
+    *app.teams.write().unwrap() = teams;
+    *app.alarm_rules.write().unwrap() = Arc::new(alarm_rules);
+    *app.monitoring_rules.write().unwrap() = Arc::new(monitoring_rules);
+    *app.entra.write().unwrap() = entra;
+    sound::reload(app)?;
+    license::load(app);
+    refresh(app);
+    // Settings, groups and messages may all differ: desktops, the hub and Entra ID ask again.
+    app.rev.send_modify(|v| *v += 1);
+    app.uplink_wake.notify_one();
+    app.entra_wake.notify_one();
+    Ok(())
 }
 
 // ---- notification groups (admin) -----------------------------------------------------------
@@ -1618,6 +1649,7 @@ pub async fn run(ext: Option<Extension>) {
     }
     sound::reload(&app).expect("load sounds");
     tokio::spawn(housekeeping_loop(app.clone()));
+    tokio::spawn(backup::auto_loop(app.clone()));
     license::load(&app);
     tokio::spawn(license::license_loop(app.clone()));
     if let Some((url, token)) = app.cfg.uplink.clone() {
@@ -1716,7 +1748,13 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/entra/search", get(entra::search))
         .route("/api/admin/entra/members", get(entra::members))
         .route("/api/admin/update", get(update::update_status))
-        .route("/api/admin/computers", get(computers));
+        .route("/api/admin/computers", get(computers))
+        .route("/api/admin/backups", get(backup::list_api).post(backup::create_api))
+        .route("/api/admin/backups/{name}", delete(backup::delete_api))
+        .route("/api/admin/backups/{name}/check", post(backup::check_stored))
+        .route("/api/admin/backup/download", post(backup::download_api))
+        .route("/api/admin/backup/check", post(backup::check_upload))
+        .route("/api/admin/backup/restore", post(backup::restore_api));
     if let Some(add_routes) = app.ext.as_ref().map(|e| e.routes) {
         router = add_routes(router);
     }

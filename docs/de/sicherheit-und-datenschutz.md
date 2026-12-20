@@ -45,6 +45,7 @@ Alles liegt in einer SQLite-Datei auf deinem Server:
 | Computer | Computername, zuletzt angemeldeter Benutzer, Client-Version, letzter Kontakt | angezeigt und gezählt 30 Tage; ein Eintrag je Computer bleibt gespeichert (derzeit ohne automatische Löschung) |
 | Sitzungen | Computername, Benutzer, letzter Kontakt, mit Entra ID auch die Objekt-ID des geprüften Kontos; nötig für den stillen Alarm auf Terminalservern | etwa 10 Minuten nach dem letzten Kontakt |
 | Einstellungen | Branding, Leiste, Töne, stiller Alarm, Benachrichtigungsgruppen, Integrationen (Token als Hash), Regeln | bis zur Änderung |
+| Sicherungen auf dem Server | alles aus dieser Tabelle, was in der Datenbank steht, als Kopie in `/data/backups` | automatische: die letzten 7 (einstellbar, `0` = keine); vor einer Wiederherstellung: die letzten 5; von Hand angelegte: bis zum Löschen |
 | Verzeichnis | Benutzernamen, Gruppen, OUs aus dem AD | nur im Arbeitsspeicher, regelmäßig neu gelesen |
 | Entra-Empfänger (nur mit `ENTRA_ENABLED=yes`) | Name und Objekt-ID der als Empfänger verwendeten Gruppen und Benutzer (bei Benutzern auch der Anmeldename), dazu die Objekt-IDs der Gruppenmitglieder ohne Namen | solange verwendet, danach 24 Stunden |
 | Entra-Konto am Computer (nur mit `ENTRA_ENABLED=yes`) | Objekt-ID des zuletzt geprüften Kontos je Computer; das Token selbst wird nie gespeichert | wie *Computer* |
@@ -90,6 +91,14 @@ Es gibt noch kein eigenes Audit-Log für Änderungen an Einstellungen.
 Die SQLite-Datei im Volume enthält alle Daten – siehe [Sichern und
 Wiederherstellen](server-installation.md#sichern-und-wiederherstellen). Behandle Sicherungen und `.env` wie die
 Tokens selbst.
+
+- Was die Weboberfläche zum Herunterladen ausgibt, ist immer mit einem Passwort verschlüsselt (AES-256-GCM,
+  PBKDF2-HMAC-SHA256 mit 600.000 Runden, mindestens 10 Zeichen). Ein unverschlüsselter Download ist nicht vorgesehen.
+- Die täglichen Sicherungen in `/data/backups` sind nicht verschlüsselt, wie die Datenbank im selben Volume. Wer das
+  Volume lesen kann, kann beides lesen.
+- Heruntergeladene Sicherungen enthalten personenbezogene Daten; ihre Aufbewahrung und Löschung liegt bei dir. Nach
+  Ablauf der Aufbewahrungsfristen gelöschte Meldungen stecken weiter in älteren Sicherungen.
+- Tokens, Passwörter und Schlüssel aus der `.env` sind in keiner Sicherung enthalten.
 
 ## Sicherheitslücken melden
 

@@ -138,6 +138,28 @@ Nur mit `ENTRA_ENABLED=yes`, siehe [Entra ID](entra-id.md).
 | `GET /api/admin/entra/search?kind=group\|user&q=…` | Bis zu 25 Treffer mit Objekt-ID und Name, ab 2 Zeichen |
 | `GET /api/admin/entra/members?target=entra-group:<ID>` | Wen ein Empfänger erreicht: Name, Anmeldename und die Computer, an denen das Konto zuletzt geprüft wurde (höchstens 999, `more` = es gibt weitere). Namen werden dafür live gelesen und nicht gespeichert |
 
+## Sicherung
+
+Siehe [Sichern und Wiederherstellen](server-installation.md#sichern-und-wiederherstellen).
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/admin/backups` | Sicherungen auf dem Server (`name`, `kind` = `auto`, `manual` oder `before-restore`, `size`, `created_at`), dazu `keep`, `dir`, `max_mb` und `min_password` |
+| `POST /api/admin/backups` | Jetzt eine Sicherung auf dem Server anlegen |
+| `DELETE /api/admin/backups/{name}` | Eine Sicherung auf dem Server löschen |
+| `POST /api/admin/backup/download` `{"password","name"}` | Verschlüsselte Sicherung (`.nfbackup`) des jetzigen Stands, mit `name` die einer Sicherung vom Server. Ohne Passwort mit mindestens 10 Zeichen: 400 |
+| `POST /api/admin/backup/check` (Rohdaten der Datei; das Passwort Base64-kodiert im Header `X-Backup-Password`) | Prüft eine Sicherung und hält sie 30 Minuten bereit. Antwort: `token`, `backup` (Version, Zeit, Name), `counts` (in der Sicherung) und `current` (jetzt). Eine unverschlüsselte ZIP aus dem Sicherungsordner braucht kein Passwort. Zu groß für `BACKUP_MAX_MB`: 413 |
+| `POST /api/admin/backups/{name}/check` | Dasselbe für eine Sicherung vom Server |
+| `POST /api/admin/backup/restore` `{"token"}` | Ersetzt alle Daten durch die geprüfte Sicherung. Antwort mit `saved`, der Sicherung des Stands davor. 409, wenn das Token abgelaufen oder verbraucht ist oder gerade eine andere Wiederherstellung läuft |
+
+Eine Sicherung per Skript herunterladen, das Passwort aus einer Umgebungsvariablen:
+
+```bash
+jq -n --arg p "$BACKUP_PASSWORD" '{password: $p}' |
+  curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -d @- \
+    -o "notiflag-$(date +%F).nfbackup" https://status.example.com/api/admin/backup/download
+```
+
 ## Computer, Verteilung, Zustand
 
 | Aufruf | Wirkung |
