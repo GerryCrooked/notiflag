@@ -50,6 +50,12 @@ Alles liegt in einer SQLite-Datei auf deinem Server:
 | Entra-Empfänger (nur mit `ENTRA_ENABLED=yes`) | Name und Objekt-ID der als Empfänger verwendeten Gruppen und Benutzer (bei Benutzern auch der Anmeldename), dazu die Objekt-IDs der Gruppenmitglieder ohne Namen | solange verwendet, danach 24 Stunden |
 | Entra-Konto am Computer (nur mit `ENTRA_ENABLED=yes`) | Objekt-ID des zuletzt geprüften Kontos je Computer; das Token selbst wird nie gespeichert | wie *Computer* |
 
+**Auf den Computern** legt der Client im Profil des Benutzers (`%LOCALAPPDATA%\Notiflag`) nur ab: eigene Töne, das
+Log und – wenn [Server nicht erreichbar](darstellung.md#server-nicht-erreichbar) an ist – `offline.json` mit den
+Einstellungen dieser Meldung samt Prüfzielen (Hostnamen, Adressen), dem Aussehen der Leiste und einem Ja oder Nein,
+ob dieser Benutzer an diesem Computer Admin-Empfänger ist. Keine Meldungen, keine Benutzer- oder Gruppenlisten,
+keine Kennungen anderer Personen. Ist die Einstellung aus, löscht der Client die Datei.
+
 **Personenbezogen** sind vor allem Benutzernamen (letzter Benutzer pro Computer, Admins in der Historie, Auslöser
 stiller Alarme) und Computernamen, die auf Personen schließen lassen. Grundlage ist typischerweise das berechtigte
 Interesse am IT-Betrieb; für den stillen Alarm empfiehlt sich eine Information der Anwender und – wo vorhanden – die
@@ -82,7 +88,8 @@ Sonst nichts: keine Telemetrie, keine Nutzungsstatistik, keine externen Schrifte
 - **Server-Log** (`docker compose logs`): Starts, Monitoring-Ereignisse (Integration, Schlüssel, Ergebnis),
   Verzeichnisabgleich, stille Alarme mit Benutzer, Computer und Absenderadresse. Rotation über die Log-Einstellungen
   von Docker.
-- **Client-Log** `%LOCALAPPDATA%\Notiflag\client.log`: Start, Verbindung, Entscheidungen zur Anzeige. Nie der Token.
+- **Client-Log** `%LOCALAPPDATA%\Notiflag\client.log`: Start, Verbindung, Entscheidungen zur Anzeige, Namen der
+  Prüfziele mit erreichbar/nicht erreichbar. Nie der Token, nie Titel oder Text einer Meldung.
 
 Es gibt noch kein eigenes Audit-Log für Änderungen an Einstellungen.
 

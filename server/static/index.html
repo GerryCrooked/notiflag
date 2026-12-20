@@ -60,6 +60,7 @@ h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
 .screen{flex:0 0 min(420px,45%);aspect-ratio:16/9;background:var(--sunk);border:6px solid var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .stage.bottom .screen{flex-direction:column-reverse}
 .bar{color:#fff;font:600 .78rem/1 "Segoe UI",system-ui,sans-serif;padding:9px 12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{opacity:.5}.checkrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;margin-top:6px}
 .bar.split{display:flex;padding:0}
 .bar.split .part{padding:9px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar.split .part:first-child{flex:0 0 40%}.bar.split .part:last-child{flex:1;min-width:0}
@@ -423,6 +424,40 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <p class="hint" data-i18n="labels_hint">Leave empty for the standard text in the server language.</p>
       <button class="btn" data-i18n="save">Save</button>
       <div class="msg" id="settingsMsg" role="status"></div>
+    </div>
+    <div class="panel" data-sub="bar" hidden>
+      <h2 data-i18n="offline_section">Server not reachable</h2>
+      <p class="hint" data-i18n="offline_hint">Without this, desktops keep showing what they knew last when they lose the server, and nothing else. With it, they show a message of your own after a while. The desktops keep this setting, so it also works after a restart while the server is away. It plays no sound.</p>
+      <label class="check" style="margin-top:12px"><input id="sOfflineEnabled" type="checkbox"><span data-i18n="offline_enabled">Show a message when the server cannot be reached</span></label>
+      <fieldset id="sOfflineBox" class="plain">
+        <div class="row" style="align-items:flex-end">
+          <div style="flex:0 0 110px;min-width:90px"><label for="sOfflineValue" data-i18n="offline_after">Show it after</label><input id="sOfflineValue" type="number" min="1" max="100"></div>
+          <div style="flex:2 1 300px"><select id="sOfflineUnit" aria-label="Unit" data-i18n-aria="offline_unit"><option value="minutes" data-i18n="offline_unit_minutes">minutes</option><option value="attempts" data-i18n="offline_unit_attempts">failed connection attempts</option></select></div>
+          <div style="flex:1 1 180px;min-width:170px"><label for="sOfflineSeverity" data-i18n="offline_severity">Kind of message</label>
+            <select id="sOfflineSeverity"><option value="info" data-i18n="sev_info">Info</option><option value="warning" data-i18n="sev_warning">Warning</option><option value="error" data-i18n="sev_error">Outage</option></select></div>
+        </div>
+        <p class="hint" id="sOfflineAttempts" hidden></p>
+        <label for="sOfflineTitle" data-i18n="offline_title">Title</label>
+        <input id="sOfflineTitle" maxlength="120" data-i18n-placeholder="offline_title_default" placeholder="Network problem">
+        <label for="sOfflineMessage" data-i18n="offline_message">Text</label>
+        <textarea id="sOfflineMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_message_default" placeholder="The connection to the status server is interrupted. IT knows about it – no need to call."></textarea>
+        <p class="hint" data-i18n="offline_since_hint">Leave empty for the standard text in the server language. {since} becomes the time of the first failed attempt.</p>
+        <label data-i18n="offline_preview">Preview</label>
+        <div class="bar warning" id="sOfflinePreview"></div>
+        <h3 data-i18n="offline_check_title" style="margin-top:22px">Cross-check: the network, or only this server?</h3>
+        <p class="hint" data-i18n="offline_check_hint">With targets entered here, a desktop that cannot reach this server checks them (3 seconds each, at most every 30 seconds). If all of them answer, only this server is down: then only the admin recipients get a message, everyone else sees nothing new. If one of them does not answer, everyone sees the message above. Best enter at least one local target (domain controller, file server) and one outside your network.</p>
+        <div id="sOfflineChecks"></div>
+        <p class="hint" data-i18n="offline_check_format">Target: host:port for a TCP connection (dc01.example.local:445, 8.8.8.8:53) or a web address (https://www.example.com) – any answer counts, error pages too.</p>
+        <label data-i18n="offline_admins">Admin recipients</label>
+        <div id="sOfflineAdmins"></div>
+        <label for="sOfflineAdminTitle" data-i18n="offline_admin_title">Title for admins</label>
+        <input id="sOfflineAdminTitle" maxlength="120" data-i18n-placeholder="offline_admin_title_default" placeholder="Notiflag server not reachable">
+        <label for="sOfflineAdminMessage" data-i18n="offline_admin_message">Text for admins</label>
+        <textarea id="sOfflineAdminMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_admin_message_default" placeholder="The network works, but the Notiflag server does not answer. Please check the server."></textarea>
+        <p class="hint" data-i18n="offline_monitoring_hint">Desktops only notice while they run. Watch this server with your monitoring as well (GET /health), so an outage is reported even at night.</p>
+      </fieldset>
+      <button class="btn" data-i18n="save" data-msg="offlineMsg" style="margin-top:16px">Save</button>
+      <div class="msg" id="offlineMsg" role="status"></div>
     </div>
     <div class="panel" data-sub="alarm" hidden>
       <h2 data-i18n="alarm">Silent alarm</h2>

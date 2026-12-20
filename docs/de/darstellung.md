@@ -44,6 +44,77 @@ Die Vorschau oben auf der Seite **Meldungen** zeigt, wie die Leiste mit diesen E
 Leere Bezeichnungen folgen der eingestellten Sprache. Installationen bis 0.7 hatten die englischen Begriffe fest
 gespeichert; unveränderte Werte werden beim Update geleert und folgen danach ebenfalls der Sprache.
 
+## Server nicht erreichbar
+
+Ohne diese Einstellung zeigen Clients, die den Server nicht mehr erreichen, weiter den zuletzt bekannten Stand – und
+sonst nichts; `server unreachable` steht dann nur im [Client-Log](windows-client.md#log). Unter **Einstellungen →
+Leiste → Server nicht erreichbar** legst du fest, dass sie nach einer Weile eine eigene Meldung zeigen.
+
+| Einstellung | Standard | Bereich | Hinweise |
+|---|---|---|---|
+| *Meldung anzeigen, wenn der Server nicht erreichbar ist* | aus | | Aus = alles wie bisher. Die Felder darunter sind dann ausgegraut |
+| *Auslösen nach* | 3 Minuten | 1–60 Minuten oder 2–100 fehlgeschlagene Verbindungsversuche | Werte außerhalb begrenzt der Server |
+| *Art der Meldung* | Einschränkung | Hinweis, Einschränkung, Störung | Farbe und Bezeichnung wie bei normalen Meldungen |
+| *Titel* | „Netzwerkstörung“ | bis 120 Zeichen | Leer: Standardtext der Serversprache |
+| *Text* | „Die Verbindung zum Statusserver ist unterbrochen. Die IT ist informiert, bitte nicht anrufen.“ | bis 1500 Zeichen | `{since}` wird zur Uhrzeit (HH:MM) des ersten fehlgeschlagenen Versuchs |
+
+Eine Vorschau unter den Feldern zeigt, wie die Meldung in der Leiste aussieht.
+
+So verhält sich der Client:
+
+- **Minuten** zählen ab dem ersten fehlgeschlagenen Versuch. Hat der Client den Server seit seinem Start noch nie
+  erreicht (Neustart oder Anmeldung, während der Server weg ist), zählen sie ab dem Start des Clients.
+- **Versuche** zählen die fehlgeschlagenen Verbindungsversuche. Zwischen zwei Versuchen wartet der Client immer länger:
+  5 s nach dem ersten Fehlschlag, 10 s nach dem zweiten, … höchstens 60 s. Bis zum n-ten Versuch vergehen also
+  5 + 10 + … Sekunden: für 5 Versuche 5 + 10 + 15 + 20 = 50 Sekunden, für 20 Versuche etwa 14 Minuten. Scheitert ein
+  Versuch erst nach dem Warten auf eine Antwort (bis zu 45 s, etwa wenn eine Firewall Pakete verwirft), dauert es
+  entsprechend länger. Die Weboberfläche zeigt die Rechnung unter dem Feld.
+- Die Meldung steht **zusätzlich** zu den zuletzt bekannten Meldungen, an erster Stelle. Sie gilt nur auf diesem
+  Computer und geht nie an den Server.
+- Sie spielt **keinen Ton** – sonst piepen bei einem Netzausfall alle Computer gleichzeitig. Vollbild, Remotedesktop
+  und Monitore behandelt der Client wie bei jeder anderen Meldung.
+- Die erste erfolgreiche Antwort des Servers nimmt sie sofort weg; danach gilt wieder der Stand des Servers.
+- Der Client speichert die Einstellung in `%LOCALAPPDATA%\Notiflag\offline.json`, sobald sie sich ändert, zusammen
+  mit dem Aussehen der Leiste (Position, Höhe, Bezeichnungen). Nur so erscheint die Meldung auch nach einem Neustart
+  oder einer neuen Anmeldung, während der Server weg ist. Meldungen speichert er dort nicht: eine alte Störung nach
+  einem Neustart wieder anzuzeigen, könnte falsch sein. Ist die Einstellung aus, löscht der Client die Datei.
+- Ab Client 0.13. Ältere Clients ignorieren die Einstellung; ein neuer Client an einem älteren Server zeigt nichts.
+
+### Gegenprüfung: das Netz oder nur der Server?
+
+Steht der Server zum Beispiel in der Cloud und fällt aus, während das Netz beim Kunden läuft, hat die IT ein Problem –
+die Anwender nicht. Dafür trägst du bis zu 5 **Prüfziele** ein, jeweils mit einem Namen für das Log:
+
+- `host:port` für eine TCP-Verbindung, z. B. `dc01.firma.local:445` oder `8.8.8.8:53`
+- eine Webadresse, z. B. `https://www.example.com`. Jede Antwort zählt als erreichbar, auch 4xx und 5xx; nur
+  Zeitüberschreitung, DNS- oder Verbindungsfehler zählen als nicht erreichbar.
+
+Am besten mindestens ein lokales Ziel (Domain-Controller, Fileserver) und eines außerhalb deines Netzes.
+
+Ist die Schwelle erreicht, prüft der Client alle Ziele gleichzeitig, je 3 Sekunden lang, und wiederholt das
+höchstens alle 30 Sekunden, solange der Server weg ist:
+
+| Notiflag-Server | Prüfziele | Bewertung | Anzeige |
+|---|---|---|---|
+| nicht erreichbar | keine eingetragen | keine Unterscheidung möglich | Meldung für alle |
+| nicht erreichbar | mindestens eines nicht erreichbar | Netz- bzw. Internetausfall | Meldung für alle |
+| nicht erreichbar | **alle** erreichbar | nur der Notiflag-Server hat ein Problem | **nur** die Admin-Meldung bei den Admin-Empfängern; alle anderen sehen nichts Neues |
+
+Ändert sich das Ergebnis, wechselt die Anzeige beim nächsten Prüfzyklus. Kommt der Server zurück, verschwinden beide
+Meldungen sofort. Bis die erste Prüfung fertig ist (gut 3 Sekunden), zeigt der Client noch nichts.
+
+**Admin-Empfänger** wählst du wie die Empfänger einer Meldung: Computer, AD-Benutzer, -Gruppen und OUs, Entra ID,
+Benachrichtigungsgruppen. Der Server entscheidet für jeden Computer und Benutzer selbst, ob er dazugehört, und
+schickt ihm nur dieses Ja oder Nein mit *Titel für Admins* und *Text für Admins* (leer: „Notiflag-Server nicht
+erreichbar“ / „Das Netzwerk läuft, aber der Notiflag-Server antwortet seit {since} nicht. Bitte den Server
+prüfen.“). Gruppen werden also nicht auf den Computern aufgelöst, und kein Computer bekommt eine Liste von Personen.
+Weil der Client die Antwort in `offline.json` speichert, gilt sie auch nach einem Neustart ohne Server. Ändert sich
+eine Gruppe, gilt das ab der nächsten Antwort des Servers.
+
+Einen Webhook an das Admin-Team, vom Client ausgelöst, gibt es bewusst nicht: Seine Adresse müsste auf jedem Computer
+für jeden Benutzer lesbar liegen und ließe sich missbrauchen. Überwache den Server zusätzlich mit deinem Monitoring
+(`GET /health`) – die Clients merken einen Ausfall nur, solange sie laufen.
+
 ## Töne
 
 **Einstellungen → Töne**: Für jede Art – stiller Alarm, Störung, Einschränkung, Hinweis, Behoben – wählst du

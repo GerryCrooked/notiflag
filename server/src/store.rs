@@ -152,6 +152,36 @@ pub struct Settings {
     pub inbound_log_max: i64,
     /// Automatic backups: one a day, this many are kept (0 = off).
     pub backup_keep: i64,
+    /// A message the desktops show on their own when they cannot reach this server (off by
+    /// default). Kept by the desktops, so it also appears after a restart while the server is away.
+    pub offline_enabled: bool,
+    /// After this many minutes (1–60) or failed attempts (2–100), see `offline_after_unit`.
+    pub offline_after_value: i64,
+    /// `minutes` or `attempts`.
+    pub offline_after_unit: String,
+    /// `info`, `warning` or `error`.
+    pub offline_severity: String,
+    /// Empty: the standard text in the server language. `{since}` in the message: the time of
+    /// the first failed attempt, filled in by the desktop.
+    pub offline_title: String,
+    pub offline_message: String,
+    /// Cross-check (up to 5): when every one of them answers but this server does not, only
+    /// this server is down; then only `offline_admin_recipients` see a message.
+    pub offline_checks: Vec<OfflineCheck>,
+    /// Who sees the admin message, as recipients of messages. Each desktop is told by the server
+    /// whether it is one of them; desktops get no list of people.
+    pub offline_admin_recipients: Vec<String>,
+    pub offline_admin_title: String,
+    pub offline_admin_message: String,
+}
+
+/// A target the desktop checks while this server is out of reach: `host:port` (TCP) or an
+/// http(s) URL (any answer counts as reachable).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct OfflineCheck {
+    pub name: String,
+    pub target: String,
 }
 
 /// One rule of the silent alarm. `None` means: as in the standard settings. The first enabled
@@ -234,6 +264,16 @@ impl Default for Settings {
             inbound_log_days: 7,
             inbound_log_max: 5000,
             backup_keep: 7,
+            offline_enabled: false,
+            offline_after_value: 3,
+            offline_after_unit: "minutes".into(),
+            offline_severity: "warning".into(),
+            offline_title: String::new(),
+            offline_message: String::new(),
+            offline_checks: Vec::new(),
+            offline_admin_recipients: Vec::new(),
+            offline_admin_title: String::new(),
+            offline_admin_message: String::new(),
         }
     }
 }

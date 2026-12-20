@@ -605,8 +605,13 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
             v
         })
         .collect();
-    drop(snapshot);
     let s = app.settings.read().unwrap().clone();
+    // Whether this desktop gets the admin message when only this server is down.
+    let offline_admin = s.offline_enabled && matches_any(&s.offline_admin_recipients, &desk, &teams);
+    // Right after a start the directory is not read yet: a "no" could be wrong, and the desktop
+    // would keep it. It keeps its previous answer instead.
+    let offline_admin_pending = !offline_admin && s.offline_enabled && app.cfg.ad.is_some() && !directory_ready;
+    drop(snapshot);
     let std = |own: &str, key: &str| i18n::or_standard(own, &s.language, key);
     Ok(Json(json!({
         "rev": rev,
@@ -628,6 +633,18 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
                        "clear_hint": std(&s.label_clear_hint, "clear_hint_default"),
                        "clear_question": std(&s.label_clear_question, "clear_question_default")},
             "sounds": sound::for_clients(&s, &app.sounds.read().unwrap()),
+            // What the desktop shows on its own when it cannot reach this server (clients from
+            // 0.13 on; they keep it on disk). Empty texts are filled with the standard ones here.
+            "offline": {
+                "enabled": s.offline_enabled, "after_value": s.offline_after_value, "after_unit": s.offline_after_unit,
+                "severity": s.offline_severity, "title": std(&s.offline_title, "offline_title_default"),
+                "message": std(&s.offline_message, "offline_message_default"),
+                "checks": s.offline_checks,
+                "admin": offline_admin,
+                "admin_pending": offline_admin_pending,
+                "admin_title": if offline_admin { std(&s.offline_admin_title, "offline_admin_title_default") } else { String::new() },
+                "admin_message": if offline_admin { std(&s.offline_admin_message, "offline_admin_message_default") } else { String::new() },
+            },
         },
         // Present only while the silent alarm is on; the desktop registers the hotkey then.
         "alarm": s.alarm_enabled.then(|| json!({"hotkey": s.alarm_hotkey, "double_press": s.alarm_double_press})),
@@ -840,7 +857,71 @@ fn sanitize(mut s: Settings) -> Result<Settings, HttpError> {
     s.inbound_log_days = s.inbound_log_days.clamp(0, 90);
     s.inbound_log_max = s.inbound_log_max.clamp(100, 50_000);
     s.backup_keep = s.backup_keep.clamp(0, 365);
+    sanitize_offline(&mut s);
+    sanitize_offline_checks(&mut s)?;
     Ok(s)
+}
+
+/// The message desktops show when this server is out of reach: limits as in the web interface.
+fn sanitize_offline(s: &mut Settings) {
+    if s.offline_after_unit != "attempts" {
+        s.offline_after_unit = "minutes".into();
+    }
+    s.offline_after_value = if s.offline_after_unit == "attempts" {
+        s.offline_after_value.clamp(2, 100)
+    } else {
+        s.offline_after_value.clamp(1, 60)
+    };
+    if !["info", "warning", "error"].contains(&s.offline_severity.as_str()) {
+        s.offline_severity = "warning".into();
+    }
+    s.offline_title = clean(&s.offline_title, 120).replace('\n', " ");
+    s.offline_message = clean(&s.offline_message, 1500);
+    s.offline_admin_title = clean(&s.offline_admin_title, 120).replace('\n', " ");
+    s.offline_admin_message = clean(&s.offline_admin_message, 1500);
+}
+
+pub(crate) const MAX_OFFLINE_CHECKS: usize = 5;
+
+/// A target for the cross-check, normalised: `https://…`/`http://…`, or `host:port` with a host
+/// name, an IPv4 address or an IPv6 address in brackets. `None` when it is neither.
+pub(crate) fn offline_target(raw: &str) -> Option<String> {
+    let t = raw.trim();
+    if t.is_empty() || t.len() > 300 || t.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return None;
+    }
+    let lower = t.to_ascii_lowercase();
+    if let Some(rest) = lower.strip_prefix("https://").or_else(|| lower.strip_prefix("http://")) {
+        let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+        let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
+        return (!host.is_empty() && !host.starts_with(':')).then(|| t.to_string());
+    }
+    let (host, port) = t.rsplit_once(':')?;
+    let port: u16 = port.parse().ok().filter(|p| *p > 0)?;
+    let ok = if let Some(v6) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+        v6.parse::<std::net::Ipv6Addr>().is_ok()
+    } else {
+        !host.is_empty()
+            && !host.starts_with(['-', '.'])
+            && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    };
+    ok.then(|| format!("{}:{port}", host.to_ascii_lowercase()))
+}
+
+/// The cross-check targets: at most 5, each a valid target; a missing name becomes the target.
+fn sanitize_offline_checks(s: &mut Settings) -> Result<(), HttpError> {
+    s.offline_checks.retain(|c| !(c.name.trim().is_empty() && c.target.trim().is_empty()));
+    if s.offline_checks.len() > MAX_OFFLINE_CHECKS {
+        return Err(bad("err_offline_checks_max"));
+    }
+    for c in &mut s.offline_checks {
+        c.target = offline_target(&c.target).ok_or_else(|| bad("err_offline_check_target"))?;
+        c.name = clean(&c.name, 40).replace('\n', " ");
+        if c.name.is_empty() {
+            c.name = c.target.chars().take(40).collect();
+        }
+    }
+    Ok(())
 }
 
 async fn get_settings(State(app): State<App>, headers: HeaderMap) -> Api {
@@ -854,6 +935,7 @@ async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(form): Js
     admin(&app, &headers)?;
     let mut s = sanitize(form)?;
     alarm::check_settings(&app, &mut s)?;
+    s.offline_admin_recipients = check_targets(&app, &s.offline_admin_recipients)?;
     store_settings(&app, &s)?;
     Ok(Json(json!(s)))
 }
@@ -1196,6 +1278,7 @@ async fn delete_team(State(app): State<App>, headers: HeaderMap, Path(id): Path<
         // Deleting it would leave an alarm without recipients, or a rule that never applies.
         return Err(match place {
             alarm::Place::Settings => (StatusCode::CONFLICT, i18n::en("err_team_in_alarm")),
+            alarm::Place::Offline => (StatusCode::CONFLICT, i18n::en("err_team_in_offline")),
             alarm::Place::Rule(rule) => (StatusCode::CONFLICT, format!("{}: {rule}", i18n::en("err_team_in_rule"))),
             alarm::Place::Monitoring(rule) => {
                 (StatusCode::CONFLICT, format!("{}: {rule}", i18n::en("err_team_in_monitoring_rule")))
@@ -1930,5 +2013,95 @@ mod tests {
         assert_eq!((s.alarm_hotkey.as_str(), s.alarm_cooldown_seconds), ("Ctrl+Shift+Ü", 0));
         assert!(sanitize(Settings { alarm_hotkey: "Ctrl+C".into(), ..Settings::default() }).is_err());
         assert!(!Settings::default().alarm_enabled, "silent alarm is off until switched on");
+    }
+
+    #[test]
+    fn offline_message_is_limited() {
+        let d = Settings::default();
+        assert_eq!(
+            (d.offline_enabled, d.offline_after_value, d.offline_after_unit.as_str(), d.offline_severity.as_str()),
+            (false, 3, "minutes", "warning"),
+            "off by default, 3 minutes, warning"
+        );
+        let with = |value: i64, unit: &str| {
+            let s = sanitize(Settings { offline_after_value: value, offline_after_unit: unit.into(), ..d.clone() })
+                .unwrap();
+            (s.offline_after_value, s.offline_after_unit)
+        };
+        assert_eq!(with(0, "minutes"), (1, "minutes".into()));
+        assert_eq!(with(61, "minutes"), (60, "minutes".into()));
+        assert_eq!(with(1, "attempts"), (2, "attempts".into()));
+        assert_eq!(with(500, "attempts"), (100, "attempts".into()));
+        assert_eq!(with(30, "hours"), (30, "minutes".into()));
+        let s = sanitize(Settings {
+            offline_severity: "alarm".into(),
+            offline_title: " Netz\nweg ".into(),
+            offline_message: "x".repeat(2000),
+            ..d.clone()
+        })
+        .unwrap();
+        assert_eq!((s.offline_severity.as_str(), s.offline_title.as_str()), ("warning", "Netz weg"));
+        assert_eq!(s.offline_message.chars().count(), 1500);
+        // Every language has standard texts for empty fields.
+        assert!(!i18n::text("en", "offline_title_default").is_empty());
+        assert!(i18n::text("de", "offline_message_default").contains("Statusserver"));
+    }
+
+    #[test]
+    fn offline_check_targets() {
+        for (raw, want) in [
+            ("dc01.firma.local:445", Some("dc01.firma.local:445")),
+            ("8.8.8.8:53", Some("8.8.8.8:53")),
+            (" FS01:445 ", Some("fs01:445")),
+            ("[2001:4860:4860::8888]:53", Some("[2001:4860:4860::8888]:53")),
+            ("https://www.google.com", Some("https://www.google.com")),
+            ("http://intranet/status?x=1", Some("http://intranet/status?x=1")),
+            ("dc01", None),
+            ("dc01:0", None),
+            ("dc01:70000", None),
+            ("-x:80", None),
+            ("dc 01:445", None),
+            ("ftp://example.com", None),
+            ("https://", None),
+            ("[nonsense]:53", None),
+        ] {
+            assert_eq!(offline_target(raw).as_deref(), want, "{raw}");
+        }
+        let check = |name: &str, target: &str| store::OfflineCheck { name: name.into(), target: target.into() };
+        let s = sanitize(Settings {
+            offline_checks: vec![check("", "8.8.8.8:53"), check("  ", " "), check("Fileserver", "fs01:445")],
+            ..Settings::default()
+        })
+        .unwrap();
+        assert_eq!(s.offline_checks, vec![check("8.8.8.8:53", "8.8.8.8:53"), check("Fileserver", "fs01:445")]);
+        let six = vec![check("a", "a:1"); 6];
+        assert!(sanitize(Settings { offline_checks: six, ..Settings::default() }).is_err());
+        assert!(sanitize(Settings { offline_checks: vec![check("x", "nur-ein-name")], ..Settings::default() }).is_err());
+    }
+
+    #[test]
+    fn offline_admins_like_message_recipients() {
+        let admins = vec!["group:cn=it,dc=firma".to_string(), "team:Bereitschaft".into()];
+        let teams = vec![store::Team {
+            id: "1".into(),
+            name: "Bereitschaft".into(),
+            targets: vec!["host:ADM-*".into(), "user:chef".into()],
+            shared: false,
+        }];
+        let it = ad::Person {
+            dn: "cn=anna,ou=it,dc=firma".into(),
+            groups: ["cn=it,dc=firma".into()].into(),
+            ..Default::default()
+        };
+        let other = ad::Person { dn: "cn=ben,ou=buero,dc=firma".into(), ..Default::default() };
+        let desk =
+            |user: &'static str, computer: &'static str, person| Desk { user, computer, person, ..Desk::default() };
+        let p_it = Some(&it);
+        let p_other = Some(&other);
+        assert!(matches_any(&admins, &desk("anna", "PC1", p_it), &teams), "member of the group");
+        assert!(!matches_any(&admins, &desk("ben", "PC2", p_other), &teams), "somebody else");
+        assert!(matches_any(&admins, &desk("ben", "ADM-07", p_other), &teams), "an admin computer via the group");
+        assert!(matches_any(&admins, &desk("chef", "PC3", p_other), &teams), "a user via the group");
+        assert!(!matches_any(&[], &desk("anna", "PC1", p_it), &teams), "no recipients: nobody");
     }
 }
