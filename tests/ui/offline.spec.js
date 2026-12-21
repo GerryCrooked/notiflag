@@ -53,6 +53,19 @@ test('message when the server is not reachable', async ({ page, request, api }) 
     await expect(preview).not.toContainText('informiert');
   }
   await expect(page.locator('.cause')).toHaveCount(6);
+  // Laptops: hiding and "nothing when away" are on by default; every cause shows a message.
+  const dismiss = page.getByLabel('Benutzer dürfen die Meldung ausblenden');
+  const away = page.getByLabel('Unterwegs nichts anzeigen');
+  await expect(dismiss).toBeChecked();
+  await expect(away).toBeChecked();
+  await expect(preview.locator('.dismiss')).toHaveText('× Ausblenden');
+  await dismiss.uncheck();
+  await expect(preview.locator('.dismiss')).toHaveCount(0);
+  await away.uncheck();
+  const show = (key) => page.locator(`[data-offline-cause="${key}"]`);
+  for (const key of ['no_network', 'dns', 'local_network', 'internet', 'unknown', 'server_only']) await expect(show(key)).toBeChecked();
+  await show('no_network').uncheck();
+  await expect(page.locator('details.cause.off')).toHaveCount(1);
   // Attempts: the hint shows the time with the waiting times of the client (5 + 10 + 15 + 20 s;
   // for 20: 5 + … + 60 = 390 s, then 7 × 60 s = 810 s).
   const hint = page.locator('#sOfflineAttempts');
@@ -125,10 +138,12 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   ]);
   expect([s.offline_internet_title, s.offline_dns_title]).toEqual(['Internet weg', '']);
   expect(s.offline_admin_recipients).toEqual(['host:ADM-*']);
+  expect([s.offline_dismiss, s.offline_quiet_away, s.offline_off]).toEqual([false, false, ['no_network']]);
   // Desktops: everything they need while the server is away; admin texts only for admins.
   const desk = await state('PC-01');
   expect(desk).toMatchObject({ enabled: true, after_value: 5, after_unit: 'attempts', severity: 'error', title: 'Netz weg', admin: false, admin_title: '' });
   expect(desk.checks).toHaveLength(3);
+  expect(desk).toMatchObject({ dismiss: false, quiet_away: false, off: ['no_network'] });
   // Texts per cause: own ones, else the standard ones of the server language.
   expect(desk.causes.internet.title).toBe('Internet weg');
   expect(desk.causes.no_network).toEqual({ title: 'Keine Netzwerkverbindung', message: 'Dieser PC hat keine Netzwerkverbindung. Bitte Kabel oder WLAN prüfen. Wenn das nicht hilft, bitte bei der IT melden.' });
@@ -141,6 +156,10 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await page.reload();
   await expect(box).toBeChecked();
   await expect(page.locator('#sOfflineUnit')).toHaveValue('attempts');
+  await expect(dismiss).not.toBeChecked();
+  await expect(away).not.toBeChecked();
+  await expect(show('no_network')).not.toBeChecked();
+  await expect(show('dns')).toBeChecked();
   await expect(page.locator('#sOfflineValue')).toHaveValue('5');
   await expect(page.locator('#sOfflineTitle')).toHaveValue('Netz weg');
   await expect(rows.nth(0).locator('input').nth(1)).toHaveValue('dc01.firma.local:445');

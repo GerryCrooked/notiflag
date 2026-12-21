@@ -56,6 +56,9 @@ Leiste → Server nicht erreichbar** legst du fest, dass sie nach einer Weile ei
 | *Auslösen nach* | 3 Minuten | 1–60 Minuten oder 2–100 fehlgeschlagene Verbindungsversuche | Werte außerhalb begrenzt der Server |
 | *Art der Meldung* | Einschränkung | Hinweis, Einschränkung, Störung | Farbe und Bezeichnung wie bei normalen Meldungen |
 | *Prüfziele* | keine | bis zu 5, je lokal oder extern | siehe [Ursache erkennen](#ursache-erkennen) |
+| *Benutzer dürfen die Meldung ausblenden* | an | | Siehe [Laptops und unterwegs](#laptops-und-unterwegs) |
+| *Unterwegs nichts anzeigen* | an | | Siehe [Laptops und unterwegs](#laptops-und-unterwegs) |
+| *Meldung bei dieser Ursache anzeigen* | an, je Ursache | | Aus = bei dieser Ursache bleibt die Leiste, wie sie ist |
 | *Titel und Text je Ursache* | Standardtexte, siehe unten | Titel bis 120, Text bis 1500 Zeichen | Leer: Standardtext der Serversprache. `{since}` wird zur Uhrzeit (HH:MM) des ersten fehlgeschlagenen Versuchs |
 
 Eine Vorschau unter den Feldern zeigt für jede Ursache, wie die Meldung in der Leiste aussieht. Die Art der Meldung
@@ -83,6 +86,26 @@ So verhält sich der Client:
   oder einer neuen Anmeldung, während der Server weg ist. Meldungen speichert er dort nicht: eine alte Störung nach
   einem Neustart wieder anzuzeigen, könnte falsch sein. Ist die Einstellung aus, löscht der Client die Datei.
 - Ab Client 0.13. Ältere Clients ignorieren die Einstellung; ein neuer Client an einem älteren Server zeigt nichts.
+
+### Laptops und unterwegs
+
+Ab 0.13.1 (Server und Client). Ein Laptop im Flugmodus oder im Homeoffice erreicht den Server nicht, und trotzdem ist
+nichts kaputt. Damit die Meldung dann nicht stört:
+
+- **Unterwegs nichts anzeigen:** Der Client merkt sich die Netze, über die er den Server erreicht hat (Adresse des
+  Gateways und DNS-Suffix, dazu die Hardware-Adresse des Gateways, wenn Windows sie kennt; bei einem VPN ohne Gateway
+  der Adapter). Ist er in keinem davon – zu Hause ohne VPN, im Hotel, am Handy-Hotspot –, zeigt er nichts und fragt
+  auch keine Prüfziele. Mit VPN zählt das VPN und nicht das Heimnetz: Trennt der Benutzer es, ist er einfach unterwegs.
+- **Kein Netzwerk** zeigt er nur, wenn beim letzten Kontakt ein Netzwerkkabel steckte und der Computer nicht im
+  Akkubetrieb läuft. Sonst sind Flugmodus oder Weggehen wahrscheinlicher als eine Störung. Computer, die nur WLAN
+  nutzen, zeigen „Kein Netzwerk“ deshalb nie. Willst du das, schalte *Unterwegs nichts anzeigen* aus.
+- **Ausblenden:** Rechts in der Meldung steht „× Ausblenden“. Ein Klick nimmt sie auf allen Monitoren weg, bis der
+  Server wieder antwortet; beim nächsten Ausfall erscheint sie wieder. Andere Meldungen lassen sich nicht ausblenden.
+
+Ist der Server auch aus dem Internet erreichbar, kennt der Client nach dem ersten Kontakt auch das Heimnetz. Fällt dort
+das Internet aus, zeigt er also eine Meldung; mit lokalen Prüfzielen heißt sie „Netzwerkstörung“, weil er diese von zu
+Hause nie erreicht. Hat der Client den Server seit der Umstellung noch nie erreicht, kennt er kein Netz und zeigt die
+Meldung überall.
 
 ### Ursache erkennen
 

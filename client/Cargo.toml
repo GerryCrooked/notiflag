@@ -1,6 +1,6 @@
 [package]
 name = "notiflag-client"
-version = "0.13.0"
+version = "0.13.1"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 
@@ -12,6 +12,8 @@ windows-sys = { version = "0.61.2", features = [
   "Win32_Security_Cryptography",
   # Adapters and their addresses, for "this computer has no network".
   "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock",
+  # Whether the computer runs on battery.
+  "Win32_System_Power",
 ] }
 # Windows Runtime: Web Account Manager, for the Entra ID sign-in of the session without a prompt.
 windows = { version = "0.101", features = [

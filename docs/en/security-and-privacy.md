@@ -53,7 +53,9 @@ Everything is in one SQLite file on your server:
 **On the computers** the client only keeps, in the user's profile (`%LOCALAPPDATA%\Notiflag`): own sounds, the log
 and – when [Server not reachable](appearance.md#server-not-reachable) is on – `offline.json` with the settings of that
 message including the targets (host names, addresses), the look of the bar and a yes or no whether this
-user at this computer is an admin recipient. No messages, no lists of users or groups, no identifiers of other people.
+user at this computer is an admin recipient. With *Show nothing when away* (from 0.13.1, on by default) it also holds
+up to 20 networks through which the computer reached the server (gateway addresses, DNS suffix or VPN adapter) and
+whether a cable was plugged in last. This never leaves the computer. No messages, no lists of users or groups, no identifiers of other people.
 When the setting is off, the client deletes the file.
 
 **Personal data** are mainly user names (last user per computer, admins in the history, who raised a silent alarm)

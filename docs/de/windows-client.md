@@ -122,7 +122,8 @@ neben der EXE (praktisch zum Testen).
   linke Feld (40 %), die anderen Meldungen wechseln rechts.
 - **Behoben**: Die Meldung wird grün und verschwindet nach der eingestellten Zeit (Standard 90 Sekunden).
 - **Töne**, wenn eingeschaltet: einmal pro neuer Meldung, für die dringendste.
-- Die Leiste lässt sich nicht wegklicken – sie verschwindet, wenn die Meldung beendet ist.
+- Die Leiste lässt sich nicht wegklicken – sie verschwindet, wenn die Meldung beendet ist. Ausnahme ab 0.13.1: die
+  eigene Meldung bei [nicht erreichbarem Server](darstellung.md#laptops-und-unterwegs) hat rechts „× Ausblenden“.
 
 Mehrere Monitore, unterschiedliche DPI, Monitorwechsel, Auflösungsänderungen und Neustarts des Explorers
 werden berücksichtigt.

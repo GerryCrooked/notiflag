@@ -53,6 +53,9 @@ reachable** you can have them show a message of your own after a while.
 | *Show it after* | 3 minutes | 1–60 minutes or 2–100 failed connection attempts | The server limits values outside |
 | *Kind of message* | Warning | Info, warning, outage | Colour and label as for normal messages |
 | *Targets* | none | up to 5, each local or external | see [Finding the cause](#finding-the-cause) |
+| *Users may hide the message* | on | | See [Laptops and on the road](#laptops-and-on-the-road) |
+| *Show nothing when away* | on | | See [Laptops and on the road](#laptops-and-on-the-road) |
+| *Show a message for this cause* | on, per cause | | Off = the bar stays as it is for this cause |
 | *Title and text per cause* | standard texts, see below | title up to 120, text up to 1500 characters | Empty: standard text in the server language. `{since}` becomes the time (HH:MM) of the first failed attempt |
 
 A preview below the fields shows for each cause how the message looks in the bar. The kind of message applies to all
@@ -80,6 +83,27 @@ How the client behaves:
   the server is away. Messages are not kept there: showing an old outage again after a restart could be wrong. When
   the setting is off, the client deletes the file.
 - From client 0.13 on. Older clients ignore the setting; a new client with an older server shows nothing.
+
+### Laptops and on the road
+
+From 0.13.1 (server and client). A laptop in flight mode or at home does not reach the server, and still nothing is
+broken. To keep the message out of the way then:
+
+- **Show nothing when away:** the client remembers the networks through which it reached the server (address of the
+  gateway and DNS suffix, plus the hardware address of the gateway if Windows knows it; for a VPN without a gateway the
+  adapter). In any other network – at home without VPN, in a hotel, on a phone hotspot – it shows nothing and does not
+  contact the targets either. With a VPN, the VPN counts and not the home network: once the user disconnects it, they
+  are simply away.
+- It shows **no network** only if a network cable was plugged in at the last contact and the computer is not running on
+  battery. Otherwise flight mode or leaving is more likely than an outage. Computers that only use Wi-Fi therefore never
+  show "no network". If you want that, switch off *Show nothing when away*.
+- **Hide:** the message has "× Hide" at its right end. A click takes it away on all monitors until the server answers
+  again; the next outage shows it again. Other messages cannot be hidden.
+
+If the server can also be reached from the internet, the client knows the home network after the first contact as well.
+When the internet fails there, it does show a message; with local targets it says "Network problem", because it never
+reaches those from home. A client that has not reached the server since the change knows no network and shows the message
+everywhere.
 
 ### Finding the cause
 

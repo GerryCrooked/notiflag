@@ -53,7 +53,9 @@ Alles liegt in einer SQLite-Datei auf deinem Server:
 **Auf den Computern** legt der Client im Profil des Benutzers (`%LOCALAPPDATA%\Notiflag`) nur ab: eigene Töne, das
 Log und – wenn [Server nicht erreichbar](darstellung.md#server-nicht-erreichbar) an ist – `offline.json` mit den
 Einstellungen dieser Meldung samt Prüfzielen (Hostnamen, Adressen), dem Aussehen der Leiste und einem Ja oder Nein,
-ob dieser Benutzer an diesem Computer Admin-Empfänger ist. Keine Meldungen, keine Benutzer- oder Gruppenlisten,
+ob dieser Benutzer an diesem Computer Admin-Empfänger ist. Mit *Unterwegs nichts anzeigen* (ab 0.13.1, Standard an)
+stehen dort auch bis zu 20 Netze, über die der Computer den Server erreicht hat (Gateway-Adressen, DNS-Suffix oder
+VPN-Adapter), und ob zuletzt ein Kabel steckte. Diese Angaben verlassen den Computer nie. Keine Meldungen, keine Benutzer- oder Gruppenlisten,
 keine Kennungen anderer Personen. Ist die Einstellung aus, löscht der Client die Datei.
 
 **Personenbezogen** sind vor allem Benutzernamen (letzter Benutzer pro Computer, Admins in der Historie, Auslöser
