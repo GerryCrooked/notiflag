@@ -835,13 +835,22 @@ mod win {
         };
         loop {
             thread::sleep(Duration::from_secs(1));
-            let checks = {
+            let (due, without_network, checks) = {
                 let state = offline_state();
-                if !state.tracker.check_now(&state.cfg, Instant::now()) {
-                    continue;
-                }
-                state.cfg.checks.clone()
+                let due = state.tracker.check_now(&state.cfg, Instant::now());
+                (due, state.tracker.without_network(), if due { state.cfg.checks.clone() } else { Vec::new() })
             };
+            if !due {
+                // Only asks Windows, no network traffic: the message goes away sooner.
+                if without_network {
+                    let up = network_up();
+                    if offline_state().tracker.network(up) {
+                        log("network is back, trying the server again now");
+                        retry_now();
+                    }
+                }
+                continue;
+            }
             let started = Instant::now();
             // No network on this computer: nothing else to ask, and no target is contacted.
             let up = network_up();

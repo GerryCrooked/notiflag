@@ -339,6 +339,8 @@ pub struct Tracker {
     unconfirmed: Option<Instant>,
     /// The cause found before "only the server", shown while that one is not confirmed.
     before: Option<Cause>,
+    /// During "no network": the server was already asked again since Windows has a network.
+    asked_again: bool,
 }
 
 /// What a look for the cause found.
@@ -363,6 +365,7 @@ impl Tracker {
             checked: None,
             unconfirmed: None,
             before: None,
+            asked_again: false,
         }
     }
 
@@ -388,6 +391,7 @@ impl Tracker {
         self.checked = None;
         self.unconfirmed = None;
         self.before = None;
+        self.asked_again = false;
     }
 
     pub fn failures(&self) -> u64 {
@@ -419,6 +423,7 @@ impl Tracker {
     /// Keeps the cause found by a look that started at `now`.
     pub fn checked(&mut self, now: Instant, cause: Cause) -> Found {
         self.checked = Some(now);
+        self.asked_again = false;
         let previous = self.cause;
         let changed = previous != Some(cause);
         self.cause = Some(cause);
@@ -436,6 +441,21 @@ impl Tracker {
         // internet): the server may well answer again.
         let retry = cause == Cause::ServerOnly || previous.is_some_and(|p| p != Cause::ServerOnly);
         Found { changed, retry }
+    }
+
+    /// "No network" was found last: worth looking every second whether Windows has one again.
+    pub fn without_network(&self) -> bool {
+        self.failures > 0 && self.cause == Some(Cause::NoNetwork)
+    }
+
+    /// Whether Windows has a network again, looked up between two looks for the cause. True once
+    /// per return of the network: ask the server now. The cause stays as it is until the next
+    /// look, because right after the network comes up names and targets often do not answer yet
+    /// and would give a wrong cause.
+    pub fn network(&mut self, up: bool) -> bool {
+        let ask = up && self.without_network() && !self.asked_again;
+        self.asked_again = up;
+        ask
     }
 
     #[cfg(test)]
@@ -824,6 +844,35 @@ mod tests {
         // The attempt right after it: the server answers. No admin message at any point.
         t.answered();
         assert_eq!(t.show(&cfg, at(31)), Show::Nothing);
+    }
+
+    /// Between two looks for the cause: one attempt per return of the network, the message stays
+    /// until the server answers, and no other cause is claimed.
+    #[test]
+    fn network_back_between_two_looks() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let cfg = Offline { admin: true, ..on(1, "attempts") };
+        let mut t = Tracker::new(t0);
+        t.answered();
+        assert!(!t.without_network() && !t.network(true), "no outage");
+        t.failed(at(0), "08:55", at(0));
+        t.checked(at(1), Cause::NoNetwork);
+        assert!(t.without_network());
+        assert!(!t.network(false));
+        assert!(t.network(true), "ask the server now");
+        assert!(!t.network(true), "only once");
+        t.failed(at(5), "08:55", at(5));
+        assert_eq!(t.show(&cfg, at(5)), Show::Users(Cause::NoNetwork), "not ready yet: the message stays");
+        assert!(!t.network(false), "gone again");
+        assert!(t.network(true), "and back again");
+        t.answered();
+        assert_eq!(t.show(&cfg, at(8)), Show::Nothing);
+        assert!(!t.without_network());
+        // Other causes: nothing to look for.
+        t.failed(at(20), "08:56", at(20));
+        t.checked(at(21), Cause::Internet);
+        assert!(!t.without_network() && !t.network(true));
     }
 
     #[test]
