@@ -722,7 +722,7 @@
  "overdue_note": {"one": "{count} komputer przestał się zgłaszać", "few": "{count} komputery przestały się zgłaszać", "many": "{count} komputerów przestało się zgłaszać", "other": "{count} komputera przestało się zgłaszać"},
  "overdue_show": "Pokaż listę",
  "overdue_title": "Komputery, które przestały się zgłaszać",
- "overdue_hint": "Komputery, które w ciągu ostatnich 24 godzin łączyły się z serwerem i milczą dłużej niż czas podany niżej. Nie liczą się komputery, które się wylogowały – wyłączone, z zamkniętą sesją lub uśpione – (klienci od 0.14), ani te wyłączone na dłużej. Często to po prostu koniec dnia pracy.",
+ "overdue_hint": "Komputery, które w ciągu ostatnich 24 godzin łączyły się z serwerem i milczą dłużej niż czas podany niżej. Nie liczą się komputery, które się wylogowały – wyłączone, z zamkniętą sesją lub uśpione – (klienci od 0.13), ani te wyłączone na dłużej. Często to po prostu koniec dnia pracy.",
  "overdue_group_by": "Grupuj według",
  "overdue_group_none": "Bez grupowania",
  "overdue_group_groups": "Grupy używane jako odbiorcy",

@@ -722,7 +722,7 @@
  "overdue_note": {"one": "{count} computer meldt zich niet meer", "other": "{count} computers melden zich niet meer"},
  "overdue_show": "Lijst tonen",
  "overdue_title": "Computers die zich niet meer melden",
- "overdue_hint": "Computers die zich de afgelopen 24 uur bij de server hebben gemeld en al langer stil zijn dan de tijd hieronder. Computers die zich hebben afgemeld – uitgeschakeld, afgemeld of in slaapstand – tellen niet mee (clients vanaf 0.14), net als computers die langer uit staan. Vaak is het gewoon het einde van de werkdag.",
+ "overdue_hint": "Computers die zich de afgelopen 24 uur bij de server hebben gemeld en al langer stil zijn dan de tijd hieronder. Computers die zich hebben afgemeld – uitgeschakeld, afgemeld of in slaapstand – tellen niet mee (clients vanaf 0.13), net als computers die langer uit staan. Vaak is het gewoon het einde van de werkdag.",
  "overdue_group_by": "Groeperen op",
  "overdue_group_none": "Niet groeperen",
  "overdue_group_groups": "Groepen die als ontvanger dienen",

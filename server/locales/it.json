@@ -722,7 +722,7 @@
  "overdue_note": {"one": "{count} computer non si fa più sentire", "other": "{count} computer non si fanno più sentire"},
  "overdue_show": "Mostra l’elenco",
  "overdue_title": "Computer che non si fanno più sentire",
- "overdue_hint": "Computer che hanno contattato il server nelle ultime 24 ore e sono silenziosi da più del tempo indicato sotto. Non contano i computer che si sono congedati – spenti, disconnessi o in sospensione – (client dalla 0.14), né quelli spenti da più tempo. Spesso è semplicemente la fine della giornata lavorativa.",
+ "overdue_hint": "Computer che hanno contattato il server nelle ultime 24 ore e sono silenziosi da più del tempo indicato sotto. Non contano i computer che si sono congedati – spenti, disconnessi o in sospensione – (client dalla 0.13), né quelli spenti da più tempo. Spesso è semplicemente la fine della giornata lavorativa.",
  "overdue_group_by": "Raggruppa per",
  "overdue_group_none": "Nessun raggruppamento",
  "overdue_group_groups": "Gruppi usati come destinatari",

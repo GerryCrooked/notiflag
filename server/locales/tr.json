@@ -722,7 +722,7 @@
  "overdue_note": "{count} bilgisayar bildirimde bulunmayı bıraktı",
  "overdue_show": "Listeyi göster",
  "overdue_title": "Bildirimde bulunmayı bırakan bilgisayarlar",
- "overdue_hint": "Son 24 saatte sunucuya bağlanmış ve aşağıdaki süreden uzun süredir sessiz olan bilgisayarlar. Oturumu kapatılan, kapatılan veya uyku moduna geçen bilgisayarlar sayılmaz (0.14 ve sonraki istemciler); daha uzun süredir kapalı olanlar da sayılmaz. Çoğu zaman bu yalnızca mesai bitişidir.",
+ "overdue_hint": "Son 24 saatte sunucuya bağlanmış ve aşağıdaki süreden uzun süredir sessiz olan bilgisayarlar. Oturumu kapatılan, kapatılan veya uyku moduna geçen bilgisayarlar sayılmaz (0.13 ve sonraki istemciler); daha uzun süredir kapalı olanlar da sayılmaz. Çoğu zaman bu yalnızca mesai bitişidir.",
  "overdue_group_by": "Gruplama",
  "overdue_group_none": "Gruplama yok",
  "overdue_group_groups": "Alıcı olarak kullanılan gruplar",

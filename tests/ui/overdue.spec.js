@@ -1,4 +1,4 @@
-// Computers that stopped reporting (0.14): the goodbye of the client, the overview API, the quiet
+// Computers that stopped reporting (0.13): the goodbye of the client, the overview API, the quiet
 // line on the start page and the list with grouping. Computers that are really overdue need more
 // than five quiet minutes, so the drawing is checked with an answer of the server put in place
 // (the rule itself is tested in overdue.rs).
@@ -31,8 +31,8 @@ test('computers that stopped reporting', async ({ page, request, api }) => {
   const at = (h, m) => Math.floor(new Date(2026, 11, 20, h, m).getTime() / 1000);
   const answer = {
     minutes: 5, now: at(10, 45), active: 40, computers: [
-      { computer: 'pc-fin-01', user: 'FIRMA\\anna', version: '0.14.0', last_seen: at(10, 31), groups: ['team:Buchhaltung'] },
-      { computer: 'pc-fin-02', user: 'FIRMA\\ben', version: '0.14.0', last_seen: at(10, 32), groups: ['team:Buchhaltung'] },
+      { computer: 'pc-fin-01', user: 'FIRMA\\anna', version: '0.13.0', last_seen: at(10, 31), groups: ['team:Buchhaltung'] },
+      { computer: 'pc-fin-02', user: 'FIRMA\\ben', version: '0.13.0', last_seen: at(10, 32), groups: ['team:Buchhaltung'] },
       { computer: 'pc-lager-07', user: '', version: '', last_seen: at(10, 33), groups: [] },
     ],
   };
