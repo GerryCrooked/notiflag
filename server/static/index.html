@@ -60,7 +60,7 @@ h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
 .screen{flex:0 0 min(420px,45%);aspect-ratio:16/9;background:var(--sunk);border:6px solid var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .stage.bottom .screen{flex-direction:column-reverse}
 .bar{color:#fff;font:600 .78rem/1 "Segoe UI",system-ui,sans-serif;padding:9px 12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{opacity:.5}.checkrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,1.3fr);gap:8px;margin-top:6px}details.cause{border:1px solid var(--line,#e3e3e8);border-radius:8px;padding:6px 12px;margin-top:8px}details.cause summary{cursor:pointer;font-weight:600;padding:4px 0}
+fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{opacity:.5}.checkrow input[aria-invalid]{border-color:#c0392b;box-shadow:0 0 0 2px rgba(192,57,43,.25)}.checkrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,1.3fr);gap:8px;margin-top:6px}details.cause{border:1px solid var(--line,#e3e3e8);border-radius:8px;padding:6px 12px;margin-top:8px}details.cause summary{cursor:pointer;font-weight:600;padding:4px 0}
 .bar.split{display:flex;padding:0}
 .bar.split .part{padding:9px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar.split .part:first-child{flex:0 0 40%}.bar.split .part:last-child{flex:1;min-width:0}
@@ -429,7 +429,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     </div>
     <div class="panel" data-sub="bar" hidden>
       <h2 data-i18n="offline_section">Server not reachable</h2>
-      <p class="hint" data-i18n="offline_hint">Without this, desktops keep showing what they knew last when they lose the server, and nothing else. With it, they show a message of your own after a while. The desktops keep this setting, so it also works after a restart while the server is away. It plays no sound.</p>
+      <p class="hint" data-i18n="offline_hint">Without this, computers keep showing what they knew last when they lose the server, and nothing else. With it, they show a message of your own after a while. The computers keep this setting, so it also works after a restart while the server is away. It plays no sound.</p>
       <label class="check" style="margin-top:12px"><input id="sOfflineEnabled" type="checkbox"><span data-i18n="offline_enabled">Show a message when the server cannot be reached</span></label>
       <fieldset id="sOfflineBox" class="plain">
         <div class="row" style="align-items:flex-end">
@@ -498,7 +498,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
             </select></div>
         </div>
         <div class="bar warning" id="sOfflinePreview" style="margin-top:8px"></div>
-        <p class="hint" data-i18n="offline_monitoring_hint">Desktops only notice an outage while they are running. Also watch this server with your monitoring (GET /health), so an outage is reported at night too.</p>
+        <p class="hint" data-i18n="offline_monitoring_hint">Computers only notice an outage while they are running. Also watch this server with your monitoring (GET /health), so an outage is reported at night too.</p>
       </fieldset>
       <button class="btn" data-i18n="save" data-msg="offlineMsg" style="margin-top:16px">Save</button>
       <div class="msg" id="offlineMsg" role="status"></div>
@@ -797,7 +797,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <h2 data-i18n="backup_auto_title">Backups on the server</h2>
       <p class="hint" id="bkAutoHint"></p>
       <div class="row" style="align-items:flex-end">
-        <div><label for="bkKeep" data-i18n="backup_keep">Automatic backups to keep (0 = off)</label><input id="bkKeep" type="number" min="0" max="365"></div>
+        <div style="flex:0 1 auto;min-width:0"><label for="bkKeep" data-i18n="backup_keep">Automatic backups to keep (0 = off)</label><input id="bkKeep" type="number" min="0" max="365" style="max-width:120px"></div>
         <div><button type="button" class="btn small" id="bkKeepSave" data-i18n="save">Save</button></div>
       </div>
       <button type="button" class="btn ghost small" id="bkNow" data-i18n="backup_now" style="margin-top:14px">Save a backup on the server now</button>

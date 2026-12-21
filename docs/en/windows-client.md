@@ -147,7 +147,7 @@ there like on a local desktop and shows the messages of the signed-in user.
 - With [Server not reachable](appearance.md#server-not-reachable) it shows a message of your own after a time you
   choose – without a sound, and also after a restart while the server is away (`offline.json`).
 - The client only talks HTTPS (except to `localhost`). The certificate must be valid for Windows.
-- From 0.14 on it says goodbye to the server when the user signs out, Windows shuts down or goes to sleep (2 seconds
+- From 0.13 on it says goodbye to the server when the user signs out, Windows shuts down or goes to sleep (2 seconds
   at most, without holding up the sign-out). It then does not ask again until the computer wakes up.
 
 ### Computers that stopped reporting
@@ -161,7 +161,7 @@ A computer counts when it
 - contacted the server in the **last 24 hours** – computers switched off for longer (weekend, holidays) do not count,
 - has been quiet for **more than 5 minutes** (adjustable below the list, 2–60 minutes). A running client contacts the
   server about every 25 seconds, so 5 minutes are more than ten missed rounds,
-- and did **not say goodbye** (sign-out, shutdown, sleep, from client 0.14 on). Older clients do not say goodbye; a
+- and did **not say goodbye** (sign-out, shutdown, sleep, from client 0.13 on). Older clients do not say goodbye; a
   switched-off computer with an older client therefore stays in the list for up to 24 hours.
 
 After a restart of the server, quiet time only counts from the start, so an update does not raise a false alarm. The

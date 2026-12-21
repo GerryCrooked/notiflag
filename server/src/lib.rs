@@ -700,7 +700,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
                 "severity": s.offline_severity, "title": std(&s.offline_title, "offline_title_default"),
                 "message": std(&s.offline_message, "offline_message_default"),
                 "checks": s.offline_checks,
-                // Clients from 0.14 on; older ones show `title`/`message` for every cause.
+                // Texts per cause; a cause without its own text uses `title`/`message`.
                 "causes": {
                     "no_network": {"title": std(&s.offline_no_network_title, "offline_no_network_title_default"),
                                    "message": std(&s.offline_no_network_message, "offline_no_network_message_default")},
@@ -2173,7 +2173,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(s.offline_checks, vec![check("8.8.8.8:53", "8.8.8.8:53"), check("Fileserver", "fs01:445")]);
-        // A target saved without scope (0.13.0) is local; anything but "external" too.
+        // A target saved without scope is local; anything but "external" too.
         let mut old = check("DC", "dc01:445");
         old.scope = String::new();
         let mut odd = check("Web", "https://x.example");

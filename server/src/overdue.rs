@@ -2,7 +2,7 @@
 //!
 //! A client asks the server about every 25 seconds (long poll). A computer counts as overdue when
 //! it was there in the last 24 hours, has been quiet for longer than the time set
-//! (`overdue_minutes`, 5 by default) and did not sign off: clients from 0.14 on say goodbye when
+//! (`overdue_minutes`, 5 by default) and did not sign off: clients from 0.13 on say goodbye when
 //! the user signs out, Windows shuts down or the computer goes to sleep, so the end of the working
 //! day does not show up here. Computers switched off for longer are not an outage and do not count.
 
@@ -47,7 +47,7 @@ mod tests {
         Computer {
             computer: "pc".into(),
             user: "anna".into(),
-            version: "0.14.0".into(),
+            version: "0.13.0".into(),
             last_seen,
             entra: false,
             entra_oid: String::new(),

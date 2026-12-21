@@ -38,7 +38,7 @@ test('which rule applies: typed in and from the inbound log, nothing stored', as
     await page.locator('#mcTitle').press('Enter');
     await expect(result.locator('> strong')).toHaveText('Keine Regel greift: Die Meldung würde zur Freigabe vorgehalten.');
     await expect(result).toContainText('Die Leiste nach der Freigabe:');
-    await expect(result.locator('.bar')).toHaveText('Eingeschränkt: Datenbank antwortet nicht  –  Port 25 antwortet nicht');
+    await expect(result.locator('.bar')).toHaveText('Einschränkung: Datenbank antwortet nicht  –  Port 25 antwortet nicht');
 
     // Nothing to evaluate: said beside the button.
     for (const id of ['#mcHost', '#mcTitle']) await page.locator(id).fill('');

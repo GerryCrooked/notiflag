@@ -347,6 +347,22 @@ mod win {
     fn offline_state() -> std::sync::MutexGuard<'static, OfflineState> {
         OFFLINE.get().expect("offline").lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+    /// Set by the cause check to end the pause between attempts at the server early.
+    static RETRY_NOW: (Mutex<bool>, std::sync::Condvar) = (Mutex::new(false), std::sync::Condvar::new());
+
+    /// Waits `pause` or until the cause check asks for an attempt now; true when asked.
+    fn pause_or_retry(pause: Duration) -> bool {
+        let (flag, wake) = &RETRY_NOW;
+        let guard = flag.lock().unwrap_or_else(|p| p.into_inner());
+        let (mut guard, _) = wake.wait_timeout_while(guard, pause, |asked| !*asked).unwrap_or_else(|p| p.into_inner());
+        std::mem::take(&mut *guard)
+    }
+
+    fn retry_now() {
+        let (flag, wake) = &RETRY_NOW;
+        *flag.lock().unwrap_or_else(|p| p.into_inner()) = true;
+        wake.notify_all();
+    }
     /// Connection currently in use, for sending a silent alarm from another thread.
     static CONNECTION: Mutex<Option<Config>> = Mutex::new(None);
     /// The session's current Entra ID token, for requests outside the poll loop (alarm claims).
@@ -539,6 +555,9 @@ mod win {
         };
         let mut rev: Option<u64> = None;
         let mut failures: u64 = 0;
+        // Failed attempts for the pause between them; set back when the cause check asks for an
+        // attempt now.
+        let mut backoff: u64 = 0;
         let mut identity = crate::entra::Identity::default();
         *CONNECTION.lock().unwrap_or_else(|p| p.into_inner()) = Some(cfg.clone());
         loop {
@@ -585,6 +604,7 @@ mod win {
                 // Long-poll: the server answers as soon as something changes.
                 request = request.query(&[("rev", current.to_string()), ("wait", "25".to_string())]);
             }
+            let attempt = Instant::now();
             let result = request
                 .send()
                 .and_then(|r| r.error_for_status())
@@ -601,6 +621,9 @@ mod win {
                         log("connection restored");
                     }
                     failures = 0;
+                    backoff = 0;
+                    // A request for an attempt now that came in meanwhile is answered.
+                    *RETRY_NOW.0.lock().unwrap_or_else(|p| p.into_inner()) = false;
                     offline_answered(&state.display.offline, display);
                     fetch_sounds(&agent, &cfg, &state.display.sounds);
                     if let Some(line) = identity.update(state.entra.as_ref().map(|e| e.client_id.as_str())) {
@@ -626,10 +649,13 @@ mod win {
                     if failures == 1 || failures.is_multiple_of(30) {
                         log(&format!("server unreachable ({failures}x): {e}"));
                     }
-                    offline_state().tracker.failed(Instant::now(), &clock());
+                    offline_state().tracker.failed(Instant::now(), &clock(), attempt);
                     rev = None;
                     // 5 s, 10 s, … at most 60 s; the web interface shows the same numbers.
-                    thread::sleep(offline::wait_after(failures));
+                    backoff += 1;
+                    if pause_or_retry(offline::wait_after(backoff)) {
+                        backoff = 0;
+                    }
                 }
             }
         }
@@ -826,9 +852,15 @@ mod win {
             if state.tracker.failures() == 0 {
                 continue;
             }
-            if state.tracker.checked(started, cause) {
+            let found = state.tracker.checked(started, cause);
+            if found.changed {
                 let shown = if up { &checks[..] } else { &[] };
                 log(&offline::describe(cause, shown, &outcomes));
+            }
+            if found.retry {
+                drop(state);
+                log("trying the server again now");
+                retry_now();
             }
         }
     }

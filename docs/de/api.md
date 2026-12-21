@@ -182,5 +182,5 @@ Diese Aufrufe nutzt der Windows-Client; sie sind hier zur Vollständigkeit aufge
 |---|---|
 | `GET /api/client/state?user=&computer=&version=&rev=&wait=` | Was ein Arbeitsplatz zeigen soll; Long-Poll bis `wait` Sekunden (höchstens 55) |
 | `POST /api/client/alarm` `{"user","computer"}` | Stiller Alarm (nur wenn eingeschaltet) |
-| `POST /api/client/bye?user=&computer=&version=` | Der Computer geht bewusst weg (Abmelden, Herunterfahren, Ruhezustand); ab 0.14 |
+| `POST /api/client/bye?user=&computer=&version=` | Der Computer geht bewusst weg (Abmelden, Herunterfahren, Ruhezustand); ab 0.13 |
 | `GET /api/sounds/{art}` | Ein hochgeladener Ton |
