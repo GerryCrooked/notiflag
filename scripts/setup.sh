@@ -37,8 +37,8 @@ RUST_LOG=info
 ADMIN_TOKEN=$admin
 CLIENT_TOKEN=$client
 
-# Optional: pin an exact version instead of the newest 0.10.x
-# NOTIFLAG_VERSION=0.12.0
+# Optional: pin an exact version instead of the newest of this release line (compose.yaml)
+# NOTIFLAG_VERSION=0.13.0
 # Optional: GitHub Container Registry instead of Docker Hub
 # NOTIFLAG_IMAGE=ghcr.io/gerrycrooked/notiflag
 
