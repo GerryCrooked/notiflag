@@ -416,12 +416,13 @@ pub struct Tracker {
     /// Last cause found, and when.
     cause: Option<Cause>,
     checked: Option<Instant>,
-    /// "Only the server" was found at this time and is not shown yet: first one more attempt at
+    /// "Only the server", or any cause after a time when nothing was shown on purpose (see
+    /// [`Quiet`]), was found at this time and is not shown yet: first one more attempt at
     /// the server has to fail, one that started after it was found. Right after the network comes
     /// back the targets answer before the client tries the server again; without this the admins
     /// would see "server not reachable" for up to a minute after every network outage.
     unconfirmed: Option<Instant>,
-    /// The cause found before "only the server", shown while that one is not confirmed.
+    /// The cause found before, shown while the new one is not confirmed.
     before: Option<Cause>,
     /// During "no network": the server was already asked again since Windows has a network.
     asked_again: bool,
@@ -538,7 +539,16 @@ impl Tracker {
             // What was not shown before does not show up now either.
             self.before = if quiet.is_none() { previous } else { None };
         } else {
-            self.unconfirmed = None;
+            // Nothing was shown on purpose until now (away, flight mode): back in the office the
+            // server may well answer, so one more attempt has to fail first. That also holds when
+            // the cause changes while this attempt is still running. Without a network there is
+            // nothing to wait for.
+            self.unconfirmed = match quiet {
+                _ if cause == Cause::NoNetwork => None,
+                Some(_) => Some(now),
+                None if self.before.is_none() => self.unconfirmed,
+                None => None,
+            };
             self.before = None;
         }
         // To "only the server", or away from a network cause (no network, names, local network,
@@ -1037,12 +1047,61 @@ mod tests {
         assert_eq!(t.show(&cfg, at(61)), Show::Nothing);
         assert!(!t.check_now(&cfg, at(62)) && t.check_now(&cfg, at(91)), "looked at as often as before");
         assert_eq!(t.checked(at(91), Cause::LocalNetwork), Found { changed: true, retry: true });
-        assert_eq!(t.show(&cfg, at(91)), Show::Users(Cause::LocalNetwork));
+        assert_eq!(t.show(&cfg, at(91)), Show::Nothing, "asks the server first");
+        t.failed(at(92), "08:01", at(91));
+        assert_eq!(t.show(&cfg, at(92)), Show::Users(Cause::LocalNetwork));
         // Switched off by the admin: as in 0.13.0.
         t.elsewhere(at(121));
         t.checked(at(151), Cause::Internet);
         t.mobile(false);
-        assert_eq!(t.show(&Offline { quiet_away: false, ..cfg.clone() }, at(151)), Show::Users(Cause::Internet));
+        t.failed(at(152), "08:02", at(151));
+        assert_eq!(t.show(&Offline { quiet_away: false, ..cfg.clone() }, at(152)), Show::Users(Cause::Internet));
+    }
+
+    /// Back in the office after home or flight mode: no message before the server was asked again,
+    /// whatever the cause looks like in that moment.
+    #[test]
+    fn quiet_until_asked_again_when_back() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let cfg = on(1, "minutes");
+        for flight_mode in [false, true] {
+            for cause in [Cause::Unknown, Cause::LocalNetwork, Cause::Dns, Cause::Internet] {
+                let away = || {
+                    let mut t = Tracker::new(t0);
+                    t.answered();
+                    t.failed(at(0), "08:00", at(0));
+                    if flight_mode {
+                        t.checked(at(60), Cause::NoNetwork);
+                        t.mobile(true);
+                    } else {
+                        t.elsewhere(at(60));
+                    }
+                    // An attempt from before the return says nothing about the office.
+                    let found = t.checked(at(90), cause);
+                    t.mobile(false);
+                    assert!(found.retry);
+                    t.failed(at(91), "08:01", at(80));
+                    assert_eq!(t.show(&cfg, at(91)), Show::Nothing, "{cause:?}");
+                    t
+                };
+                // The server answers: never a message.
+                let mut t = away();
+                t.answered();
+                assert_eq!(t.show(&cfg, at(92)), Show::Nothing);
+                // A real outage: shown as soon as the attempt failed.
+                let mut t = away();
+                t.failed(at(95), "08:01", at(91));
+                assert_eq!(t.show(&cfg, at(95)), Show::Users(cause));
+                // Another cause while the attempt is still running: still waits for it.
+                let mut t = away();
+                let other = if cause == Cause::Dns { Cause::Internet } else { Cause::Dns };
+                t.checked(at(120), other);
+                assert_eq!(t.show(&cfg, at(120)), Show::Nothing, "{cause:?} -> {other:?}");
+                t.failed(at(136), "08:02", at(91));
+                assert_eq!(t.show(&cfg, at(136)), Show::Users(other));
+            }
+        }
     }
 
     /// Flight mode: "no network" stays hidden, also in the moment the network comes back.

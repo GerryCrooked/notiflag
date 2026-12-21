@@ -99,6 +99,7 @@ nichts kaputt. Damit die Meldung dann nicht stört:
 - **Kein Netzwerk** zeigt er nur, wenn beim letzten Kontakt ein Netzwerkkabel steckte und der Computer nicht im
   Akkubetrieb läuft. Sonst sind Flugmodus oder Weggehen wahrscheinlicher als eine Störung. Computer, die nur WLAN
   nutzen, zeigen „Kein Netzwerk“ deshalb nie. Willst du das, schalte *Unterwegs nichts anzeigen* aus.
+- **Zurück in einem bekannten Netz** fragt er zuerst den Server. Erst wenn der nicht antwortet, kommt die Meldung.
 - **Ausblenden:** Rechts in der Meldung steht „× Ausblenden“. Ein Klick nimmt sie auf allen Monitoren weg, bis der
   Server wieder antwortet; beim nächsten Ausfall erscheint sie wieder. Andere Meldungen lassen sich nicht ausblenden.
 
