@@ -34,6 +34,8 @@ pub const CHECK_TIMEOUT: Duration = Duration::from_secs(3);
 /// While the server is away, the cause is looked for at most this often.
 pub const CHECK_EVERY: Duration = Duration::from_secs(30);
 const MAX_CHECKS: usize = 5;
+/// So many networks in which the server was reached are kept.
+const MAX_NETWORKS: usize = 20;
 
 /// The settings as the server sends them. Missing (older servers): off.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -57,6 +59,13 @@ pub struct Offline {
     pub admin_pending: bool,
     pub admin_title: String,
     pub admin_message: String,
+    /// The user may hide the message until the server answers again.
+    pub dismiss: bool,
+    /// Show nothing in networks where the server was never reached, and "no network" only on
+    /// computers that were connected by cable (see [`Place`]).
+    pub quiet_away: bool,
+    /// Causes switched off by the admin (their keys, see [`Cause::key`]).
+    pub off: Vec<String>,
 }
 
 impl Default for Offline {
@@ -74,6 +83,9 @@ impl Default for Offline {
             admin_pending: false,
             admin_title: String::new(),
             admin_message: String::new(),
+            dismiss: true,
+            quiet_away: true,
+            off: Vec::new(),
         }
     }
 }
@@ -157,6 +169,76 @@ impl Offline {
 pub struct Saved {
     pub offline: Offline,
     pub display: Option<serde_json::Value>,
+    pub place: Place,
+}
+
+/// A network as this computer sees it. Stays on this computer; never sent anywhere.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Net {
+    pub key: String,
+    /// Hardware address of the gateway, when Windows knows it: tells two networks with the same
+    /// addresses apart (192.168.1.1 at the office and at home).
+    pub gateway_mac: String,
+}
+
+impl Net {
+    /// By gateway and DNS suffix; without a gateway (most VPNs) by the adapter.
+    pub fn new(gateway: Option<IpAddr>, adapter: &str, suffix: &str, gateway_mac: String) -> Self {
+        let suffix = suffix.trim().to_lowercase();
+        let key = match gateway {
+            Some(ip) => format!("gateway {ip} {suffix}"),
+            None => format!("adapter {} {suffix}", adapter.to_lowercase()),
+        };
+        Net { key: key.trim_end().to_string(), gateway_mac }
+    }
+
+    fn same(&self, other: &Net) -> bool {
+        self.key == other.key
+            && (self.gateway_mac.is_empty() || other.gateway_mac.is_empty() || self.gateway_mac == other.gateway_mac)
+    }
+}
+
+/// Where this computer reached the server so far. Only the network the connection really went
+/// through counts: at home with a VPN that is the VPN, not the home network. So without the VPN
+/// the computer knows it is somewhere else, and that nothing is broken.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Place {
+    /// Most recent first.
+    pub networks: Vec<Net>,
+    /// A network cable was connected at the last contact; `None`: not known yet.
+    pub wired: Option<bool>,
+}
+
+impl Place {
+    /// The server answered through `net` (`None`: could not be told).
+    pub fn learn(&mut self, net: Option<Net>, wired: Option<bool>) {
+        if wired.is_some() {
+            self.wired = wired;
+        }
+        let Some(mut net) = net else { return };
+        if let Some(at) = self.networks.iter().position(|n| n.same(&net)) {
+            let old = self.networks.remove(at);
+            if net.gateway_mac.is_empty() {
+                net.gateway_mac = old.gateway_mac;
+            }
+        }
+        self.networks.insert(0, net);
+        self.networks.truncate(MAX_NETWORKS);
+    }
+
+    /// Whether one of the networks connected now is one where the server was reached before.
+    /// Nothing learned yet: yes, so a first outage is not missed.
+    pub fn known(&self, now: &[Net]) -> bool {
+        self.networks.is_empty() || now.iter().any(|n| self.networks.iter().any(|k| k.same(n)))
+    }
+
+    /// "No network" is what the user did, not an outage: the computer runs on battery, or was on
+    /// Wi-Fi before (flight mode, left the building).
+    pub fn mobile(&self, on_battery: bool) -> bool {
+        on_battery || self.wired == Some(false)
+    }
 }
 
 /// Reads the file. Missing: `Ok(None)`. Damaged: `Err` with the reason, for the log; the client
@@ -168,7 +250,9 @@ pub fn load(path: &Path) -> Result<Option<Saved>, String> {
         Err(e) => return Err(e.to_string()),
     };
     let saved: Saved = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    Ok(Some(Saved { offline: saved.offline.normalized(), ..saved }))
+    let mut saved = Saved { offline: saved.offline.normalized(), ..saved };
+    saved.place.networks.truncate(MAX_NETWORKS);
+    Ok(Some(saved))
 }
 
 /// Keeps the settings when they changed: written next to the file and then renamed, so a crash
@@ -305,10 +389,10 @@ pub enum Show {
 }
 
 /// Who sees what: every cause but "only the server" goes to everyone at this computer; that one
-/// only to admin recipients. Before the threshold, or before the first look for the cause (a
-/// few seconds at most), nothing.
+/// only to admin recipients. Before the threshold, before the first look for the cause (a few
+/// seconds at most), and for causes the admin switched off: nothing.
 pub fn decide(cfg: &Offline, due: bool, cause: Option<Cause>) -> Show {
-    if !cfg.enabled || !due {
+    if !cfg.enabled || !due || cause.is_some_and(|c| cfg.off.iter().any(|off| off == c.key())) {
         return Show::Nothing;
     }
     match cause {
@@ -341,6 +425,19 @@ pub struct Tracker {
     before: Option<Cause>,
     /// During "no network": the server was already asked again since Windows has a network.
     asked_again: bool,
+    /// Nothing is shown although the server is away, and why.
+    quiet: Option<Quiet>,
+    /// The user hid the message; until the server answers again.
+    dismissed: bool,
+}
+
+/// Why nothing is shown while the server is away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Quiet {
+    /// In a network where the server was never reached.
+    Elsewhere,
+    /// No network, most likely on purpose.
+    Mobile,
 }
 
 /// What a look for the cause found.
@@ -366,6 +463,8 @@ impl Tracker {
             unconfirmed: None,
             before: None,
             asked_again: false,
+            quiet: None,
+            dismissed: false,
         }
     }
 
@@ -392,6 +491,8 @@ impl Tracker {
         self.unconfirmed = None;
         self.before = None;
         self.asked_again = false;
+        self.quiet = None;
+        self.dismissed = false;
     }
 
     pub fn failures(&self) -> u64 {
@@ -424,23 +525,54 @@ impl Tracker {
     pub fn checked(&mut self, now: Instant, cause: Cause) -> Found {
         self.checked = Some(now);
         self.asked_again = false;
+        let quiet = self.quiet.take();
         let previous = self.cause;
         let changed = previous != Some(cause);
         self.cause = Some(cause);
         if !changed {
+            self.quiet = quiet;
             return Found { changed, retry: false };
         }
         if cause == Cause::ServerOnly {
             self.unconfirmed = Some(now);
-            self.before = previous;
+            // What was not shown before does not show up now either.
+            self.before = if quiet.is_none() { previous } else { None };
         } else {
             self.unconfirmed = None;
             self.before = None;
         }
         // To "only the server", or away from a network cause (no network, names, local network,
         // internet): the server may well answer again.
-        let retry = cause == Cause::ServerOnly || previous.is_some_and(|p| p != Cause::ServerOnly);
+        // Back from another network as well.
+        let retry = cause == Cause::ServerOnly
+            || quiet == Some(Quiet::Elsewhere)
+            || previous.is_some_and(|p| p != Cause::ServerOnly);
         Found { changed, retry }
+    }
+
+    /// The computer is in a network where the server was never reached: no cause, no message, and
+    /// the targets are not contacted. True when this is news (for the log).
+    pub fn elsewhere(&mut self, now: Instant) -> bool {
+        self.checked = Some(now);
+        self.cause = None;
+        self.unconfirmed = None;
+        self.before = None;
+        self.asked_again = false;
+        self.quiet.replace(Quiet::Elsewhere) != Some(Quiet::Elsewhere)
+    }
+
+    /// After "no network" was found: whether that is most likely on purpose, see
+    /// [`Place::mobile`]. True when nothing is shown from now on (for the log).
+    pub fn mobile(&mut self, mobile: bool) -> bool {
+        let quiet = (mobile && self.cause == Some(Cause::NoNetwork)).then_some(Quiet::Mobile);
+        let news = quiet.is_some() && self.quiet != quiet;
+        self.quiet = quiet;
+        news
+    }
+
+    /// The user hid the message.
+    pub fn dismiss(&mut self) {
+        self.dismissed = true;
     }
 
     /// "No network" was found last: worth looking every second whether Windows has one again.
@@ -464,6 +596,9 @@ impl Tracker {
     }
 
     pub fn show(&self, cfg: &Offline, now: Instant) -> Show {
+        if (self.dismissed && cfg.dismiss) || (self.quiet.is_some() && cfg.quiet_away) {
+            return Show::Nothing;
+        }
         let cause = if self.unconfirmed.is_some() { self.before } else { self.cause };
         decide(cfg, self.due(cfg, now), cause)
     }
@@ -846,6 +981,127 @@ mod tests {
         assert_eq!(t.show(&cfg, at(31)), Show::Nothing);
     }
 
+    fn net(gateway: &str, mac: &str) -> Net {
+        Net::new(Some(gateway.parse().unwrap()), "{A1}", "Firma.local", mac.into())
+    }
+
+    /// Office, home with and without VPN, hotel with the office's addresses.
+    #[test]
+    fn known_networks() {
+        let vpn = || Net::new(None, "{VPN}", "firma.local", String::new());
+        let home = Net::new(Some("192.168.178.1".parse().unwrap()), "{WLAN}", "fritz.box", "aa".into());
+        let mut place = Place::default();
+        assert!(place.known(std::slice::from_ref(&home)), "nothing learned yet: as before");
+        place.learn(Some(net("192.168.1.1", "")), Some(true));
+        // The gateway's hardware address is added once Windows knows it, and kept.
+        place.learn(Some(net("192.168.1.1", "01")), Some(true));
+        place.learn(Some(net("192.168.1.1", "")), None);
+        assert_eq!((place.networks.len(), place.networks[0].gateway_mac.as_str(), place.wired), (1, "01", Some(true)));
+        assert!(place.known(&[net("192.168.1.1", "01")]) && place.known(&[net("192.168.1.1", "")]));
+        assert!(!place.known(&[net("192.168.1.1", "99")]), "same addresses, another gateway: a hotel");
+        // At home the server answers through the VPN: that is learned, the home network is not.
+        place.learn(Some(vpn()), Some(false));
+        assert!(place.known(&[home.clone(), vpn()]), "VPN connected: an outage is an outage");
+        assert!(!place.known(std::slice::from_ref(&home)), "VPN off: somewhere else");
+        assert!(!place.known(&[]));
+        // The oldest ones are dropped; the most recent one is first.
+        for i in 0..30 {
+            place.learn(Some(net(&format!("10.0.{i}.1"), "")), None);
+        }
+        assert_eq!((place.networks.len(), place.networks[0].key.as_str()), (20, "gateway 10.0.29.1 firma.local"));
+        assert!(!place.known(&[vpn()]));
+    }
+
+    #[test]
+    fn no_network_on_purpose() {
+        let place = |wired| Place { wired, ..Place::default() };
+        assert!(!place(Some(true)).mobile(false), "cable pulled or switch down: an outage");
+        assert!(!place(None).mobile(false), "not known yet: as before");
+        assert!(place(Some(false)).mobile(false), "was on Wi-Fi: flight mode or left");
+        assert!(place(Some(true)).mobile(true), "on battery: undocked");
+    }
+
+    /// Nothing is shown in another network, also not what was found before; back in the office
+    /// the server is asked at once.
+    #[test]
+    fn quiet_elsewhere() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let cfg = Offline { admin: true, ..on(1, "attempts") };
+        let mut t = Tracker::new(t0);
+        t.failed(at(0), "08:00", at(0));
+        t.checked(at(1), Cause::LocalNetwork);
+        assert_eq!(t.show(&cfg, at(1)), Show::Users(Cause::LocalNetwork));
+        assert!(t.elsewhere(at(31)));
+        assert!(!t.elsewhere(at(61)), "one log line");
+        assert_eq!(t.show(&cfg, at(61)), Show::Nothing);
+        assert!(!t.check_now(&cfg, at(62)) && t.check_now(&cfg, at(91)), "looked at as often as before");
+        assert_eq!(t.checked(at(91), Cause::LocalNetwork), Found { changed: true, retry: true });
+        assert_eq!(t.show(&cfg, at(91)), Show::Users(Cause::LocalNetwork));
+        // Switched off by the admin: as in 0.13.0.
+        t.elsewhere(at(121));
+        t.checked(at(151), Cause::Internet);
+        t.mobile(false);
+        assert_eq!(t.show(&Offline { quiet_away: false, ..cfg.clone() }, at(151)), Show::Users(Cause::Internet));
+    }
+
+    /// Flight mode: "no network" stays hidden, also in the moment the network comes back.
+    #[test]
+    fn quiet_in_flight_mode() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let cfg = Offline { admin: true, ..on(1, "attempts") };
+        let mut t = Tracker::new(t0);
+        t.failed(at(0), "08:00", at(0));
+        t.checked(at(1), Cause::NoNetwork);
+        assert!(t.mobile(true));
+        assert_eq!(t.show(&cfg, at(1)), Show::Nothing);
+        assert_eq!(t.show(&Offline { quiet_away: false, ..cfg.clone() }, at(1)), Show::Users(Cause::NoNetwork));
+        t.checked(at(31), Cause::NoNetwork);
+        assert!(!t.mobile(true), "one log line");
+        assert_eq!(t.show(&cfg, at(31)), Show::Nothing);
+        assert!(t.network(true), "still asks the server as soon as there is a network");
+        t.checked(at(61), Cause::ServerOnly);
+        t.mobile(false);
+        assert_eq!(t.show(&cfg, at(61)), Show::Nothing, "not the hidden cause from before");
+        // The charger is plugged in while there still is no network: now it is shown.
+        t.checked(at(91), Cause::NoNetwork);
+        assert!(!t.mobile(false));
+        assert_eq!(t.show(&cfg, at(91)), Show::Users(Cause::NoNetwork));
+    }
+
+    /// Hidden by the user: for this outage, whatever the cause becomes; the next one is shown.
+    #[test]
+    fn dismissed_until_the_server_answers() {
+        let t0 = Instant::now();
+        let cfg = on(1, "attempts");
+        let mut t = Tracker::new(t0);
+        t.failed(t0, "08:00", t0);
+        t.checked(t0, Cause::Internet);
+        t.dismiss();
+        assert_eq!(t.show(&cfg, t0), Show::Nothing);
+        t.checked(t0, Cause::LocalNetwork);
+        assert_eq!(t.show(&cfg, t0), Show::Nothing);
+        assert_eq!(t.show(&Offline { dismiss: false, ..cfg.clone() }, t0), Show::Users(Cause::LocalNetwork));
+        t.answered();
+        t.failed(t0, "09:00", t0);
+        t.checked(t0, Cause::Internet);
+        assert_eq!(t.show(&cfg, t0), Show::Users(Cause::Internet));
+    }
+
+    #[test]
+    fn causes_switched_off() {
+        let cfg = Offline { admin: true, off: vec!["no_network".into(), "server_only".into()], ..on(1, "attempts") };
+        assert_eq!(decide(&cfg, true, Some(Cause::NoNetwork)), Show::Nothing);
+        assert_eq!(decide(&cfg, true, Some(Cause::ServerOnly)), Show::Nothing);
+        assert_eq!(decide(&cfg, true, Some(Cause::Internet)), Show::Users(Cause::Internet));
+        // Settings from 0.13.0, on disk or from the server: hiding allowed, quiet when away.
+        let old: Offline = serde_json::from_str(r#"{"enabled":true}"#).unwrap();
+        assert!(old.dismiss && old.quiet_away && old.off.is_empty());
+        let saved: Saved = serde_json::from_str(r#"{"offline":{"enabled":true}}"#).unwrap();
+        assert_eq!(saved.place, Place::default());
+    }
+
     /// Between two looks for the cause: one attempt per return of the network, the message stays
     /// until the server answers, and no other cause is claimed.
     #[test]
@@ -958,6 +1214,7 @@ mod tests {
                 ..on(4, "minutes")
             },
             display: Some(serde_json::json!({"position": "bottom"})),
+            place: Place { networks: vec![net("192.168.1.1", "01")], wired: Some(true) },
         };
         assert!(store(&path, &saved).unwrap(), "written");
         assert!(!store(&path, &saved).unwrap(), "unchanged: not written again");

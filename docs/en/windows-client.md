@@ -115,7 +115,8 @@ the executable (handy for testing).
   while the others rotate on the right.
 - **Resolved**: the message turns green and disappears after the configured time (default 90 seconds).
 - **Sounds**, when switched on: once per new message, for the most urgent one.
-- Users cannot dismiss the bar – it disappears when the message is resolved.
+- Users cannot dismiss the bar – it disappears when the message is resolved. Exception from 0.13.1: the client's own
+  message for an [unreachable server](appearance.md#laptops-and-on-the-road) has "× Hide" at the right end.
 
 Multiple monitors, different DPI, monitors added or removed, resolution changes and Explorer restarts are handled.
 

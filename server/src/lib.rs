@@ -691,7 +691,9 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
                        "claim_question": std(&s.label_claim_question, "claim_question_default"),
                        "claim_title": std(&s.label_alarm, "bar_label_alarm"), "claimed": std(&s.label_claimed, "claimed_default"),
                        "clear_hint": std(&s.label_clear_hint, "clear_hint_default"),
-                       "clear_question": std(&s.label_clear_question, "clear_question_default")},
+                       "clear_question": std(&s.label_clear_question, "clear_question_default"),
+                       // Hides the offline message (clients from 0.13.1 on).
+                       "dismiss": std("", "offline_dismiss_label")},
             "sounds": sound::for_clients(&s, &app.sounds.read().unwrap()),
             // What the desktop shows on its own when it cannot reach this server (clients from
             // 0.13 on; they keep it on disk). Empty texts are filled with the standard ones here.
@@ -700,6 +702,8 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
                 "severity": s.offline_severity, "title": std(&s.offline_title, "offline_title_default"),
                 "message": std(&s.offline_message, "offline_message_default"),
                 "checks": s.offline_checks,
+                // Clients from 0.13.1 on; 0.13.0 ignores these three.
+                "dismiss": s.offline_dismiss, "quiet_away": s.offline_quiet_away, "off": s.offline_off,
                 // Texts per cause; a cause without its own text uses `title`/`message`.
                 "causes": {
                     "no_network": {"title": std(&s.offline_no_network_title, "offline_no_network_title_default"),
@@ -947,6 +951,9 @@ fn sanitize_offline(s: &mut Settings) {
     if !["info", "warning", "error"].contains(&s.offline_severity.as_str()) {
         s.offline_severity = "warning".into();
     }
+    // Known causes only, each once, in a fixed order.
+    s.offline_off =
+        store::OFFLINE_CAUSES.iter().filter(|c| s.offline_off.iter().any(|o| o == *c)).map(|c| c.to_string()).collect();
     s.offline_title = clean(&s.offline_title, 120).replace('\n', " ");
     s.offline_message = clean(&s.offline_message, 1500);
     s.offline_admin_title = clean(&s.offline_admin_title, 120).replace('\n', " ");
@@ -2129,6 +2136,9 @@ mod tests {
         .unwrap();
         assert_eq!((s.offline_severity.as_str(), s.offline_title.as_str()), ("warning", "Netz weg"));
         assert_eq!(s.offline_message.chars().count(), 1500);
+        assert!(d.offline_dismiss && d.offline_quiet_away && d.offline_off.is_empty(), "nothing gets in the way");
+        let off = ["server_only", "nonsense", "dns", "dns"].map(String::from).to_vec();
+        assert_eq!(sanitize(Settings { offline_off: off, ..d.clone() }).unwrap().offline_off, ["dns", "server_only"]);
         // Every language has standard texts for empty fields.
         assert!(!i18n::text("en", "offline_title_default").is_empty());
         assert!(i18n::text("de", "offline_message_default").contains("Statusserver"));

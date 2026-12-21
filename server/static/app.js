@@ -1894,6 +1894,9 @@ async function loadSettings() {
   $('sAllMonitors').checked = settings.all_monitors;
   $('sFullscreen').checked = settings.over_fullscreen;
   $('sOfflineEnabled').checked = !!settings.offline_enabled;
+  $('sOfflineDismiss').checked = settings.offline_dismiss;
+  $('sOfflineQuietAway').checked = settings.offline_quiet_away;
+  offline.setOff(settings.offline_off || []);
   pickers.offlineAdmins.set(settings.offline_admin_recipients || []);
   offline.setChecks(settings.offline_checks || []);
   offline.draw();
@@ -2058,6 +2061,7 @@ async function saveSettings(ev) {
   const msg = (ev.submitter && ev.submitter.dataset.msg) || 'settingsMsg';
   for (const other of ['brandingMsg', 'settingsMsg', 'offlineMsg', 'alarmMsg', 'soundsMsg', 'arMsg']) if (other !== msg) say(other, '');
   const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked, offline_enabled: $('sOfflineEnabled').checked,
+    offline_dismiss: $('sOfflineDismiss').checked, offline_quiet_away: $('sOfflineQuietAway').checked, offline_off: offline.off(),
     alarm_enabled: $('sAlarmEnabled').checked, alarm_double_press: $('sAlarmDouble').checked };
   try {
     Object.assign(next, { alarm_targets: pickers.alarm.get(), alarm_fallback_targets: pickers.alarmFallback.get(),
@@ -2407,9 +2411,16 @@ const offline = (() => {
     const message = ($(messageId).value.trim() || t(key + '_message_default', '')).replaceAll('{since}', since);
     const bar = $('sOfflinePreview');
     bar.className = 'bar ' + sev;
-    bar.textContent = barText(barLabel(sev), title, message);
+    bar.replaceChildren(h('span', { class: 'text' }, barText(barLabel(sev), title, message)));
+    if ($('sOfflineDismiss').checked) bar.append(h('span', { class: 'dismiss' }, '× ' + t('offline_dismiss_label', 'Hide')));
+    for (const box of causeBoxes) box.closest('details').classList.toggle('off', !box.checked);
   }
-  for (const id of ['sOfflineEnabled', 'sOfflineUnit', 'sOfflineSeverity', 'sOfflinePreviewCause']) $(id).addEventListener('change', draw);
+  // One box per cause; the settings keep the ones switched off.
+  const causeBoxes = [...document.querySelectorAll('[data-offline-cause]')];
+  const off = () => causeBoxes.filter((b) => !b.checked).map((b) => b.dataset.offlineCause);
+  const setOff = (list) => { for (const b of causeBoxes) b.checked = !list.includes(b.dataset.offlineCause); };
+  for (const box of causeBoxes) box.addEventListener('change', draw);
+  for (const id of ['sOfflineEnabled', 'sOfflineUnit', 'sOfflineSeverity', 'sOfflinePreviewCause', 'sOfflineDismiss']) $(id).addEventListener('change', draw);
   $('sOfflineValue').addEventListener('input', draw);
   // Typing in the texts of a cause shows that cause in the preview.
   for (const [cause, [titleId, messageId]] of Object.entries(CAUSES)) {
@@ -2455,7 +2466,7 @@ const offline = (() => {
     if (list.error) { list.error.field.focus(); throw new Error(list.error.text); }
     return list;
   };
-  return { draw, untilAttempt, setChecks, checks };
+  return { draw, untilAttempt, setChecks, checks, setOff, off };
 })();
 
 // ---- computers that stopped reporting -----------------------------------------------------

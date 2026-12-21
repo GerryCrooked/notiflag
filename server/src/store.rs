@@ -186,7 +186,17 @@ pub struct Settings {
     pub offline_local_network_message: String,
     pub offline_internet_title: String,
     pub offline_internet_message: String,
+    /// Users may hide the message on their computer until the server answers again.
+    pub offline_dismiss: bool,
+    /// Nothing in networks where the desktop never reached this server, and "no network" only
+    /// after a cable connection and not on battery (decided by the desktop).
+    pub offline_quiet_away: bool,
+    /// Causes that show no message, see [`OFFLINE_CAUSES`].
+    pub offline_off: Vec<String>,
 }
+
+/// The causes a desktop tells apart (client/src/offline.rs, `Cause::key`).
+pub const OFFLINE_CAUSES: [&str; 6] = ["no_network", "dns", "local_network", "internet", "unknown", "server_only"];
 
 /// A target the desktop checks while this server is out of reach: `host:port` (TCP) or an
 /// http(s) URL (any answer counts as reachable).
@@ -298,6 +308,9 @@ impl Default for Settings {
             offline_local_network_message: String::new(),
             offline_internet_title: String::new(),
             offline_internet_message: String::new(),
+            offline_dismiss: true,
+            offline_quiet_away: true,
+            offline_off: Vec::new(),
         }
     }
 }

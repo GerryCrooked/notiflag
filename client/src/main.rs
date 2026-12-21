@@ -13,6 +13,8 @@ fn main() {
 
 #[cfg(windows)]
 mod entra;
+#[cfg(windows)]
+mod network;
 
 // Plain logic, tested on any system; used by the Windows part only.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -25,7 +27,10 @@ fn main() {
 
 #[cfg(windows)]
 mod win {
-    use crate::offline::{self, Offline, Saved, Show, Tracker};
+    use crate::{
+        network,
+        offline::{self, Net, Offline, Place, Saved, Show, Tracker},
+    };
     use serde::Deserialize;
     use std::{
         collections::{HashMap, HashSet},
@@ -192,6 +197,9 @@ mod win {
         /// `clear_in` as a point in time, set when the state arrives.
         #[serde(skip)]
         clear_at: Option<Instant>,
+        /// The desktop's own offline message, when the user may hide it.
+        #[serde(skip)]
+        dismissible: bool,
     }
 
     #[derive(Clone, Deserialize)]
@@ -213,6 +221,8 @@ mod win {
         /// The all-clear by the one who took care of it. Empty from older servers.
         clear_hint: String,
         clear_question: String,
+        /// Hides the offline message. Empty from servers before 0.13.1: only the × then.
+        dismiss: String,
     }
     impl Default for Labels {
         fn default() -> Self {
@@ -229,6 +239,7 @@ mod win {
                 claimed: String::new(),
                 clear_hint: String::new(),
                 clear_question: String::new(),
+                dismiss: String::new(),
             }
         }
     }
@@ -342,6 +353,7 @@ mod win {
         tracker: Tracker,
         /// What is on screen now, for one log line per change.
         shown: Show,
+        place: Place,
     }
 
     fn offline_state() -> std::sync::MutexGuard<'static, OfflineState> {
@@ -605,10 +617,14 @@ mod win {
                 request = request.query(&[("rev", current.to_string()), ("wait", "25".to_string())]);
             }
             let attempt = Instant::now();
+            let mut remote = None;
             let result = request
                 .send()
                 .and_then(|r| r.error_for_status())
-                .and_then(|r| r.json::<serde_json::Value>())
+                .and_then(|r| {
+                    remote = r.remote_addr();
+                    r.json::<serde_json::Value>()
+                })
                 .map_err(|e| e.to_string())
                 .and_then(|value| {
                     // The display settings as sent, for offline.json.
@@ -624,7 +640,7 @@ mod win {
                     backoff = 0;
                     // A request for an attempt now that came in meanwhile is answered.
                     *RETRY_NOW.0.lock().unwrap_or_else(|p| p.into_inner()) = false;
-                    offline_answered(&state.display.offline, display);
+                    offline_answered(&state.display.offline, display, remote);
                     fetch_sounds(&agent, &cfg, &state.display.sounds);
                     if let Some(line) = identity.update(state.entra.as_ref().map(|e| e.client_id.as_str())) {
                         log(&line);
@@ -710,30 +726,43 @@ mod win {
 
     /// At the start: the settings kept from the last answer, and how the bar looked then.
     fn offline_start() -> Option<Display> {
-        let (cfg, display) = match offline_path().map(|path| offline::load(&path)) {
+        let (cfg, display, place) = match offline_path().map(|path| offline::load(&path)) {
             Some(Ok(Some(saved))) => {
                 log("offline settings loaded");
                 let display = saved.display.and_then(|d| serde_json::from_value::<Display>(d).ok());
-                (saved.offline, display)
+                (saved.offline, display, saved.place)
             }
             Some(Err(e)) => {
                 log(&format!("offline.json ignored: {e}"));
-                (Offline::default(), None)
+                (Offline::default(), None, Place::default())
             }
-            _ => (Offline::default(), None),
+            _ => (Offline::default(), None, Place::default()),
         };
-        let _ =
-            OFFLINE.set(Mutex::new(OfflineState { cfg, tracker: Tracker::new(Instant::now()), shown: Show::Nothing }));
+        let _ = OFFLINE.set(Mutex::new(OfflineState {
+            cfg,
+            tracker: Tracker::new(Instant::now()),
+            shown: Show::Nothing,
+            place,
+        }));
         display.map(Display::normalized)
     }
 
     /// An answer from the server: counters back to zero, settings kept on disk when they changed.
-    fn offline_answered(cfg: &Offline, display: Option<serde_json::Value>) {
-        let cfg = {
+    /// Learns the network the answer came through (`remote`: the server's address).
+    fn offline_answered(cfg: &Offline, display: Option<serde_json::Value>, remote: Option<std::net::SocketAddr>) {
+        let learned = (cfg.enabled && cfg.quiet_away).then(|| {
+            let adapters = network::adapters().unwrap_or_default();
+            (remote.and_then(|to| network::towards(&adapters, to)), network::wired())
+        });
+        let (cfg, place) = {
             let mut state = offline_state();
             state.tracker.answered();
             state.cfg = cfg.clone().merged(&state.cfg).normalized();
-            state.cfg.clone()
+            match learned {
+                Some((net, wired)) => state.place.learn(net, wired),
+                None => state.place = Place::default(),
+            }
+            (state.cfg.clone(), state.place.clone())
         };
         // Sounds and the offline block itself are not part of the look.
         let display = display.map(|mut d| {
@@ -744,77 +773,12 @@ mod win {
             d
         });
         let Some(path) = offline_path() else { return };
-        match offline::store(&path, &Saved { offline: cfg.clone(), display }) {
+        match offline::store(&path, &Saved { offline: cfg.clone(), display, place }) {
             Ok(true) if cfg.enabled => log("offline settings saved"),
             Ok(true) => log("offline settings removed"),
             Ok(false) => {}
             Err(e) => log(&format!("offline.json not written: {e}")),
         }
-    }
-
-    /// Whether Windows has a connected network: an adapter that is up and has an address other
-    /// than loopback or a self-assigned one (169.254.x.x, fe80::). Asks Windows only, no traffic.
-    fn network_up() -> bool {
-        use windows_sys::Win32::{
-            NetworkManagement::{
-                IpHelper::{
-                    GetAdaptersAddresses, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST,
-                    IF_TYPE_SOFTWARE_LOOPBACK, IP_ADAPTER_ADDRESSES_LH,
-                },
-                Ndis::IfOperStatusUp,
-            },
-            Networking::WinSock::{AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_IN, SOCKADDR_IN6},
-        };
-        const TUNNEL: u32 = 131;
-        let flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
-        let mut size: u32 = 16 * 1024;
-        for _ in 0..3 {
-            // u64 words: the buffer is aligned for the structures Windows writes into it.
-            let mut buffer = vec![0u64; (size as usize).div_ceil(8)];
-            let first = buffer.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES_LH;
-            let result = unsafe { GetAdaptersAddresses(AF_UNSPEC as u32, flags, null(), first, &mut size) };
-            if result == 111 {
-                continue; // ERROR_BUFFER_OVERFLOW: `size` now holds what is needed
-            }
-            if result != 0 {
-                // No adapters at all (ERROR_NO_DATA) means no network; other errors: assume one,
-                // so a failing call never claims "no network".
-                return result != 232;
-            }
-            let mut adapter = first;
-            while !adapter.is_null() {
-                let a = unsafe { &*adapter };
-                if a.OperStatus == IfOperStatusUp && a.IfType != IF_TYPE_SOFTWARE_LOOPBACK && a.IfType != TUNNEL {
-                    let mut unicast = a.FirstUnicastAddress;
-                    while !unicast.is_null() {
-                        let u = unsafe { &*unicast };
-                        let sa = u.Address.lpSockaddr;
-                        if !sa.is_null() {
-                            let ip = match unsafe { (*sa).sa_family } {
-                                AF_INET => {
-                                    let v4 = unsafe { &*(sa as *const SOCKADDR_IN) };
-                                    let raw = unsafe { v4.sin_addr.S_un.S_addr };
-                                    // In memory in network order: a.b.c.d as bytes.
-                                    Some(std::net::IpAddr::from(raw.to_ne_bytes()))
-                                }
-                                AF_INET6 => {
-                                    let v6 = unsafe { &*(sa as *const SOCKADDR_IN6) };
-                                    Some(std::net::IpAddr::from(unsafe { v6.sin6_addr.u.Byte }))
-                                }
-                                _ => None,
-                            };
-                            if ip.is_some_and(offline::usable_address) {
-                                return true;
-                            }
-                        }
-                        unicast = u.Next;
-                    }
-                }
-                adapter = a.Next;
-            }
-            return false;
-        }
-        true
     }
 
     /// Looks for the cause while the server is away (at most every 30 seconds).
@@ -843,7 +807,7 @@ mod win {
             if !due {
                 // Only asks Windows, no network traffic: the message goes away sooner.
                 if without_network {
-                    let up = network_up();
+                    let up = network::up(network::adapters().as_deref());
                     if offline_state().tracker.network(up) {
                         log("network is back, trying the server again now");
                         retry_now();
@@ -853,7 +817,21 @@ mod win {
             }
             let started = Instant::now();
             // No network on this computer: nothing else to ask, and no target is contacted.
-            let up = network_up();
+            let adapters = network::adapters();
+            let up = network::up(adapters.as_deref());
+            if let (true, Some(list)) = (up, &adapters) {
+                // In a network where the server was never reached (at home without the VPN, a
+                // hotel, a phone's hotspot) nothing is broken, and the targets are none of its
+                // business.
+                let now: Vec<Net> = list.iter().map(|a| a.net.clone()).collect();
+                let mut state = offline_state();
+                if state.cfg.quiet_away && !state.place.known(&now) {
+                    if state.tracker.failures() > 0 && state.tracker.elsewhere(started) {
+                        log("in a network where the server was never reached, nothing is shown");
+                    }
+                    continue;
+                }
+            }
             let outcomes = if up { offline::run_checks(&checks, http.clone()) } else { Vec::new() };
             let cause = offline::cause(up, &checks, &outcomes);
             let mut state = offline_state();
@@ -865,6 +843,10 @@ mod win {
             if found.changed {
                 let shown = if up { &checks[..] } else { &[] };
                 log(&offline::describe(cause, shown, &outcomes));
+            }
+            let mobile = state.cfg.quiet_away && state.place.mobile(network::on_battery());
+            if state.tracker.mobile(mobile) {
+                log("no network after Wi-Fi or on battery, nothing is shown");
             }
             if found.retry {
                 drop(state);
@@ -880,6 +862,7 @@ mod win {
         let wanted = {
             let mut state = offline_state();
             let show = state.tracker.show(&state.cfg, Instant::now());
+            let dismissible = state.cfg.dismiss;
             if show != state.shown {
                 log(&match show {
                     Show::Users(cause) => format!("offline message shown ({})", cause.key()),
@@ -897,6 +880,7 @@ mod win {
                     message,
                     severity: state.cfg.severity.clone(),
                     status: "active".into(),
+                    dismissible,
                     ..Incident::default()
                 }
             })
@@ -906,7 +890,11 @@ mod win {
         let same = match (current, &wanted) {
             (None, None) => true,
             (Some(a), Some(b)) => {
-                a.id == b.id && a.title == b.title && a.message == b.message && a.severity == b.severity
+                a.id == b.id
+                    && a.title == b.title
+                    && a.message == b.message
+                    && a.severity == b.severity
+                    && a.dismissible == b.dismissible
             }
             _ => false,
         };
@@ -930,6 +918,48 @@ mod win {
             ui.index = 0;
         }
         true
+    }
+
+    /// Font height in a bar of this height.
+    fn font_px(height: i32) -> i32 {
+        (height * 2 / 5).clamp(12, 60)
+    }
+
+    fn dismiss_text(labels: &Labels) -> String {
+        format!("\u{00D7} {}", labels.dismiss.trim()).trim_end().to_string()
+    }
+
+    /// Width of the part at the right end of the offline message that hides it. Estimated from the
+    /// text, so painting and clicking agree without a drawing context. On a narrow bar at most a
+    /// third; the text is then cut off, the × stays.
+    fn dismiss_width(labels: &Labels, height: i32, width: i32) -> i32 {
+        // Tenths of the font height: CJK characters are as wide as high.
+        let tenths: i32 = dismiss_text(labels).chars().map(|c| if c >= '\u{2E80}' { 11 } else { 6 }).sum();
+        (font_px(height) * tenths / 10 + height * 2 / 3).min(width / 3)
+    }
+
+    /// Whether the mouse is on "hide" of the offline message.
+    unsafe fn dismiss_under_cursor(hwnd: HWND) -> bool {
+        let mut rect: RECT = zeroed();
+        GetClientRect(hwnd, &mut rect);
+        let mut at = zeroed();
+        if GetCursorPos(&mut at) == 0 || ScreenToClient(hwnd, &mut at) == 0 {
+            return false;
+        }
+        let ui = ui();
+        let (left, main) = shown(&ui);
+        // The width of the part the message is painted in, as in `paint`.
+        let part = if left.is_some() { rect.right - rect.right * 2 / 5 } else { rect.right };
+        main.is_some_and(|i| i.dismissible) && at.x >= rect.right - dismiss_width(&ui.display.labels, rect.bottom, part)
+    }
+
+    /// The user hides the offline message until the server answers again.
+    unsafe fn dismiss_offline() {
+        offline_state().tracker.dismiss();
+        log("offline message hidden by the user until the server answers again");
+        sync_offline(&mut ui());
+        layout(false);
+        redraw();
     }
 
     // ---- silent alarm ------------------------------------------------------------
@@ -1931,7 +1961,7 @@ mod win {
 
         let height = rect.bottom - rect.top;
         let mut font: LOGFONTW = zeroed();
-        font.lfHeight = -(height * 2 / 5).clamp(12, 60);
+        font.lfHeight = -font_px(height);
         font.lfWeight = 600;
         font.lfQuality = 5; // CLEARTYPE_QUALITY
         for (dst, src) in font.lfFaceName.iter_mut().zip("Segoe UI".encode_utf16()) {
@@ -1939,6 +1969,26 @@ mod win {
         }
         let hfont = CreateFontIndirectW(&font);
         let previous = if hfont.is_null() { null_mut() } else { SelectObject(hdc, hfont) };
+        if i.dismissible {
+            // A darker part at the right end, like a button.
+            let mut button = RECT { left: rect.right - dismiss_width(labels, height, rect.right - rect.left), ..rect };
+            let darker = (0..3).fold(0, |c, n| c | (((color >> (8 * n)) & 0xFF) * 3 / 4) << (8 * n));
+            let brush = CreateSolidBrush(darker);
+            FillRect(hdc, &button, brush);
+            DeleteObject(brush);
+            rect.right = button.left;
+            let inner = (height / 6).min((button.right - button.left) / 8);
+            button.left += inner;
+            button.right -= inner;
+            let text = wide(&dismiss_text(labels));
+            DrawTextW(
+                hdc,
+                text.as_ptr(),
+                -1,
+                &mut button,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX,
+            );
+        }
         let pad = height / 3;
         rect.left += pad;
         rect.right -= pad;
@@ -1963,10 +2013,17 @@ mod win {
                 0
             }
             WM_LBUTTONUP => {
-                ask_to_claim(hwnd);
+                if dismiss_under_cursor(hwnd) {
+                    dismiss_offline();
+                } else {
+                    ask_to_claim(hwnd);
+                }
                 0
             }
-            WM_SETCURSOR if (lp & 0xFFFF) as u32 == HTCLIENT && claimable_under_cursor(hwnd).is_some() => {
+            WM_SETCURSOR
+                if (lp & 0xFFFF) as u32 == HTCLIENT
+                    && (dismiss_under_cursor(hwnd) || claimable_under_cursor(hwnd).is_some()) =>
+            {
                 SetCursor(LoadCursorW(null_mut(), IDC_HAND));
                 1
             }
