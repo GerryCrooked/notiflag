@@ -97,6 +97,7 @@ broken. To keep the message out of the way then:
 - It shows **no network** only if a network cable was plugged in at the last contact and the computer is not running on
   battery. Otherwise flight mode or leaving is more likely than an outage. Computers that only use Wi-Fi therefore never
   show "no network". If you want that, switch off *Show nothing when away*.
+- **Back in a known network** it asks the server first. Only if that fails does the message appear.
 - **Hide:** the message has "× Hide" at its right end. A click takes it away on all monitors until the server answers
   again; the next outage shows it again. Other messages cannot be hidden.
 
