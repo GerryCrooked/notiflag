@@ -3,7 +3,7 @@
 
 use crate::offline::{usable_address, Net};
 use std::{
-    mem::zeroed,
+    mem::{zeroed, MaybeUninit},
     net::{IpAddr, SocketAddr},
     ptr::null,
 };
@@ -12,7 +12,8 @@ use windows_sys::Win32::{
         IpHelper::{
             FreeMibTable, GetAdaptersAddresses, GetBestInterfaceEx, GetIfEntry2, GetIfTable2, GetIpNetEntry2,
             GAA_FLAG_INCLUDE_GATEWAYS, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST,
-            IF_TYPE_ETHERNET_CSMACD, IF_TYPE_SOFTWARE_LOOPBACK, IP_ADAPTER_ADDRESSES_LH, MIB_IF_ROW2, MIB_IPNET_ROW2,
+            IF_TYPE_ETHERNET_CSMACD, IF_TYPE_SOFTWARE_LOOPBACK, IP_ADAPTER_ADDRESSES_LH, MIB_IF_ROW2, MIB_IF_TABLE2,
+            MIB_IPNET_ROW2,
         },
         Ndis::{IfOperStatusUp, MediaConnectStateConnected, NET_LUID_LH},
     },
@@ -128,8 +129,13 @@ pub fn towards(adapters: &[Adapter], remote: SocketAddr) -> Option<Net> {
 /// Whether a network cable is plugged into a real network card; `None` when Windows cannot say.
 pub fn wired() -> Option<bool> {
     unsafe {
-        let mut table = std::ptr::null_mut();
-        if GetIfTable2(&mut table) != 0 || table.is_null() {
+        let mut table = MaybeUninit::<*mut MIB_IF_TABLE2>::uninit();
+        if GetIfTable2(table.as_mut_ptr()) != 0 {
+            return None;
+        }
+        // Set by Windows whenever the call succeeds.
+        let table = table.assume_init();
+        if table.is_null() {
             return None;
         }
         let first = std::ptr::addr_of!((*table).Table) as *const MIB_IF_ROW2;
