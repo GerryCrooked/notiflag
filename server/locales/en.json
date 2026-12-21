@@ -722,7 +722,7 @@
  "overdue_note": {"one": "{count} computer has stopped reporting", "other": "{count} computers have stopped reporting"},
  "overdue_show": "Show list",
  "overdue_title": "Computers that stopped reporting",
- "overdue_hint": "Computers that contacted the server within the last 24 hours and have been quiet for longer than the time below. Computers that signed off – shut down, signed out or asleep – do not count (clients from 0.14 on), nor computers switched off for longer. Often this is simply the end of the working day.",
+ "overdue_hint": "Computers that contacted the server within the last 24 hours and have been quiet for longer than the time below. Computers that signed off – shut down, signed out or asleep – do not count (clients from 0.13 on), nor computers switched off for longer. Often this is simply the end of the working day.",
  "overdue_group_by": "Group by",
  "overdue_group_none": "No grouping",
  "overdue_group_groups": "Groups used as recipients",

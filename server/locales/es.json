@@ -722,7 +722,7 @@
  "overdue_note": {"one": "{count} equipo ha dejado de comunicarse", "other": "{count} equipos han dejado de comunicarse"},
  "overdue_show": "Ver lista",
  "overdue_title": "Equipos que han dejado de comunicarse",
- "overdue_hint": "Equipos que se comunicaron con el servidor en las últimas 24 horas y llevan más tiempo en silencio que el indicado abajo. No cuentan los equipos que se despidieron —apagados, con la sesión cerrada o en suspensión— (clientes desde la 0.14) ni los que llevan más tiempo apagados. A menudo es simplemente el final de la jornada.",
+ "overdue_hint": "Equipos que se comunicaron con el servidor en las últimas 24 horas y llevan más tiempo en silencio que el indicado abajo. No cuentan los equipos que se despidieron —apagados, con la sesión cerrada o en suspensión— (clientes desde la 0.13) ni los que llevan más tiempo apagados. A menudo es simplemente el final de la jornada.",
  "overdue_group_by": "Agrupar por",
  "overdue_group_none": "Sin agrupar",
  "overdue_group_groups": "Grupos usados como destinatarios",

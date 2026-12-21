@@ -722,7 +722,7 @@
  "overdue_note": {"one": "{count} computador parou de se comunicar", "other": "{count} computadores pararam de se comunicar"},
  "overdue_show": "Mostrar lista",
  "overdue_title": "Computadores que pararam de se comunicar",
- "overdue_hint": "Computadores que se comunicaram com o servidor nas últimas 24 horas e estão em silêncio há mais tempo do que o indicado abaixo. Não contam os que se despediram – desligados, com sessão encerrada ou em suspensão – (clientes a partir da 0.14), nem os desligados há mais tempo. Muitas vezes é só o fim do expediente.",
+ "overdue_hint": "Computadores que se comunicaram com o servidor nas últimas 24 horas e estão em silêncio há mais tempo do que o indicado abaixo. Não contam os que se despediram – desligados, com sessão encerrada ou em suspensão – (clientes a partir da 0.13), nem os desligados há mais tempo. Muitas vezes é só o fim do expediente.",
  "overdue_group_by": "Agrupar por",
  "overdue_group_none": "Sem agrupamento",
  "overdue_group_groups": "Grupos usados como destinatários",

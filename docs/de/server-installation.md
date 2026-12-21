@@ -45,14 +45,14 @@ docker compose up -d
 | In `.env` | Standard | Bedeutung |
 |---|---|---|
 | `NOTIFLAG_IMAGE` | `docker.io/notiflag/server` | Alternative: `ghcr.io/gerrycrooked/notiflag` (GitHub Container Registry, dasselbe Image) |
-| `NOTIFLAG_VERSION` | die Release-Linie der `compose.yaml`, z. B. `0.12` | `0.12` = neueste 0.12.x, aktualisiert per `docker compose pull`; `0.12.0` = genau diese Version |
+| `NOTIFLAG_VERSION` | die Release-Linie der `compose.yaml`, z. B. `0.13` | `0.13` = neueste 0.13.x, aktualisiert per `docker compose pull`; `0.13.0` = genau diese Version |
 
-Tags: `0.12.0` = genau dieses Release, `0.12` = neueste Version der Release-Linie, `latest` = neuestes Release, `edge` =
+Tags: `0.13.0` = genau dieses Release, `0.13` = neueste Version der Release-Linie, `latest` = neuestes Release, `edge` =
 aktueller Entwicklungsstand (nur GitHub Container Registry, nicht für den Betrieb). Jedes Release-Image hat eine SBOM
 und einen Herkunftsnachweis (Provenance) und wird vor der Veröffentlichung auf bekannte Schwachstellen geprüft.
 
-Die Weboberfläche zeigt unten links die genaue Version: Vorabversionen als `0.12.0-rc.1`, das `edge`-Image als
-`0.12.0-edge`, einen aus dem Quellcode gebauten Server (`compose.dev.yaml`) als `0.12.0-dev`.
+Die Weboberfläche zeigt unten links die genaue Version: Vorabversionen als `0.13.0-rc.1`, das `edge`-Image als
+`0.13.0-edge`, einen aus dem Quellcode gebauten Server (`compose.dev.yaml`) als `0.13.0-dev`.
 
 ### Aus dem Quellcode bauen
 
@@ -166,6 +166,11 @@ Die Seite **Computer** markiert Clients, die älter sind als der Installer des S
 „Version … verfügbar“, mit Link zu diesem Abschnitt und zu den Versionshinweisen. Installiert wird nichts automatisch.
 Der Server fragt dafür alle 6 Stunden bei GitHub das neueste Release ab; GitHub sieht die Adresse des Servers, sonst
 wird nichts übertragen. Ohne Internetzugang oder wenn Vorgaben es verlangen: `UPDATE_CHECK=no` in `.env`.
+
+**Vor dem Update auf 0.13.0:** Der Server legt ab jetzt jeden Tag eine Sicherung im Datenvolume ab und behält die letzten
+7. Plane dafür Speicherplatz ein, jede ist höchstens etwa so groß wie die Datenbank (*Einstellungen → Sicherung*, `0`
+schaltet das ab). Beim Rückschritt auf 0.12 laufen Server und Clients weiter, aber ohne die Offline-Meldung und ohne
+neue Sicherungen. Speicherst du dort Einstellungen, gehen die zur Offline-Meldung verloren.
 
 **Vor dem Update auf 0.12.0:** Regeln können ab 0.12 in Ordnern liegen, und Monitoring-Regeln lassen sich ausschalten.
 Beim Rückschritt auf 0.11 greifen ausgeschaltete Monitoring-Regeln wieder. Die erste Änderung an den Regeln des stillen

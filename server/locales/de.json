@@ -722,7 +722,7 @@
  "overdue_note": {"one": "{count} Computer meldet sich nicht mehr", "other": "{count} Computer melden sich nicht mehr"},
  "overdue_show": "Liste anzeigen",
  "overdue_title": "Computer, die sich nicht mehr melden",
- "overdue_hint": "Computer, die sich in den letzten 24 Stunden beim Server gemeldet haben und seit länger als der Zeit unten still sind. Computer, die sich abgemeldet haben – heruntergefahren, abgemeldet oder im Ruhezustand –, zählen nicht (Clients ab 0.14), ebenso wenig Computer, die länger aus sind. Oft ist das einfach der Feierabend.",
+ "overdue_hint": "Computer, die sich in den letzten 24 Stunden beim Server gemeldet haben und seit länger als der Zeit unten still sind. Computer, die sich abgemeldet haben – heruntergefahren, abgemeldet oder im Ruhezustand –, zählen nicht (Clients ab 0.13), ebenso wenig Computer, die länger aus sind. Oft ist das einfach der Feierabend.",
  "overdue_group_by": "Gruppieren nach",
  "overdue_group_none": "Nicht gruppieren",
  "overdue_group_groups": "Gruppen, die als Empfänger dienen",

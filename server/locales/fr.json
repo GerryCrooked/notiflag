@@ -722,7 +722,7 @@
  "overdue_note": {"one": "{count} poste ne se manifeste plus", "other": "{count} postes ne se manifestent plus"},
  "overdue_show": "Afficher la liste",
  "overdue_title": "Postes qui ne se manifestent plus",
- "overdue_hint": "Postes qui ont contacté le serveur au cours des dernières 24 heures et sont silencieux depuis plus longtemps que la durée ci-dessous. Les postes qui se sont déconnectés – éteints, session fermée ou en veille – ne comptent pas (clients à partir de 0.14), pas plus que ceux éteints depuis plus longtemps. Souvent, c’est simplement la fin de la journée.",
+ "overdue_hint": "Postes qui ont contacté le serveur au cours des dernières 24 heures et sont silencieux depuis plus longtemps que la durée ci-dessous. Les postes qui se sont déconnectés – éteints, session fermée ou en veille – ne comptent pas (clients à partir de 0.13), pas plus que ceux éteints depuis plus longtemps. Souvent, c’est simplement la fin de la journée.",
  "overdue_group_by": "Regrouper par",
  "overdue_group_none": "Pas de regroupement",
  "overdue_group_groups": "Groupes utilisés comme destinataires",

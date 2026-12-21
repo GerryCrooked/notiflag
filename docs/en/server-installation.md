@@ -45,14 +45,14 @@ docker compose up -d
 | In `.env` | Default | Meaning |
 |---|---|---|
 | `NOTIFLAG_IMAGE` | `docker.io/notiflag/server` | Alternative: `ghcr.io/gerrycrooked/notiflag` (GitHub Container Registry, same image) |
-| `NOTIFLAG_VERSION` | the release line of `compose.yaml`, e.g. `0.12` | `0.12` = newest 0.12.x, updated by `docker compose pull`; `0.12.0` = exactly this version |
+| `NOTIFLAG_VERSION` | the release line of `compose.yaml`, e.g. `0.13` | `0.13` = newest 0.13.x, updated by `docker compose pull`; `0.13.0` = exactly this version |
 
-Tags: `0.12.0` = exactly this release, `0.12` = newest of the release line, `latest` = newest release, `edge` = current
+Tags: `0.13.0` = exactly this release, `0.13` = newest of the release line, `latest` = newest release, `edge` = current
 development state (GitHub Container Registry only, not for production). Every release image carries an SBOM and build
 provenance and is checked for known vulnerabilities before it is published.
 
-The web UI shows the exact version at the bottom left: release candidates as `0.12.0-rc.1`, the `edge` image as
-`0.12.0-edge`, a server built from source (`compose.dev.yaml`) as `0.12.0-dev`.
+The web UI shows the exact version at the bottom left: release candidates as `0.13.0-rc.1`, the `edge` image as
+`0.13.0-edge`, a server built from source (`compose.dev.yaml`) as `0.13.0-dev`.
 
 ### Build from source
 
@@ -161,6 +161,11 @@ the installer of the server.
 version number, with a link to this section and to the release notes. Nothing is installed automatically. The server
 asks GitHub for the newest release every 6 hours; GitHub sees the server's address, nothing else is sent. Without
 internet access or by policy: `UPDATE_CHECK=no` in `.env`.
+
+**Before updating to 0.13.0:** from now on the server puts a backup into the data volume every day and keeps the last 7.
+Plan disk space for them, each is at most about the size of the database (*Settings → Backup*, `0` switches it off).
+Going back to 0.12, server and clients keep working, but without the offline message and without new backups. Saving
+settings there drops the ones of the offline message.
 
 **Before updating to 0.12.0:** from 0.12, rules can sit in folders, and monitoring rules can be switched off. Going back
 to 0.11, switched-off monitoring rules apply again, and the first change to the rules of the silent alarm removes all of
