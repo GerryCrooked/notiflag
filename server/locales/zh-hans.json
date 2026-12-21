@@ -678,6 +678,7 @@
  "offline_seconds": "{n} 秒",
  "offline_minutes": "{n} 分钟",
  "offline_attempts_hint": "客户端每次重试的间隔会逐渐变长（5 秒、10 秒……最长 60 秒）：{count} 次 ≈ {time}。如果每次都要等到超时才失败，所需时间会更长。",
+ "offline_after_hint": "从第一次连接失败开始计算。计算机最多可能需要 45 秒才能发现故障，消息也会相应延后显示。",
  "offline_title_default": "连接故障",
  "offline_message_default": "与状态服务器的连接已中断，目前无法接收新消息。",
  "offline_check_title": "判断原因",

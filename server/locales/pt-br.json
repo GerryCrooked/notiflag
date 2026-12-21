@@ -678,6 +678,7 @@
  "offline_seconds": "{n} segundos",
  "offline_minutes": "{n} minutos",
  "offline_attempts_hint": "O cliente espera cada vez mais entre as tentativas (5 s, 10 s, … até no máximo 60 s): {count} tentativas ≈ {time}. Mais tempo se cada tentativa só falhar depois de esperar uma resposta.",
+ "offline_after_hint": "A contagem começa na primeira tentativa com falha. Um computador pode levar até 45 segundos para perceber a interrupção; nesse caso, a mensagem aparece com o atraso correspondente.",
  "offline_title_default": "Problema de conexão",
  "offline_message_default": "A conexão com o servidor de status foi interrompida. Novas mensagens não podem chegar no momento.",
  "offline_check_title": "Identificar a causa",

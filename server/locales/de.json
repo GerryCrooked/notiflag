@@ -678,6 +678,7 @@
  "offline_seconds": "{n} Sekunden",
  "offline_minutes": "{n} Minuten",
  "offline_attempts_hint": "Der Client wartet zwischen den Versuchen immer länger (5 s, 10 s, … bis höchstens 60 s): {count} Versuche ≈ {time}. Länger, wenn jeder Versuch erst nach dem Warten auf eine Antwort scheitert.",
+ "offline_after_hint": "Gezählt wird ab dem ersten fehlgeschlagenen Versuch. Bis ein Computer den Ausfall bemerkt, können bis zu 45 Sekunden vergehen; die Meldung erscheint dann entsprechend später.",
  "offline_title_default": "Verbindungsstörung",
  "offline_message_default": "Die Verbindung zum Statusserver ist unterbrochen. Neue Meldungen kommen gerade nicht an.",
  "offline_check_title": "Ursache erkennen",

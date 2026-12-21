@@ -678,6 +678,7 @@
  "offline_seconds": "{n}초",
  "offline_minutes": "{n}분",
  "offline_attempts_hint": "클라이언트는 재시도 간격을 점점 늘립니다(5초, 10초, … 최대 60초). {count}회 ≈ {time}. 각 시도가 응답을 기다리다 실패하면 더 오래 걸립니다.",
+ "offline_after_hint": "처음 연결에 실패한 시점부터 셉니다. 컴퓨터가 장애를 알아차리기까지 최대 45초가 걸릴 수 있으며, 그만큼 메시지가 늦게 표시됩니다.",
  "offline_title_default": "연결 장애",
  "offline_message_default": "상태 서버와의 연결이 끊겼습니다. 지금은 새 메시지를 받을 수 없습니다.",
  "offline_check_title": "원인 판단",

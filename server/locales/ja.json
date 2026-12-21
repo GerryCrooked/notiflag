@@ -678,6 +678,7 @@
  "offline_seconds": "{n} 秒",
  "offline_minutes": "{n} 分",
  "offline_attempts_hint": "クライアントは再試行の間隔を徐々に延ばします（5 秒、10 秒、… 最大 60 秒）。{count} 回 ≈ {time}。応答待ちの末に失敗する場合は、さらに時間がかかります。",
+ "offline_after_hint": "最初に接続に失敗した時点から数えます。コンピューターが障害に気付くまで最大 45 秒かかることがあり、その分メッセージの表示が遅くなります。",
  "offline_title_default": "接続障害",
  "offline_message_default": "ステータスサーバーとの接続が切れています。現在、新しいお知らせを受け取れません。",
  "offline_check_title": "原因の判定",

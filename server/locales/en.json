@@ -678,6 +678,7 @@
  "offline_seconds": "{n} seconds",
  "offline_minutes": "{n} minutes",
  "offline_attempts_hint": "The client waits longer and longer between attempts (5 s, 10 s, … up to 60 s): {count} attempts ≈ {time}. Longer when each attempt only fails after waiting for an answer.",
+ "offline_after_hint": "Counting starts with the first failed attempt. It can take a computer up to 45 seconds to notice the outage; the message then appears that much later.",
  "offline_title_default": "Connection problem",
  "offline_message_default": "The connection to the status server is interrupted. New messages cannot arrive at the moment.",
  "offline_check_title": "Finding the cause",
