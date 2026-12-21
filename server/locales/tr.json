@@ -678,6 +678,7 @@
  "offline_seconds": "{n} saniye",
  "offline_minutes": "{n} dakika",
  "offline_attempts_hint": "İstemci denemeler arasında giderek daha uzun bekler (5 sn, 10 sn, … en fazla 60 sn): {count} deneme ≈ {time}. Her deneme ancak bir yanıt beklendikten sonra başarısız olursa daha uzun sürer.",
+ "offline_after_hint": "Sayım ilk başarısız denemeyle başlar. Bir bilgisayarın kesintiyi fark etmesi 45 saniyeyi bulabilir; mesaj da o kadar geç görünür.",
  "offline_title_default": "Bağlantı sorunu",
  "offline_message_default": "Durum sunucusuyla bağlantı kesildi. Şu anda yeni bildirimler ulaşamıyor.",
  "offline_check_title": "Nedeni belirleme",

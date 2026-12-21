@@ -678,6 +678,7 @@
  "offline_seconds": "{n} seconden",
  "offline_minutes": "{n} minuten",
  "offline_attempts_hint": "De client wacht steeds langer tussen de pogingen (5 s, 10 s, … tot hooguit 60 s): {count} pogingen ≈ {time}. Langer als elke poging pas mislukt na wachten op een antwoord.",
+ "offline_after_hint": "Er wordt geteld vanaf de eerste mislukte poging. Het kan tot 45 seconden duren voordat een computer de storing opmerkt; de melding verschijnt dan evenveel later.",
  "offline_title_default": "Verbindingsstoring",
  "offline_message_default": "De verbinding met de statusserver is verbroken. Nieuwe meldingen komen op dit moment niet binnen.",
  "offline_check_title": "Oorzaak vaststellen",

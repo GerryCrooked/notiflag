@@ -678,6 +678,7 @@
  "offline_seconds": "{n} s",
  "offline_minutes": "{n} min",
  "offline_attempts_hint": "Klient czeka między próbami coraz dłużej (5 s, 10 s, … najwyżej 60 s): liczba prób {count} ≈ {time}. Dłużej, jeśli każda próba kończy się błędem dopiero po czekaniu na odpowiedź.",
+ "offline_after_hint": "Liczenie zaczyna się od pierwszej nieudanej próby. Zanim komputer zauważy awarię, może minąć do 45 sekund; komunikat pojawia się wtedy odpowiednio później.",
  "offline_title_default": "Problem z połączeniem",
  "offline_message_default": "Połączenie z serwerem statusu zostało przerwane. Nowe komunikaty nie mogą teraz dotrzeć.",
  "offline_check_title": "Ustalanie przyczyny",

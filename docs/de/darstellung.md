@@ -65,6 +65,9 @@ So verhält sich der Client:
 
 - **Minuten** zählen ab dem ersten fehlgeschlagenen Versuch. Hat der Client den Server seit seinem Start noch nie
   erreicht (Neustart oder Anmeldung, während der Server weg ist), zählen sie ab dem Start des Clients.
+- **Die Meldung kommt etwas später als eingestellt.** Eine laufende Anfrage an den Server bricht erst nach bis zu
+  45 Sekunden ab; erst dann bemerkt der Client den Ausfall und zählt los. Mit *1 Minute* erscheint die Meldung also
+  nach etwa 1 bis 2 Minuten. Das gilt für Minuten und Versuche.
 - **Versuche** zählen die fehlgeschlagenen Verbindungsversuche. Zwischen zwei Versuchen wartet der Client immer länger:
   5 s nach dem ersten Fehlschlag, 10 s nach dem zweiten, … höchstens 60 s. Bis zum n-ten Versuch vergehen also
   5 + 10 + … Sekunden: für 5 Versuche 5 + 10 + 15 + 20 = 50 Sekunden, für 20 Versuche etwa 14 Minuten. Scheitert ein
@@ -124,6 +127,10 @@ jedem Fehlversuch länger, bis zu 60 Sekunden. Deshalb fragt er den Server **sof
 (kein Netzwerk, DNS, lokales Netzwerk, Internet) wegfällt oder nur noch der Server bleibt; im Log steht dann
 `trying the server again now`. Die Meldung **Nur der Server** erscheint erst, wenn auch dieser Versuch scheitert. So
 bekommt das Admin-Team nach einem Netzausfall keinen kurzen Fehlalarm, und die Meldung verschwindet schneller.
+
+Bei **Kein Netzwerk** achtet der Client außerdem jede Sekunde darauf, ob Windows wieder ein Netz hat, und fragt den
+Server dann sofort (`network is back, trying the server again now`). Das kostet keinen Netzverkehr. Klappt der Versuch
+noch nicht, bleibt die Meldung bis zum nächsten Durchlauf stehen.
 
 Eine bestehende Verbindung zum Server läuft weiter, auch wenn danach DNS oder eine Firewall-Regel ausfällt. Ein
 DNS-Ausfall fällt dem Client deshalb erst auf, wenn er eine neue Verbindung aufbauen muss, zum Beispiel nach einem

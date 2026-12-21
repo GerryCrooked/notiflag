@@ -62,6 +62,9 @@ How the client behaves:
 
 - **Minutes** count from the first failed attempt. If the client has not reached the server since it started (restart
   or sign-in while the server is away), they count from the start of the client.
+- **The message comes a little later than set.** A running request to the server only gives up after up to 45 seconds;
+  only then does the client notice the outage and start counting. With *1 minute* the message therefore appears after
+  about 1 to 2 minutes. This goes for minutes and attempts.
 - **Attempts** count failed connection attempts. The client waits longer and longer between attempts: 5 s after the
   first failure, 10 s after the second, … at most 60 s. Up to the n-th attempt that is 5 + 10 + … seconds: for 5
   attempts 5 + 10 + 15 + 20 = 50 seconds, for 20 attempts about 14 minutes. When an attempt only fails after waiting
@@ -121,6 +124,10 @@ attempt it waits longer, up to 60 seconds. So it asks the server **at once** as 
 DNS, local network, internet) goes away or only the server is left; the log then says `trying the server again now`.
 The message for **only the server** appears only when that attempt fails as well. This way the admin team gets no
 short false alarm after a network outage, and the message goes away sooner.
+
+With **no network**, the client also looks every second whether Windows has a network again and then asks the server at
+once (`network is back, trying the server again now`). This causes no network traffic. If that attempt does not work yet,
+the message stays until the next round.
 
 A connection to the server that is already open keeps working, even if DNS or a firewall rule fails afterwards. The
 client therefore only notices a DNS outage when it has to open a new connection, for example after a restart or when

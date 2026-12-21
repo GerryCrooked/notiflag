@@ -57,9 +57,13 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   // for 20: 5 + … + 60 = 390 s, then 7 × 60 s = 810 s).
   const hint = page.locator('#sOfflineAttempts');
   await expect(hint).toBeHidden();
+  // When counting starts, and how long noticing takes: for minutes and attempts alike.
+  const after = page.locator('#sOfflineAfterHint');
+  await expect(after).toContainText('bis zu 45 Sekunden');
   await page.locator('#sOfflineUnit').selectOption('attempts');
   await page.locator('#sOfflineValue').fill('5');
   await expect(hint).toContainText('5 Versuche ≈ 50 Sekunden');
+  await expect(after).toBeVisible();
   await page.locator('#sOfflineValue').fill('20');
   await expect(hint).toContainText('20 Versuche ≈ 14 Minuten');
   await expect(hint).not.toContainText('≈ etwa');

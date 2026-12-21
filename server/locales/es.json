@@ -678,6 +678,7 @@
  "offline_seconds": "{n} segundos",
  "offline_minutes": "{n} minutos",
  "offline_attempts_hint": "El cliente espera cada vez más entre intentos (5 s, 10 s, … hasta 60 s como máximo): {count} intentos ≈ {time}. Más si cada intento solo falla tras esperar una respuesta.",
+ "offline_after_hint": "Se cuenta a partir del primer intento fallido. Un equipo puede tardar hasta 45 segundos en detectar la interrupción; en ese caso, el mensaje aparece más tarde en la misma medida.",
  "offline_title_default": "Problema de conexión",
  "offline_message_default": "Se ha interrumpido la conexión con el servidor de estado. Ahora mismo no pueden llegar mensajes nuevos.",
  "offline_check_title": "Detectar la causa",
