@@ -722,7 +722,7 @@
  "offline_cause_local_network": "Lokaal netwerk",
  "offline_cause_internet": "Internet",
  "offline_cause_unknown": "Onbekend (geen doelen)",
- "offline_cause_server_only": "Alleen deze server (alle doelen antwoorden) – alleen beheerontvangers",
+ "offline_cause_server_only": "Alleen deze server (het netwerk werkt) – alleen beheerontvangers",
  "offline_admins_hint": "Alle anderen zien niets nieuws: voor hen werkt alles.",
  "offline_informed_hint": "De standaardteksten zeggen niet dat IT het al weet – één computer zonder netwerk is nieuw voor IT. Voeg het alleen toe als je monitoring dat echt garandeert.",
  "offline_scope": "Soort doel {n}",

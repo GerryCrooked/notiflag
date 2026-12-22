@@ -722,7 +722,7 @@
  "offline_cause_local_network": "Yerel ağ",
  "offline_cause_internet": "İnternet",
  "offline_cause_unknown": "Bilinmiyor (hedef yok)",
- "offline_cause_server_only": "Yalnızca bu sunucu (tüm hedefler yanıt veriyor) – yalnızca yönetici alıcılar",
+ "offline_cause_server_only": "Yalnızca bu sunucu (ağ çalışıyor) – yalnızca yönetici alıcılar",
  "offline_admins_hint": "Diğerleri yeni bir şey görmez: onlar için her şey çalışıyor.",
  "offline_informed_hint": "Standart metinler BT’nin durumdan haberdar olduğunu söylemez – ağı olmayan tek bir bilgisayar BT için yeni bir bilgidir. Bunu yalnızca izleme sisteminiz gerçekten sağlıyorsa ekleyin.",
  "offline_scope": "{n}. hedefin türü",

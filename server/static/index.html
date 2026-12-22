@@ -60,7 +60,7 @@ h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
 .screen{flex:0 0 min(420px,45%);aspect-ratio:16/9;background:var(--sunk);border:6px solid var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .stage.bottom .screen{flex-direction:column-reverse}
 .bar{color:#fff;font:600 .78rem/1 "Segoe UI",system-ui,sans-serif;padding:9px 12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{opacity:.5}.checkrow input[aria-invalid]{border-color:#c0392b;box-shadow:0 0 0 2px rgba(192,57,43,.25)}.checkrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,1.3fr);gap:8px;margin-top:6px}details.cause{border:1px solid var(--line,#e3e3e8);border-radius:8px;padding:6px 12px;margin-top:8px}details.cause summary{cursor:pointer;font-weight:600;padding:4px 0}details.cause.off summary{text-decoration:line-through;opacity:.6}#sOfflinePreview{display:flex;padding:0}#sOfflinePreview .text{flex:1;min-width:0;padding:9px 12px;overflow:hidden;text-overflow:ellipsis}#sOfflinePreview .dismiss{padding:9px 12px;background:rgba(0,0,0,.25)}
+fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{opacity:.5}.checkrow input[aria-invalid]{border-color:#c0392b;box-shadow:0 0 0 2px rgba(192,57,43,.25)}.checkrow .msg{grid-column:1/-1;margin:0 0 6px;min-height:0}.checkrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,1.3fr);gap:8px;margin-top:6px}details.cause{border:1px solid var(--line,#e3e3e8);border-radius:8px;padding:6px 12px;margin-top:8px}details.cause summary{cursor:pointer;font-weight:600;padding:4px 0}details.cause.off summary{text-decoration:line-through;opacity:.6}#sOfflinePreview{display:flex;padding:0}#sOfflinePreview .text{flex:1;min-width:0;padding:9px 12px;overflow:hidden;text-overflow:ellipsis}#sOfflinePreview .dismiss{padding:9px 12px;background:rgba(0,0,0,.25)}
 .bar.split{display:flex;padding:0}
 .bar.split .part{padding:9px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar.split .part:first-child{flex:0 0 40%}.bar.split .part:last-child{flex:1;min-width:0}
@@ -488,7 +488,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
           <label for="sOfflineMessage" data-i18n="offline_message">Text</label>
           <textarea id="sOfflineMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_message_default" placeholder="The connection to the status server is interrupted. New messages cannot arrive at the moment."></textarea>
         </details>
-        <details class="cause"><summary data-i18n="offline_cause_server_only">Only this server (all targets answer) – admin recipients only</summary>
+        <details class="cause"><summary data-i18n="offline_cause_server_only">Only this server (the network works) – admin recipients only</summary>
           <label class="check"><input type="checkbox" data-offline-cause="server_only"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
           <p class="hint" data-i18n="offline_admins_hint">Everyone else sees nothing new: for them, everything works.</p>
           <label data-i18n="offline_admins">Admin recipients</label>
@@ -507,7 +507,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
               <option value="local_network" data-i18n="offline_cause_local_network">Local network</option>
               <option value="internet" data-i18n="offline_cause_internet">Internet</option>
               <option value="unknown" data-i18n="offline_cause_unknown">Unknown (no targets)</option>
-              <option value="server_only" data-i18n="offline_cause_server_only">Only this server (all targets answer) – admin recipients only</option>
+              <option value="server_only" data-i18n="offline_cause_server_only">Only this server (the network works) – admin recipients only</option>
             </select></div>
         </div>
         <div class="bar warning" id="sOfflinePreview" style="margin-top:8px"></div>

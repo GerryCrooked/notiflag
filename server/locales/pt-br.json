@@ -722,7 +722,7 @@
  "offline_cause_local_network": "Rede local",
  "offline_cause_internet": "Internet",
  "offline_cause_unknown": "Desconhecida (sem destinos)",
- "offline_cause_server_only": "Só este servidor (todos os destinos respondem) – só destinatários administradores",
+ "offline_cause_server_only": "Só este servidor (a rede funciona) – só destinatários administradores",
  "offline_admins_hint": "Os demais não veem nada de novo: para eles, tudo funciona.",
  "offline_informed_hint": "Os textos padrão não dizem que a TI já sabe – um único computador sem rede é novidade para a TI. Acrescente isso só se o seu monitoramento realmente garantir.",
  "offline_scope": "Tipo do destino {n}",

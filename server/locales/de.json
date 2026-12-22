@@ -722,7 +722,7 @@
  "offline_cause_local_network": "Lokales Netzwerk",
  "offline_cause_internet": "Internet",
  "offline_cause_unknown": "Unbekannt (keine Prüfziele)",
- "offline_cause_server_only": "Nur dieser Server (alle Prüfziele antworten) – nur Admin-Empfänger",
+ "offline_cause_server_only": "Nur dieser Server (das Netzwerk funktioniert) – nur Admin-Empfänger",
  "offline_admins_hint": "Alle anderen sehen nichts Neues: Für sie funktioniert alles.",
  "offline_informed_hint": "Die Standardtexte sagen nicht, dass die IT schon Bescheid weiß – ein einzelner PC ohne Netz ist für die IT neu. Ergänze das nur, wenn dein Monitoring es wirklich sicherstellt.",
  "offline_scope": "Art von Ziel {n}",

@@ -722,7 +722,7 @@
  "offline_cause_local_network": "社内ネットワーク",
  "offline_cause_internet": "インターネット",
  "offline_cause_unknown": "不明（確認先なし）",
- "offline_cause_server_only": "このサーバーのみ（すべての確認先が応答）– 管理者の受信者のみ",
+ "offline_cause_server_only": "このサーバーのみ（ネットワークは正常）– 管理者の受信者のみ",
  "offline_admins_hint": "ほかの人には何も変わりません。その人たちにとってはすべて正常です。",
  "offline_informed_hint": "標準テキストには「IT 部門は把握済み」とは書いていません。1 台だけネットワークに接続できない場合、IT 部門はまだ知らないからです。監視システムで確実に把握できる場合にのみ追記してください。",
  "offline_scope": "確認先 {n} の種類",

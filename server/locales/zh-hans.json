@@ -722,7 +722,7 @@
  "offline_cause_local_network": "内部网络",
  "offline_cause_internet": "互联网",
  "offline_cause_unknown": "未知（无检查目标）",
- "offline_cause_server_only": "仅此服务器（所有目标均有响应）– 仅管理员接收者",
+ "offline_cause_server_only": "仅此服务器（网络正常）– 仅管理员接收者",
  "offline_admins_hint": "其他人不会看到任何变化：对他们来说一切正常。",
  "offline_informed_hint": "默认文本不会说 IT 部门已知悉——单台电脑断网时，IT 部门并不知道。只有在监控确实能保证这一点时，才自行加上。",
  "offline_scope": "目标 {n} 的类型",

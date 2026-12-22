@@ -114,7 +114,14 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await expect(msg).toHaveText('Prüfziel 3 („nur-ein-name“): Ein Prüfziel muss Host:Port oder eine Webadresse mit http:// oder https:// sein');
   await expect(bad).toHaveAttribute('aria-invalid', 'true');
   await expect(bad).toBeFocused();
+  // The reason also stands right below the row, in view with the field, until something is typed.
+  const reason = rows.nth(2).locator('.msg');
+  await expect(reason).toHaveText(await msg.textContent());
+  await expect(reason).toBeInViewport();
+  await expect(page.locator('#sOfflineChecks .msg:visible')).toHaveCount(1);
   await bad.fill('fs01');
+  await expect(reason).toBeHidden();
+  await expect(bad).not.toHaveAttribute('aria-invalid');
   await page.locator('[data-msg="offlineMsg"]').click();
   await expect(msg).toContainText('Prüfziel 3 („nur-ein-name“)');
   await rows.nth(2).locator('input').nth(0).fill('');
@@ -210,6 +217,17 @@ test('a page from before an update', async ({ page, api }) => {
     await page.route('**/api/meta', (route) => (newer ? route.fulfill({ json: { ...meta, signed_in: true, ui: 'newer' } }) : route.continue()));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(note).toContainText('Notiflag wurde aktualisiert.');
+    // On a narrow window text and button fit in full.
+    await page.setViewportSize({ width: 400, height: 800 });
+    const button = note.getByRole('button', { name: 'Neu laden', exact: true });
+    await button.scrollIntoViewIfNeeded();
+    for (const el of [note, note.locator('span'), button]) {
+      const b = await el.boundingBox();
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(400);
+      expect(await el.evaluate((e) => e.scrollWidth <= e.clientWidth || getComputedStyle(e).display === 'inline')).toBe(true);
+    }
+    await page.screenshot({ path: test.info().outputPath('narrow.png') });
     newer = false;
     await page.getByRole('button', { name: 'Neu laden', exact: true }).click();
     await expect(page.locator('#sOfflineChecks input').nth(1)).toHaveValue('dc01:445');
@@ -217,4 +235,23 @@ test('a page from before an update', async ({ page, api }) => {
   } finally {
     await put(before);
   }
+});
+
+// Another page starts at its top, also when the one before was scrolled down (feedback 22.12.).
+test('changing the page starts at the top', async ({ page }) => {
+  await signIn(page);
+  const y = () => page.evaluate(() => window.scrollY);
+  const down = async () => { await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); expect(await y()).toBeGreaterThan(100); };
+  await page.setViewportSize({ width: 1000, height: 400 });
+  await page.locator('#nav [data-tab="settings"]').click();
+  await page.locator('#settingsNav [data-sub="bar"]').click();
+  await expect(page.locator('#sOfflineChecks .checkrow')).toHaveCount(5);
+  await down();
+  await page.locator('#settingsNav [data-sub="general"]').dispatchEvent('click');
+  expect(await y()).toBe(0);
+  await page.locator('#settingsNav [data-sub="bar"]').click();
+  await down();
+  await page.locator('#nav [data-tab="incidents"]').click();
+  expect(await y()).toBe(0);
+  await expect(page.locator('#iTitle')).toBeInViewport();
 });
