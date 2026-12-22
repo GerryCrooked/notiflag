@@ -722,7 +722,7 @@
  "offline_cause_local_network": "Réseau local",
  "offline_cause_internet": "Internet",
  "offline_cause_unknown": "Inconnue (aucune cible)",
- "offline_cause_server_only": "Seulement ce serveur (toutes les cibles répondent) – destinataires admin uniquement",
+ "offline_cause_server_only": "Seulement ce serveur (le réseau fonctionne) – destinataires admin uniquement",
  "offline_admins_hint": "Les autres ne voient rien de nouveau : pour eux, tout fonctionne.",
  "offline_informed_hint": "Les textes standard n’affirment pas que le service informatique est déjà au courant : un seul poste sans réseau est une nouvelle pour lui. Ajoutez-le seulement si votre supervision le garantit vraiment.",
  "offline_scope": "Type de la cible {n}",

@@ -722,7 +722,7 @@
  "offline_cause_local_network": "Local network",
  "offline_cause_internet": "Internet",
  "offline_cause_unknown": "Unknown (no targets)",
- "offline_cause_server_only": "Only this server (all targets answer) – admin recipients only",
+ "offline_cause_server_only": "Only this server (the network works) – admin recipients only",
  "offline_admins_hint": "Everyone else sees nothing new: for them, everything works.",
  "offline_informed_hint": "The standard texts do not say that IT already knows – a single computer without network is news to IT. Add it yourself only if your monitoring really makes sure of it.",
  "offline_scope": "Kind of target {n}",

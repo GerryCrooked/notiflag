@@ -168,8 +168,8 @@ pub struct Settings {
     /// the first failed attempt, filled in by the desktop.
     pub offline_title: String,
     pub offline_message: String,
-    /// Cross-check (up to 5): when every one of them answers but this server does not, only
-    /// this server is down; then only `offline_admin_recipients` see a message.
+    /// Cross-check (up to 5): when the network works (all local ones answer, and one external if any) but this
+    /// server does not answer, only this server is down; then only `offline_admin_recipients` see a message.
     pub offline_checks: Vec<OfflineCheck>,
     /// Who sees the admin message, as recipients of messages. Each desktop is told by the server
     /// whether it is one of them; desktops get no list of people.

@@ -722,7 +722,7 @@
  "offline_cause_local_network": "Sieć lokalna",
  "offline_cause_internet": "Internet",
  "offline_cause_unknown": "Nieznana (brak celów)",
- "offline_cause_server_only": "Tylko ten serwer (wszystkie cele odpowiadają) – tylko odbiorcy-administratorzy",
+ "offline_cause_server_only": "Tylko ten serwer (sieć działa) – tylko odbiorcy-administratorzy",
  "offline_admins_hint": "Pozostali nie widzą nic nowego: u nich wszystko działa.",
  "offline_informed_hint": "Teksty standardowe nie mówią, że dział IT już wie – pojedynczy komputer bez sieci jest dla IT nowością. Dodaj to tylko, jeśli twój monitoring naprawdę to zapewnia.",
  "offline_scope": "Rodzaj celu {n}",

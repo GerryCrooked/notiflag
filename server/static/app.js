@@ -2179,6 +2179,7 @@ function showSub(name, fromUrl) {
   }
   for (const el of document.querySelectorAll('#tab-settings > [data-sub], #settingsForm > [data-sub]')) el.hidden = el.dataset.sub !== sub;
   setHash('#settings/' + sub, fromUrl);
+  if (!fromUrl) window.scrollTo(0, 0);
   if (sub === 'monitoring') loadMonitoring();
   if (sub === 'backup') backups.load();
 }
@@ -2190,6 +2191,7 @@ function showTab(name, fromUrl) {
   for (const id of TABS) $('tab-' + id).hidden = id !== name;
   clearInterval(timer);
   if (name !== 'settings') setHash('#' + name, fromUrl); // settings: showSub sets #settings/…
+  if (!fromUrl) window.scrollTo(0, 0); // a new page starts at its top; Back and Forward keep the place
   if (name === 'incidents') { loadIncidents(); timer = setInterval(loadIncidents, 5000); }
   if (name === 'settings') { loadSettings(); showSub(sub, fromUrl); }
   if (name === 'deploy') { loadDeploy(); overdue.load(); timer = setInterval(() => { loadComputers(); overdue.load(); }, 15000); }
@@ -2445,19 +2447,29 @@ const offline = (() => {
   // Five rows of name and target for the cross-check; empty rows are not saved. Made on first use,
   // when the texts of the page language are there.
   let rows = null;
+  // What is wrong stands right below the row: the message next to the save button is far away.
+  const markRow = (r, text) => {
+    r.error.textContent = text;
+    r.error.hidden = !text;
+    if (text) { r.target.setAttribute('aria-invalid', 'true'); r.target.setAttribute('aria-describedby', r.error.id); }
+    else { r.target.removeAttribute('aria-invalid'); r.target.removeAttribute('aria-describedby'); }
+  };
   const makeRows = () => Array.from({ length: 5 }, (_, i) => {
     const name = h('input', { maxlength: 40, 'aria-label': fill(t('offline_check_name', 'Name of target {n}'), { n: i + 1 }), placeholder: i === 0 ? t('offline_check_name_ph', 'Name, e.g. domain controller') : i === 1 ? t('offline_check_name_ph2', 'Name, e.g. Internet') : '' });
     const target = h('input', { maxlength: 300, 'aria-label': fill(t('offline_check_target', 'Target {n}'), { n: i + 1 }), placeholder: i === 0 ? 'dc01.example.local:445' : i === 1 ? '8.8.8.8:443' : '' });
     const scope = h('select', { 'aria-label': fill(t('offline_scope', 'Kind of target {n}'), { n: i + 1 }) },
       h('option', { value: 'local' }, t('offline_scope_local', 'local')), h('option', { value: 'external' }, t('offline_scope_external', 'external')));
     if (i === 1) scope.value = 'external';
-    $('sOfflineChecks').append(h('div', { class: 'checkrow' }, name, target, scope));
-    return { name, target, scope };
+    const error = h('p', { class: 'msg bad', id: 'offlineCheckError' + i, hidden: true });
+    const row = { name, target, scope, error };
+    for (const el of [name, target]) el.addEventListener('input', () => markRow(row, ''));
+    $('sOfflineChecks').append(h('div', { class: 'checkrow' }, name, target, scope, error));
+    return row;
   });
   // Rows without an entry keep the suggestion local / external / local …; saved targets bring their own.
   const setChecks = (list) => {
     rows = rows || makeRows();
-    rows.forEach((r, i) => { r.name.value = list[i]?.name || ''; r.target.value = list[i]?.target || ''; r.scope.value = list[i]?.scope || (i === 1 ? 'external' : 'local'); });
+    rows.forEach((r, i) => { markRow(r, ''); r.name.value = list[i]?.name || ''; r.target.value = list[i]?.target || ''; r.scope.value = list[i]?.scope || (i === 1 ? 'external' : 'local'); });
   };
   // The same rule as the server (offline_target in lib.rs): host:port, [IPv6]:port or a web address.
   const validTarget = (raw) => {
@@ -2477,8 +2489,9 @@ const offline = (() => {
     rows.forEach((r, i) => {
       const c = { name: r.name.value.trim(), target: r.target.value.trim(), scope: r.scope.value };
       const bad = (c.name || c.target) && !validTarget(c.target);
-      if (bad) r.target.setAttribute('aria-invalid', 'true'); else r.target.removeAttribute('aria-invalid');
-      if (bad && !list.error) list.error = { field: r.target, text: fill(t('offline_check_row', 'Target {n} ("{name}"): {error}'), { n: i + 1, name: c.name || c.target, error: t('err_offline_check_target', 'A cross-check target must be host:port or a web address starting with http:// or https://') }) };
+      const text = bad ? fill(t('offline_check_row', 'Target {n} ("{name}"): {error}'), { n: i + 1, name: c.name || c.target, error: t('err_offline_check_target', 'A cross-check target must be host:port or a web address starting with http:// or https://') }) : '';
+      markRow(r, text);
+      if (bad && !list.error) list.error = { field: r.target, text };
       if (c.name || c.target) list.push(c);
     });
     if (list.error) { list.error.field.focus(); throw new Error(list.error.text); }
