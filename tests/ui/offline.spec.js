@@ -203,14 +203,14 @@ test('a page from before an update', async ({ page, api }) => {
     const note = page.locator('#newPage');
     await expect(page.locator('#sOfflineChecks input').nth(1)).toHaveValue('dc01:445');
     await expect(note).toBeHidden();
-    // The same page, another web UI on the server.
-    await page.route('**/api/meta', async (route) => {
-      const res = await route.fetch();
-      await route.fulfill({ response: res, json: { ...(await res.json()), ui: 'newer' } });
-    });
+    // The same page, another web UI on the server. The route stays until the end: taking it away
+    // while an answer is still on its way fails the test.
+    const meta = await (await api.get('/api/meta')).json();
+    let newer = true;
+    await page.route('**/api/meta', (route) => (newer ? route.fulfill({ json: { ...meta, signed_in: true, ui: 'newer' } }) : route.continue()));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(note).toContainText('Notiflag wurde aktualisiert.');
-    await page.unroute('**/api/meta');
+    newer = false;
     await page.getByRole('button', { name: 'Neu laden', exact: true }).click();
     await expect(page.locator('#sOfflineChecks input').nth(1)).toHaveValue('dc01:445');
     await expect(note).toBeHidden();
