@@ -118,13 +118,26 @@ Der Server ist dafür nicht nötig.
 Dafür trägst du bis zu 5 **Prüfziele** ein, jeweils mit einem Namen für das Log und der Art **lokal** (im eigenen
 Netz: Domain-Controller, Fileserver) oder **extern** (außerhalb: ein DNS-Server im Internet, eine Website):
 
-- `host:port` für eine TCP-Verbindung, z. B. `dc01.firma.local:445` oder `8.8.8.8:53`
-- eine Webadresse, z. B. `https://www.example.com`. Jede Antwort zählt als erreichbar, auch 4xx und 5xx; nur
+- `host:port` für eine TCP-Verbindung, z. B. `dc01.firma.local:445` oder `8.8.8.8:443`
+- eine Webadresse, z. B. `https://notiflag.de`. Jede Antwort zählt als erreichbar, auch 4xx und 5xx; nur
   Zeitüberschreitung, DNS- oder Verbindungsfehler zählen als nicht erreichbar.
 
 Am besten mindestens ein lokales und ein externes Ziel. **Für die DNS-Erkennung muss mindestens ein Ziel eine
-IP-Adresse statt eines Namens haben**, z. B. `8.8.8.8:53` (extern) oder die IP-Adresse des Domain-Controllers
+IP-Adresse statt eines Namens haben**, z. B. `8.8.8.8:443` (extern) oder die IP-Adresse des Domain-Controllers
 (lokal). Fehlt so ein Ziel, behauptet der Client nie ein DNS-Problem.
+
+Nimm für externe Ziele Port 443 und nicht 53: Viele Firmennetze sperren DNS-Anfragen nach außen, das Ziel wäre dann nie
+erreichbar. Ein lokales Ziel muss aus allen Netzen erreichbar sein, in denen Clients stehen, auch aus dem WLAN. Ein
+Beispiel:
+
+| Name | Ziel | Art |
+|---|---|---|
+| Domain-Controller | `192.168.1.10:445` | lokal |
+| Google DNS | `8.8.8.8:443` | extern |
+| Notiflag-Website | `https://notiflag.de` | extern |
+
+Voreingestellt ist kein Ziel. Die Computer rufen die eingetragenen Ziele nur auf, während der Server nicht erreichbar
+ist; der Betreiber eines externen Ziels sieht dabei wie bei jedem Aufruf die öffentliche IP-Adresse eures Netzes.
 
 Der Client geht die Ursachen in dieser Reihenfolge durch; die erste, die zutrifft, gilt:
 
@@ -133,8 +146,8 @@ Der Client geht die Ursachen in dieser Reihenfolge durch; die erste, die zutriff
 | 1 | **Kein Netzwerk** | Windows hat keinen aktiven Netzwerkadapter mit einer IP-Adresse (Loopback und 169.254.x.x zählen nicht). Wird immer geprüft, auch ohne Prüfziele, und kostet keinen Netzverkehr; die Prüfziele werden dann nicht gefragt | alle | „Dieser PC hat keine Netzwerkverbindung. Bitte Kabel oder WLAN prüfen. Wenn das nicht hilft, bitte bei der IT melden.“ |
 | 2 | **Namensauflösung (DNS)** | mindestens ein Ziel mit IP-Adresse ist erreichbar, und mindestens ein Ziel mit Namen scheitert schon an der Namensauflösung. Wird ein Name aufgelöst und das Ziel antwortet nicht, ist das kein DNS-Problem | alle | „Die Namensauflösung (DNS) ist gestört. Einige Dienste sind gerade nicht erreichbar.“ |
 | 3 | **Lokales Netzwerk** | mindestens ein lokales Ziel ist nicht erreichbar | alle | „Netzwerkstörung in diesem Bereich. Einige Systeme sind gerade nicht erreichbar.“ |
-| 4 | **Internet** | alle lokalen Ziele sind erreichbar, mindestens ein externes nicht | alle | „Das Internet ist gestört. Interne Systeme laufen weiter.“ |
-| 5 | **Nur der Server** | alle Ziele sind erreichbar | **nur** die Admin-Empfänger; alle anderen sehen nichts Neues | „Das Netzwerk läuft, aber der Notiflag-Server antwortet seit {since} nicht. Bitte den Server prüfen.“ |
+| 4 | **Internet** | alle lokalen Ziele sind erreichbar, aber **kein** externes. Antwortet nur ein Teil der externen Ziele nicht, ist das keine Internetstörung (Clients vor 0.13.2: schon ein externes Ziel ohne Antwort genügt) | alle | „Das Internet ist gestört. Interne Systeme laufen weiter.“ |
+| 5 | **Nur der Server** | alle lokalen Ziele sind erreichbar und, falls eingetragen, mindestens ein externes | **nur** die Admin-Empfänger; alle anderen sehen nichts Neues | „Das Netzwerk läuft, aber der Notiflag-Server antwortet seit {since} nicht. Bitte den Server prüfen.“ |
 | – | **Unbekannt** | keine Prüfziele eingetragen, und Windows hat ein Netzwerk | alle | „Die Verbindung zum Statusserver ist unterbrochen. Neue Meldungen kommen gerade nicht an.“ |
 
 Kein Standardtext sagt „Die IT ist informiert“: Ein einzelner PC ohne Netz ist für die IT neu. Ergänze das in deinen

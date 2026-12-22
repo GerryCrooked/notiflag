@@ -265,6 +265,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   <div class="foot"><button id="logout" data-i18n="sign_out">Sign out</button><small id="version"></small></div>
 </aside>
 <main>
+<div class="note" id="newPage" role="status" hidden><span data-i18n="page_outdated">Notiflag was updated. Please reload this page; entries not saved yet will be lost.</span> <button type="button" class="btn small ghost" id="newPageReload" data-i18n="page_reload">Reload</button></div>
 <div class="note" id="licenseNote" role="status" hidden></div>
 
 <section id="login" class="panel login" hidden>
@@ -448,8 +449,8 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <h3 data-i18n="offline_check_title" style="margin-top:22px">Finding the cause</h3>
         <p class="hint" data-i18n="offline_check_hint">Each computer looks for the cause from where it stands, at most every 30 seconds: first whether Windows has a network at all, then the targets below (3 seconds each). A switch failure is therefore only reported in the department behind it. Without targets, only "no network" and "unknown" can be told apart.</p>
         <div id="sOfflineChecks"></div>
-        <p class="hint" data-i18n="offline_check_format">Target: host:port for a TCP connection (dc01.example.local:445, 8.8.8.8:53) or a web address (https://www.example.com) – any answer counts, error pages too.</p>
-        <p class="hint" data-i18n="offline_dns_hint">To recognise a DNS problem, at least one target needs an IP address instead of a name, e.g. 8.8.8.8:53 (external) or the address of your domain controller (local). Without one, the computer does not claim a DNS problem.</p>
+        <p class="hint" data-i18n="offline_check_format">Target: host:port for a TCP connection (dc01.example.local:445, 8.8.8.8:443) or a web address (https://www.example.com) – any answer counts, error pages too.</p>
+        <p class="hint" data-i18n="offline_dns_hint">To recognise a DNS problem, at least one target needs an IP address instead of a name, e.g. 8.8.8.8:443 (external) or the address of your domain controller (local). Without one, the computer does not claim a DNS problem.</p>
         <h3 data-i18n="offline_texts" style="margin-top:22px">Texts per cause</h3>
         <p class="hint" data-i18n="offline_since_hint">Leave empty for the standard text in the server language. {since} becomes the time of the first failed attempt.</p>
         <details class="cause" open><summary data-i18n="offline_cause_no_network">No network on this computer</summary>

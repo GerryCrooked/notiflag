@@ -85,7 +85,7 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /api/admin/settings`, `PUT /api/admin/settings` | Alle Einstellungen als ein Objekt (erst lesen, ändern, ganz zurückschreiben). Die Regeln des stillen Alarms gehören ab 0.11.0 nicht mehr dazu, siehe [Regeln](#regeln); ein mitgeschicktes `alarm_rules` wird ignoriert |
+| `GET /api/admin/settings`, `PUT /api/admin/settings` | Alle Einstellungen als ein Objekt (lesen, ändern, zurückschreiben). Ab 0.13.2 bleiben Einstellungen, die beim Schreiben fehlen, wie sie sind; vorher fielen sie auf den Standard zurück. Die Regeln des stillen Alarms gehören ab 0.11.0 nicht mehr dazu, siehe [Regeln](#regeln); ein mitgeschicktes `alarm_rules` wird ignoriert |
 | `GET /api/admin/alarm/rule?computer=&user=` | Welche Regel greifen würde, mit Empfängern, Eskalation und Ersatzempfängern; sendet nichts |
 | `POST /api/admin/alarm/test/raise` `{"computer","user"}` | Probealarm wie von diesem Computer; `user` ist optional |
 | `PUT /api/admin/logo` (Rohdaten des Bildes), `DELETE /api/admin/logo` | Logo |

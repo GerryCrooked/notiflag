@@ -183,3 +183,38 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   expect((await put({ offline_after_unit: 'attempts', offline_after_value: 1 })).offline_after_value).toBe(2);
   expect((await put({ offline_after_unit: 'minutes', offline_after_value: 3, offline_checks: [] })).offline_checks).toEqual([]);
 });
+
+// After an update of the server an open page is the old one: it says so, and what it does not
+// know or never loaded is not reset when it saves.
+test('a page from before an update', async ({ page, api }) => {
+  const settings = async () => (await api.get('/api/admin/settings')).json();
+  const before = await settings();
+  const checks = [{ name: 'DC', target: 'dc01:445', scope: 'local' }];
+  const put = async (data) => expect((await api.put('/api/admin/settings', { data })).ok()).toBeTruthy();
+  await put({ offline_enabled: true, offline_quiet_away: false, offline_checks: checks });
+  try {
+    const { offline_enabled, offline_quiet_away, offline_checks, ...old } = await settings();
+    await put({ ...old, subtitle: 'Alt' });
+    expect(await settings()).toMatchObject({ subtitle: 'Alt', offline_enabled: true, offline_quiet_away: false, offline_checks: checks });
+
+    await signIn(page);
+    await page.goto('/#settings/bar');
+    await page.reload();
+    const note = page.locator('#newPage');
+    await expect(page.locator('#sOfflineChecks input').nth(1)).toHaveValue('dc01:445');
+    await expect(note).toBeHidden();
+    // The same page, another web UI on the server.
+    await page.route('**/api/meta', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, json: { ...(await res.json()), ui: 'newer' } });
+    });
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(note).toContainText('Notiflag wurde aktualisiert.');
+    await page.unroute('**/api/meta');
+    await page.getByRole('button', { name: 'Neu laden', exact: true }).click();
+    await expect(page.locator('#sOfflineChecks input').nth(1)).toHaveValue('dc01:445');
+    await expect(note).toBeHidden();
+  } finally {
+    await put(before);
+  }
+});

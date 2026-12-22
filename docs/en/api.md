@@ -85,7 +85,7 @@ A message in the answer and in the list:
 
 | Call | Effect |
 |---|---|
-| `GET /api/admin/settings`, `PUT /api/admin/settings` | All settings as one object (read, change, write back whole). The rules of the silent alarm are not part of it from 0.11.0, see [Rules](#rules); an `alarm_rules` sent along is ignored |
+| `GET /api/admin/settings`, `PUT /api/admin/settings` | All settings as one object (read, change, write back). From 0.13.2, settings missing in the request stay as they are; before, they went back to their defaults. The rules of the silent alarm are not part of it from 0.11.0, see [Rules](#rules); an `alarm_rules` sent along is ignored |
 | `GET /api/admin/alarm/rule?computer=&user=` | Which rule would apply, with recipients, escalation and fallback; sends nothing |
 | `POST /api/admin/alarm/test/raise` `{"computer","user"}` | Test alarm as if from this computer; `user` is optional |
 | `PUT /api/admin/logo` (raw image bytes), `DELETE /api/admin/logo` | Logo |

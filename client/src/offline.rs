@@ -323,7 +323,7 @@ pub enum Cause {
     Dns,
     /// A local target does not answer.
     LocalNetwork,
-    /// The local targets answer, an external one does not.
+    /// The local targets answer, none of the external ones does.
     Internet,
     /// Every target answers: only the server is away.
     ServerOnly,
@@ -346,7 +346,8 @@ impl Cause {
 
 /// The cause, first match wins: no network on this computer; names fail while addresses work
 /// (needs at least one target given as an IP address – without one, a DNS problem is not
-/// claimed); a local target out of reach; an external one out of reach; everything answers.
+/// claimed); a local target out of reach; every external one out of reach (a single website may be
+/// down on its own); else only the server.
 pub fn cause(network_up: bool, checks: &[Check], outcomes: &[Outcome]) -> Cause {
     if !network_up {
         return Cause::NoNetwork;
@@ -365,7 +366,8 @@ pub fn cause(network_up: bool, checks: &[Check], outcomes: &[Outcome]) -> Cause 
     if results.iter().any(|(c, o)| !c.external() && *o != Outcome::Reachable) {
         return Cause::LocalNetwork;
     }
-    if results.iter().any(|(c, o)| c.external() && *o != Outcome::Reachable) {
+    let mut external = results.iter().filter(|(c, _)| c.external()).peekable();
+    if external.peek().is_some() && external.all(|(_, o)| *o != Outcome::Reachable) {
         return Cause::Internet;
     }
     Cause::ServerOnly
@@ -908,6 +910,15 @@ mod tests {
         // 4. Local fine, external out of reach.
         assert_eq!(cause(true, &[dc_ip.clone(), dns_ip.clone()], &[R, U]), Cause::Internet);
         assert_eq!(cause(true, &[dc_name.clone(), web_name.clone()], &[R, U]), Cause::Internet);
+        // One external target of several answers: the internet works, that website is down.
+        assert_eq!(
+            cause(true, &[dc_ip.clone(), dns_ip.clone(), web_name.clone()], &[R, R, U]),
+            Cause::ServerOnly,
+            "one website down"
+        );
+        assert_eq!(cause(true, &[dns_ip.clone(), web_name.clone()], &[U, R]), Cause::ServerOnly, "port 53 blocked");
+        assert_eq!(cause(true, &[dc_ip.clone(), dns_ip.clone(), web_name.clone()], &[R, U, U]), Cause::Internet);
+        assert_eq!(cause(true, &[dc_ip.clone(), dns_ip.clone(), web_name.clone()], &[U, R, U]), Cause::LocalNetwork);
         // Only external targets / only local targets.
         assert_eq!(cause(true, std::slice::from_ref(&dns_ip), &[U]), Cause::Internet);
         assert_eq!(cause(true, std::slice::from_ref(&dc_name), &[U]), Cause::LocalNetwork);

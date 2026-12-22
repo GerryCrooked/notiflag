@@ -116,13 +116,26 @@ not needed for this.
 For this you enter up to 5 **targets**, each with a name for the log and the kind **local** (in your own network:
 domain controller, file server) or **external** (outside: a DNS server on the internet, a website):
 
-- `host:port` for a TCP connection, e.g. `dc01.example.local:445` or `8.8.8.8:53`
-- a web address, e.g. `https://www.example.com`. Any answer counts as reachable, 4xx and 5xx too; only a timeout,
+- `host:port` for a TCP connection, e.g. `dc01.example.local:445` or `8.8.8.8:443`
+- a web address, e.g. `https://notiflag.de`. Any answer counts as reachable, 4xx and 5xx too; only a timeout,
   DNS or connection error counts as not reachable.
 
 Best enter at least one local and one external target. **To recognise a DNS problem, at least one target needs an IP
-address instead of a name**, e.g. `8.8.8.8:53` (external) or the IP address of the domain controller (local). Without
+address instead of a name**, e.g. `8.8.8.8:443` (external) or the IP address of the domain controller (local). Without
 one, the client never claims a DNS problem.
+
+Use port 443 for external targets, not 53: many company networks block DNS requests to the outside, and the target would
+never be reachable. A local target has to be reachable from every network with clients in it, Wi-Fi included. An
+example:
+
+| Name | Target | Kind |
+|---|---|---|
+| Domain controller | `192.168.1.10:445` | local |
+| Google DNS | `8.8.8.8:443` | external |
+| Notiflag website | `https://notiflag.de` | external |
+
+No target is set by default. The computers contact the targets only while the server is out of reach; whoever runs an
+external target then sees the public IP address of your network, as with any request.
 
 The client goes through the causes in this order; the first that applies wins:
 
@@ -131,8 +144,8 @@ The client goes through the causes in this order; the first that applies wins:
 | 1 | **No network** | Windows has no active network adapter with an IP address (loopback and 169.254.x.x do not count). Always checked, even without targets, and causes no network traffic; the targets are not asked then | everyone | "This computer has no network connection. Please check the cable or Wi-Fi. If that does not help, please contact IT." |
 | 2 | **Name resolution (DNS)** | at least one target with an IP address is reachable, and at least one target with a name already fails at name resolution. A name that resolves to a target that does not answer is not a DNS problem | everyone | "Name resolution (DNS) is failing. Some services cannot be reached at the moment." |
 | 3 | **Local network** | at least one local target is not reachable | everyone | "There is a network problem in this area. Some systems cannot be reached at the moment." |
-| 4 | **Internet** | all local targets are reachable, at least one external one is not | everyone | "The internet connection is disrupted. Internal systems keep working." |
-| 5 | **Only the server** | all targets are reachable | **only** the admin recipients; everyone else sees nothing new | "The network works, but the Notiflag server has not answered since {since}. Please check the server." |
+| 4 | **Internet** | all local targets are reachable, but **none** of the external ones. If only some of the external targets do not answer, that is no internet problem (clients before 0.13.2: one external target without an answer is enough) | everyone | "The internet connection is disrupted. Internal systems keep working." |
+| 5 | **Only the server** | all local targets are reachable and, if there are any, at least one external one | **only** the admin recipients; everyone else sees nothing new | "The network works, but the Notiflag server has not answered since {since}. Please check the server." |
 | – | **Unknown** | no targets entered, and Windows has a network | everyone | "The connection to the status server is interrupted. New messages cannot arrive at the moment." |
 
 No standard text says "IT knows about it": a single computer without network is news to IT. Add that to your texts

@@ -2214,6 +2214,18 @@ function drawUpdate() {
   $('updateNotes').href = update.release_url;
 }
 
+// After an update of the server this page is the old one until it is loaded again. It only says
+// so: reloading by itself would throw away what someone is typing.
+let pageId = null;
+function noteNewPage(m) {
+  pageId = pageId || m.ui;
+  $('newPage').hidden = !m.ui || m.ui === pageId;
+}
+async function watchPage() {
+  if (document.hidden) return;
+  try { noteNewPage(await api('GET', '/api/meta')); } catch { /* next round */ }
+}
+
 async function enter() {
   $('login').hidden = true;
   $('side').hidden = false;
@@ -2230,6 +2242,7 @@ async function enter() {
 async function boot(keepTab) {
   const before = meta && meta.language;
   meta = await api('GET', '/api/meta');
+  noteNewPage(meta);
   // A new language: messages still on screen were written in the old one (the caller says its own after this).
   if (before && before !== meta.language) document.querySelectorAll('.msg').forEach((el) => say(el, ''));
   try { strings = await api('GET', '/api/locales/' + meta.language); } catch { strings = {}; }
@@ -2275,6 +2288,9 @@ document.addEventListener('DOMContentLoaded', () => {
   for (const id of ['arComputer', 'arUser']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); whichAlarmRule(); } });
   $('sNotify').addEventListener('click', async () => { try { await Notification.requestPermission(); } catch { /* old API */ } drawNotifyState(); });
   setInterval(watchAlarms, 10000);
+  setInterval(watchPage, 60000);
+  document.addEventListener('visibilitychange', watchPage);
+  $('newPageReload').addEventListener('click', () => location.reload());
   $('sTestModeOn').addEventListener('click', () => setTestMode(60));
   $('sTestModeOff').addEventListener('click', () => setTestMode(0));
   $('sTestRaise').addEventListener('click', raiseTest);
@@ -2431,7 +2447,7 @@ const offline = (() => {
   let rows = null;
   const makeRows = () => Array.from({ length: 5 }, (_, i) => {
     const name = h('input', { maxlength: 40, 'aria-label': fill(t('offline_check_name', 'Name of target {n}'), { n: i + 1 }), placeholder: i === 0 ? t('offline_check_name_ph', 'Name, e.g. domain controller') : i === 1 ? t('offline_check_name_ph2', 'Name, e.g. Internet') : '' });
-    const target = h('input', { maxlength: 300, 'aria-label': fill(t('offline_check_target', 'Target {n}'), { n: i + 1 }), placeholder: i === 0 ? 'dc01.example.local:445' : i === 1 ? '8.8.8.8:53' : '' });
+    const target = h('input', { maxlength: 300, 'aria-label': fill(t('offline_check_target', 'Target {n}'), { n: i + 1 }), placeholder: i === 0 ? 'dc01.example.local:445' : i === 1 ? '8.8.8.8:443' : '' });
     const scope = h('select', { 'aria-label': fill(t('offline_scope', 'Kind of target {n}'), { n: i + 1 }) },
       h('option', { value: 'local' }, t('offline_scope_local', 'local')), h('option', { value: 'external' }, t('offline_scope_external', 'external')));
     if (i === 1) scope.value = 'external';
@@ -2454,9 +2470,11 @@ const offline = (() => {
     return v6 ? v6[1].includes(':') : /^[a-z0-9_][a-z0-9._-]*$/i.test(m[1]);
   };
   // Throws with the number and name of the first wrong row, and marks that field.
+  // Without rows (the settings never loaded) undefined: not sent, so the server keeps its targets.
   const checks = () => {
+    if (!rows) return undefined;
     const list = [];
-    (rows || []).forEach((r, i) => {
+    rows.forEach((r, i) => {
       const c = { name: r.name.value.trim(), target: r.target.value.trim(), scope: r.scope.value };
       const bad = (c.name || c.target) && !validTarget(c.target);
       if (bad) r.target.setAttribute('aria-invalid', 'true'); else r.target.removeAttribute('aria-invalid');
