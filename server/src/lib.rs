@@ -405,6 +405,7 @@ async fn meta(State(app): State<App>, headers: HeaderMap) -> Api {
     let languages = i18n::locales().menu();
     Ok(Json(json!({
         "version": VERSION,
+        "ui": ui_id(&app),
         "mode": if app.cfg.ad.is_some() { "directory" } else { "standalone" },
         "name": s.name, "subtitle": i18n::or_standard(&s.subtitle, &s.language, "brand_subtitle_default"), "color": s.color, "language": s.language,
         "has_logo": has_logo, "languages": languages,
@@ -414,6 +415,17 @@ async fn meta(State(app): State<App>, headers: HeaderMap) -> Api {
         // So the web UI knows without asking /api/me, whose 401 the browser logs as an error.
         "signed_in": session_user(&app, &headers).is_ok(),
     })))
+}
+
+/// Changes with every change of the web UI (the add-on's part included), so an open page notices
+/// that the server has a newer one. The version is not enough: builds of one's own keep theirs.
+fn ui_id(app: &App) -> String {
+    use sha2::{Digest, Sha256};
+    static CORE: std::sync::LazyLock<Sha256> = std::sync::LazyLock::new(|| {
+        Sha256::new().chain_update(include_str!("../static/index.html")).chain_update(include_str!("../static/app.js"))
+    });
+    let hash = CORE.clone().chain_update(app.ext.as_ref().map_or("", |e| e.script)).finalize();
+    hash.iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
 
 async fn logo(State(app): State<App>) -> Result<Response, HttpError> {
@@ -1022,13 +1034,26 @@ async fn get_settings(State(app): State<App>, headers: HeaderMap) -> Api {
 
 /// The rules of the silent alarm have an address of their own (`/api/admin/alarm/rules`); a
 /// list sent along here, as the web UI before 0.11 did, is ignored.
-async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(form): Json<Settings>) -> Api {
+///
+/// Settings missing in the request stay as they are: a page still open from before an update, or
+/// a script written for an older version, does not know the newer ones and must not reset them.
+async fn put_settings(State(app): State<App>, headers: HeaderMap, Json(form): Json<Value>) -> Api {
     admin(&app, &headers)?;
-    let mut s = sanitize(form)?;
+    let current = app.settings.read().unwrap().clone();
+    let mut s = sanitize(merge_settings(&current, form)?)?;
     alarm::check_settings(&app, &mut s)?;
     s.offline_admin_recipients = check_targets(&app, &s.offline_admin_recipients)?;
     store_settings(&app, &s)?;
     Ok(Json(json!(s)))
+}
+
+/// `form` on top of the current settings; 422 when it does not fit, as for every other request.
+fn merge_settings(current: &Settings, form: Value) -> Result<Settings, HttpError> {
+    let refuse = |e: String| (StatusCode::UNPROCESSABLE_ENTITY, format!("Invalid settings: {e}"));
+    let Value::Object(form) = form else { return Err(refuse("expected an object".into())) };
+    let mut all = serde_json::to_value(current).map_err(internal)?;
+    all.as_object_mut().ok_or_else(|| internal("settings are not an object"))?.extend(form);
+    serde_json::from_value(all).map_err(|e| refuse(e.to_string()))
 }
 
 /// Saves checked settings and makes them apply.
@@ -2077,6 +2102,26 @@ mod tests {
         let d = Desk { snapshot: Some(&snap), ..desk("carl", "pc-3", None) };
         assert!(visible_with(&incident(&[]), &d, &[]));
         assert!(visible_with(&incident(&["host:PC-*"]), &d, &[]));
+    }
+
+    /// A page from before an update saves what it knows; the newer settings stay.
+    #[test]
+    fn settings_missing_in_a_request_stay() {
+        let checks = vec![store::OfflineCheck { name: "DC".into(), target: "dc01:445".into(), scope: "local".into() }];
+        let current = Settings {
+            offline_enabled: true,
+            offline_quiet_away: false,
+            offline_checks: checks.clone(),
+            subtitle: "IT".into(),
+            ..Settings::default()
+        };
+        let s = merge_settings(&current, json!({"name": "New", "subtitle": "", "alarm_rules": []})).unwrap();
+        assert_eq!(s, Settings { name: "New".into(), subtitle: String::new(), ..current.clone() });
+        // What is sent counts, an empty list too.
+        assert!(merge_settings(&current, json!({"offline_checks": []})).unwrap().offline_checks.is_empty());
+        for wrong in [json!([]), json!({"height_px": "tall"}), json!({"name": null})] {
+            assert_eq!(merge_settings(&current, wrong).unwrap_err().0, StatusCode::UNPROCESSABLE_ENTITY);
+        }
     }
 
     #[test]
