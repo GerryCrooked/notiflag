@@ -49,9 +49,10 @@ landet sie an dessen Ende, außer du wählst unter **Verschieben…** „An den 
 - **Verschieben:** Regeln und ganze Ordner mit ↑ und ↓ innerhalb ihres Ordners, mit **Verschieben…** in einen anderen
   Ordner (an seinen Anfang oder sein Ende), per Ziehen (auf eine Regel: davor; auf die obere Hälfte eines Ordners:
   davor; auf die untere Hälfte: an sein Ende) oder mit Alt+↑ und Alt+↓. Hat die Liste mehrere Seiten, erscheinen beim
-  Ziehen über und unter der Liste Leisten: Hältst du die Regel kurz darauf, blättert die Liste um. Am Fensterrand
-  scrollt die Seite mit. Würden danach Regeln [nie mehr greifen](#regeln-die-nie-greifen), fragt Notiflag
-  vorher nach und nennt sie.
+  Ziehen über und unter der Liste Leisten: Hältst du die Regel kurz darauf, blättert die Liste um. Am Rand
+  der Liste oder des Fensters scrollt sie mit. Würden danach Regeln [nie mehr greifen](#regeln-die-nie-greifen), fragt Notiflag
+  vorher nach und nennt sie. Bei den Monitoring-Regeln stehen die Knöpfe an der gewählten Regel, für einen Ordner in
+  seinem Menü **Ordner**.
 - **Zugeklappte Ordner** zeigen, welche Plätze ihre Regeln haben, wie viele es sind, wie viele ausgeschaltet sind und wie
   viele nie greifen.
 - Der **Filter** klappt Ordner mit Treffern automatisch auf.
@@ -86,7 +87,7 @@ Gemeldet werden nur sichere Fälle:
 
 ## Exportieren
 
-**Regeln → Stiller Alarm → Exportieren** bzw. **Regeln → Monitoring → Exportieren** lädt
+**Regeln → Stiller Alarm → Exportieren** bzw. **Regeln → Monitoring → Import und Export → Exportieren** lädt
 `notiflag-alarm-rules-<datum>.json` bzw. `notiflag-monitoring-rules-<datum>.json` herunter:
 
 ```json

@@ -160,18 +160,23 @@ message. After it is resolved or discarded, the key is free again.
 ## Rules
 
 Users should read "E-mail is disrupted. We are working on it." rather than `SMTP CRITICAL - connect to port 25 failed`.
-That is what rules are for. **Rules → Monitoring → Add rule**:
+That is what rules are for. **Rules → Monitoring → New rule**. The list is on the left, the chosen rule on the right,
+read from left to right: *When this comes in* → *Show this* → *To these people*.
 
 | Field | Meaning |
 |---|---|
-| **When host/service matches** | Pattern with `*` (any text) and `?` (one character), case-insensitive. Compared with `host/service`, the key and the title; any of the three may match. The pattern must match the **whole** text: `mail01` does not match `mail01/SMTP`, `mail01/*` does. `*` also spans `/` |
-| **Show this title** / **And this message** | What users read. Placeholders: `{host}` `{service}` `{title}` `{message}` |
+| **Host/service** | Pattern with `*` (any text) and `?` (one character), case-insensitive. Compared with `host/service`, the key and the title; any of the three may match. The pattern must match the **whole** text: `mail01` does not match `mail01/SMTP`, `mail01/*` does. `*` also spans `/` |
+| **Title** / **Message** | What users read. Placeholders: `{host}` `{service}` `{title}` `{message}` |
 | **Severity** | *As reported* keeps the alert's severity |
-| **Recipients** | Who sees it. Empty = everyone |
+| **Recipients** | Who sees it. A new rule has none yet: choose recipients, or **Everyone** on purpose; without them it cannot be saved |
+| **Folder** | Optional, see [Folders](rules-import-export.md#folders) |
 | **Keywords** | Optional, to find rules again: filter the list with `tag:keyword` |
+| **Active** | Switched off, the rule stays in the list but does not apply |
 
-Rules apply to every integration and are tried from top to bottom: the first that fits wins. Change the order with ↑ and
-↓, change a rule with **Edit**. From 0.11.0 there can be up to 5000 rules, and they can be
+Rules apply to every integration and are tried from top to bottom: the first that fits wins. Change the order with **↑ Up**
+and **↓ Down** at the chosen rule. To change a rule, click it and save at the bottom; with changes not saved yet,
+Notiflag asks before it opens the next one. For whatever fits no rule, the setting of the integration applies (last row
+of the list, **Everything else**). From 0.11.0 there can be up to 5000 rules, and they can be
 [exported and imported as JSON](rules-import-export.md), for example prepared with an AI assistant. A rule behind a
 wider pattern is marked [*Never applies*](rules-import-export.md#rules-that-never-apply).
 
@@ -196,13 +201,14 @@ choose:
 | Events with this title | `SMTP not responding` | every alert with this title, from any host |
 
 For the two wider patterns Notiflag proposes `{title}` as the title, so that every alert keeps its own. A title you
-wrote yourself stays when you change the choice. Nothing is saved until you click **Create**; new rules go to the end
+wrote yourself stays when you change the choice. Nothing is saved until you have chosen recipients and click **Create**; new rules go to the end
 of the list. If an alert has neither host nor service, the title is the only choice; without a title either, the key
 becomes the pattern.
 
 ### Which rule applies?
 
-From 0.12. Below the list of rules, enter integration, host, service, title, message and severity and click **Check**.
+From 0.12. Below the chosen rule, enter integration, host and service, if needed title, message and severity as well,
+and click **Check**.
 Notiflag shows which rule would apply (or what the integration does without a fitting rule), who would get the message,
 how the bar would read with the placeholders filled in, the waiting time and the steps of the decision. **Which rule
 applies?** on an entry of the [inbound log](#inbound-log) takes an event as it came in, with its integration.

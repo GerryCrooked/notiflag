@@ -55,18 +55,24 @@ test('make a rule from an inbound log entry and from a waiting message', async (
     await form.locator('#rPattern').fill('*/Toner');
     await expect(form.locator('#rTrial')).toContainText('Hätte auf 2 der letzten 2');
 
-    // Saved only with the click; then the form is empty again.
-    await form.getByRole('button', { name: 'Anlegen' }).click();
-    await expect(form.locator('#ruleMsg')).toHaveText('Gespeichert.');
+    // Saved only with the click; then the new rule is open.
+    // The recipients are not part of the proposal: nobody is chosen, and that is said.
+    await page.locator('#rSave').click();
+    await expect(page.locator('#ruleMsg')).toHaveText('Wähle zuerst einen Empfänger.');
+    expect((await rules()).length).toBe(1);
+    await form.locator('#rTargets [data-all]').click();
+    await expect(page.locator('#rSave')).toHaveText('Anlegen');
+    await page.locator('#rSave').click();
+    await expect(page.locator('#ruleMsg')).toHaveText('Gespeichert.');
     const saved = (await rules())[1];
     expect([saved.pattern, saved.title, saved.message, saved.severity]).toEqual(['*/Toner', 'Toner wechseln', '{message}', 'warning']);
     await expect(form.locator('#rFrom')).toBeHidden();
-    await expect(form.locator('#rTrial')).toBeEmpty();
+    await expect(form.locator('#rPattern')).toHaveValue('*/Toner');
+    await expect(page.locator('#rSave')).toHaveText('Alles gespeichert');
 
     // Changing a rule shows the trial too, at its own place in the list.
-    await page.locator(`#rules [data-rule="${first.id}"]`).getByRole('button', { name: 'Bearbeiten' }).click();
+    await page.locator(`#rules [data-rule="${first.id}"]`).locator('.choose').click();
     await expect(form.locator('#rTrial')).toHaveText('Hätte auf 1 der letzten 2 Ereignisse im Eingangsprotokoll gepasst.');
-    await form.getByRole('button', { name: 'Abbrechen' }).click();
 
     // From a message waiting for approval: the same proposal; cancelling leaves nothing behind.
     await hook(held.token, { status: 'DOWN', host: 'klicktest-nas1', service: 'RAID', title: 'RAID beeinträchtigt', severity: 'error' });
@@ -79,9 +85,9 @@ test('make a rule from an inbound log entry and from a waiting message', async (
     await expect(form.locator('#rPattern')).toHaveValue('klicktest-nas1/RAID');
     await expect(form.locator('#rSeverity')).toHaveValue('error');
     await checkPage(page, request, 'rule form from a waiting message');
-    await form.getByRole('button', { name: 'Abbrechen' }).click();
+    await page.locator('#rCancel').click();
     await expect(form.locator('#rFrom')).toBeHidden();
-    await expect(form.locator('#rPattern')).toHaveValue('');
+    await expect(form.locator('#rPattern')).toHaveValue('klicktest-mail*/*');
     expect((await rules()).length).toBe(2);
   } finally {
     for (const r of await rules()) await api.delete('/api/admin/rules/' + r.id);

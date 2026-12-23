@@ -6,32 +6,39 @@ const { test, expect, signIn, checkPage } = require('./fixtures');
 const FILES = path.join(__dirname, 'files');
 const today = () => new Date().toISOString().slice(0, 10);
 
-// One rule list on its page: the toolbar (filter, export, import) and the list.
+// One rule list on its page: the toolbar (filter, export, import) and the list. Monitoring has export,
+// import and earlier states in a box of its own above the page (io), opened with a button.
 function rules(page, kind) {
   const tools = page.locator(kind === 'alarm' ? '#alarmRulesTools' : '#rulesTools');
   const list = page.locator(kind === 'alarm' ? '#alarmRules' : '#rules');
   const items = list.locator('.item');
+  const io = kind === 'alarm' ? tools : page.locator('#rulesIo');
+  const openIo = async () => {
+    const button = page.locator('#rulesIoOpen');
+    if (kind === 'monitoring' && await button.getAttribute('aria-expanded') === 'false') await button.click();
+  };
   return {
     tools, list, items,
     // By its heading only: a warning in another entry may name the rule too.
-    item: (text) => items.filter({ has: page.locator('.body > strong', { hasText: text }) }),
-    count: tools.locator('.hint').first(),
-    msg: tools.locator(':scope > .msg'),
+    item: (text) => items.filter({ has: page.locator('.body strong', { hasText: text }) }),
+    count: tools.locator('.rtools .hint').first(),
+    msg: io.locator(':scope > .msg'),
     filter: async (text) => { await tools.locator('.rfilter').fill(text); },
     names: async () => (await items.locator(kind === 'alarm' ? 'strong' : 'code').allTextContents())
       .map((s) => s.replace(/^\d+\.\s*/, '').trim()),
     exportFile: async (testInfo) => {
-      const [download] = await Promise.all([page.waitForEvent('download'), tools.getByRole('button', { name: 'Exportieren' }).click()]);
+      await openIo();
+      const [download] = await Promise.all([page.waitForEvent('download'), io.getByRole('button', { name: 'Exportieren' }).click()]);
       const file = testInfo.outputPath(download.suggestedFilename());
       await download.saveAs(file);
       return file;
     },
-    importBox: tools.locator('.importbox'),
-    choose: async (file) => { await tools.locator('input[type=file]').setInputFiles(file); },
-    apply: tools.locator('.importbox').getByRole('button', { name: 'Übernehmen' }),
-    undo: tools.locator(':scope > .msg').getByRole('button', { name: 'Rückgängig' }),
-    history: tools.locator('.histbox'),
-    openHistory: async () => { await tools.getByRole('button', { name: 'Frühere Stände…' }).click(); },
+    importBox: io.locator('.importbox'),
+    choose: async (file) => { await io.locator('input[type=file]').setInputFiles(file); },
+    apply: io.locator('.importbox').getByRole('button', { name: 'Übernehmen' }),
+    undo: io.locator(':scope > .msg').getByRole('button', { name: 'Rückgängig' }),
+    history: io.locator('.histbox'),
+    openHistory: async () => { await openIo(); await io.getByRole('button', { name: 'Frühere Stände…' }).click(); },
   };
 }
 
@@ -52,9 +59,11 @@ async function addAlarmRule(page, { name, tags, source }) {
 }
 
 async function addMonitoringRule(page, { pattern, title, tags }) {
+  await page.locator('#ruleNew').click();
   await page.locator('#rPattern').fill(pattern);
   await page.locator('#rTitle').fill(title);
   await page.locator('#rTags').fill(tags);
+  await page.locator('#rTargets [data-all]').click(); // everyone has to be chosen on purpose
   await page.locator('#rSave').click();
   await expect(rules(page, 'monitoring').item(title)).toHaveCount(1);
 }
@@ -259,12 +268,14 @@ test('monitoring rules: create, edit, cancel, order, filter, export, import, wro
   await checkPage(page, request, 'two monitoring rules');
 
   // Edit and cancel.
-  await r.item('VPN fällt aus').getByRole('button', { name: 'Bearbeiten' }).click();
+  await r.item('E-Mail ist gestört').locator('.choose').click();
+  await r.item('VPN fällt aus').locator('.choose').click();
   await expect(page.locator('#ruleHeading')).toHaveText('Regel ändern');
   await expect(page.locator('#rPattern')).toHaveValue('*klicktest-vpn*');
+  await expect(page.locator('#rCancel')).toBeHidden();
+  await page.locator('#rPattern').fill('anders');
   await page.locator('#rCancel').click();
-  await expect(page.locator('#rPattern')).toHaveValue('');
-  await r.item('VPN fällt aus').getByRole('button', { name: 'Bearbeiten' }).click();
+  await expect(page.locator('#rPattern')).toHaveValue('*klicktest-vpn*');
   await page.locator('#rTitle').fill('VPN ist gestört');
   await page.locator('#rSave').click();
   await expect(r.item('VPN ist gestört')).toHaveCount(1);
@@ -325,7 +336,8 @@ test('monitoring rules: create, edit, cancel, order, filter, export, import, wro
   await r.importBox.getByRole('button', { name: 'Abbrechen' }).click();
 
   // One rule deleted on its own.
-  await r.item('VPN fällt aus').getByRole('button', { name: 'Löschen' }).click();
+  await r.item('VPN fällt aus').locator('.choose').click();
+  await page.locator('#rDelete').click();
   await expect(r.items).toHaveCount(4);
   await checkPage(page, request, 'end of monitoring rules');
 });

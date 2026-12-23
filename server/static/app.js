@@ -137,10 +137,26 @@ const GUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 // must: with add-on recipient kinds, nothing is sent without a chosen recipient.
 // nobody: here an empty list means nobody, not everyone; it is called whenever the choice changes.
 // source: who raises an alarm. User groups come first, nobody is chosen at the start, and add-on kinds are left out.
-function picker(host, members, must, source, nobody) {
+// must 'choose': nobody is chosen at the start, and "everyone" has to be picked on purpose (still sent as an
+// empty list). changed: called whenever the choice changes.
+function picker(host, members, must, source, nobody, changed) {
   const state = [];
+  const choose = must === 'choose';
   let touched = false;
   const required = () => !!must && ext.kinds.length > 0;
+  // Without add-on kinds "everyone" and single recipients exclude each other.
+  const put = (target) => {
+    if (choose && !required()) {
+      if (target === LOCAL) state.length = 0;
+      else if (state.includes(LOCAL)) state.splice(state.indexOf(LOCAL), 1);
+    }
+    if (!state.includes(target)) state.push(target);
+  };
+  const drop = (i) => {
+    const [gone] = state.splice(i, 1);
+    if (choose && gone === LOCAL && kind.value === 'local') { kind.selectedIndex = 0; fill(); }
+    draw();
+  };
   // Add-on kinds may bring their own fields instead of the one text field.
   const editors = {};
   const editor = () => {
@@ -167,7 +183,7 @@ function picker(host, members, must, source, nobody) {
     box.checked = state.some((x) => x.toLowerCase() === target.toLowerCase());
     box.addEventListener('change', () => {
       const at = state.findIndex((x) => x.toLowerCase() === target.toLowerCase());
-      if (box.checked && at < 0) state.push(target);
+      if (box.checked && at < 0) put(target);
       if (!box.checked && at >= 0) state.splice(at, 1);
       draw();
     });
@@ -228,12 +244,15 @@ function picker(host, members, must, source, nobody) {
     const waiting = next ? [h('span', { class: 'chip pending', title: next }, targetLabel(next))] : [];
     chips.replaceChildren(...(state.length || next
       ? state.map((target, i) => h('span', { class: 'chip', title: target }, targetLabel(target),
-          h('button', { type: 'button', 'aria-label': fill(t('remove_entry', 'Remove {name}'), { name: targetLabel(target) }), onclick: () => { state.splice(i, 1); draw(); } }, '×'))).concat(waiting)
+          h('button', { type: 'button', 'aria-label': fill(t('remove_entry', 'Remove {name}'), { name: targetLabel(target) }), onclick: () => drop(i) }, '×'))).concat(waiting)
       : [h('span', { class: 'chip' }, members ? t('no_members', 'No members yet')
-          : source || nobody ? t('alarm_rule_no_source', 'Nobody chosen yet')
+          : source || nobody || choose ? t('alarm_rule_no_source', 'Nobody chosen yet')
           : required() ? t('no_recipient', 'No recipient chosen') : everyone())]));
+    if (choose && !state.includes(LOCAL) && next !== LOCAL) chips.append(h('button', { type: 'button', class: 'btn small ghost', 'data-all': '',
+      onclick: () => { put(LOCAL); draw(); chips.querySelector('button').focus(); } }, everyone()));
     if (!picks.hidden) drawChecks();
     if (nobody) nobody(!state.length && !next);
+    if (changed) changed();
   };
   const options = () => {
     const kinds = [['computer', t('kind_computer', 'Computer')], ['host', t('kind_host_pattern', 'Computer pattern')]];
@@ -275,7 +294,7 @@ function picker(host, members, must, source, nobody) {
     const v = fields ? fields.read() : value.value.trim();
     if (!local && (!v || picking())) return false;
     const target = local ? LOCAL : kind.value + ':' + v;
-    if (!state.includes(target)) state.push(target);
+    put(target);
     value.value = '';
     if (fields) fields.clear();
     draw();
@@ -287,9 +306,8 @@ function picker(host, members, must, source, nobody) {
   for (const type of ['input', 'change']) own.addEventListener(type, draw);
   value.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); plusAdd(); } });
   own.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); plusAdd(); } });
-  host.replaceChildren(
-    h('div', { class: 'row' }, kind, value, own, plus),
-    list, picks, chips);
+  const pick = [h('div', { class: 'row' }, kind, value, own, plus), list, picks];
+  host.replaceChildren(...(choose ? [chips, ...pick] : [...pick, chips])); // to be chosen on purpose: what is chosen comes first
   options(); draw();
   // Nothing goes to everyone by accident: a value typed but not yet added with + counts as added,
   // and a search without a tick is asked about instead of meaning "no recipients".
@@ -299,17 +317,18 @@ function picker(host, members, must, source, nobody) {
     if (!state.length && picking() && filter.value.trim()) {
       throw new Error(t('recipient_not_picked', 'Tick a recipient in the list or clear the search field.'));
     }
-    if (!required()) return state.slice();
+    if (choose && !required() && state.includes(LOCAL)) return [];
+    if (!required() && (!choose || state.length)) return state.slice();
     if (!state.length) throw new Error(t('recipient_required', 'Choose a recipient first.'));
     // This hub's own computers together with others: an empty list would mean only them.
     const others = state.filter((x) => x !== LOCAL);
     return others.length && others.length < state.length ? ['host:*', ...others] : others;
   };
   // What is chosen or typed, only to see whether something changed (drafts).
-  const peek = () => [...state, value.value.trim() ? pending() : null].filter((x) => x && x !== LOCAL);
+  const peek = () => [...state, value.value.trim() ? pending() : null].filter((x) => x && (choose || x !== LOCAL));
   return { get, peek, clear: () => { state.length = 0; if (kind.value === 'local' || source) { kind.selectedIndex = 0; touched = false; } for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
     set: (list) => {
-      state.length = 0; state.push(...(list.length || !required() ? list : [LOCAL]));
+      state.length = 0; state.push(...(list.length || !(required() || choose) ? list : [LOCAL]));
       // The kind chosen fits the first entry: editing a rule for one computer shows computers.
       const first = state[0];
       if (first) {
@@ -713,7 +732,7 @@ const inbound = (() => {
     if (!d) return h('p', { class: 'hint' }, '…');
     const links = [];
     const rule = e.rule && ruleName(e.rule);
-    if (rule) links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => monitoringRules.jump(e.rule) }, fill(t('inbound_show_rule', 'Show rule {n}'), rule)));
+    if (rule) links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => { if (go('rules/monitoring')) monitoringRules.jump(e.rule); } }, fill(t('inbound_show_rule', 'Show rule {n}'), rule)));
     if (e.incident && e.result !== 'cancelled') links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => go('incidents') }, t('inbound_show_message', 'Show messages')));
     if (!['rejected', 'unrecognized'].includes(e.result) && (e.host || e.service || e.title || e.key))
       links.push(h('button', { type: 'button', class: 'btn small ghost', 'data-act': 'rule-from', onclick: () => ruleFrom.open({ inbound: e.id }) }, t('rule_from', 'Make a rule from it')));
@@ -952,6 +971,8 @@ function ruleList(o) {
   // o: { box, tools, base, empty, draw(rule, position, list), text(rule) for the filter, editing(), reset() }
   // never: the rules that never apply, by id, with the earlier rule that takes their place.
   // base: fingerprint of the list as shown, sent with an undo; lang: language of the last load.
+  // With io (a box above the page for import and export) the list stands beside its editor:
+  // o.show(id) opens a rule there, o.changed() is called after every change of the list.
   const st = { rules: [], never: new Map(), base: '', lang: null, max: 5000, filter: '', page: 0 };
   // Closed folders (by their name in lower case), kept in this browser.
   const closedKey = 'notiflag.closed.' + o.base;
@@ -983,7 +1004,17 @@ function ruleList(o) {
   const importBox = h('div', { class: 'importbox', hidden: '' });
   const historyButton = h('button', { type: 'button', class: 'btn small ghost', 'aria-expanded': 'false', onclick: () => toggleHistory() });
   const historyBox = h('div', { class: 'histbox', hidden: '' });
-  o.tools.replaceChildren(
+  const beside = !!o.io;
+  const orderHint = h('p', { class: 'hint' });
+  const ioPanel = h('div', { class: 'panel iopanel', hidden: '' });
+  const showIo = (open) => { ioPanel.hidden = !open; o.ioButton.setAttribute('aria-expanded', String(open)); };
+  if (beside) {
+    ioPanel.append(h('div', { class: 'rtools' }, exportButton, importButton, templateButton, historyButton, file), importBox, historyBox);
+    o.io.replaceChildren(ioPanel, msg);
+    o.ioButton.addEventListener('click', () => showIo(ioPanel.hidden));
+    o.tools.replaceChildren(filter, orderHint, h('div', { class: 'rtools' }, count, openAll, closeAll),
+      h('div', { class: 'rtools' }, shownOn, shownOff, shownTag, shownExport, deleteShown), askBox);
+  } else o.tools.replaceChildren(
     h('div', { class: 'rtools' }, filter, exportButton, importButton, templateButton, historyButton, file),
     h('div', { class: 'rtools' }, count, openAll, closeAll, shownOn, shownOff, shownTag, shownExport, deleteShown),
     importBox, askBox, msg, historyBox);
@@ -1003,6 +1034,7 @@ function ruleList(o) {
     openAll.textContent = t('rules_open_all', 'Open all');
     closeAll.textContent = t('rules_close_all', 'Close all');
     historyButton.textContent = t('rules_history', 'Earlier states…');
+    orderHint.textContent = t('rules_order_hint', 'Checked from top to bottom. The first rule that fits applies.');
   };
   o.box.after(pager);
 
@@ -1018,6 +1050,7 @@ function ruleList(o) {
     if ((base || '') !== st.base) for (const b of msg.querySelectorAll('.undo')) b.remove();
     st.rules = rules; st.never = new Map((never || []).map((x) => [x.id, x])); st.base = base || '';
     draw();
+    if (o.changed) o.changed();
   };
   // "Never applies: rule 1 "Reception" comes first."
   const neverText = (x) => fill(t('rules_never', 'Never applies: rule {position} “{rule}” comes first.'), { position: x.by_position, rule: x.by_rule });
@@ -1028,18 +1061,23 @@ function ruleList(o) {
     filter.value = st.filter = '';
     for (const f of prefixes(st.rules[at].folder)) st.closed.delete(lc(f));
     keepClosed();
+    st.flash = id;
+    if (o.show) o.show(id);
     st.page = Math.floor(Math.max(0, rows().findIndex((x) => x.rule && x.rule.id === id)) / RULES_PAGE); draw();
     const el = o.box.querySelector(`[data-rule="${CSS.escape(id)}"]`);
     if (!el) return;
-    el.scrollIntoView({ block: 'center' }); el.classList.add('flash');
-    const focus = el.querySelector('button'); if (focus) focus.focus({ preventScroll: true });
-    setTimeout(() => el.classList.remove('flash'), 2000);
+    el.scrollIntoView({ block: 'center' });
+    const focus = el.querySelector('.choose, button'); if (focus) focus.focus({ preventScroll: true });
+    setTimeout(() => { st.flash = null; for (const e of o.box.querySelectorAll('.flash')) e.classList.remove('flash'); }, 2000);
   }
+  // Puts the focus on a rule's entry, on its page.
+  const focusRule = (id) => follow({ id }, 'row');
   // A rule's entry, with the warning when an earlier rule takes its place.
   function entry(r, n, row) {
     const el = o.draw(r, n, api_);
     el.dataset.rule = r.id;
-    if (row) { el.style.setProperty('--depth', row.depth); el.tabIndex = 0; draggable(el, row); }
+    if (st.flash === r.id) el.classList.add('flash');
+    if (row) { el.style.setProperty('--depth', row.depth); if (!beside) el.tabIndex = 0; draggable(el, row); }
     const x = st.never.get(r.id);
     if (x) el.querySelector('.body').append(h('div', { class: 'never' }, neverText(x), ' ',
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => jump(x.by_id) },
@@ -1164,7 +1202,7 @@ function ruleList(o) {
     const el = o.box.querySelector(key.id ? `[data-rule="${CSS.escape(key.id)}"]` : `[data-folder="${CSS.escape(all[at].folder)}"]`);
     if (!el || !focus) return;
     const b = focus !== 'row' && el.querySelector(`button[data-step="${focus}"]:not([disabled])`);
-    (b || el).focus({ preventScroll: true });
+    (b || el.querySelector('.choose') || el).focus({ preventScroll: true });
     el.scrollIntoView({ block: 'nearest' });
   }
   // One place up or down among the rules and folders of the same folder.
@@ -1186,6 +1224,12 @@ function ruleList(o) {
     const sib = siblings();
     const me = sib.get(x.folder != null ? 'f:' + lc(x.folder) : 'r:' + x.rule.id);
     const first = !me || me.i === 0; const last = !me || me.i === me.list.length - 1;
+    if (beside) {
+      const place = (by, dir, end, text) => h('button', { type: 'button', class: 'btn small ghost', title: by < 0 ? 'Alt+↑' : 'Alt+↓',
+        'data-step': dir, disabled: end ? '' : null, onclick: () => step(x, by, x.rule ? dir : 'row') }, text);
+      return [place(-1, 'up', first, '↑ ' + t('rule_up', 'Up')), place(1, 'down', last, '↓ ' + t('rule_down', 'Down')),
+        h('button', { type: 'button', class: 'btn small ghost', onclick: () => askMove(x) }, t('rules_move_to', 'Move to…'))];
+    }
     return [
       h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_up', 'Move up'), title: t('alarm_rule_up', 'Move up') + ' (Alt+↑)',
         'data-step': 'up', disabled: first ? '' : null, onclick: () => step(x, -1, 'up') }, '↑'),
@@ -1349,6 +1393,14 @@ function ruleList(o) {
   document.addEventListener('dragover', (ev) => {
     if (!dragging) return;
     const edge = 90;
+    // The list beside its editor scrolls in itself.
+    if (beside && o.box.scrollHeight > o.box.clientHeight) {
+      const b = o.box.getBoundingClientRect(), near = 45;
+      if (ev.clientX < b.left || ev.clientX > b.right) return;
+      if (ev.clientY < b.top + near) o.box.scrollBy(0, -Math.ceil((b.top + near - ev.clientY) / 3));
+      else if (ev.clientY > b.bottom - near) o.box.scrollBy(0, Math.ceil((ev.clientY - b.bottom + near) / 3));
+      return;
+    }
     if (ev.clientY < edge) scrollBy(0, -Math.ceil((edge - ev.clientY) / 3));
     else if (ev.clientY > innerHeight - edge) scrollBy(0, Math.ceil((ev.clientY - innerHeight + edge) / 3));
   });
@@ -1360,6 +1412,16 @@ function ruleList(o) {
     ev.preventDefault(); endZone.classList.remove('drop-before');
     const from = dragging; dragging = null;
     if (from) arrange({ ...what(from), into: '', before: '' }, 'row');
+  });
+
+  // The list cuts off what sticks out of it: its menus are placed on the window, above or below their button.
+  function placeMenu(menu) {
+    const items = menu.querySelector('.menu-items'), b = menu.getBoundingClientRect(), m = items.getBoundingClientRect();
+    items.style.left = Math.max(8, b.right - m.width) + 'px';
+    items.style.top = Math.max(8, b.bottom + 4 + m.height > innerHeight ? b.top - 4 - m.height : b.bottom + 4) + 'px';
+  }
+  if (beside) for (const what of [window, o.box]) what.addEventListener('scroll', () => {
+    const open = o.box.querySelector('details.menu[open]'); if (open) placeMenu(open);
   });
 
   function folderRow(x) {
@@ -1379,10 +1441,11 @@ function ruleList(o) {
         h('div', { class: 'meta' }, h('span', {}, (s.rules === 1 ? fill(t('rules_import_at', 'Rule {n}'), { n: s.from })
           : fill(t('rules_folder_places', 'Rules {from}–{to}'), { from: s.from, to: s.from + s.rules - 1 })) + ' · ' + info.join(' · ')),
           s.never ? h('span', { class: 'never-count' }, fill(t('rules_folder_never', '{count} never apply', s.never), { count: s.never })) : null)),
-      h('div', { class: 'acts' }, ...stepButtons(x),
+      h('div', { class: 'acts' }, ...(beside ? [] : stepButtons(x)),
         // What applies to all rules of the folder, in a menu: the row stays readable when narrow.
-        h('details', { class: 'menu' }, h('summary', { class: 'btn small ghost' }, t('rules_folder_menu', 'Folder'), ' ▾'),
+        h('details', { class: 'menu', ontoggle: (ev) => { if (beside && ev.target.open) placeMenu(ev.target); } }, h('summary', { class: 'btn small ghost' }, t('rules_folder_menu', 'Folder'), ' ▾'),
           h('div', { class: 'menu-items', onclick: (ev) => { ev.currentTarget.closest('details').open = false; } },
+            ...(beside ? stepButtons(x) : []),
             s.off ? button({ onclick: () => bulk(s.ids, 'on') }, t('rules_folder_on', 'Turn all on')) : null,
             allOff ? null : button({ onclick: () => bulk(s.ids, 'off') }, t('rules_folder_off_all', 'Turn all off')),
             button({ onclick: () => askTag(s.ids) }, t('rules_shown_tag_short', 'Keyword…')),
@@ -1432,11 +1495,12 @@ function ruleList(o) {
     if (!historyBox.hidden) showHistory();
   }
   // Returns the warning when the saved rule never applies (it is saved all the same).
-  async function save(rule) {
+  const save = async (rule) => (await store(rule)).warning;
+  async function store(rule) {
     const d = rule.id ? await api('PUT', o.base + '/' + encodeURIComponent(rule.id), rule) : await api('POST', o.base, rule);
     set(d.rules, d.never, d.base);
     const x = st.never.get(d.id);
-    return x ? neverText(x) : '';
+    return { id: d.id, warning: x ? neverText(x) : '' };
   }
   function removeShown() {
     const ids = shownIds();
@@ -1523,6 +1587,7 @@ function ruleList(o) {
     const f = file.files[0];
     file.value = '';
     if (!f) return;
+    if (beside) showIo(true);
     try { parsed = JSON.parse(await f.text()); } catch (e) {
       say(msg, t('rules_import_not_json', 'The file is not valid JSON:') + ' ' + e.message); return;
     }
@@ -1605,63 +1670,140 @@ function ruleList(o) {
     check();
   }
 
+  async function removeRule(r) {
+    if (!confirm(fill(t('rule_delete_confirm', 'Delete rule {n} “{rule}”?'), { n: st.rules.indexOf(r) + 1, rule: o.name(r) }))) return false;
+    try {
+      const d = await api('DELETE', o.base + '/' + encodeURIComponent(r.id));
+      if (o.editing() === r.id) o.reset();
+      set(d.rules, d.never, d.base); done(t('rule_deleted', 'Rule deleted.'), d.snapshot);
+      return true;
+    } catch (e) { fail(e); return false; }
+  }
+
   // What a rule's own entry uses.
   const api_ = {
     save: async (rule) => { try { say(msg, await save(rule)); } catch (e) { fail(e); } },
     moveButtons: (r, n) => stepButtons({ rule: r, n }),
-    deleteButton: (r) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
-      if (!confirm(fill(t('rule_delete_confirm', 'Delete rule {n} “{rule}”?'), { n: st.rules.indexOf(r) + 1, rule: o.name(r) }))) return;
-      try {
-        const d = await api('DELETE', o.base + '/' + encodeURIComponent(r.id));
-        if (o.editing() === r.id) o.reset();
-        set(d.rules, d.never, d.base); done(t('rule_deleted', 'Rule deleted.'), d.snapshot);
-      } catch (e) { fail(e); }
-    } }, t('delete', 'Delete')),
+    deleteButton: (r) => h('button', { type: 'button', class: 'btn small danger', onclick: () => removeRule(r) }, t('delete', 'Delete')),
     // A keyword filters the list by it.
     tagChips: (r) => ((r.tags || []).length ? h('span', { class: 'tags' }, ...r.tags.map((tag) =>
       h('button', { type: 'button', class: 'chip tag', 'aria-label': fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
         title: fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
         onclick: () => { filter.value = st.filter = 'tag:' + tag; st.page = 0; draw(); } }, tag))) : null),
   };
-  return { load, save, jump, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules, folders };
+  return { load, save, store, jump, redraw: draw, focus: focusRule, remove: removeRule, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules, folders };
 }
 
 // Rules for monitoring events: the first whose pattern fits decides text, severity and recipients.
-let editingRule = null;
+// The list stands on the left, the rule chosen in it on the right. Without a choice the first one is shown;
+// newRule: a new one is being written; ruleShown: the rule as it was filled in.
+let editingRule = null, newRule = false, ruleShown = '';
 function drawMonitoringRule(r, n, list) {
-  const on = r.enabled !== false;
-  return h('div', { class: 'item ' + (r.severity || '') + (on ? '' : ' done') },
-    // Title and message are templates: {host} and the like are filled in per event.
-    h('div', { class: 'body' }, h('strong', {}, (n + 1) + '. ', h('code', {}, r.pattern), h('span', { 'data-template': '' }, '  →  ' + r.title)),
-      on ? null : h('span', { class: 'chip' }, t('alarm_rule_is_off', 'off')), list.tagChips(r),
-      r.message ? h('p', { 'data-template': '' }, r.message) : null,
-      h('div', { class: 'meta' }, r.targets.length ? r.targets.map(targetLabel).join(', ') : everyone())),
-    h('div', { class: 'acts' }, ...list.moveButtons(r, n),
-      h('button', { type: 'button', class: 'btn small ghost', onclick: () => list.save({ ...r, enabled: !on }) },
-        on ? t('alarm_rule_off', 'Turn off') : t('alarm_rule_on', 'Turn on')),
-      h('button', { type: 'button', class: 'btn small ghost', onclick: () => editRule(r) }, t('edit', 'Edit')),
-      list.deleteButton(r)));
+  const on = r.enabled !== false, chosen = r.id === editingRule;
+  const choose = () => { if (chosen || openRule(r)) afterOpen(r); };
+  return h('div', { class: 'item ' + (r.severity || '') + (on ? '' : ' done') + (chosen ? ' chosen' : '') },
+    h('div', { class: 'body' },
+      // No <button>: browsers start no drag on one.
+      h('div', { class: 'choose', role: 'button', tabindex: '0', 'aria-pressed': String(chosen), onclick: choose,
+        onkeydown: (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && !ev.altKey) { ev.preventDefault(); choose(); } } },
+      // Title and message are templates: {host} and the like are filled in per event.
+      h('strong', {}, (n + 1) + '. ', h('span', { 'data-template': '' }, r.title)),
+      on ? null : h('span', { class: 'chip' }, t('alarm_rule_is_off', 'off')),
+      h('div', { class: 'meta' }, h('code', {}, r.pattern), h('span', {}, '→ ' + labelList(r.targets)))),
+      list.tagChips(r)),
+    chosen ? h('div', { class: 'acts' }, ...list.moveButtons(r, n)) : null);
 }
 
-function editRule(r) {
-  editingRule = r.id;
-  $('rPattern').value = r.pattern; $('rTitle').value = r.title; $('rMessage').value = r.message;
-  $('rSeverity').value = r.severity || ''; $('rTags').value = (r.tags || []).join(' '); $('rFolder').value = r.folder || '';
-  pickers.rule.set(r.targets);
+// Fills the editor; null: an empty rule.
+function fillRule(r) {
+  editingRule = r ? r.id : null; ruleShown = r ? JSON.stringify(r) : '';
+  $('ruleForm').reset(); pickers.rule.clear();
+  if (r) {
+    $('rPattern').value = r.pattern; $('rTitle').value = r.title; $('rMessage').value = r.message;
+    $('rSeverity').value = r.severity || ''; $('rTags').value = (r.tags || []).join(' '); $('rFolder').value = r.folder || '';
+    $('rEnabled').checked = r.enabled !== false;
+    pickers.rule.set(r.targets);
+  }
+  say('ruleMsg', '');
+  ruleFrom.close();
+  if (r) ruleTrial.run(); else ruleTrial.clear();
   drafts.mark('rule');
-  $('ruleHeading').textContent = t('rule_edit', 'Change rule');
-  $('rSave').textContent = t('save', 'Save'); $('rCancel').hidden = false;
-  $('ruleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  $('rPattern').focus({ preventScroll: true });
-  ruleFrom.close(); ruleTrial.run();
+  ruleBar();
+}
+function resetRule() { newRule = false; fillRule(null); }
+
+// Heading, preview and the bar at the bottom, after every change in the form.
+function ruleBar() {
+  if (!pickers.rule || !monitoringRules) return; // still starting
+  const changed = drafts.changed('rule'), saved = !!editingRule && !changed;
+  $('ruleHeading').textContent = editingRule ? t('rule_edit', 'Change rule') : t('rule_new', 'New rule');
+  $('rSave').textContent = saved ? t('all_saved', 'Everything saved') : editingRule ? t('save', 'Save') : t('create', 'Create');
+  $('rSave').setAttribute('aria-disabled', String(saved)); // not disabled: it would lose the focus
+  $('rCancel').hidden = !changed && !newRule;
+  $('rDelete').hidden = !editingRule;
+  const title = $('rTitle').value.trim(), severity = $('rSeverity').value || 'error';
+  $('rPreview').hidden = !title;
+  $('rPreview').className = 'bar ' + severity;
+  $('rPreview').textContent = barText(barLabel(severity), title, $('rMessage').value.trim());
 }
 
-function resetRule() {
-  editingRule = null; $('ruleForm').reset(); pickers.rule.clear(); say('ruleMsg', '');
-  $('ruleHeading').textContent = t('add_rule', 'Add rule');
-  $('rSave').textContent = t('create', 'Create'); $('rCancel').hidden = true;
-  drafts.mark('rule');
-  ruleFrom.close(); ruleTrial.clear();
+// Opens a rule, or an empty one (null), in the editor. False when somebody chose to keep what is not saved.
+function openRule(r) {
+  if (!drafts.mayDrop('rule')) return false;
+  newRule = !r; fillRule(r);
+  $('ruleDesk').classList.add('open');
+  monitoringRules.redraw();
+  return true;
+}
+// In half a window the editor takes the place of the list.
+const listHidden = () => getComputedStyle($('ruleToList')).display !== 'none';
+function afterOpen(r) {
+  $('ruleDesk').classList.add('open');
+  if (listHidden()) { $('ruleToList').focus({ preventScroll: true }); $('ruleDesk').scrollIntoView({ block: 'start' }); }
+  else if (r) monitoringRules.focus(r.id);
+}
+function backToRules() {
+  $('ruleDesk').classList.remove('open');
+  if (editingRule && listHidden()) monitoringRules.focus(editingRule);
+}
+
+// The list changed, here or by somebody else: the editor follows, but never over what is being written.
+function rulesChanged() {
+  const changed = drafts.changed('rule'), r = editingRule && monitoringRules.find(editingRule);
+  if (r) {
+    if (changed) return;
+    if (JSON.stringify(r) !== ruleShown) fillRule(r); else ruleTrial.run(); // its place may be another one
+    return;
+  }
+  if (editingRule && changed) {
+    // Deleted meanwhile: what was written becomes a new rule.
+    editingRule = null; newRule = true; ruleBar();
+    return say('ruleMsg', t('rule_gone', 'This rule has been deleted meanwhile. Your entries are still here: “Create” saves them as a new rule.'));
+  }
+  if (newRule || changed) return;
+  fillRule(monitoringRules.all()[0] || null);
+  if (editingRule) monitoringRules.redraw();
+}
+
+async function submitRule(ev) {
+  ev.preventDefault();
+  if (editingRule && !drafts.changed('rule')) return;
+  try {
+    const d = await monitoringRules.store({ id: editingRule || '', pattern: $('rPattern').value, title: $('rTitle').value,
+      message: $('rMessage').value, severity: $('rSeverity').value, targets: pickers.rule.get(), tags: parseTags($('rTags').value),
+      folder: $('rFolder').value, enabled: $('rEnabled').checked });
+    newRule = false; fillRule(monitoringRules.find(d.id));
+    monitoringRules.redraw();
+    say('ruleMsg', d.warning ? t('saved', 'Saved.') + ' ' + d.warning : t('saved', 'Saved.'), !d.warning);
+  } catch (e) {
+    say('ruleMsg', e.message);
+    if (e.status === 404) monitoringRules.load(); // gone meanwhile: rulesChanged says so
+  }
+}
+
+function cancelRule() {
+  if (editingRule) return fillRule(monitoringRules.find(editingRule));
+  resetRule(); rulesChanged(); backToRules();
 }
 
 // "Would have fitted x of the last y events": the pattern tried on the inbound log, the way the
@@ -1711,7 +1853,7 @@ const ruleFrom = (() => {
     const next = titleFor(k);
     if (first || $('rTitle').value === title) $('rTitle').value = next;
     title = next;
-    ruleTrial.run();
+    ruleBar(); ruleTrial.run();
   }
   function draw() {
     if (!ev) return;
@@ -1731,13 +1873,13 @@ const ruleFrom = (() => {
     try { d = await api('GET', '/api/admin/rules/suggest?' + new URLSearchParams(q)); } catch (e) { return refused(e); }
     // The proposal takes the place of a rule being written.
     if (!drafts.mayDrop('rule') || !go('rules/monitoring')) return;
-    resetRule();
+    newRule = true; fillRule(null);
+    $('ruleDesk').classList.add('open'); monitoringRules.redraw();
     ev = d;
     $('rSeverity').value = ['error', 'warning', 'info'].includes(d.severity) ? d.severity : '';
     $('rMessage').value = '{message}';
     pick(d.choices[0].kind, true);
-    draw();
-    $('rCancel').hidden = false;
+    draw(); ruleBar();
     $('ruleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('rFrom').querySelector('input:checked').focus({ preventScroll: true });
   }
@@ -1785,8 +1927,10 @@ const ruleCheck = (() => {
     title: $('mcTitle').value, message: $('mcMessage').value, severity: $('mcSeverity').value });
   async function fromLog(id) {
     if (!go('rules/monitoring')) return;
+    $('ruleDesk').classList.add('open');
     const r = await run({ inbound: id });
     if (r) {
+      $('mcMore').open = true;
       $('mcIntegration').value = r.integration.id;
       $('mcHost').value = r.event.host; $('mcService').value = r.event.service;
       $('mcTitle').value = r.event.title; $('mcMessage').value = r.event.message;
@@ -2420,14 +2564,14 @@ async function boot(keepTab, saved) {
   }
   applyBrand();
   drawSeverity();
-  if (before && before !== meta.language) { ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); }
+  if (before && before !== meta.language) { ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); }
   if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(saved); }
   if (meta.signed_in) await enter(); else showLogin();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets'), false, true), integration: picker($('gTargets'), false, true),
-    rule: picker($('rTargets'), false, true),
+    rule: picker($('rTargets'), false, 'choose', false, null, () => ruleBar()),
     team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')), offlineAdmins: picker($('sOfflineAdmins'), false, false, false, (empty) => offline.noAdmins(empty)),
     ruleSources: picker($('arSources'), false, false, true), ruleTargets: picker($('arTargets')), ruleFallback: picker($('arFallbackTargets')) };
   alarmSteps = stepsEditor($('sAlarmSteps'), $('sAlarmStepAdd'));
@@ -2435,10 +2579,12 @@ document.addEventListener('DOMContentLoaded', () => {
     empty: () => t('alarm_rules_none', 'No rules yet: the standard settings apply to every alarm.'),
     text: (r) => [r.name, r.folder || '', r.title || '', r.message || '', ...alarmRuleTargets(r), ...alarmRuleTargets(r).map(targetLabel)].join(' '),
     name: (r) => r.name, editing: () => editingAlarmRule, reset: resetAlarmRule });
-  monitoringRules = ruleList({ box: $('rules'), tools: $('rulesTools'), base: '/api/admin/rules', draw: drawMonitoringRule, folderList: 'rFolders',
-    empty: () => t('no_rules', 'No rules yet.'),
+  monitoringRules = ruleList({ box: $('rules'), tools: $('rulesTools'), io: $('rulesIo'), ioButton: $('rulesIoOpen'), base: '/api/admin/rules', draw: drawMonitoringRule, folderList: 'rFolders',
+    empty: () => t('no_rules', 'No rules yet. “New rule” creates the first one.'),
     text: (r) => [r.pattern, r.folder || '', r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
-    name: (r) => r.pattern, editing: () => editingRule, reset: resetRule });
+    name: (r) => r.pattern, editing: () => editingRule, reset: resetRule, changed: rulesChanged,
+    // Jumping to a rule opens it, unless another one is being changed.
+    show: (id) => { if (id !== editingRule && !drafts.changed('rule')) { newRule = false; fillRule(monitoringRules.find(id)); } if (id === editingRule) $('ruleDesk').classList.add('open'); } });
   ruleSteps = stepsEditor($('arSteps'), $('arStepAdd'));
   drafts.mark('alarmRule', 'rule', 'integration', 'team', 'incident');
   for (const id of ['arEscalation', 'arFallback']) $(id).addEventListener('change', syncAlarmRule);
@@ -2514,17 +2660,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('gCancel').addEventListener('click', resetIntegrationForm);
 
-  $('ruleForm').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    try {
-      const old = monitoringRules.find(editingRule);
-      const warning = await monitoringRules.save({ id: editingRule || '', pattern: $('rPattern').value, title: $('rTitle').value,
-        message: $('rMessage').value, severity: $('rSeverity').value, targets: pickers.rule.get(), tags: parseTags($('rTags').value),
-        folder: $('rFolder').value, enabled: old ? old.enabled !== false : true });
-      resetRule(); say('ruleMsg', warning ? t('saved', 'Saved.') + ' ' + warning : t('saved', 'Saved.'), !warning);
-    } catch (e) { say('ruleMsg', e.message); }
-  });
-  $('rCancel').addEventListener('click', resetRule);
+  $('ruleForm').addEventListener('submit', submitRule);
+  for (const type of ['input', 'change']) $('ruleForm').addEventListener(type, () => { say('ruleMsg', ''); ruleBar(); });
+  $('ruleNew').addEventListener('click', () => { if (openRule(null)) { afterOpen(); $('rPattern').focus(); } });
+  $('rCancel').addEventListener('click', cancelRule);
+  $('rDelete').addEventListener('click', async () => { if (await monitoringRules.remove(monitoringRules.find(editingRule))) $('ruleDesk').classList.remove('open'); });
+  $('ruleToList').addEventListener('click', backToRules);
   $('rPattern').addEventListener('input', ruleTrial.later);
 
   document.addEventListener('click', async (e) => {

@@ -79,10 +79,18 @@ test.describe('rule pages in every language', () => {
       for (const sub of ['alarm', 'monitoring']) {
         await page.goto(`/#rules/${sub}`);
         await page.reload();
-        const tools = page.locator(sub === 'alarm' ? '#alarmRulesTools' : '#rulesTools');
+        const tools = page.locator(sub === 'alarm' ? '#alarmRulesTools' : '#rulesIo');
         await expect(page.locator(sub === 'alarm' ? '#alarmRules .item' : '#rules .item')).toHaveCount(3);
         await expect(page.locator(sub === 'alarm' ? '#alarmRules .never' : '#rules .never')).toHaveCount(1);
         // The import preview with problems shows the longest texts of the page.
+        if (sub === 'monitoring') {
+          // A rule chosen, then what a filter offers for all rules shown.
+          await page.locator('#rules .choose').nth(1).click();
+          problems.push(...(await layoutProblems(page)).map((p) => `rule open: ${p}`));
+          await page.locator('#rulesTools .rfilter').fill('mail');
+          problems.push(...(await layoutProblems(page)).map((p) => `rules filtered: ${p}`));
+          await page.locator('#rulesTools .rfilter').fill('');
+        }
         await tools.locator('input[type=file]').setInputFiles(path.join(__dirname, 'files', sub === 'alarm' ? 'kaputt.json' : 'monitoring.json'));
         await expect(tools.locator('.importbox [role=status]')).not.toBeEmpty();
         // And the earlier states of the list (A5), with their longest texts.

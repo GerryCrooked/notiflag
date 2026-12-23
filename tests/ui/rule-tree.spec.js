@@ -12,7 +12,7 @@ async function listed(api) {
 async function shownRows(page) {
   return page.locator('#rules > .item').evaluateAll((rows) => rows.map((r) => (r.classList.contains('folder')
     ? 'F:' + r.dataset.folder
-    : r.querySelector('strong').textContent.split('  →')[0].trim())));
+    : r.querySelector('strong').textContent.split(' ')[0] + ' ' + r.querySelector('code').textContent)));
 }
 // The tree must read like the list is tried: each rule's number is its place, in order.
 async function sameOrder(page, api) {
@@ -65,7 +65,7 @@ test('moving: keyboard, dialog, dragging; a warning before rules would never app
   await page.evaluate(() => localStorage.clear());
   await page.goto('/#rules/monitoring');
   await page.reload();
-  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ hasText: pattern + '  →' });
+  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ has: page.locator('code').getByText(pattern, { exact: true }) });
   const folder = (name) => page.locator(`#rules > .item.folder[data-folder="${name}"]`);
   await expect.poll(() => shownRows(page)).toEqual(['1. klicktest-a', 'F:Nord', '2. klicktest-n1', '3. klicktest-n2', 'F:Süd', '4. klicktest-s*', '5. klicktest-sx']);
 
@@ -75,12 +75,16 @@ test('moving: keyboard, dialog, dragging; a warning before rules would never app
   await expect.poll(async () => (await listed(api)).map((r) => r.pattern)).toEqual(['klicktest-n1', 'klicktest-n2', 'klicktest-a', 'klicktest-s*', 'klicktest-sx']);
   await sameOrder(page, api);
   // Within a folder: n2 one up.
-  await row('klicktest-n2').getByRole('button', { name: 'Nach oben' }).click();
+  // The buttons stand at the chosen rule only.
+  await expect(page.locator('#rules [data-step=up]:visible')).toHaveCount(1);
+  await row('klicktest-n2').locator('.choose').click();
+  await row('klicktest-n2').getByRole('button', { name: 'Hoch' }).click();
   await expect.poll(async () => (await listed(api)).map((r) => r.pattern)).toEqual(['klicktest-n2', 'klicktest-n1', 'klicktest-a', 'klicktest-s*', 'klicktest-sx']);
   // The first in its folder cannot go further up.
-  await expect(row('klicktest-n2').getByRole('button', { name: 'Nach oben' })).toBeDisabled();
+  await expect(row('klicktest-n2').getByRole('button', { name: 'Hoch' })).toBeDisabled();
 
   // Dialog: a rule into a new folder inside Nord.
+  await row('klicktest-a').locator('.choose').click();
   await row('klicktest-a').getByRole('button', { name: 'Verschieben…' }).click();
   await page.locator('#moveTarget').selectOption('Nord');
   await page.locator('#moveNew').fill('EDV');
@@ -102,7 +106,8 @@ test('moving: keyboard, dialog, dragging; a warning before rules would never app
   // Süd in front of Nord: its pattern klicktest-s* then takes the place of klicktest-sx.
   // Before anything is stored, the browser asks; the answer here is yes.
   page.dialogs.length = 0;
-  await folder('Süd').getByRole('button', { name: 'Nach oben' }).click();
+  await folder('Süd').locator('details.menu > summary').click();
+  await folder('Süd').getByRole('button', { name: 'Hoch' }).click();
   await expect.poll(() => page.dialogs.length).toBe(1);
   expect(page.dialogs[0]).toContain('Nach dem Verschieben würde 1 Regel nie greifen');
   expect(page.dialogs[0]).toContain('klicktest-sx');
@@ -127,7 +132,7 @@ test('folder actions: off and on, keyword, rename, export, delete with undo', as
   await expect(nord).toContainText('2 Regeln · 2 aus');
   // No state of its own: switching a folder off switches its rules off.
   expect((await listed(api)).map((r) => r.enabled)).toEqual([false, false, true]);
-  await expect(page.locator('#rulesTools .msg')).toContainText('2 Regeln geändert.');
+  await expect(page.locator('#rulesIo > .msg')).toContainText('2 Regeln geändert.');
   await menu(nord);
   await nord.getByRole('button', { name: 'Alle einschalten' }).click();
   expect((await listed(api)).every((r) => r.enabled)).toBeTruthy();
@@ -156,7 +161,7 @@ test('folder actions: off and on, keyword, rename, export, delete with undo', as
   await nord.getByRole('button', { name: 'Löschen' }).click();
   expect(page.dialogs[0]).toBe('Ordner „Nord“ mit seinen 2 Regeln löschen?');
   await expect.poll(async () => (await listed(api)).length).toBe(1);
-  await page.locator('#rulesTools .msg .undo').click();
+  await page.locator('#rulesIo > .msg .undo').click();
   await expect.poll(async () => (await listed(api)).length).toBe(3);
   await checkPage(page, request, 'folder actions');
 });
@@ -204,7 +209,7 @@ test('click test: in front of its own folder, menus close, Alt+arrows again, sta
   await page.evaluate(() => localStorage.clear());
   await page.goto('/#rules/monitoring');
   await page.reload();
-  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ hasText: pattern + '  →' });
+  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ has: page.locator('code').getByText(pattern, { exact: true }) });
   const folder = (name) => page.locator(`#rules > .item.folder[data-folder="${name}"]`);
   const order = async () => (await listed(api)).map((r) => `${r.folder || ''}:${r.pattern}`);
 
@@ -214,12 +219,12 @@ test('click test: in front of its own folder, menus close, Alt+arrows again, sta
   await sameOrder(page, api);
 
   // F3: Alt+↓ twice, without clicking again: the focus stays on the rule.
-  await row('klicktest-a').focus();
+  await row('klicktest-a').locator('.choose').focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(order).toEqual([':klicktest-n1', ':klicktest-a', 'Nord:klicktest-n2', 'Süd:klicktest-s1', ':klicktest-b']);
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(order).toEqual([':klicktest-n1', 'Nord:klicktest-n2', ':klicktest-a', 'Süd:klicktest-s1', ':klicktest-b']);
-  await expect(row('klicktest-a')).toBeFocused();
+  await expect(row('klicktest-a').locator('.choose')).toBeFocused();
 
   // F2: Esc and a click elsewhere close the menu; only one is open at a time.
   const summary = (f) => f.locator(':scope > .acts > details.menu > summary');
@@ -229,8 +234,11 @@ test('click test: in front of its own folder, menus close, Alt+arrows again, sta
   await page.keyboard.press('Escape');
   await expect(open()).toHaveCount(0);
   await summary(folder('Nord')).click();
-  await summary(folder('Süd')).click();
+  // The open menu covers the next folder's button: by keyboard.
+  await summary(folder('Süd')).focus();
+  await page.keyboard.press('Enter');
   await expect(open()).toHaveCount(1);
+  await expect(folder('Süd').locator('details.menu')).toHaveAttribute('open', '');
   await page.locator('#rulesTools .rfilter').click();
   await expect(open()).toHaveCount(0);
 
@@ -244,6 +252,7 @@ test('click test: in front of its own folder, menus close, Alt+arrows again, sta
   await page.keyboard.press('Escape');
 
   // F4: "Move to…" can put it at the start of a folder, and of the top level.
+  await row('klicktest-b').locator('.choose').click();
   await row('klicktest-b').getByRole('button', { name: 'Verschieben…' }).click();
   await expect(page.locator('#moveTarget option').first()).toHaveText('Oberste Ebene (ohne Ordner)');
   // The labels match what they do (they were once swapped).
@@ -252,6 +261,7 @@ test('click test: in front of its own folder, menus close, Alt+arrows again, sta
   await page.locator('#moveWhere').selectOption({ label: 'An den Anfang' });
   await page.locator('.askbox').getByRole('button', { name: 'Verschieben', exact: true }).click();
   await expect.poll(async () => (await order())[0]).toBe(':klicktest-b');
+  await row('klicktest-a').locator('.choose').click();
   await row('klicktest-a').getByRole('button', { name: 'Verschieben…' }).click();
   await page.locator('#moveTarget').selectOption('Nord');
   await page.locator('#moveWhere').selectOption('start');
@@ -279,7 +289,7 @@ test('click test: a long list, dragged across pages; a refusal far down is seen;
   await page.evaluate(() => localStorage.clear());
   await page.goto('/#rules/monitoring');
   await page.reload();
-  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ hasText: pattern + '  →' });
+  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ has: page.locator('code').getByText(pattern, { exact: true }) });
   const order = async () => (await listed(api)).map((r) => r.pattern);
 
   // F4: on page 2, held on the bar above the rows the list turns to page 1, and the rule goes to
@@ -316,10 +326,20 @@ test('click test: a long list, dragged across pages; a refusal far down is seen;
   page.dialogs.length = 0;
   page.expectRefused();
   await a.dragTo(s, { sourcePosition: { x: 60, y: 12 }, targetPosition: { x: 60, y: 30 } });
+  // The list scrolls in itself, so the message line above it is in sight; if it is not, a dialog says it.
+  const said = page.locator('#rulesIo > .msg');
+  await expect(said).toContainText('nicht in sich selbst');
+  await expect(said).toBeInViewport();
+  expect(page.dialogs).toEqual([]);
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.evaluate(() => { scrollTo(0, 400); const l = document.querySelector('#rules'); l.scrollTop = l.scrollHeight; });
+  await expect(said).not.toBeInViewport();
+  page.expectRefused();
+  await a.dragTo(s, { sourcePosition: { x: 60, y: 12 }, targetPosition: { x: 60, y: 30 } });
   await expect.poll(() => page.dialogs.join()).toContain('nicht in sich selbst');
 
   // F5: an empty file in place of all rules empties the list; it can be applied.
-  const tools = page.locator('#rulesTools');
+  const tools = page.locator('#rulesIo');
   await tools.locator('input[type=file]').setInputFiles({ name: 'leer.json', mimeType: 'application/json', buffer: Buffer.from('{"rules":[]}') });
   const apply = tools.locator('.importbox').getByRole('button', { name: 'Übernehmen' });
   await tools.locator('.importbox select').selectOption('replace');

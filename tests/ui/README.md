@@ -35,6 +35,9 @@ no empty texts, valid plural forms with the categories each language needs.
 `messages.spec.js` checks that a message ends as "Behoben" and a silent alarm with the "Entwarnung", each with
 its own button.
 
+`rules-page.spec.js` checks the page of the monitoring rules: list and editor side by side, recipients chosen on purpose,
+unsaved changes, two admins, and half a window (960 px).
+
 `frame.spec.js` checks the frame of the UI: menu, sub-pages and old addresses, the signs on the menu, the note while a
 drill runs, the question before changes are dropped, a server that is gone, an add-on through `/ext.js`, the contrast of
 the menu on light and dark brand colours, and that no page scrolls sideways at 1366 and 960 pixels.

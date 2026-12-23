@@ -10,12 +10,14 @@
   --brand:#1f3a5f;
   --canvas:#eef0f3;--surface:#fff;--sunk:#f5f6f8;--ink:#14181f;--soft:#5d6876;--line:#dde1e7;--field:#c3cad3;
   --red:#c0362c;--amber:#c98a04;--blue:#2f6fb3;--green:#2c7d4f;--violet:#6b2c8e;
+  --red-text:#b32f26;--amber-text:#8a5a00;--green-text:#2c7d4f; /* the same colours as text: readable on every surface */
   --btn:#14181f;--btn-ink:#fff;
   color-scheme:light dark;
 }
 @media(prefers-color-scheme:dark){:root{
   --canvas:#0f1318;--surface:#181d24;--sunk:#12161c;--ink:#e9edf2;--soft:#98a3b1;--line:#2a313b;--field:#3a434f;
   --btn:#e9edf2;--btn-ink:#14181f;
+  --red-text:#f28b82;--amber-text:#e0a63a;--green-text:#6cc495;
 }}
 *{box-sizing:border-box}
 html{font-size:15px}
@@ -114,7 +116,7 @@ textarea{min-height:76px;resize:vertical}
 .btn:focus-visible{outline-color:var(--blue)}
 .btn.ghost{background:var(--sunk);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .btn.small{padding:6.5px 12px;font-size:.87rem;margin:0}
-.btn.danger{background:none;color:var(--red);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.danger{background:none;color:var(--red-text);box-shadow:inset 0 0 0 1px var(--line)}
 pre+.btn.small{margin-top:8px}
 button:disabled{opacity:.5;cursor:default}
 
@@ -163,7 +165,7 @@ h2+div,.hint+div{margin-top:8px}
 .item.folder .fold{all:unset;cursor:pointer;font-weight:600;display:inline-flex;gap:4px;align-items:center}
 .item.folder .fold:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
 .item.folder .caret{display:inline-block;width:1em}
-.never-count{color:var(--red)}
+.never-count{color:var(--red-text)}
 .item[draggable=true]{cursor:grab}
 .item.dragging{opacity:.5}
 .item.drop-before{box-shadow:inset 0 3px 0 var(--blue)}
@@ -199,8 +201,8 @@ td.old{color:var(--amber);font-weight:600}
 .dot.on{background:var(--green)}
 .step{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
 .step .row{align-items:center}.step .row>strong,.step .row>span{flex:none;min-width:0}.step .row input[type=number]{flex:none;width:90px;min-width:0}.step .row select{flex:1 1 260px}
-.meta .warn{color:var(--red);font-weight:600}.meta .claimed{color:var(--green);font-weight:600}
-.nobody{color:var(--red);font-weight:600}.msg.bad{color:var(--red)}.msg.good{color:var(--green)}
+.meta .warn{color:var(--red-text);font-weight:600}.meta .claimed{color:var(--green-text);font-weight:600}
+.nobody{color:var(--red-text);font-weight:600}.msg.bad{color:var(--red-text)}.msg.good{color:var(--green-text)}
 code,pre{font:.83rem/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace}
 pre{background:var(--sunk);border:1px solid var(--line);padding:12px 14px;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0}
 .token{border:1px solid var(--green);border-radius:10px;padding:14px;margin-top:16px}
@@ -225,7 +227,7 @@ details{margin-top:14px}
 .trial{min-height:1.3em}.trial:empty{display:none}
 .mcresult:empty{display:none}.mcresult{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 .mcresult .bar{margin:8px 0 4px;border-radius:6px}.mcresult ol{margin:4px 0 0;padding-left:20px;font-size:.87rem}
-.mcresult .line{margin-top:4px}.mcresult .warn{color:var(--amber);font-weight:600}
+.mcresult .line{margin-top:4px}.mcresult .warn{color:var(--amber-text);font-weight:600}
 .item.flash{outline:2px solid var(--amber);outline-offset:2px}
 .ibtools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
 .ibtools select,.ibtools input[type=search]{width:auto;flex:1 1 160px;margin:0}
@@ -245,7 +247,62 @@ details{margin-top:14px}
 .problems{margin:6px 0 0;padding-left:20px;max-height:260px;overflow:auto;font-size:.87rem}
 summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 
+/* A page of rules: the list on the left, the chosen rule on the right, read from left to right. */
+.pagehead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.pagehead .subtabs{flex:1 1 auto;margin-bottom:0;border-bottom:0}
+.headacts{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:8px}.headacts .btn{margin:0}
+.ruledesk{display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr);gap:16px;align-items:start}
+.rulelist{position:sticky;top:16px;padding:0;overflow:hidden}
+.rulelist #rulesTools{padding:14px 14px 6px}
+.rulelist .rtools{margin:6px 0;gap:6px}
+#rules{max-height:max(240px,calc(100vh - 410px));overflow:auto;border-top:1px solid var(--line);margin:0}
+#rules>.empty{padding:14px}
+.rulelist #rules .item{padding:10px 12px 10px calc(14px + var(--depth,0) * 14px);gap:8px;border-radius:0}
+.rulelist #rules .item::before{left:calc(var(--depth,0) * 14px);top:0;bottom:0;border-radius:0}
+.rulelist #rules .item:first-child{border-top:0}
+.rulelist #rules .item .body{flex:1 1 140px}
+.rulelist .item.chosen{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
+.rulelist .item.chosen .acts{flex:1 1 100%}
+.rulelist .choose{cursor:pointer;border-radius:4px}
+.rulelist .choose:focus-visible,.rulelist .item:focus-visible,.rest:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.rulelist .choose:focus-visible{outline-offset:2px}
+.rulelist .choose:hover strong{text-decoration:underline;text-underline-offset:3px}
+.rulelist .choose .meta{margin-top:2px;overflow-wrap:anywhere}
+.rulelist .choose code{overflow-wrap:anywhere}
+.rulelist .tags{margin:4px 0 0}
+.rulelist .menu-items{position:fixed;right:auto;top:auto;max-height:calc(100vh - 16px);overflow:auto}
+.rulelist .dropturn{position:sticky;top:0;z-index:2;margin:0;background:var(--surface)}.rulelist .item~.dropturn{top:auto;bottom:0}
+.rulelist .pager:empty{display:none}.rulelist .pager{margin:0;padding:8px;border-top:1px solid var(--line)}
+.rest{display:block;padding:12px 14px;border-top:2px solid var(--field);color:inherit;text-decoration:none}
+.rest:hover strong{text-decoration:underline;text-underline-offset:3px}.rest .hint{display:block;margin:0}
+.ruleedit{margin-bottom:0;padding:20px 18px 0}.ruleedit select{min-height:42px}.flowstep select{padding-left:8px;padding-right:4px;font-size:.93rem}#mcMsg{min-height:0}
+.ruleedit h3{font-size:1rem;margin:22px 0 0;font-weight:650}
+.ruleedit input,.ruleedit select,.ruleedit textarea{scroll-margin-bottom:90px}
+.tolist{display:none}
+.ruletop{align-items:flex-start}.ruletop>*{flex:1 1 160px}
+.check.active{flex:0 0 auto;min-width:0;margin-top:39px;min-height:40px;align-items:center;font-weight:600}.check.active input{margin-top:0}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.flowstep{background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:14px 12px;min-width:0}
+.flowstep h3{display:flex;align-items:center;gap:10px;margin:0}
+.flowstep label{margin-top:12px}.flowstep .picks .check{margin:0}
+.flowstep .chip,.flowstep .btn.ghost{background:var(--surface)}
+.flowstep #rTargets{margin-top:12px}.flowstep #rTargets .chips{margin:0 0 10px}
+.num{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--btn);color:var(--btn-ink);font-size:.95rem}
+#rPreview{margin-top:16px;border-radius:8px}
+.whichrow{align-items:flex-end}.whichrow .btn{margin:0}
+.savebar{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:22px -18px 0;padding:12px 18px;border-top:1px solid var(--line);border-radius:0 0 12px 12px;background:var(--surface)}
+.savebar .btn{margin:0}.savebar .msg{flex:1 1 160px;margin:0;min-height:0}.savebar #rDelete{margin-left:auto}
+.btn[aria-disabled=true]{background:var(--sunk);color:var(--soft);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
+.iopanel{margin-bottom:12px;padding:12px 16px}.iopanel .rtools{margin:0}
+#rulesIo>.msg{margin:0 0 12px;min-height:0}#rulesIo>.msg:empty{display:none}
 /* half a window (960 px): what stands side by side goes below each other */
+@media(max-width:1100px){
+  .ruledesk,.flow{grid-template-columns:minmax(0,1fr)}
+  /* The list first; a rule chosen takes its place, and "Back to the list" brings it back. */
+  .rulelist{position:static}#rules{max-height:none}
+  .ruledesk:not(.open) .ruleedit,.ruledesk.open .rulelist{display:none}
+  .tolist{display:inline-block;margin-bottom:12px}
+}
 @media(max-width:1100px){.grid,.grid.even{grid-template-columns:minmax(0,1fr);row-gap:0}}
 @media(max-width:900px){
   body{flex-direction:column}
@@ -406,67 +463,98 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 </section>
 
 <section id="tab-rules" hidden>
-  <div class="subtabs" id="rulesNav" role="tablist">
-    <button type="button" role="tab" data-sub="monitoring" data-i18n="tab_monitoring">Monitoring</button>
-    <button type="button" role="tab" data-sub="alarm" data-i18n="alarm">Silent alarm</button>
-  </div>
-  <div class="grid even" data-sub="monitoring" hidden>
-    <div class="panel">
-      <h2 data-i18n="rules">Rules</h2>
-      <p class="hint" data-i18n="rules_hint">Translate technical alerts into words your users understand. The first matching rule wins and is published without approval.</p>
-      <div id="rulesTools"></div>
-      <div id="rules"></div>
-      <h2 id="mcHeading" data-i18n="alarm_which">Which rule applies?</h2>
-      <p class="hint" data-i18n="monitoring_which_hint">Nothing is stored or sent. The event is evaluated exactly like a real alert to the chosen integration.</p>
-      <div class="row">
-        <div><label for="mcIntegration" data-i18n="inbound_integration">Integration</label><select id="mcIntegration"></select></div>
-        <div><label for="mcSeverity" data-i18n="severity">Severity</label>
-          <select id="mcSeverity">
-            <option value="error" data-i18n="sev_error">Outage</option>
-            <option value="warning" data-i18n="sev_warning">Degraded</option>
-            <option value="info" data-i18n="sev_info">Notice</option>
-          </select></div>
-      </div>
-      <div class="row">
-        <div><label for="mcHost" data-i18n="check_host">Host</label><input id="mcHost" maxlength="200" autocomplete="off" placeholder="mail01"></div>
-        <div><label for="mcService" data-i18n="check_service">Service</label><input id="mcService" maxlength="200" autocomplete="off" placeholder="SMTP"></div>
-      </div>
-      <label for="mcTitle" data-i18n="title">Title</label><input id="mcTitle" maxlength="120" autocomplete="off">
-      <label for="mcMessage" data-i18n="message">Message</label><textarea id="mcMessage" maxlength="1500"></textarea>
-      <button type="button" class="btn ghost small" id="mcCheck" data-i18n="alarm_which_check" style="margin-top:10px">Check</button>
-      <div id="mcResult" class="mcresult" role="status"></div>
-      <div class="msg" id="mcMsg" role="status"></div>
+  <div class="pagehead">
+    <div class="subtabs" id="rulesNav" role="tablist">
+      <button type="button" role="tab" data-sub="monitoring" data-i18n="tab_monitoring">Monitoring</button>
+      <button type="button" role="tab" data-sub="alarm" data-i18n="alarm">Silent alarm</button>
     </div>
-    <div class="panel">
-      <h2 id="ruleHeading" data-i18n="add_rule">Add rule</h2>
-      <form id="ruleForm">
-        <div class="fromevent" id="rFrom" hidden>
-          <p class="hint" id="rFromWhat"></p>
-          <fieldset id="rChoices"><legend data-i18n="rule_from_scope">The rule applies to</legend></fieldset>
+    <div class="headacts" data-sub="monitoring" hidden>
+      <button type="button" class="btn ghost" id="rulesIoOpen" aria-expanded="false" aria-controls="rulesIo" data-i18n="rules_io">Import and export</button>
+      <button type="button" class="btn" id="ruleNew" data-i18n="rule_new">New rule</button>
+    </div>
+  </div>
+  <div data-sub="monitoring" hidden>
+    <div id="rulesIo"></div>
+    <div class="ruledesk" id="ruleDesk">
+      <div class="panel rulelist">
+        <div id="rulesTools"></div>
+        <div id="rules"></div>
+        <a class="rest" id="rulesRest" href="#monitoring"><strong data-i18n="rules_rest">Everything else</strong>
+          <span class="hint" data-i18n="rules_rest_hint">The integration decides: hold for approval, publish or ignore.</span></a>
+      </div>
+      <div class="panel ruleedit">
+        <button type="button" class="btn small ghost tolist" id="ruleToList">‹ <span data-i18n="rules_to_list">Back to the list</span></button>
+        <h2 id="ruleHeading" data-i18n="rule_new">New rule</h2>
+        <form id="ruleForm">
+          <div class="row ruletop">
+            <div><label for="rFolder" data-i18n="rule_folder">Folder</label><input id="rFolder" maxlength="185" autocomplete="off" list="rFolders" placeholder="Server/Mail" aria-describedby="rFolderHint"><datalist id="rFolders"></datalist>
+              <p class="hint" id="rFolderHint" data-i18n="rule_folder_short">Levels separated by /, at most 3.</p></div>
+            <div><label for="rTags" data-i18n="rule_tags">Keywords</label><input id="rTags" maxlength="440" autocomplete="off" placeholder="mail exchange" aria-describedby="rTagsHint">
+              <p class="hint" id="rTagsHint" data-i18n="rule_tags_short">Separated by spaces, at most 10.</p></div>
+            <label class="check active"><input id="rEnabled" type="checkbox" checked><span data-i18n="rule_active">Active</span></label>
+          </div>
+          <div class="fromevent" id="rFrom" hidden>
+            <p class="hint" id="rFromWhat"></p>
+            <fieldset id="rChoices"><legend data-i18n="rule_from_scope">The rule applies to</legend></fieldset>
+          </div>
+          <div class="flow">
+            <div class="flowstep" role="group" aria-labelledby="rStep1">
+              <h3 id="rStep1"><span class="num">1</span><span data-i18n="rule_step_when">When this comes in</span></h3>
+              <label for="rPattern" data-i18n="rule_host_service">Host/service</label><input id="rPattern" maxlength="200" placeholder="mail*/*" required aria-describedby="rPatternHint rTrial">
+              <p class="hint" id="rPatternHint" data-i18n="pattern_hint">Must fit as a whole, e.g. mail01/* instead of mail01; * and ? are wildcards.</p>
+              <p class="hint trial" id="rTrial" role="status" aria-live="polite"></p>
+            </div>
+            <div class="flowstep" role="group" aria-labelledby="rStep2">
+              <h3 id="rStep2"><span class="num">2</span><span data-i18n="rule_step_show">Show this</span></h3>
+              <label for="rTitle" data-i18n="title">Title</label><input id="rTitle" maxlength="120" required>
+              <label for="rMessage" data-i18n="message">Message</label><textarea id="rMessage" maxlength="1500" aria-describedby="rMessageHint"></textarea>
+              <p class="hint" id="rMessageHint" data-i18n="placeholders_hint">Placeholders: {host} {service} {title} {message}</p>
+              <label for="rSeverity" data-i18n="severity">Severity</label>
+              <select id="rSeverity">
+                <option value="" data-i18n="sev_keep">As reported</option>
+                <option value="error" data-i18n="sev_error">Outage</option>
+                <option value="warning" data-i18n="sev_warning">Degraded</option>
+                <option value="info" data-i18n="sev_info">Notice</option>
+              </select>
+            </div>
+            <div class="flowstep" role="group" aria-labelledby="rStep3">
+              <h3 id="rStep3"><span class="num">3</span><span data-i18n="rule_step_to">To these people</span></h3>
+              <div id="rTargets"></div>
+              <p class="hint" data-i18n="rule_step_to_hint">Appears without approval after the waiting time of the integration, and ends once the monitoring reports it resolved.</p>
+            </div>
+          </div>
+        </form>
+        <div class="bar" id="rPreview" data-template hidden></div>
+        <h3 id="mcHeading" data-i18n="alarm_which">Which rule applies?</h3>
+        <p class="hint" data-i18n="monitoring_which_hint">Nothing is stored or sent.</p>
+        <div class="row whichrow">
+          <div><label for="mcIntegration" data-i18n="inbound_integration">Integration</label><select id="mcIntegration"></select></div>
+          <div><label for="mcHost" data-i18n="check_host">Host</label><input id="mcHost" maxlength="200" autocomplete="off" placeholder="mail01"></div>
+          <div><label for="mcService" data-i18n="check_service">Service</label><input id="mcService" maxlength="200" autocomplete="off" placeholder="SMTP"></div>
+          <button type="button" class="btn ghost" id="mcCheck" data-i18n="alarm_which_check">Check</button>
         </div>
-        <label for="rPattern" data-i18n="pattern">When host/service matches</label><input id="rPattern" maxlength="200" placeholder="mail*/*" required aria-describedby="rTrial">
-        <p class="hint" data-i18n="pattern_hint">Wildcards: * and ?. Compared with "host/service", the alert key and its title.</p>
-        <p class="hint trial" id="rTrial" role="status" aria-live="polite"></p>
-        <label for="rTitle" data-i18n="rule_title">Show this title</label><input id="rTitle" maxlength="120" required>
-        <label for="rMessage" data-i18n="rule_message">And this message</label><textarea id="rMessage" maxlength="1500"></textarea>
-        <p class="hint" data-i18n="placeholders_hint">Placeholders: {host} {service} {title} {message}</p>
-        <label for="rSeverity" data-i18n="severity">Severity</label>
-        <select id="rSeverity">
-          <option value="" data-i18n="sev_keep">As reported</option>
-          <option value="error" data-i18n="sev_error">Outage</option>
-          <option value="warning" data-i18n="sev_warning">Degraded</option>
-          <option value="info" data-i18n="sev_info">Notice</option>
-        </select>
-        <label data-i18n="recipients">Recipients</label>
-        <div id="rTargets"></div>
-        <label for="rTags" data-i18n="rule_tags">Keywords</label><input id="rTags" maxlength="440" autocomplete="off" placeholder="mail exchange">
-        <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
-        <label for="rFolder" data-i18n="rule_folder">Folder</label><input id="rFolder" maxlength="185" autocomplete="off" list="rFolders" placeholder="Server/Mail"><datalist id="rFolders"></datalist>
-        <p class="hint" data-i18n="rule_folder_hint">Optional. Levels separated by /, at most 3, e.g. Site North/IT. The rules of a folder stand together; a rule put into a folder goes to its end.</p>
-        <button class="btn" id="rSave" data-i18n="create">Create</button>
-        <button type="button" class="btn ghost" id="rCancel" data-i18n="cancel" hidden>Cancel</button>
-        <div class="msg" id="ruleMsg" role="status"></div>
-      </form>
+        <details id="mcMore">
+          <summary data-i18n="check_more">Title, message and severity</summary>
+          <div class="row">
+            <div><label for="mcTitle" data-i18n="title">Title</label><input id="mcTitle" maxlength="120" autocomplete="off"></div>
+            <div><label for="mcSeverity" data-i18n="severity">Severity</label>
+              <select id="mcSeverity">
+                <option value="error" data-i18n="sev_error">Outage</option>
+                <option value="warning" data-i18n="sev_warning">Degraded</option>
+                <option value="info" data-i18n="sev_info">Notice</option>
+              </select></div>
+          </div>
+          <label for="mcMessage" data-i18n="message">Message</label><textarea id="mcMessage" maxlength="1500"></textarea>
+        </details>
+        <div id="mcResult" class="mcresult" role="status"></div>
+        <div class="msg" id="mcMsg" role="status"></div>
+        <div class="savebar">
+          <button class="btn" id="rSave" form="ruleForm" data-i18n="create">Create</button>
+          <button type="button" class="btn ghost" id="rCancel" data-i18n="cancel" hidden>Cancel</button>
+          <div class="msg" id="ruleMsg" role="status"></div>
+          <button type="button" class="btn danger" id="rDelete" data-i18n="delete" hidden>Delete</button>
+        </div>
+      </div>
     </div>
   </div>
   <div class="subpage" data-sub="alarm" hidden>
