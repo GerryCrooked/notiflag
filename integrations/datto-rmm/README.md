@@ -20,11 +20,11 @@ follow the Datto RMM help on webhooks.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Datto RMM`, policy *Hold for approval*, delay `60` (`0` while testing).
+*Monitoring → Connect a source*, name `Datto RMM`, policy *Hold for approval*, delay `60` (`0` while testing).
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 Datto RMM sends from the internet: Notiflag must be reachable over HTTPS with a publicly trusted certificate.
 
@@ -103,7 +103,7 @@ Shut the device down; when it is back online, Datto RMM resolves the alert.
 
 ## 5. Example rule
 
-In Notiflag (*Monitoring → Add rule*):
+In Notiflag (*Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|
@@ -118,7 +118,7 @@ The subject is `<hostname>/<service from the payload>`.
 
 | Symptom | Fix |
 |---|---|
-| Timeline shows `401` | URL incomplete or integration deleted. |
+| Timeline shows `401` | URL incomplete or source deleted. |
 | Timeline shows `400` | Invalid JSON after the variables were filled in – usually a quote in `[alert_message]`, `[device_description]` or `[sitename]`. Remove that variable. |
 | Message never resolves | *When Alert is Resolved* off, the alert was resolved by hand, or the monitor has no auto-resolve. |
 | Every device's alerts arrive | A global webhook (*Setup → Integrations → Global Webhooks*) is on. Use per-monitor webhooks. |

@@ -20,11 +20,11 @@ quotes, backslashes, line breaks and tabs.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name e.g. `Scripts` or `Backup`, policy *Hold for approval*, delay `0`
+*Monitoring → Connect a source*, name e.g. `Scripts` or `Backup`, policy *Hold for approval*, delay `0`
 for jobs (they do not flap) or `60` for checks. Copy the webhook URL – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Plain curl
 
@@ -118,7 +118,7 @@ Invoke-RestMethod -Method Post -Uri $url -ContentType 'application/json; charset
 
 ## 6. Example rule
 
-In Notiflag (*Monitoring → Add rule*):
+In Notiflag (*Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|
@@ -134,8 +134,8 @@ In Notiflag (*Monitoring → Add rule*):
 
 | Symptom | Fix |
 |---|---|
-| `curl: (22) The requested URL returned error: 401` | URL incomplete or integration deleted. |
+| `curl: (22) The requested URL returned error: 401` | URL incomplete or source deleted. |
 | `curl: (22) … error: 400` | Invalid JSON – check quoting; try the same call with `-v` without `-f` to see `JSON body required`. |
 | `curl: (60) SSL certificate problem` | Install your internal root CA (`update-ca-certificates`); `--cacert root-ca.pem` for a quick test. |
 | `{"events":[],"ok":true}` | `status` was not a problem or recovery word, or none of `host`, `service`, `key`, `title` was set. |
-| Recovery answers `ignored` | Different `host`/`service`/`key` than the problem, or sent to a different integration. |
+| Recovery answers `ignored` | Different `host`/`service`/`key` than the problem, or sent to a different source. |

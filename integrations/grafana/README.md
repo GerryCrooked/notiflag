@@ -20,11 +20,11 @@ firing and resolving, and the contact point's *Test* button.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Grafana`, policy *Hold for approval*, delay `60`.
+*Monitoring → Connect a source*, name `Grafana`, policy *Hold for approval*, delay `60`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up Grafana
 
@@ -126,7 +126,7 @@ Change the values to `0,0,0` to let it resolve. Mind the rule group's evaluation
 
 ## 5. Example rule
 
-For alerts whose texts you cannot change (Notiflag, *Monitoring → Add rule*):
+For alerts whose texts you cannot change (Notiflag, *Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|
@@ -145,7 +145,7 @@ Server log: `logger=ngalert.notifier.webhook` / `level=error`.
 
 | Symptom | Fix |
 |---|---|
-| `Unknown integration token` / status 401 | Credentials field contains the whole URL or `Bearer sb_…`; enter the bare token. Or the integration was deleted. |
+| `Unknown integration token` / status 401 | Credentials field contains the whole URL or `Bearer sb_…`; enter the bare token. Or the source was deleted. |
 | `x509: certificate signed by unknown authority` | Install your internal root CA in the Grafana host/container trust store, or set the contact point's *TLS* → CA certificate. |
 | Message never resolves | *Disable resolved message* is on, or the alert was silenced/muted when it resolved. |
 | Title `DatasourceNoData` / `DatasourceError` | No-data/error handling of the rule; set it to *Normal* or *Keep last state*. |

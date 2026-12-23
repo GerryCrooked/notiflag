@@ -18,11 +18,11 @@ Tested with Zabbix 7.0: trigger → action → media type → Notiflag, problem 
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Zabbix`, policy *Hold for approval*, delay `60`.
+*Monitoring → Connect a source*, name `Zabbix`, policy *Hold for approval*, delay `60`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up Zabbix
 
@@ -133,7 +133,7 @@ alert with status *Sent* or the error.
 ## 5. Example rule
 
 Zabbix trigger names are often technical (`Linux: Zabbix agent is not available (for 3m)`). In Notiflag
-(*Monitoring → Add rule*):
+(*Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|
@@ -152,7 +152,7 @@ Matches every alert of `mail01` … `mail09`. A second rule for one specific tri
 | Action log: *Media type disabled* | *Alerts → Media types*, enable *Notiflag*. |
 | No alert at all in the action log | The action conditions do not match, the user has no media of type Notiflag, the media's severities exclude this one, or the user lacks **read permission** on the host. |
 | `Notiflag: parameter "url" (Send to) must be the webhook URL` | The user media's *Send to* is empty or not a URL. |
-| `Notiflag answered HTTP 401: Unknown integration token` | URL in *Send to* is incomplete or the integration was deleted. |
+| `Notiflag answered HTTP 401: Unknown integration token` | URL in *Send to* is incomplete or the source was deleted. |
 | `Couldn't resolve host name` / `Connection timed out` | The **Zabbix server** (or proxy that runs the webhook) cannot reach Notiflag. Test with `curl` on that machine; set the `proxy` parameter if you need one. |
 | `SSL certificate problem` | Install your internal root CA on the Zabbix server (`update-ca-certificates` / `update-ca-trust`) and restart it. |
 | Message stays after the trigger recovered | The action has no *Recovery operation*, or it notifies a user without Notiflag media. |

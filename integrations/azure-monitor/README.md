@@ -31,11 +31,11 @@ history (see Troubleshooting).
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Azure`, policy *Hold for approval*, delay `60` (`0` while testing).
+*Monitoring → Connect a source*, name `Azure`, policy *Hold for approval*, delay `60` (`0` while testing).
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 Notiflag must be reachable from the internet over HTTPS with a publicly trusted certificate: Azure sends
 from its own data centres. If you filter by source address, allow the Azure service tag **ActionGroup**.
@@ -151,7 +151,7 @@ resolves it.
 
 ## 5. Example rules
 
-In Notiflag (*Monitoring → Add rule*):
+In Notiflag (*Rules → Monitoring → New rule*):
 
 | When host/service matches | Show this title | And this message | Severity |
 |---|---|---|---|
@@ -169,8 +169,8 @@ group's runs are under *Action groups → Notiflag → Activity log*.
 | Symptom | Fix |
 |---|---|
 | `{"events":[],"ok":true}` | Common alert schema is off on the webhook action, or the alert is an activity log alert other than Service/Resource Health. |
-| Test shows `401` | URL incomplete or integration deleted. |
+| Test shows `401` | URL incomplete or source deleted. |
 | Test fails with a TLS or connection error | Notiflag is not reachable from the internet, its certificate is not publicly trusted, or a firewall blocks the *ActionGroup* service tag. |
 | Message never resolves | Log search alert without *Automatically resolve alerts*; Resource Health alert without status *Available*; or the alert rule was disabled/deleted while firing. *Resolve* it in Notiflag. |
-| Every Service Health update is a new message | Not expected – the tracking ID is the key. Check whether the updates come from different alert rules sent to different integrations. |
+| Every Service Health update is a new message | Not expected – the tracking ID is the key. Check whether the updates come from different alert rules sent to different sources. |
 | Planned maintenance shows for days | Remove *Planned maintenance* from the Service Health alert, or give it a rule with recipients limited to IT. |

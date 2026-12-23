@@ -20,13 +20,13 @@ documentation (`{{alert.id}}` is the alert's database ID, the same in failure an
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Tactical RMM`, policy **Hold for approval**, delay `60`.
+*Monitoring → Connect a source*, name `Tactical RMM`, policy **Hold for approval**, delay `60`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
-For a service provider with several customers: one integration in each customer's Notiflag, and one
+For a service provider with several customers: one source in each customer's Notiflag, and one
 alert template per customer (step 2.2).
 
 ## 2. Set up Tactical RMM
@@ -103,6 +103,6 @@ The subject is `<hostname>/<alert type>`.
 | Symptom | Fix |
 |---|---|
 | Notiflag log shows nothing | Template not assigned to the agent's client/site/policy, or *Run actions only on* excludes the alert type. |
-| `401` in Tactical's debug log | URL incomplete or integration deleted. |
+| `401` in Tactical's debug log | URL incomplete or source deleted. |
 | `400 JSON body required` | A variable inserted text with quotes – keep the bodies as given. |
 | Message stays | No resolved action, or the alert was resolved by hand in Tactical RMM. |

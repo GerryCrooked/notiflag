@@ -16,7 +16,7 @@ Microsoft Entra ID and put three values into `.env`.
 |---|---|
 | [`test-issues.json`](test-issues.json) | Example Graph answer, used by the server's tests |
 
-Tested against a stand-in for the Graph and sign-in endpoints (wrong secret, missing integration, two
+Tested against a stand-in for the Graph and sign-in endpoints (wrong secret, missing source, two
 incidents opening, one resolving, Graph unreachable) and with the server's unit tests. **Not yet tested
 against a real tenant** – the requests follow Microsoft's documented Graph API.
 
@@ -34,16 +34,16 @@ Notiflag ──client credentials──► login.microsoftonline.com ──token
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*:
+*Monitoring → Connect a source*:
 
 * **Name**: `Microsoft 365` (exactly this, or set `M365_INTEGRATION` in step 3)
 * **Alerts without a matching rule**: **Hold for approval** to start with. Microsoft lists many small
   incidents ("some users may…"); approve the relevant ones, and add rules (step 5) for the services
   that matter so those are published at once.
 * **Wait before showing**: `0` – Microsoft posts incidents only after its own analysis.
-* **Default recipients**: empty for everyone.
+* **Recipients**: empty for everyone.
 
 You do not need the webhook URL; the token is not used.
 
@@ -91,7 +91,7 @@ docker compose logs notiflag | grep -i "microsoft 365"
 |---|---|---|
 | `M365_TENANT_ID`, `M365_CLIENT_ID` | – | from step 2; without `M365_TENANT_ID` the feature is off |
 | `M365_CLIENT_SECRET` or `M365_CLIENT_SECRET_FILE` | – | the secret, or a file containing it (Docker secret) |
-| `M365_INTEGRATION` | `Microsoft 365` | name of the integration from step 1 |
+| `M365_INTEGRATION` | `Microsoft 365` | name of the source from step 1 |
 | `M365_SERVICES` | all | comma-separated services, as named in the admin center, e.g. `Exchange Online,Microsoft Teams,SharePoint Online,OneDrive for Business` |
 | `M365_CLASSIFICATIONS` | `incident` | `incident,advisory` also shows advisories (usually minor, rarely worth a message) |
 | `M365_POLL_SECONDS` | `120` | minimum 60 |
@@ -120,7 +120,7 @@ sign-in fails, nothing is resolved – the messages stay until the next successf
 
 ## 5. Example rules
 
-In Notiflag (*Monitoring → Add rule*). The subject is `Microsoft 365/<service>`:
+In Notiflag (*Rules → Monitoring → New rule*). The subject is `Microsoft 365/<service>`:
 
 | When host/service matches | Show this title | And this message | Severity |
 |---|---|---|---|
@@ -132,7 +132,7 @@ With *Hold for approval* as policy, everything else waits for you under *Message
 
 ## 6. Check that it works
 
-* **Monitoring** page: the integration `Microsoft 365` shows *Microsoft 365 checked … , n open issue(s)* –
+* **Monitoring** page: the source `Microsoft 365` shows *Microsoft 365 checked … , n open issue(s)* –
   or the error from Microsoft in red.
 * The same as JSON, including the open issues:
   ```bash
@@ -157,7 +157,7 @@ The error is shown on the Monitoring page and logged once when it first occurs:
 | `AADSTS700016: Application … was not found in the directory` | Client ID and tenant ID do not belong together, or the app was deleted. |
 | `AADSTS90002: Tenant … not found` | Wrong tenant ID. |
 | `Graph answered 403 Forbidden` | `ServiceHealth.Read.All` is missing, is a *delegated* instead of an *application* permission, or admin consent was not granted. |
-| `no integration named "Microsoft 365"` | Create the integration (step 1) or set `M365_INTEGRATION` to its name. |
+| `no integration named "Microsoft 365"` | Connect the source (step 1) or set `M365_INTEGRATION` to its name. |
 | `error sending request` | No outbound HTTPS from the server, DNS, or a proxy (`HTTPS_PROXY`). |
 | Server does not start: `M365_CLIENT_ID is missing` | `M365_TENANT_ID` is set, but not all three values. |
 | Too many messages | Restrict `M365_SERVICES`, keep `M365_CLASSIFICATIONS=incident`, use *Hold for approval*. |

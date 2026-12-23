@@ -23,13 +23,13 @@ The links go to the current version.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Zammad`, policy **Hold for approval** (IT checks the wording before
+*Monitoring → Connect a source*, name `Zammad`, policy **Hold for approval** (IT checks the wording before
 users see it) or *Publish as received* if your agents write ticket titles for users. Delay `0`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once. You need the
 token part (`sb_…`) in step 2.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up Zammad
 
@@ -122,7 +122,7 @@ The subject is `<group>/<ticket title>`; the rule matches the title too.
 
 | Symptom | Fix |
 |---|---|
-| Webhook log: `401` | Bearer token wrong (enter only `sb_…`) or integration deleted. |
+| Webhook log: `401` | Bearer token wrong (enter only `sb_…`) or source deleted. |
 | Webhook log: SSL error | Zammad does not trust your certificate: add your root CA to the Zammad host/container (Zammad also offers *Manage → SSL Certificates*). |
 | Nothing happens | Trigger set to *Always* with other conditions, tag misspelled, or the state list in trigger 1 does not contain the ticket's state. |
 | Message stays after closing | Trigger 2 missing or inactive, or the tag was removed before closing. |

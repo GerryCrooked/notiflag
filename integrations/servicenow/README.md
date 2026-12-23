@@ -25,11 +25,11 @@ The ServiceNow documentation needs JavaScript; the link check only sees that the
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `ServiceNow`, policy **Hold for approval**, delay `0`.
+*Monitoring → Connect a source*, name `ServiceNow`, policy **Hold for approval**, delay `0`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. System property for the URL
 
@@ -103,7 +103,7 @@ The subject is `<CI or assignment group>/<business service or category>`.
 | Symptom | Fix |
 |---|---|
 | Warning `system property notiflag.webhook_url is not set` | Step 2. |
-| Outbound log: `401` | URL incomplete or integration deleted. |
+| Outbound log: `401` | URL incomplete or source deleted. |
 | Outbound log: connection / certificate error | Notiflag not reachable from the instance; use a MID Server, or a publicly trusted certificate. |
 | Nothing in the outbound log | Business rule inactive, not *after* / *Insert* + *Update*, or `flagged()` never true. |
 | Message stays | The incident was edited by a process that does not run business rules (`setWorkflow(false)`), or the property was cleared. *Resolve* it in Notiflag. |

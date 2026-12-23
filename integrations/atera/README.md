@@ -33,12 +33,12 @@ cron (every 2 min) ─► atera-notiflag.py ─GET /api/v3/alerts─► Atera
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in each customer's Notiflag
+## 1. Connect the source in each customer's Notiflag
 
-*Monitoring → Add integration*, name `Atera`, policy **Hold for approval**, delay `0` (the script already
+*Monitoring → Connect a source*, name `Atera`, policy **Hold for approval**, delay `0` (the script already
 runs every two minutes).
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Atera API token
 
@@ -130,6 +130,6 @@ Run it by hand with `-v`: it prints each sent event and Notiflag's answer.
 |---|---|
 | `cannot read alerts from Atera: HTTP Error 401` or `403` | API token wrong, expired, without *Read* for *Alerts*, or limited to other IP addresses. |
 | `api_token_file is missing` | Configuration from before the API tokens, see [Switch from a legacy key](#switch-from-a-legacy-key). |
-| `… not delivered: HTTP Error 401` | Webhook URL of that customer incomplete or integration deleted. |
+| `… not delivered: HTTP Error 401` | Webhook URL of that customer incomplete or source deleted. |
 | Nothing is sent | Customer name differs from Atera (use the ID), or the severity is not in `severities`. `--dry-run` shows the selection. |
 | Messages never resolve | The state file is not writable, or a different state file is used per run. |

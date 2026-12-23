@@ -20,12 +20,12 @@ LibreNMS documents the current version only.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `LibreNMS`, policy *Hold for approval*, delay `60` (`0` while testing).
+*Monitoring → Connect a source*, name `LibreNMS`, policy *Hold for approval*, delay `60` (`0` while testing).
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once. You need the token
 part (`sb_…`) in step 2.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up LibreNMS
 
@@ -120,7 +120,7 @@ message appears; delete the device or point it at a reachable address to see the
 
 ## 5. Example rule
 
-In Notiflag (*Monitoring → Add rule*):
+In Notiflag (*Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|
@@ -138,7 +138,7 @@ To see what a transport did, run the alerting by hand as the librenms user:
 
 | Symptom | Fix |
 |---|---|
-| Transport test: `401` | Token wrong or integration deleted; the header must read `Authorization=Bearer sb_…`. |
+| Transport test: `401` | Token wrong or source deleted; the header must read `Authorization=Bearer sb_…`. |
 | Transport test: `400 JSON body required` | Quotes added around a `\|json_encode` placeholder, a placeholder that is not filled, or *Send as form* is on. |
 | `Muted Alert-UID` in `alerts.php -d` (26+) | The rule has no operation, or the operation is muted or has no segment with a transport. |
 | Message never resolves | *Recovery alerts* off in the rule, or the rule was deleted/disabled while the alert was active. *Resolve* it in Notiflag. |

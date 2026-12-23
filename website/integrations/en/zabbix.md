@@ -25,7 +25,7 @@ turns green and goes away.
 
 ## Setup in three steps
 
-1. **Create the integration in Notiflag.** *Monitoring → Add integration*, name `Zabbix`, *Hold for
+1. **Connect the source in Notiflag.** *Monitoring → Connect a source*, name `Zabbix`, *Hold for
    approval*, delay `60` seconds. Copy the webhook URL.
 2. **Import the media type.** Zabbix 7.0 and later: *Alerts → Media types → Import* with `media_notiflag.yaml`.
    For Zabbix 6.0 to 6.4 the script is included on its own.

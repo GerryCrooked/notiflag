@@ -64,7 +64,7 @@ in front (the server listens on localhost only by default).
 .\scripts\install-client.ps1 -ExePath .\notiflag-client.exe -ServerUrl https://status.example.com -Token '<CLIENT_TOKEN>'
 ```
 
-**3. Monitoring:** *Monitoring → Add integration* gives you a webhook URL. Try it:
+**3. Monitoring:** *Monitoring → Connect a source* gives you a webhook URL. Try it:
 
 ```bash
 curl -X POST 'https://status.example.com/api/hooks/<token>' -H 'Content-Type: application/json' \

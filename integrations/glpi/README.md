@@ -24,11 +24,11 @@ GLPI labels this documentation *GLPI 11*; this guide was tested with 12.0.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `GLPI`, policy **Hold for approval**, delay `0`.
+*Monitoring → Connect a source*, name `GLPI`, policy **Hold for approval**, delay `0`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up GLPI
 
@@ -95,7 +95,7 @@ in Notiflag.
 ## 4. Test
 
 Create a ticket in the category, then solve it. *Setup → Webhooks →* the webhook *→ Queries* shows each
-call with HTTP status (`200`). On the Notiflag side the integration's counter goes up.
+call with HTTP status (`200`). On the Notiflag side the source's counter goes up.
 
 Without GLPI:
 
@@ -122,7 +122,7 @@ GLPI's log: `files/_log/webhook.log` (Docker: `/var/glpi/logs/webhook.log`).
 | Symptom | Fix |
 |---|---|
 | `Host "…" is blocked for "…"` | Step 2.1. |
-| Queries show `401` | URL incomplete or integration deleted. |
+| Queries show `401` | URL incomplete or source deleted. |
 | Nothing is sent | Webhook inactive, cron `queuedwebhook` not running, or the ticket does not match the filter. |
 | Every ticket becomes a message | No filter on the webhooks. |
 | `{"events":[],"ok":true}` | *Use default payload* is off. |

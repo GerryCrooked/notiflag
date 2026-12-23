@@ -27,11 +27,11 @@ Requirements:
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Mail alerts`, policy *Hold for approval*, delay `0`.
+*Monitoring → Connect a source*, name `Mail alerts`, policy *Hold for approval*, delay `0`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. A mailbox for alerts
 
@@ -95,7 +95,7 @@ or `resolved`.
 | Symptom | Fix |
 |---|---|
 | Flow does not start | Wrong mailbox address, no *Full Access*, or the *From* filter does not match exactly. |
-| HTTP action: `401` | Webhook URL incomplete or integration deleted. |
+| HTTP action: `401` | Webhook URL incomplete or source deleted. |
 | HTTP action: `400 JSON body required` | The body was entered as text with the inserted value outside quotes; enter it as the JSON object shown. |
 | HTTP action is not offered | No premium license; use a Logic App. |
 | All-clear never comes | Different `key` in the two bodies, or the "restored" e-mail's subject does not match the condition. |

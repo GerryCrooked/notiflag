@@ -23,11 +23,11 @@ Paessler publishes the manual for the current PRTG version only.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `PRTG`, policy *Hold for approval*, delay `60`.
+*Monitoring → Connect a source*, name `PRTG`, policy *Hold for approval*, delay `60`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up PRTG – with the PowerShell script (recommended)
 
@@ -149,7 +149,7 @@ to an unused IP address, give it the trigger, and watch the message appear after
 
 ## 5. Example rule
 
-In Notiflag (*Monitoring → Add rule*):
+In Notiflag (*Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|
@@ -168,7 +168,7 @@ The script's output (`Notiflag: …`) is shown there when it fails.
 | Symptom | Fix |
 |---|---|
 | `Notiflag: no -Url given and C:\ProgramData\Notiflag\webhook-url.txt not found` | Create the file (step 2.1), or check that the PRTG service account can read it. |
-| `Notiflag: webhook failed: Unknown integration token` | The URL in the file is incomplete or the integration was deleted. |
+| `Notiflag: webhook failed: Unknown integration token` | The URL in the file is incomplete or the source was deleted. |
 | `Notiflag: webhook failed: The underlying connection was closed` / `Could not establish trust relationship` | The PRTG server does not trust your Notiflag certificate: import your internal root CA into *Local Computer → Trusted Root Certification Authorities*. |
 | `… cannot be loaded because running scripts is disabled` | Execution policy (step 2.1, point 3) – set it for the 32-bit PowerShell too. |
 | `Notiflag: skipped state 'Down (Acknowledged)'` | Expected: acknowledging in PRTG changes nothing on users' screens. |

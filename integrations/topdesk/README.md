@@ -20,11 +20,11 @@ publicly trusted certificate.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `TOPdesk`, policy **Hold for approval**, delay `0`.
+*Monitoring → Connect a source*, name `TOPdesk`, policy **Hold for approval**, delay `0`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up TOPdesk
 
@@ -95,7 +95,7 @@ Mark a test incident as major incident; the action's execution log shows the HTT
 
 | Symptom | Fix |
 |---|---|
-| `401` | URL incomplete or integration deleted. |
+| `401` | URL incomplete or source deleted. |
 | `400 JSON body required` | *Escape values inserted into body* is off, or a placeholder sits outside the quotes. |
 | No request at all | Trigger conditions do not match (major incident flag, module *Incidents*), or the action is inactive. |
 | Message stays | Action 2 missing, or *Major incident* was switched off before closing – *Resolve* it in Notiflag. |

@@ -26,7 +26,7 @@ bar turns green and goes away.
 
 ## Setup in three steps
 
-1. **Create the integration in Notiflag.** *Monitoring → Add integration*, name `PRTG`, *Hold for
+1. **Connect the source in Notiflag.** *Monitoring → Connect a source*, name `PRTG`, *Hold for
    approval*, delay `60` seconds. Copy the webhook URL.
 2. **Script on the PRTG core server.** Copy `notiflag.ps1` to
    `C:\Program Files (x86)\PRTG Network Monitor\Notifications\EXE\` and store the webhook URL in a file only

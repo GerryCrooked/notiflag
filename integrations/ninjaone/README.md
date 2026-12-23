@@ -25,11 +25,11 @@ The API reference needs JavaScript; the link check only sees that the page answe
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `NinjaOne`, policy *Hold for approval*, delay `60` (`0` while testing).
+*Monitoring → Connect a source*, name `NinjaOne`, policy *Hold for approval*, delay `60` (`0` while testing).
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 NinjaOne sends from its cloud: Notiflag must be reachable from the internet over HTTPS with a publicly
 trusted certificate.
@@ -115,7 +115,7 @@ curl -sS -X POST "$URL" -H 'Content-Type: application/json' --data-binary @test-
 
 ## 5. Example rules
 
-In Notiflag (*Monitoring → Add rule*):
+In Notiflag (*Rules → Monitoring → New rule*):
 
 | When host/service matches | Show this title | And this message |
 |---|---|---|
@@ -132,5 +132,5 @@ Write the condition names in NinjaOne for people (`File server offline`) – the
 | Nothing arrives | The channel is not attached to the condition, or the policy is not the device's policy. |
 | Conditions trigger, NinjaOne delivers, but no message or draft appears | The delivery does not look like a condition activity to Notiflag. Capture the JSON body (e.g. in your reverse proxy's request log, or with a request inspector you control) and send it in. |
 | Message never resolves | Auto-reset is off for the condition, or it was reset by hand. *Resolve* it in Notiflag. |
-| `401` | URL incomplete or integration deleted. |
-| Many unexpected drafts | API webhook: it sends all conditions. Switch to a notification channel or set the integration's policy to *Ignore* and use rules. |
+| `401` | URL incomplete or source deleted. |
+| Many unexpected drafts | API webhook: it sends all conditions. Switch to a notification channel or set the source's policy to *Ignore* and use rules. |

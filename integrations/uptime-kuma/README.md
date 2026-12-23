@@ -18,13 +18,13 @@ Tested with Uptime Kuma 1.23: notification created, *Test* sent, an HTTP monitor
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Uptime Kuma`, policy *Hold for approval*, delay `60`.
+*Monitoring → Connect a source*, name `Uptime Kuma`, policy *Hold for approval*, delay `60`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
-Use one integration per Uptime Kuma instance: keys are built from monitor IDs, which start at 1 in every instance.
+Use one source per Uptime Kuma instance: keys are built from monitor IDs, which start at 1 in every instance.
 
 ## 2. Set up Uptime Kuma
 
@@ -84,7 +84,7 @@ check the message appears; change the URL to a working one and it is resolved wi
 
 ## 5. Example rule
 
-In Notiflag (*Monitoring → Add rule*):
+In Notiflag (*Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|
@@ -100,7 +100,7 @@ its key: `kuma-7` (the number is in the monitor's address, `/dashboard/7`).
 
 | Symptom | Fix |
 |---|---|
-| Test: `Request failed with status code 401` | URL incomplete or integration deleted. |
+| Test: `Request failed with status code 401` | URL incomplete or source deleted. |
 | Test: `Request failed with status code 400` | Request Body is not *application/json*. |
 | Test: `getaddrinfo ENOTFOUND` / `ECONNREFUSED` | The Uptime Kuma host/container cannot reach Notiflag (Docker network, DNS, proxy). |
 | Test: `unable to verify the first certificate` / `self-signed certificate` | Uptime Kuma (Node.js) does not trust your CA. For Docker: mount the root CA and set `NODE_EXTRA_CA_CERTS=/path/to/root-ca.pem`. |
