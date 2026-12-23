@@ -651,13 +651,14 @@ pub fn recent_incidents(conn: &Connection, limit: i64) -> DbResult<Vec<Incident>
     rows.collect()
 }
 
-/// What clients may currently see: started active incidents plus recently resolved ones.
+/// What clients may currently see: started active incidents plus recently resolved ones. One that
+/// was called off before it began was never on a screen, so it does not get an all-clear.
 pub fn live_incidents(conn: &Connection, resolved_seconds: i64) -> DbResult<Vec<Incident>> {
     let now = now();
     let mut st = conn.prepare(&format!(
         "SELECT {COLS} FROM incidents
          WHERE (status='active' AND starts_at<=?1 AND (ends_at IS NULL OR ends_at>?1))
-            OR (status='resolved' AND resolved_at>?2)
+            OR (status='resolved' AND resolved_at>?2 AND resolved_at>=starts_at)
          ORDER BY (status='resolved'),
                   CASE severity WHEN 'alarm' THEN -1 WHEN 'error' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END,
                   created_at DESC"
@@ -1455,6 +1456,30 @@ mod tests {
         save_team_everywhere(&conn, &again, Some("Neu"), &users).unwrap();
         assert_eq!(former_targets(&conn, "running").unwrap(), ["team:ALT", "team:Neu"]);
         assert!(former_targets(&conn, "over").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_message_called_off_before_it_began_is_never_seen() {
+        let conn = open(":memory:").unwrap();
+        let t = now();
+        let planned = |id: &str, starts_at: i64, ends_at: Option<i64>| {
+            insert_incident(&conn, &Incident { starts_at, ends_at, ..message(id, "active", "manual") }).unwrap();
+        };
+        let live = || -> Vec<String> {
+            live_incidents(&conn, 60).unwrap().into_iter().map(|i| format!("{} {}", i.id, i.status)).collect()
+        };
+        planned("later", t + 3600, None);
+        assert!(live().is_empty());
+        resolve_incident(&conn, "later", "anna").unwrap();
+        assert!(live().is_empty(), "never shown, so no all-clear");
+        assert_eq!(incident(&conn, "later").unwrap().unwrap().status, "resolved", "the history has it");
+        planned("begun", t - 10, None);
+        assert_eq!(live(), ["begun active"]);
+        resolve_incident(&conn, "begun", "anna").unwrap();
+        assert_eq!(live(), ["begun resolved"]);
+        planned("window", t - 20, Some(t - 5));
+        housekeeping(&conn, 90).unwrap();
+        assert!(live().contains(&"window resolved".to_string()), "ended by the schedule");
     }
 
     /// An error on the way leaves everything as it was.

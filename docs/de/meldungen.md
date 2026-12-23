@@ -37,7 +37,8 @@ Jede Zeile zeigt, wer die Meldung angelegt, freigegeben und beendet hat und an w
 | **Empfänger** | Leer = alle. Sonst Computer-Muster, Benachrichtigungsgruppen und – mit Active Directory – Gruppen, OUs, Benutzer. Siehe [Empfänger](empfaenger.md) |
 | **Zeitplan** (optional) | *Anzeigen ab* und *Automatisch beenden um* |
 
-**Veröffentlichen** – die Meldung ist in etwa einer Sekunde auf den Bildschirmen.
+**Veröffentlichen** – die Meldung ist in etwa einer Sekunde auf den Bildschirmen. Beendest du eine geplante Meldung,
+bevor sie beginnt, erscheint sie auf keinem Bildschirm, auch nicht als „Behoben“.
 
 Schreib nichts Vertrauliches in Meldungen: Welche Meldung ein Computer anzeigt, bestimmt die Auswahl der
 Empfänger – lesen könnte sie jeder mit dem Client-Token (siehe [Sicherheit und

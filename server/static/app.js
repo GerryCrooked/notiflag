@@ -530,7 +530,8 @@ async function loadIncidents() {
   // Messages only for add-on recipients (e.g. other servers) are not on this server's desktops.
   const local = (i) => !(i.targets.length && i.targets.every((x) => extKind(x.split(':')[0])));
   onScreen = part('active').filter((i) => i.starts_at <= data.now && local(i))
-    .concat(part('resolved').filter((i) => data.now - i.resolved_at < settings.resolved_seconds && local(i)));
+    // Called off before it began: never on a screen, so no all-clear either (as live_incidents in store.rs).
+    .concat(part('resolved').filter((i) => data.now - i.resolved_at < settings.resolved_seconds && i.resolved_at >= i.starts_at && local(i)));
   drawPreview();
 }
 

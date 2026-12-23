@@ -55,3 +55,18 @@ test('the bar preview names a silent alarm after the all-clear "Entwarnung"', as
   await expect(page.locator('#preview')).not.toContainText('Behoben: ');
   await checkPage(page, request, 'preview after the all-clear');
 });
+
+// Called off before it began: no desktop ever showed it, so the preview must not say "Behoben" either.
+test('a planned message that is called off never appears on the bar', async ({ page, api }) => {
+  for (const i of (await (await api.get('/api/admin/incidents')).json()).incidents) await api.delete('/api/admin/incidents/' + i.id);
+  const starts_at = Math.floor(Date.now() / 1000) + 3600;
+  expect((await api.post('/api/admin/incidents', { data: { title: 'Klicktest Wartung', severity: 'info', starts_at } })).ok()).toBeTruthy();
+  await signIn(page);
+  await page.goto('/#incidents');
+  await page.reload();
+  const item = page.locator('#tab-incidents .item', { hasText: 'Klicktest Wartung' });
+  await item.getByRole('button', { name: 'Als behoben markieren' }).click();
+  await expect(page.locator('#tab-incidents .item.done', { hasText: 'Klicktest Wartung' })).toBeVisible();
+  await expect(page.locator('#preview')).toBeHidden();
+  await expect(page.locator('#stageTitle')).toHaveText('Alles ruhig');
+});
