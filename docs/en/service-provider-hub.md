@@ -88,7 +88,7 @@ discarded; it does not come back. Every hub message is marked as published by th
 ### Share groups with the provider
 
 The provider can address everyone at the customer, or a **notification group** the customer has shared: *Computers →
-Groups*, edit the group, **Share with the service provider**. The switch only appears while a hub is connected. *Messages
+Groups*, choose the group, **Share with the service provider**. The switch only appears while a hub is connected. *Messages
 from your service provider* shows which groups the provider sees.
 
 - New groups are **not** shared; their names do not leave the server.

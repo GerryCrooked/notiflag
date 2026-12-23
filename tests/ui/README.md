@@ -41,6 +41,9 @@ unsaved changes, two admins, and half a window (960 px).
 `rules-alarm.spec.js` checks the page of the silent alarm: the row "for everyone else", how an alarm runs in words, own
 recipients and steps, and that a test alarm asks first and names the people it goes to.
 
+`computers.spec.js` checks the overview of the computers (states, filters, sorting, what the refresh leaves alone) and the
+installation page, which never shows the client token; `groups.spec.js` the groups and where they are used.
+
 `sources.spec.js` checks the page Monitoring: connecting a source in three steps with an address shown only once, changing
 and deleting it, the way to its rules, and the log that keeps focus and opened entries while new ones come in.
 

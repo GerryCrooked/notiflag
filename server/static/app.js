@@ -851,7 +851,9 @@ const sources = (() => {
     shut(); say('sourcesMsg', fill(t('source_deleted', 'Source “{name}” deleted.'), { name: g.name }), true);
     loadMonitoring();
   }
-  return { init, load, refresh, bar, copied: () => { if (secret) secret.safe = true; }, redraw: () => { systems(); draw(); bar(); } };
+  // From another page: the connection of a source.
+  async function visit(x) { await load(); const g = find(x); if (g && mayLeaveForm()) open(g); }
+  return { init, load, refresh, bar, visit, copied: () => { if (secret) secret.safe = true; }, redraw: () => { systems(); draw(); bar(); } };
 })();
 
 async function loadMonitoring() {
@@ -1038,60 +1040,180 @@ const inbound = (() => {
 
 // ---- computers -------------------------------------------------------------------
 
-// Compares dotted version numbers; unknown versions sort lowest.
-function newer(a, b) {
-  const pa = (a || '0').split('.').map(Number), pb = (b || '0').split('.').map(Number);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
-  }
-  return false;
+// Compares version numbers part by part, as numbers; unknown versions sort lowest.
+function byVersion(a, b) {
+  const parts = (v) => (v || '0').split('.').map((x) => parseInt(x, 10) || 0), pa = parts(a), pb = parts(b);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
 }
+const newer = (a, b) => byVersion(a, b) > 0;
 
-async function loadComputers() {
-  let d;
-  try { d = await api('GET', '/api/admin/computers'); } catch (e) { return alertError(e); }
-  const latest = d.computers.reduce((best, c) => (newer(c.version, best) ? c.version : best), '');
-  // Clients older than the installer this server hands out are marked; without one, older than the newest client.
-  const reference = d.msi_version || latest;
-  const connected = d.computers.filter((c) => d.now - c.last_seen < 90).length;
-  $('cCount').textContent = fill(t('computers_30d', '{count} computers in the last 30 days', d.computers.length), { count: d.computers.length }) + ' \u00b7 '
-    + fill(t('connected_now', '{count} connected right now', connected), { count: connected })
-    + (d.msi_version ? ' \u00b7 ' + t('installer_version', 'installer on the server') + ' ' + d.msi_version
-      : latest ? ' \u00b7 ' + t('newest_client', 'newest client') + ' ' + latest : '')
-    + (d.entra_min_version ? ' \u00b7 ' + fill(t('entra_count', '{n} with a verified Entra ID account'),
-      { n: d.computers.filter((c) => c.entra).length }) : '');
-  // What counts is the proven account, not the version: the version only explains why there is none.
-  const entraNote = (c) => {
-    if (!d.entra_min_version) return null;
-    const text = c.entra ? t('entra_verified', 'Entra ID verified')
-      : newer(d.entra_min_version, c.version) ? fill(t('entra_client_old', 'client too old for Entra ID (needs {version})'), { version: d.entra_min_version })
-      : t('entra_unverified', 'no Entra ID sign-in');
-    return h('small', { class: 'hint' }, ' \u00b7 ' + text);
+// Every computer of the last 30 days in one list. What a computer does is worked out from what the server knows:
+// its last contact, its goodbye, and the list of those that stopped reporting.
+const computers = (() => {
+  const SHOWN = 500, CONNECTED = 90; // seconds: a client asks about every 25
+  const ORDER = ['on', 'overdue', 'seen', 'off'];
+  let data = null, late = { computers: [], minutes: 5, active: 0 }, reference = '';
+  let only = 'all', sort = { by: 'computer', down: false }, chosen = null, minutes = '', drawn = '';
+  const quiet = (c) => late.computers.find((x) => x.computer === c.computer);
+  const stateOf = (c) => (c.signed_off_at >= c.last_seen ? 'off' : data.now - c.last_seen <= CONNECTED ? 'on' : quiet(c) ? 'overdue' : 'seen');
+  const outdated = (c) => !!(c.version && reference && newer(reference, c.version));
+  const fits = (c, what) => what === 'all' || (what === 'old' ? outdated(c) : stateOf(c) === what);
+  const words = (a, b) => a.localeCompare(b, meta.language || undefined, { numeric: true, sensitivity: 'base' });
+  const COMPARE = {
+    computer: (a, b) => words(a.computer, b.computer),
+    user: (a, b) => (a.user === '') - (b.user === '') || words(a.user, b.user),
+    state: (a, b) => ORDER.indexOf(stateOf(a)) - ORDER.indexOf(stateOf(b)) || b.last_seen - a.last_seen,
+    version: (a, b) => byVersion(a.version, b.version), // the oldest first
   };
-  const filter = $('cFilter').value.trim().toLowerCase();
-  const shown = d.computers.filter((c) => !filter || (c.computer + ' ' + c.user + ' ' + c.version).toLowerCase().includes(filter));
-  $('computers').replaceChildren(...(shown.length ? shown.slice(0, 500).map((c) => {
-    const online = d.now - c.last_seen < 90;
-    const outdated = c.version && reference && newer(reference, c.version);
-    return h('tr', {},
-      h('td', {}, h('span', { class: 'dot ' + (online ? 'on' : '') }), c.computer.toUpperCase()),
-      h('td', {}, c.user || '\u2013', entraNote(c)),
-      h('td', { class: outdated ? 'old' : '', title: outdated ? fill(t('client_outdated', 'Older than {version}: update with the installer'), { version: reference }) : '' },
-        c.version || t('version_unknown', 'unknown')),
-      h('td', {}, online ? t('connected', 'connected') : when(c.last_seen)));
-  }) : [h('tr', {}, h('td', { colspan: '4', class: 'empty' }, t('no_computers', 'No computer has connected yet.')))]));
-}
+  // What counts is the proven account, not the version: the version only explains why there is none.
+  const entraText = (c) => (c.entra ? t('entra_verified', 'Entra ID verified')
+    : newer(data.entra_min_version, c.version) ? fill(t('entra_client_old', 'client too old for Entra ID (needs {version})'), { version: data.entra_min_version })
+    : t('entra_unverified', 'no Entra ID sign-in'));
+  function stateText(c) {
+    const s = stateOf(c);
+    if (s === 'seen') return h('span', { class: 'st' }, fill(t('pc_seen', 'Last seen {when}'), { when: when(c.last_seen) }));
+    const name = s === 'on' ? t('pc_on', 'Connected') : s === 'off' ? t('pc_off', 'Signed off') : t('pc_overdue', 'Not reporting');
+    return [h('span', { class: 'st ' + s }, name), s === 'on' ? null : h('small', {}, ' · ' + when(c.last_seen))];
+  }
+  const versionCell = (c, tag) => h(tag, { class: outdated(c) ? 'old' : '', title: outdated(c) ? fill(t('client_outdated', 'Older than {version}: update with the installer'), { version: reference }) : '' },
+    c.version || t('version_unknown', 'unknown'), outdated(c) ? ' (' + t('pc_old', 'Outdated') + ')' : null);
+  const row = (group) => (c) => h('tr', { class: c.computer === chosen ? 'chosen' : '' },
+    h('td', {}, h('button', { type: 'button', class: 'pc', 'data-pc': group + '|' + c.computer, 'aria-pressed': String(c.computer === chosen), onclick: () => choose(c.computer) }, c.computer.toUpperCase())),
+    h('td', {}, c.user || '\u2013', data.entra_min_version ? h('small', {}, ' · ' + entraText(c)) : null),
+    h('td', {}, stateText(c)),
+    versionCell(c, 'td'));
+
+  function rows(list) {
+    if (only !== 'overdue' || $('odGroup').value !== 'groups') return list.slice(0, SHOWN).map(row(''));
+    // A computer appears under every group of its last user; those in none at the end.
+    const by = new Map();
+    for (const c of list) { const groups = quiet(c).groups; for (const g of groups.length ? groups : ['']) (by.get(g) || by.set(g, []).get(g)).push(c); }
+    const names = [...by.keys()].sort((a, b) => (a === '') - (b === '') || targetLabel(a).localeCompare(targetLabel(b)));
+    return names.flatMap((g) => [
+      h('tr', { class: 'group' }, h('th', { colspan: '4' }, (g ? targetLabel(g) : t('overdue_no_group', 'In no group used as recipient')) + ' (' + by.get(g).length + ')')),
+      ...by.get(g).slice(0, SHOWN).map(row(g))]);
+  }
+  function empty() {
+    if (!data.computers.length) return [t('no_computers', 'No computer has connected yet.'), h('a', { class: 'btn small', href: '#deploy/install' }, t('sub_install', 'Install'))];
+    return only === 'overdue' && !late.computers.length ? t('overdue_none', 'Every computer that is on reports regularly.') : t('pc_none', 'No computer matches.');
+  }
+  function draw() {
+    if (!data) return;
+    for (const b of $('cStates').children) {
+      b.setAttribute('aria-pressed', String(b.dataset.state === only));
+      b.querySelector('b').textContent = data.computers.filter((c) => fits(c, b.dataset.state)).length;
+    }
+    $('odTools').hidden = only !== 'overdue';
+    for (const th of document.querySelectorAll('.pclist th[data-by]')) {
+      if (th.dataset.by === sort.by) th.setAttribute('aria-sort', sort.down ? 'descending' : 'ascending'); else th.removeAttribute('aria-sort');
+    }
+    const text = $('cFilter').value.trim().toLowerCase();
+    const list = data.computers.filter((c) => fits(c, only) && (!text || (c.computer + ' ' + c.user + ' ' + c.version).toLowerCase().includes(text)))
+      .sort((a, b) => (COMPARE[sort.by](a, b) || 0) * (sort.down ? -1 : 1) || words(a.computer, b.computer));
+    // The list refreshes on its own: it is only replaced when it reads differently, and keeps focus and scroll position.
+    const body = $('computers'), next = h('tbody', {}, list.length ? rows(list) : h('tr', {}, h('td', { colspan: '4', class: 'empty' }, empty())));
+    if (next.innerHTML !== drawn || !body.children.length) {
+      drawn = next.innerHTML;
+      const at = document.activeElement, focus = body.contains(at) && at.dataset.pc;
+      body.replaceChildren(...next.children);
+      if (focus) [...body.querySelectorAll('.pc')].find((b) => b.dataset.pc === focus)?.focus({ preventScroll: true });
+    }
+    const latest = data.msi_version ? t('installer_version', 'installer on the server') + ' ' + data.msi_version : reference ? t('newest_client', 'newest client') + ' ' + reference : '';
+    $('cCount').textContent = [list.length > SHOWN ? fill(t('pc_first', 'Showing the first {shown} of {count}; the filter finds the others.'), { shown: SHOWN, count: list.length }) : '',
+      only === 'overdue' ? fill(t('overdue_count', '{count} of {active} computers active in the last 24 hours'), { count: late.computers.length, active: late.active })
+        : fill(t('computers_30d', '{count} computers in the last 30 days', data.computers.length), { count: data.computers.length }),
+      latest, data.entra_min_version ? fill(t('entra_count', '{n} with a verified Entra ID account'), { n: data.computers.filter((c) => c.entra).length }) : ''].filter(Boolean).join(' · ');
+    drawChosen();
+  }
+  function drawChosen() {
+    const c = chosen !== null && data.computers.find((x) => x.computer === chosen);
+    if (chosen !== null && !c) chosen = null;
+    $('pcBox').hidden = !c; $('pcDesk').classList.toggle('open', !!c);
+    if (!c) return;
+    $('pcName').textContent = c.computer.toUpperCase();
+    const fact = (name, ...value) => [h('dt', {}, name), h('dd', {}, ...value)];
+    $('pcFacts').replaceChildren(...fact(t('pc_state', 'Status'), ...[stateText(c)].flat().slice(0, 1)), ...fact(t('last_contact', 'Last contact'), when(c.last_seen)),
+      ...fact(t('last_user', 'Last user'), c.user || '\u2013'), ...(data.entra_min_version ? fact('Entra ID', entraText(c)) : []),
+      ...fact(t('client_version', 'Client version'), versionCell(c, 'span')));
+  }
+  function choose(name) {
+    if (chosen === name) return close();
+    chosen = name; draw();
+    // In half a window the computer takes the place of the list.
+    if (getComputedStyle($('pcBox').querySelector('.tolist')).display !== 'none') { $('pcName').focus({ preventScroll: true }); $('pcDesk').scrollIntoView({ block: 'start' }); }
+  }
+  function close() {
+    const was = chosen; chosen = null; draw();
+    [...document.querySelectorAll('.pclist .pc')].find((b) => b.dataset.pc.endsWith('|' + was))?.focus();
+  }
+  // The message being written keeps its text, and recipients somebody has already chosen for it.
+  function send() {
+    const target = 'host:' + chosen, begun = drafts.changed('incident');
+    if (!go('incidents')) return;
+    pickers.incident.set([...(begun ? pickers.incident.peek().filter((x) => x !== LOCAL && x !== target) : []), target]);
+    if (!begun) drafts.mark('incident');
+    drawPreview(); $('iTitle').focus();
+  }
+  async function load() {
+    try {
+      const [d, o] = await Promise.all([api('GET', '/api/admin/computers'), overdue.get()]);
+      data = d; late = o;
+    } catch (e) { return alertError(e); }
+    // Clients older than the installer this server hands out are marked; without one, older than the newest client.
+    reference = data.msi_version || data.computers.reduce((best, c) => (newer(c.version, best) ? c.version : best), '');
+    if ($('odMinutes').value === minutes) $('odMinutes').value = minutes = String(late.minutes); // not over what is being typed
+    draw();
+  }
+  async function saveMinutes() {
+    try {
+      const saved = await api('PUT', '/api/admin/settings', { overdue_minutes: Number($('odMinutes').value) });
+      settings.overdue_minutes = saved.overdue_minutes;
+      minutes = $('odMinutes').value;
+      say('odMsg', t('saved', 'Saved.'), true);
+      await load();
+    } catch (e) { say('odMsg', e.message); }
+  }
+  const show = (what) => { only = what; $('cFilter').value = ''; chosen = null; draw(); };
+  $('cStates').addEventListener('click', (e) => { const b = e.target.closest('[data-state]'); if (b) { only = b.dataset.state; say('odMsg', ''); draw(); } });
+  document.querySelector('.pclist thead').addEventListener('click', (e) => {
+    const th = e.target.closest('th[data-by]'); if (!th) return;
+    sort = { by: th.dataset.by, down: sort.by === th.dataset.by && !sort.down }; draw();
+  });
+  $('cFilter').addEventListener('input', draw);
+  $('odGroup').addEventListener('change', draw);
+  $('odMinutes').addEventListener('input', () => say('odMsg', ''));
+  $('odSave').addEventListener('click', saveMinutes);
+  $('pcSend').addEventListener('click', send);
+  for (const b of $('pcBox').querySelectorAll('[data-close]')) b.addEventListener('click', close);
+  return { load, show, redraw: draw };
+})();
+
+// ---- installation ----------------------------------------------------------------
+
+// The client token is hidden in the commands on the page; copying takes the whole command.
+const HIDDEN = '\u2022'.repeat(6);
+const commands = {};
+const showWay = () => { const way = $('dWays').querySelector(':checked').value;
+  for (const el of document.querySelectorAll('[data-way]')) el.hidden = !el.dataset.way.split(' ').includes(way);
+  $('dTokenHint').hidden = way === 'gpo';
+};
+$('dWays').addEventListener('change', showWay);
 
 async function loadDeploy() {
   let d;
   try { d = await api('GET', '/api/admin/deploy'); } catch (e) { return alertError(e); }
-  $('dMsi').hidden = !d.has_msi;
+  for (const el of document.querySelectorAll('[data-msi]')) el.hidden = !d.has_msi;
   $('dNoMsi').hidden = d.has_msi;
   $('dPackage').href = '/api/admin/client-package.zip?server=' + encodeURIComponent(location.origin);
   $('dMst').href = '/api/admin/client.mst?server=' + encodeURIComponent(location.origin);
-  $('dInstall').textContent = 'msiexec /i Notiflag.msi SERVERURL=' + location.origin + ' CLIENTTOKEN=' + d.client_token + ' /qn';
-  $('dUninstall').textContent = 'msiexec /x Notiflag.msi /qn';
-  $('dScript').textContent = ".\\install-client.ps1 -ExePath .\\notiflag-client.exe -ServerUrl " + location.origin + " -Token '" + d.client_token + "'";
+  const command = (id, text) => { commands[id] = text(d.client_token); $(id).textContent = text(HIDDEN); };
+  command('dInstall', (token) => 'msiexec /i Notiflag.msi SERVERURL=' + location.origin + ' CLIENTTOKEN=' + token + ' /qn');
+  command('dUninstall', () => 'msiexec /x Notiflag.msi /qn');
+  command('dScript', (token) => ".\\install-client.ps1 -ExePath .\\notiflag-client.exe -ServerUrl " + location.origin + " -Token '" + token + "'");
+  $('dVersion').textContent = d.msi_version ? t('installer_version', 'installer on the server') + ' ' + d.msi_version : '';
+  $('dGuide').href = 'https://notiflag.de/' + (meta.language === 'de' ? 'doku/softwareverteilung/' : 'en/docs/software-deployment/');
+  showWay();
 }
 
 // ---- settings --------------------------------------------------------------------
@@ -1906,7 +2028,7 @@ const REST = 'rest';
 const sameRow = (a, b) => JSON.stringify(a) === b;
 function ruleDesk(o) {
   // o: { desk, list(), msg, draft(id) the name in drafts, fill(rule or null), bar(), read() the rule as entered, first field;
-  //      rest() what stands in the last row, restRow, saveRest() }
+  //      rest() what stands in the last row, restRow, saveRest(); edit(), make(), gone(): other words than those for a rule }
   let id = null, shown = ''; // shown: the rule as it was filled in
   let fresh = false; // a new one is being written
   const desk = $(o.desk), toList = desk.querySelector('.tolist');
@@ -1957,7 +2079,7 @@ function ruleDesk(o) {
     if (id && changed()) {
       // Deleted meanwhile: what was written becomes a new rule.
       id = null; fresh = true; o.bar();
-      return say(o.msg, t('rule_gone', 'This rule has been deleted meanwhile. Your entries are still here: “Create” saves them as a new rule.'));
+      return say(o.msg, o.gone ? o.gone() : t('rule_gone', 'This rule has been deleted meanwhile. Your entries are still here: “Create” saves them as a new rule.'));
     }
     if (fresh || changed()) return;
     fill(o.list().all()[0] || (o.rest ? o.rest() : null));
@@ -1984,7 +2106,7 @@ function ruleDesk(o) {
   // Heading and the bar at the bottom, after every change in the form.
   function bar({ heading, save, cancel: no, remove }) {
     const now = changed(), saved = !!id && !now;
-    $(heading).textContent = id === REST ? t('alarm_rest', 'For everyone else') : id ? t('rule_edit', 'Change rule') : t('rule_new', 'New rule');
+    $(heading).textContent = id === REST ? t('alarm_rest', 'For everyone else') : id ? (o.edit ? o.edit() : t('rule_edit', 'Change rule')) : o.make ? o.make() : t('rule_new', 'New rule');
     $(save).textContent = saved ? t('all_saved', 'Everything saved') : id ? t('save', 'Save') : t('create', 'Create');
     $(save).setAttribute('aria-disabled', String(saved)); // not disabled: it would lose the focus
     $(no).hidden = !now && !fresh;
@@ -1997,7 +2119,7 @@ function ruleDesk(o) {
     // Opened from a link in the list; another rule being changed stays open.
     show: (x) => { if (x !== id && !changed()) { fresh = false; fill(find(x)); } if (x === id) desk.classList.add('open'); } };
 }
-let monitoringDesk, alarmDesk;
+let monitoringDesk, alarmDesk, teamDesk;
 
 // A rule in its list; the one open in the editor has the buttons to move it.
 function ruleRow(desk, r, n, list, { look, name, detail }) {
@@ -2308,9 +2430,6 @@ async function whichAlarmRule() {
 
 // ---- notification groups ---------------------------------------------------------------
 
-let editingTeam = null;
-let editingTeamName = '';
-
 // The server carries a new name into the settings of the silent alarm and into both kinds of rules.
 // Do the same in what is open here, also in forms not saved yet, without loading the page again.
 async function teamRenamed(from, to) {
@@ -2329,43 +2448,96 @@ async function refreshDirectory() {
   alarmSteps.refresh(); ruleSteps.refresh();
 }
 
-async function loadTeams() {
-  let d;
-  try { d = await api('GET', '/api/admin/teams'); } catch (e) { return alertError(e); }
-  $('teams').replaceChildren(...(d.teams.length ? d.teams.map((team) =>
-    h('div', { class: 'item' },
-      h('div', { class: 'body' }, h('strong', {}, team.name),
-        meta.uplink && team.shared ? h('span', { class: 'chip', style: 'margin-left:8px' }, t('team_shared', 'shared')) : null,
-        h('div', { class: 'meta' }, team.targets.map((x) => h('span', {}, targetLabel(x))))),
-      h('div', { class: 'acts' },
-        h('button', { type: 'button', class: 'btn small ghost', onclick: () => {
-          teamAnswers();
-          editingTeam = team.id; editingTeamName = team.name; $('tName').value = team.name; pickers.team.set(team.targets);
-          $('tShared').checked = team.shared;
-          $('teamSave').textContent = t('save', 'Save'); $('teamCancel').hidden = false; drafts.mark('team'); $('tName').focus();
-        } }, t('edit', 'Edit')),
-        h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
-          if (!confirm(fill(t('team_delete_confirm', 'Delete the notification group “{name}”?'), { name: team.name }))) return;
-          say('teamsMsg', '');
-          try {
-            await api('DELETE', '/api/admin/teams/' + team.id);
-            if (editingTeam === team.id) resetTeamForm();
-          } catch (e) { alertError(e); say('teamsMsg', team.name + ': ' + e.message); }
-          loadTeams(); refreshDirectory();
-        } }, t('delete', 'Delete')))))
-    : [h('div', { class: 'empty' }, t('no_teams', 'No notification group yet.'))]));
-  const shared = d.teams.filter((team) => team.shared).map((team) => team.name);
-  $('sHubGroups').textContent = shared.length
-    ? fill(t('hub_sees_groups', 'Your service provider sees these groups: {groups}'), { groups: shared.join(', ') })
-    : t('hub_sees_no_groups', 'Your service provider sees none of your notification groups.');
+// The groups: a list, and beside it the group chosen. Has what the editor of the rules asks of a rule list.
+const teams = (() => {
+  let list = [], places = null, asked = 0;
+  const find = (id) => list.find((x) => x.id === id);
+  const lc = (x) => x.toLowerCase();
+  // Where groups are named: both kinds of rules, sources, settings, and messages that are not over.
+  async function lookUp() {
+    const n = ++asked;
+    const get = (path) => api('GET', '/api/admin/' + path);
+    let s, monitoring, alarm, srcs, open;
+    try { [s, monitoring, alarm, srcs, open] = await Promise.all([get('settings'), get('rules'), get('alarm/rules'), get('integrations'), get('incidents')]); } catch (e) { return alertError(e); }
+    if (n !== asked) return;
+    const found = new Map();
+    const note = (targets, kind, name, visit) => {
+      for (const x of new Set(targets.filter((y) => y.startsWith('team:')).map(lc))) (found.get(x) || found.set(x, []).get(x)).push({ kind, name, visit });
+    };
+    const steps = (x) => x.flatMap((step) => step.targets || []);
+    note([...s.alarm_targets, ...s.alarm_fallback_targets, ...steps(s.alarm_escalation)], t('alarm', 'Silent alarm'), t('alarm_rest', 'For everyone else'),
+      () => { if (go('rules/alarm')) alarmDesk.choose(alarmRest()); });
+    for (const r of alarm.rules) note(alarmRuleTargets(r), t('alarm', 'Silent alarm'), r.name, async () => { if (!go('rules/alarm')) return; await alarmRules.load(); alarmRules.jump(r.id); });
+    for (const r of monitoring.rules) note(r.targets, t('team_place_rule', 'Rule, monitoring'), r.title || r.pattern, async () => { if (!go('rules/monitoring')) return; await monitoringRules.load(); monitoringRules.jump(r.id); });
+    for (const g of srcs.integrations) note(g.targets, t('team_place_source', 'Source, alerts without a rule'), g.name, () => { if (go('monitoring')) sources.visit(g.id); });
+    note(s.offline_admin_recipients || [], t('team_place_offline', 'Server not reachable'), t('offline_admins', 'Admin recipients'), () => { if (go('settings/bar')) $('sOfflineAdmins').scrollIntoView({ block: 'center' }); });
+    for (const i of open.incidents.filter((x) => x.status === 'active' || x.status === 'draft')) {
+      const plan = (i.alarm && i.alarm.plan) || {};
+      note([...i.targets, ...(plan.targets || []), ...(plan.fallback_targets || []), ...steps(plan.escalation || [])], t('team_place_message', 'Open message'), i.title, () => go('incidents'));
+    }
+    places = found;
+    draw(); drawPlaces();
+  }
+  const placesOf = (team) => places.get(lc('team:' + team.name)) || [];
+  const usedText = (team) => { const n = placesOf(team).length; return n ? fill(t('team_used', 'Used: {count}'), { count: n }) : t('team_unused', 'Not used'); };
+  function drawPlaces() {
+    const team = find(teamDesk.id()), box = $('tPlaces');
+    if (!team || !places) return box.replaceChildren(h('p', { class: 'hint' }, team ? '…' : t('team_places_new', 'It is listed here once the group is used.')));
+    const at = placesOf(team), SHOWN = 50;
+    box.replaceChildren(...(at.length ? at.slice(0, SHOWN).map((p) => h('button', { type: 'button', class: 'place', onclick: p.visit }, h('strong', {}, p.name), h('small', {}, p.kind)))
+      : [h('p', { class: 'hint' }, t('team_places_none', 'Nowhere yet: choose it as a recipient in a rule or a message.'))]),
+      ...(at.length > SHOWN ? [h('p', { class: 'hint' }, fill(t('team_places_more', 'and {count} more'), { count: at.length - SHOWN }))] : []));
+  }
+  function draw() {
+    const box = $('teams'), text = lc($('tFilter').value.trim());
+    const shown = list.filter((x) => !text || lc([x.name, ...x.targets.map(targetLabel)].join(' ')).includes(text));
+    const at = document.activeElement, focus = box.contains(at) && at.dataset.team;
+    box.replaceChildren(...(shown.length ? shown.map((x) => h('button', { type: 'button', class: 'team' + (x.id === teamDesk.id() ? ' chosen' : ''), 'data-team': x.id, 'aria-pressed': String(x.id === teamDesk.id()), onclick: () => teamDesk.choose(x) },
+      h('strong', {}, x.name), h('small', {}, x.targets.slice(0, 3).map(targetLabel).join(', ') + (x.targets.length > 3 ? ' +' + (x.targets.length - 3) : '')),
+      h('small', {}, [places ? usedText(x) : '', meta.uplink && x.shared ? t('team_shared', 'shared') : ''].filter(Boolean).join(' · '))))
+      : [h('div', { class: 'empty' }, list.length ? t('no_match', 'No match.') : t('no_teams', 'Your groups are listed here. “New group” creates the first one.'))]));
+    if (focus) focusOn(focus);
+  }
+  const focusOn = (id) => [...$('teams').children].find((el) => el.dataset.team === id)?.focus({ preventScroll: true });
+  async function load() {
+    let d;
+    try { d = await api('GET', '/api/admin/teams'); } catch (e) { return alertError(e); }
+    list = d.teams;
+    draw(); teamDesk.follow(); drawPlaces();
+    const shared = list.filter((team) => team.shared).map((team) => team.name);
+    $('sHubGroups').textContent = shared.length
+      ? fill(t('hub_sees_groups', 'Your service provider sees these groups: {groups}'), { groups: shared.join(', ') })
+      : t('hub_sees_no_groups', 'Your service provider sees none of your notification groups.');
+  }
+  async function store({ id, ...body }) {
+    const was = find(id);
+    let saved;
+    try { saved = id ? await api('PUT', '/api/admin/teams/' + id, body) : await api('POST', '/api/admin/teams', body); } catch (e) {
+      if (e.status === 409) e.message = t('team_exists', 'A notification group with this name exists.');
+      throw e;
+    }
+    if (was) await teamRenamed(was.name, saved.name || body.name.trim());
+    drafts.mark('team'); // saved: the list may follow
+    await load(); refreshDirectory(); lookUp();
+    return { id: id || saved.id };
+  }
+  async function remove(team) {
+    if (!confirm(fill(t('team_delete_confirm', 'Delete the notification group “{name}”?'), { name: team.name }))) return false;
+    try { await api('DELETE', '/api/admin/teams/' + team.id); } catch (e) { if (e.status !== 404) { alertError(e); say('teamMsg', e.message); return false; } }
+    teamDesk.reset(); await load(); refreshDirectory(); lookUp();
+    say('teamMsg', fill(t('team_deleted', 'Group “{name}” deleted.'), { name: team.name }), true);
+    return true;
+  }
+  $('tFilter').addEventListener('input', draw);
+  return { load, lookUp, store, remove, find, all: () => list, redraw: () => { draw(); drawPlaces(); }, reveal: () => { $('tFilter').value = ''; }, focus: focusOn };
+})();
+function fillTeam(team) {
+  $('teamForm').reset(); pickers.team.clear();
+  if (team) { $('tName').value = team.name; pickers.team.set(team.targets); $('tShared').checked = team.shared; }
 }
-
-// Answers to an earlier click on the groups page go away once something else is done.
-function teamAnswers() { say('teamsMsg', ''); say('teamMsg', ''); }
-function resetTeamForm() {
-  editingTeam = null; $('teamForm').reset(); pickers.team.clear();
-  $('teamSave').textContent = t('create', 'Create'); $('teamCancel').hidden = true;
-  drafts.mark('team');
+const readTeam = () => ({ name: $('tName').value, targets: pickers.team.get(), ...(meta.uplink ? { shared: $('tShared').checked } : {}) });
+function teamBar() {
+  if (teamDesk) teamDesk.bar({ heading: 'teamHeading', save: 'teamSave', cancel: 'teamCancel', remove: 'teamDelete' });
 }
 
 // The forms are filled from the server, except one with changes not saved yet. force: fill it all the same.
@@ -2380,7 +2552,7 @@ async function loadSettings(force) {
   $('sTestComputerList').replaceChildren(...(directory.computers || []).slice(0, 2000).map((c) => h('option', { value: c })));
   $('logoRemove').hidden = !meta.has_logo;
   loadLanguages();
-  loadTeams();
+  teams.load();
   $('sHubBox').hidden = !meta.uplink;
   $('tSharedBox').hidden = !meta.uplink;
   if (meta.uplink) {
@@ -2715,7 +2887,7 @@ function go(address, fromUrl) {
   }
   setHash(here.address(), fromUrl);
   if (!fromUrl) window.scrollTo(0, 0); // a new page starts at its top; Back and Forward keep the place
-  teamAnswers();
+  say('teamMsg', '');
   loadPage();
   return true;
 }
@@ -2741,8 +2913,8 @@ function loadPage() {
   if (tab === 'monitoring') timer = setInterval(sources.refresh, 5000);
   if (tab === 'settings' || (tab === 'rules' && sub === 'alarm')) loadSettings();
   if (tab === 'settings' && sub === 'backup') backups.load();
-  if (tab === 'deploy' && sub === 'overview') every(() => { loadComputers(); overdue.load(); }, 15);
-  if (tab === 'deploy' && sub === 'groups') { loadTeams(); refreshDirectory(); }
+  if (tab === 'deploy' && sub === 'overview') every(computers.load, 15);
+  if (tab === 'deploy' && sub === 'groups') { teams.load(); teams.lookUp(); refreshDirectory(); }
   if (tab === 'deploy' && sub === 'install') loadDeploy();
   const added = ext.loaders[tab];
   if (added) { added.load(); if (added.every) timer = setInterval(added.load, added.every * 1000); }
@@ -2812,7 +2984,7 @@ async function boot(keepTab, saved) {
   }
   applyBrand();
   drawSeverity();
-  if (before && before !== meta.language) { sources.redraw(); ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); }
+  if (before && before !== meta.language) { sources.redraw(); ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); computers.redraw(); teams.redraw(); teamBar(); teams.lookUp(); }
   if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(saved); }
   if (meta.signed_in) await enter(); else showLogin();
 }
@@ -2820,7 +2992,7 @@ async function boot(keepTab, saved) {
 document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets'), false, true), integration: picker($('gTargets'), false, true),
     rule: picker($('rTargets'), false, 'choose', false, null, () => ruleBar()),
-    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets'), false, 'choose', false, null, () => alarmBar()),
+    team: picker($('tTargets'), true, false, false, null, () => teamBar()), alarm: picker($('sAlarmTargets'), false, 'choose', false, null, () => alarmBar()),
     alarmFallback: picker($('sAlarmFallbackTargets'), false, false, false, () => {}, () => alarmBar()), offlineAdmins: picker($('sOfflineAdmins'), false, false, false, (empty) => offline.noAdmins(empty)),
     ruleSources: picker($('arSources'), false, false, true, null, () => alarmBar()), ruleTargets: picker($('arTargets'), false, 'choose', false, null, () => alarmBar()),
     ruleFallback: picker($('arFallbackTargets'), false, false, false, () => {}, () => alarmBar()) };
@@ -2839,7 +3011,11 @@ document.addEventListener('DOMContentLoaded', () => {
     fill: fillRule, read: readRule, bar: ruleBar, again: () => ruleTrial.run() });
   alarmDesk = ruleDesk({ desk: 'alarmDesk', list: () => alarmRules, msg: 'arMsg', draft: (id) => (id === REST ? 'standard' : 'alarmRule'), newButton: 'alarmRuleNew', field: 'arName',
     fill: fillAlarmRule, read: readAlarmRule, bar: alarmBar, rest: alarmRest, restRow: 'alarmRest', saveRest: saveStandard });
-  for (const [desk, forms, bar, msg, cancel, remove] of [[monitoringDesk, ['ruleForm'], ruleBar, 'ruleMsg', 'rCancel', 'rDelete'],
+  teamDesk = ruleDesk({ desk: 'teamDesk', list: () => teams, msg: 'teamMsg', draft: () => 'team', newButton: 'teamNew', field: 'tName', fill: fillTeam, read: readTeam, bar: teamBar,
+    edit: () => t('team_edit', 'Change group'), make: () => t('team_new', 'New group'),
+    gone: () => t('team_gone', 'This group has been deleted meanwhile. Your entries are still here: “Create” saves them as a new group.') });
+  for (const [desk, forms, bar, msg, cancel, remove] of [[teamDesk, ['teamForm'], teamBar, 'teamMsg', 'teamCancel', 'teamDelete'],
+    [monitoringDesk, ['ruleForm'], ruleBar, 'ruleMsg', 'rCancel', 'rDelete'],
     [alarmDesk, ['alarmRuleForm', 'alarmStandardForm'], alarmBar, 'arMsg', 'arCancel', 'arDelete']]) {
     for (const f of forms) {
       for (const type of ['input', 'change']) $(f).addEventListener(type, () => { say(msg, ''); bar(); });
@@ -2905,8 +3081,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const id = e.target.dataset && e.target.dataset.copy;
     if (!id) return;
     let ok = true;
-    try { await navigator.clipboard.writeText($(id).textContent); } catch {
+    const text = commands[id] || $(id).textContent;
+    try { await navigator.clipboard.writeText(text); } catch {
       // Without HTTPS browsers offer no clipboard: the old way, and the text stays selected for Ctrl+C.
+      $(id).textContent = text; // all of it, also a client token hidden until now
       getSelection().selectAllChildren($(id));
       ok = document.execCommand('copy');
     }
@@ -2914,23 +3092,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.target.textContent = t('copied', 'Copied');
     if (id.startsWith('token')) sources.copied();
   });
-  $('teamForm').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    try {
-      const body = { name: $('tName').value, targets: pickers.team.get() };
-      if (meta.uplink) body.shared = $('tShared').checked;
-      if (editingTeam) {
-        const saved = await api('PUT', '/api/admin/teams/' + editingTeam, body);
-        await teamRenamed(editingTeamName, saved.name || body.name.trim());
-      } else await api('POST', '/api/admin/teams', body);
-      teamAnswers(); resetTeamForm(); say('teamMsg', t('saved', 'Saved.'), true);
-      loadTeams(); refreshDirectory();
-    } catch (e) { say('teamMsg', e.status === 409 ? t('team_exists', 'A notification group with this name exists.') : e.message); }
-  });
-  $('teamForm').addEventListener('input', teamAnswers);
-  $('teamCancel').addEventListener('click', () => { teamAnswers(); resetTeamForm(); });
   $('sEntraTest').addEventListener('click', testEntra);
-  $('cFilter').addEventListener('input', loadComputers);
   $('settingsForm').addEventListener('submit', saveSettings);
   $('langUpload').addEventListener('click', uploadLanguage);
   $('logoRemove').addEventListener('click', async () => {
@@ -3062,8 +3224,8 @@ const offline = (() => {
 })();
 
 // ---- computers that stopped reporting -----------------------------------------------------
-// A quiet line on the start page and a list on the Computers page; no red, no sound: often it is
-// simply the end of the working day.
+// A quiet line on the start page that leads to the list on the Computers page; no red, no sound: often
+// it is simply the end of the working day.
 const overdue = (() => {
   let data = null, fetched = 0;
   const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString(meta.language || undefined, { hour: '2-digit', minute: '2-digit' });
@@ -3090,50 +3252,11 @@ const overdue = (() => {
     el.hidden = !data.computers.length;
     if (!el.hidden) {
       el.replaceChildren(sentence(data) + ' \u00b7 ', h('button', { type: 'button', onclick: () => {
-        if (!go('deploy/overview')) return;
-        $('overduePanel').scrollIntoView({ block: 'start' });
+        if (go('deploy/overview')) computers.show('overdue');
       } }, t('overdue_show', 'Show list')));
     }
   }
-  function row(c) {
-    return h('tr', {},
-      h('td', {}, h('span', { class: 'dot' }), c.computer.toUpperCase()),
-      h('td', {}, c.user || '\u2013'),
-      h('td', {}, c.version || t('version_unknown', 'unknown')),
-      h('td', {}, when(c.last_seen)));
-  }
-  function draw() {
-    const d = data;
-    $('odMinutes').value = d.minutes;
-    $('odCount').textContent = d.computers.length
-      ? fill(t('overdue_count', '{count} of {active} computers active in the last 24 hours'), { count: d.computers.length, active: d.active })
-      : t('overdue_none', 'Every computer that is on reports regularly.');
-    let rows = d.computers.map(row);
-    if ($('odGroup').value === 'groups' && d.computers.length) {
-      // A computer appears under every group of its last user; those in none at the end.
-      const by = new Map();
-      for (const c of d.computers) for (const g of c.groups.length ? c.groups : ['']) (by.get(g) || by.set(g, []).get(g)).push(c);
-      const names = [...by.keys()].sort((a, b) => (a === '') - (b === '') || targetLabel(a).localeCompare(targetLabel(b)));
-      rows = names.flatMap((g) => [
-        h('tr', { class: 'group' }, h('th', { colspan: '4' }, (g ? targetLabel(g) : t('overdue_no_group', 'In no group used as recipient')) + ' (' + by.get(g).length + ')')),
-        ...by.get(g).map(row)]);
-    }
-    $('odList').replaceChildren(...(rows.length ? rows : [h('tr', {}, h('td', { colspan: '4', class: 'empty' }, t('overdue_none', 'Every computer that is on reports regularly.')))]));
-  }
-  async function load() {
-    try { await get(); } catch (e) { return alertError(e); }
-    draw();
-  }
-  async function save() {
-    try {
-      settings = await api('PUT', '/api/admin/settings', { overdue_minutes: Number($('odMinutes').value) });
-      say('odMsg', t('saved', 'Saved.'), true);
-      await load();
-    } catch (e) { say('odMsg', e.message); }
-  }
-  $('odGroup').addEventListener('change', () => data && draw());
-  $('odSave').addEventListener('click', save);
-  return { note, load };
+  return { note, get };
 })();
 
 // ---- backups ------------------------------------------------------------------------------

@@ -194,7 +194,6 @@ table{border-collapse:collapse;width:100%;font-size:.9rem}
 th{position:sticky;top:0;background:var(--sunk);text-align:left;font-weight:600;font-size:.82rem;color:var(--soft);padding:8px 12px;border-bottom:1px solid var(--line)}
 td{padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
 tr:last-child td{border-bottom:0}
-td.old{color:var(--amber);font-weight:600}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--field);margin-right:9px;vertical-align:1px}
 .dot.on{background:var(--green)}
 .step{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
@@ -310,13 +309,49 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 .btn[aria-disabled=true]{background:var(--sunk);color:var(--soft);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
 .iopanel{margin-bottom:12px;padding:12px 16px}.iopanel .rtools{margin:0}
 .iobox>.msg{margin:0 0 12px;min-height:0}.iobox>.msg:empty{display:none}
+/* The computers: one list, and beside it the computer chosen. */
+.pcdesk{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}.pcdesk.open{grid-template-columns:minmax(0,1fr) minmax(0,290px)}
+.pcdesk .panel{margin-bottom:0;padding:18px}#pcBox{position:sticky;top:16px}
+.states{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.states button{font:inherit;font-size:.93rem;font-weight:600;min-height:40px;padding:6px 14px;border:1px solid var(--field);border-radius:99px;background:var(--surface);color:inherit;cursor:pointer}
+.states button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
+.states b{font-variant-numeric:tabular-nums}
+.states button:focus-visible,.pclist button:focus-visible,.team:focus-visible,.place:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.pclist small{display:inline-block}#cCount{margin-top:10px;max-width:none}.odrow{align-items:flex-end}.odrow select,.odrow input{min-height:42px}.odrow .btn{margin:0;min-height:42px}#odTools .msg:empty{display:none}
+.pcdesk .table{max-height:max(360px,calc(100vh - 290px))}
+.pclist{table-layout:fixed}.pclist .c1{width:28%}.pclist .c3{width:29%}.pclist .c4{width:16%}
+.pclist td{white-space:normal;overflow-wrap:anywhere;padding:4px 12px}
+.pclist th button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:32px;width:100%;text-align:left;cursor:pointer}
+.pclist th button::after{content:' ↕'}.pclist th[aria-sort=ascending] button::after{content:' ↑'}.pclist th[aria-sort=descending] button::after{content:' ↓'}
+.pclist th[aria-sort]{color:var(--ink)}
+.pclist .pc{font:inherit;color:inherit;font-weight:600;background:none;border:0;padding:0;min-height:32px;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.pclist tr.chosen td{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
+.pclist .st{font-weight:600;color:var(--soft)}.st.on{color:var(--green-text)}.st.overdue{color:var(--amber-text)}.pclist small{color:var(--soft);font-size:.87em}
+td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
+.empty .btn{margin-left:8px}
+#pcFacts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:14px 0 18px;font-size:.93rem}#pcFacts dt{color:var(--soft)}#pcFacts dd{margin:0;overflow-wrap:anywhere}#pcFacts .st{font-weight:600}
+#pcBox h2{overflow-wrap:anywhere}#pcBox h2:focus{outline:none}#pcBox .acts{display:flex;flex-wrap:wrap;gap:8px}
+/* Groups */
+.team{display:block;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.team:first-child{border-top:0}.team:focus-visible{outline-offset:-2px}.team.chosen{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
+.team strong{display:block}.team:hover strong{text-decoration:underline;text-underline-offset:3px}.team small{display:block;color:var(--soft)}
+#tSharedBox{margin-top:14px}
+.place{display:block;width:100%;margin-top:8px;padding:8px 12px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.place:hover strong{text-decoration:underline;text-underline-offset:3px}.place strong{display:block}.place small{color:var(--soft)}
+/* Installation */
+.install .flow{margin-top:0}.install h3{font-size:1rem;font-weight:650}.install a:not(.btn){color:inherit}.install h4{margin:18px 0 0;font-size:.93rem}.install .flowstep .btn{margin-top:12px}.install .flowstep p{margin:8px 0 0}
+.ways label{display:flex;align-items:flex-start;gap:0;margin:10px 0 0;padding:10px 12px;border:1px solid var(--field);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:400;font-size:1rem}
+.ways label:has(:checked){border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}.ways strong,.ways small{display:block}.ways small{color:var(--soft)}.ways span{min-width:0}
+.installmore{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+
 /* half a window (960 px): what stands side by side goes below each other */
 @media(max-width:1100px){
   .ruledesk,.flow{grid-template-columns:minmax(0,1fr)}
   /* The list first; a rule chosen takes its place, and "Back to the list" brings it back. */
   .rulelist{position:static}.rulelist .rules{max-height:none}
   .ruledesk:not(.open) .ruleedit,.ruledesk.open .rulelist{display:none}
-  .tolist{display:inline-block;margin-bottom:12px}
+  .btn.tolist{display:inline-block;margin-bottom:12px}
+  .pcdesk.open{grid-template-columns:minmax(0,1fr)}.pcdesk.open .pcpanel,.pcclose{display:none}#pcBox{position:static}
 }
 @media(max-width:1100px){.grid,.grid.even{grid-template-columns:minmax(0,1fr);row-gap:0}}
 @media(max-width:900px){
@@ -721,92 +756,146 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 </section>
 
 <section id="tab-deploy" hidden>
-  <div class="subtabs" id="deployNav" role="tablist">
-    <button type="button" role="tab" data-sub="overview" data-i18n="sub_overview">Overview</button>
-    <button type="button" role="tab" data-sub="groups" data-i18n="sub_groups">Groups</button>
-    <button type="button" role="tab" data-sub="install" data-i18n="sub_install">Install</button>
+  <div class="pagehead">
+    <div class="subtabs" id="deployNav" role="tablist">
+      <button type="button" role="tab" data-sub="overview" data-i18n="sub_overview">Overview</button>
+      <button type="button" role="tab" data-sub="groups" data-i18n="sub_groups">Groups</button>
+      <button type="button" role="tab" data-sub="install" data-i18n="sub_install">Install</button>
+    </div>
+    <div class="headacts" data-sub="groups" hidden><button type="button" class="btn" id="teamNew" data-i18n="team_new">New group</button></div>
   </div>
   <div data-sub="overview" hidden>
-    <div class="panel">
-      <div class="row" style="align-items:flex-end">
-        <div style="flex:3"><h2 data-i18n="computers">Computers with the client</h2><p class="hint" id="cCount"></p></div>
-        <div style="flex:2"><input id="cFilter" type="search" data-i18n-placeholder="filter" placeholder="Filter" aria-label="Filter"></div>
-      </div>
-      <div class="table">
-        <table>
-          <thead><tr><th data-i18n="computer">Computer</th><th data-i18n="last_user">Last user</th><th data-i18n="client_version">Client version</th><th data-i18n="last_contact">Last contact</th></tr></thead>
-          <tbody id="computers"></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="panel" id="overduePanel">
-      <div class="row" style="align-items:flex-end">
-        <div style="flex:3"><h2 data-i18n="overdue_title">Computers that stopped reporting</h2><p class="hint" id="odCount"></p></div>
-        <div style="flex:1;min-width:300px"><label for="odGroup" data-i18n="overdue_group_by">Group by</label>
-          <select id="odGroup"><option value="" data-i18n="overdue_group_none">No grouping</option><option value="groups" data-i18n="overdue_group_groups">Groups used as recipients</option></select></div>
-      </div>
-      <p class="hint" data-i18n="overdue_hint">Computers that contacted the server within the last 24 hours and have been quiet for longer than the time below. Computers that signed off – shut down, signed out or asleep – do not count (clients from 0.13 on), nor computers switched off for longer. Often this is simply the end of the working day.</p>
-      <div class="table">
-        <table>
-          <thead><tr><th data-i18n="computer">Computer</th><th data-i18n="last_user">Last user</th><th data-i18n="client_version">Client version</th><th data-i18n="last_contact">Last contact</th></tr></thead>
-          <tbody id="odList"></tbody>
-        </table>
-      </div>
-      <div class="row" style="align-items:flex-end;margin-top:12px">
-        <div style="flex:0 0 220px"><label for="odMinutes" data-i18n="overdue_minutes">Quiet for longer than (minutes)</label><input id="odMinutes" type="number" min="2" max="60"></div>
-        <div style="flex:0 0 auto"><button type="button" class="btn small" id="odSave" data-i18n="save">Save</button></div>
-      </div>
-      <div class="msg" id="odMsg" role="status"></div>
-    </div>
-  </div>
-  <div class="grid even" data-sub="groups" hidden>
-    <div class="panel">
-      <h2 data-i18n="teams">Notification groups</h2>
-      <p class="hint" data-i18n="teams_hint" data-i18n-hub="teams_hint_hub">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages.</p>
-      <div id="teams"></div>
-      <div class="msg" id="teamsMsg" role="status"></div>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="team_edit">Create or change a group</h2>
-      <form id="teamForm">
-        <label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" required>
-        <label data-i18n="members">Members</label>
-        <div id="tTargets"></div>
-        <div id="tSharedBox" hidden style="margin:14px 0">
-          <label class="check"><input id="tShared" type="checkbox"><span data-i18n="team_share">Share with the service provider</span></label>
-          <p class="hint" data-i18n="team_share_hint">The service provider sees the name and can send messages to this group, but not who is in it.</p>
+    <div class="pcdesk" id="pcDesk">
+      <div class="panel pcpanel">
+        <div class="states" id="cStates" role="group" data-i18n-aria="pc_state" aria-label="Status">
+          <button type="button" data-state="all" aria-pressed="true"><span data-i18n="pc_all">All</span> <b></b></button>
+          <button type="button" data-state="on" aria-pressed="false"><span data-i18n="pc_on">Connected</span> <b></b></button>
+          <button type="button" data-state="overdue" aria-pressed="false"><span data-i18n="pc_overdue">Not reporting</span> <b></b></button>
+          <button type="button" data-state="off" aria-pressed="false"><span data-i18n="pc_off">Signed off</span> <b></b></button>
+          <button type="button" data-state="old" aria-pressed="false"><span data-i18n="pc_old">Outdated</span> <b></b></button>
         </div>
-        <button class="btn" id="teamSave" data-i18n="create">Create</button>
-        <button type="button" class="btn ghost" id="teamCancel" data-i18n="cancel" hidden>Cancel</button>
-        <div class="msg" id="teamMsg" role="status"></div>
-      </form>
+        <input id="cFilter" type="search" data-i18n-placeholder="pc_filter" placeholder="Computer, user or version" data-i18n-aria="filter" aria-label="Filter">
+        <div id="odTools" hidden>
+          <p class="hint" data-i18n="overdue_hint">Quiet for longer than the time below without having signed off; often this is simply the end of the working day.</p>
+          <div class="row odrow">
+            <div><label for="odGroup" data-i18n="overdue_group_by">Group by</label>
+              <select id="odGroup"><option value="" data-i18n="overdue_group_none">No grouping</option><option value="groups" data-i18n="overdue_group_groups">Groups used as recipients</option></select></div>
+            <div><label for="odMinutes" data-i18n="overdue_minutes">Quiet for longer than (minutes)</label><input id="odMinutes" type="number" min="2" max="60"></div>
+            <button type="button" class="btn ghost" id="odSave" data-i18n="save">Save</button>
+          </div>
+          <div class="msg" id="odMsg" role="status"></div>
+        </div>
+        <div class="table">
+          <table class="pclist">
+            <thead><tr>
+              <th class="c1" data-by="computer"><button type="button" data-i18n="computer">Computer</button></th>
+              <th class="c2" data-by="user"><button type="button" data-i18n="last_user">Last user</button></th>
+              <th class="c3" data-by="state"><button type="button" data-i18n="pc_state">Status</button></th>
+              <th class="c4" data-by="version"><button type="button" data-i18n="client_version">Client version</button></th>
+            </tr></thead>
+            <tbody id="computers"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="cCount"></p>
+      </div>
+      <aside class="panel" id="pcBox" aria-labelledby="pcName" hidden>
+        <button type="button" class="btn small ghost tolist" data-close>‹ <span data-i18n="rules_to_list">Back to the list</span></button>
+        <h2 id="pcName" tabindex="-1"></h2>
+        <dl id="pcFacts"></dl>
+        <div class="acts">
+          <button type="button" class="btn small" id="pcSend" data-i18n="pc_send">Send a message</button>
+          <button type="button" class="btn small ghost pcclose" data-close data-i18n="close">Close</button>
+        </div>
+      </aside>
     </div>
   </div>
-  <div class="grid even" data-sub="install" hidden>
-    <div class="panel">
-      <h2 data-i18n="deploy_msi">Install with the MSI</h2>
-      <p class="hint" data-i18n="deploy_msi_hint">One installer for every computer. Works with any software-deployment tool; updates and uninstalls cleanly.</p>
-      <div id="dMsi" hidden>
-        <a class="btn" id="dPackage" href="#" download data-i18n="download_package">Download the package for this server</a>
-        <p class="hint" data-i18n="package_hint">A ZIP with the installer and install.cmd / uninstall.cmd, already filled in with this server and its client token.</p>
-        <p class="hint"><a href="/api/admin/client.msi" download data-i18n="download_msi">Only the installer (Notiflag.msi)</a></p>
-        <p class="hint"><a id="dMst" href="#" download data-i18n="download_mst">Only the transform for this server (Notiflag.mst)</a><br>
-          <span data-i18n="mst_hint">For Group Policy and tools that cannot pass parameters to an MSI. Contains address and client token.</span></p>
+  <div data-sub="groups" hidden>
+    <div class="ruledesk" id="teamDesk">
+      <div class="panel rulelist teamlist">
+        <div class="listtools">
+          <input id="tFilter" type="search" data-i18n-placeholder="team_search" placeholder="Find a group" data-i18n-aria="team_search" aria-label="Find a group">
+          <p class="hint" data-i18n="teams_hint" data-i18n-hub="teams_hint_hub">Computers and users under one name, to choose as a recipient.</p>
+        </div>
+        <div class="rules" id="teams"></div>
       </div>
-      <p class="hint" id="dNoMsi" data-i18n="no_msi" hidden>This server has no installer. Release images include it; for a self-built server, build Notiflag.msi (see docs/CLIENT.md) and place it at /data/Notiflag.msi.</p>
-      <label data-i18n="install_cmd">Command for deployment tools: install or update, silently</label>
-      <pre id="dInstall"></pre>
-      <button type="button" class="btn ghost small" data-copy="dInstall" data-i18n="copy">Copy</button>
-      <label data-i18n="uninstall_cmd">Uninstall</label>
-      <pre id="dUninstall"></pre>
-      <button type="button" class="btn ghost small" data-copy="dUninstall" data-i18n="copy">Copy</button>
+      <div class="panel ruleedit">
+        <button type="button" class="btn small ghost tolist">‹ <span data-i18n="rules_to_list">Back to the list</span></button>
+        <h2 id="teamHeading" data-i18n="team_new">New group</h2>
+        <form id="teamForm">
+          <label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" autocomplete="off" required>
+          <div id="tSharedBox" hidden>
+            <label class="check"><input id="tShared" type="checkbox" aria-describedby="tSharedHint"><span data-i18n="team_share">Share with the service provider</span></label>
+            <p class="hint" id="tSharedHint" data-i18n="team_share_hint">The service provider sees the name and can send messages to this group, but not who is in it.</p>
+          </div>
+          <div class="flow">
+            <div class="flowstep" role="group" aria-labelledby="tStep1">
+              <h3 id="tStep1"><span class="num">1</span><span data-i18n="team_step_who">Who belongs to it?</span></h3>
+              <div class="who" id="tTargets"></div>
+            </div>
+            <div class="flowstep" role="group" aria-labelledby="tStep2">
+              <h3 id="tStep2"><span class="num">2</span><span data-i18n="team_step_where">Where is it used?</span></h3>
+              <div id="tPlaces"></div>
+            </div>
+          </div>
+          <div class="savebar">
+            <button class="btn" id="teamSave" data-i18n="create">Create</button>
+            <button type="button" class="btn ghost" id="teamCancel" data-i18n="cancel" hidden>Cancel</button>
+            <div class="msg" id="teamMsg" role="status"></div>
+            <button type="button" class="btn danger" id="teamDelete" data-i18n="delete" hidden>Delete</button>
+          </div>
+        </form>
+      </div>
     </div>
-    <div class="panel">
-      <h2 data-i18n="deploy_script">Or with the script</h2>
-      <p class="hint" data-i18n="deploy_script_hint">For a quick test on a single computer, with the plain executable.</p>
-      <pre id="dScript"></pre>
-      <button type="button" class="btn ghost small" data-copy="dScript" data-i18n="copy">Copy</button>
-      <p class="hint" data-i18n="deploy_token_hint">These commands contain the client token. It lets a computer read messages, nothing else.</p>
+  </div>
+  <div data-sub="install" hidden>
+    <div class="panel install">
+      <div class="flow">
+        <div class="flowstep">
+          <h3 id="dStep1"><span class="num">1</span><span data-i18n="install_step_how">How do you roll it out?</span></h3>
+          <div class="ways" id="dWays" role="radiogroup" aria-labelledby="dStep1">
+            <label><input type="radio" name="dWay" value="tool" checked><span><strong data-i18n="install_tool">Software deployment</strong><small data-i18n="install_tool_hint">Intune, RMM, baramundi and others</small></span></label>
+            <label><input type="radio" name="dWay" value="gpo"><span><strong data-i18n="install_gpo">Group Policy</strong><small data-i18n="install_gpo_hint">For computers in the domain</small></span></label>
+            <label><input type="radio" name="dWay" value="one"><span><strong data-i18n="install_one">Single computer</strong><small data-i18n="install_one_hint">To try it out quickly</small></span></label>
+          </div>
+        </div>
+        <div class="flowstep">
+          <h3><span class="num">2</span><span data-i18n="install_step_run">Download and run</span></h3>
+          <p class="hint" id="dNoMsi" data-i18n="no_msi" hidden>This server has no installer. Release images include it; for a self-built server, build Notiflag.msi (see docs/CLIENT.md) and place it at /data/Notiflag.msi.</p>
+          <div data-way="tool one"><div data-msi><a class="btn" id="dPackage" href="#" download data-i18n="download_package">Download the package for this server</a>
+            <p class="hint" data-i18n="package_hint">A ZIP with the installer and install.cmd / uninstall.cmd, already filled in with this server and its client token.</p></div></div>
+          <div data-way="tool">
+            <h4 data-i18n="install_cmd">Or directly with the installer</h4>
+            <p data-msi><a href="/api/admin/client.msi" download data-i18n="download_msi">Only the installer (Notiflag.msi)</a></p>
+            <pre id="dInstall"></pre>
+            <button type="button" class="btn ghost small" data-copy="dInstall" data-i18n="copy">Copy</button>
+          </div>
+          <div data-way="gpo" hidden>
+            <div data-msi><a class="btn" href="/api/admin/client.msi" download data-i18n="install_get_msi">Download the installer (Notiflag.msi)</a>
+              <p><a class="btn ghost" id="dMst" href="#" download data-i18n="install_get_mst">Download the transform for this server (Notiflag.mst)</a></p></div>
+            <p class="hint" data-i18n="mst_hint">The transform contains the address of this server and the client token.</p>
+          </div>
+          <div data-way="one" hidden>
+            <p data-msi data-i18n="install_one_run">Unpack it on the computer and run install.cmd as administrator.</p>
+            <h4 data-i18n="deploy_script">Or with the script</h4>
+            <p class="hint" data-i18n="deploy_script_hint">For a quick test on a single computer, with the plain executable.</p>
+            <pre id="dScript"></pre>
+            <button type="button" class="btn ghost small" data-copy="dScript" data-i18n="copy">Copy</button>
+          </div>
+          <p class="hint" id="dTokenHint" data-i18n="deploy_token_hint">The client token is hidden here and is copied along.</p>
+          <p class="guide"><a id="dGuide" target="_blank" rel="noopener" data-i18n="install_guide">Step-by-step guides</a></p>
+        </div>
+        <div class="flowstep">
+          <h3><span class="num">3</span><span data-i18n="install_step_check">Does it report?</span></h3>
+          <p data-i18n="install_check_hint">The client starts at the next sign-in and is then listed in the overview.</p>
+          <a class="btn ghost" href="#deploy/overview" data-i18n="install_to_overview">To the overview</a>
+        </div>
+      </div>
+    </div>
+    <div class="panel installmore">
+      <div><h2 data-i18n="install_update">Update</h2><p class="hint" data-i18n="install_update_hint">The same way as the installation.</p><p class="hint" id="dVersion"></p></div>
+      <div><h2 data-i18n="uninstall_cmd">Uninstall</h2><p class="hint" data-i18n="uninstall_hint">With uninstall.cmd from the package, or directly:</p>
+        <pre id="dUninstall"></pre>
+        <button type="button" class="btn ghost small" data-copy="dUninstall" data-i18n="copy">Copy</button></div>
     </div>
   </div>
 </section>

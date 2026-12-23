@@ -38,14 +38,14 @@ stored values stay.
 
 ### Where do I get the MSI?
 
-In the web UI under **Computers → Install**:
+Under **Computers → Install** in the web UI you choose how to roll it out: software deployment, Group Policy or a single
+computer. Then you find there:
 
 - **Download the package for this server**: a ZIP with the unchanged `Notiflag.msi` plus `install.cmd` and
   `uninstall.cmd`, filled in with this server's address and client token.
 - **Only the installer (Notiflag.msi)**: the MSI on its own.
-- **Only the transform (Notiflag.mst)**: this server's address and client token as a ready-made MST, for example for Group
-  Policy. It is also in the ZIP. Available from version 0.8.0.
-- Below them are the ready commands for deployment tools to copy.
+- **Transform (Notiflag.mst)**, with *Group Policy*: this server's address and client token as a ready-made MST. It is also in the ZIP. Available from version 0.8.0.
+- The ready commands. The client token is hidden in them; **Copy** takes it along.
 
 The released server image contains the MSI. For a self-built server see [Build the client](#build-the-client).
 
@@ -151,16 +151,31 @@ there like on a local desktop and shows the messages of the signed-in user.
 - From 0.13 on it says goodbye to the server when the user signs out, Windows shuts down or goes to sleep (2 seconds
   at most, without holding up the sign-out). It then does not ask again until the computer wakes up.
 
+### What every computer is doing
+
+**Computers → Overview** shows all computers of the last 30 days in one list, with last user, status and client version. A
+click on a column sorts it; the buttons above filter and give the numbers:
+
+| Status | Meaning |
+|---|---|
+| **Connected** | last contact at most 90 seconds ago |
+| **Not reporting** | [quiet unexpectedly](#computers-that-stopped-reporting) |
+| **Signed off** | said goodbye: signed out, shut down or asleep (from client 0.13 on) |
+| **Last seen …** | everything else, for example switched off for longer |
+
+A client is **outdated** when it is older than the installer on the server. A click on a computer shows its details; from
+there, **Send a message by hand** writes to it.
+
 ### Computers that stopped reporting
 
-Under **Computers → Overview** the server lists the computers that stopped contacting it; the **Messages** page then shows
+**Computers → Overview → Not reporting** lists the computers that are quiet unexpectedly; the **Messages** page then shows
 a quiet line at the top such as "12 computers have not reported since 10:31 · Show list". No red and no sound – often
 it is simply the end of the working day.
 
 A computer counts when it
 
 - contacted the server in the **last 24 hours** – computers switched off for longer (weekend, holidays) do not count,
-- has been quiet for **more than 5 minutes** (adjustable below the list, 2–60 minutes). A running client contacts the
+- has been quiet for **more than 5 minutes** (adjustable above the list, 2–60 minutes). A running client contacts the
   server about every 25 seconds, so 5 minutes are more than ten missed rounds,
 - and did **not say goodbye** (sign-out, shutdown, sleep, from client 0.13 on). Older clients do not say goodbye; a
   switched-off computer with an older client therefore stays in the list for up to 24 hours. On a terminal server,

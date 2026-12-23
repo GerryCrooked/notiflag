@@ -45,7 +45,7 @@ is stored, so renaming in Entra does no harm. At most 50 recipients per message.
 A notification group bundles any recipients under one name – for example *Accounting* = OU Accounting + computers
 `PC-ACC-*` + user `boss`.
 
-**Computers → Groups → Create or change a group**: name, members (the same kinds as above), **Save**.
+**Computers → Groups → New group**: name, members (the same kinds as above), **Create**.
 The group can then be chosen as recipient for every message, rule and source.
 
 Why groups?
@@ -57,9 +57,10 @@ Why groups?
   [share](service-provider-hub.md#share-groups-with-the-provider) and can address them – who is in them is your decision.
 - The [silent alarm](silent-alarm.md) typically goes to a group such as *Reception and facilities*.
 
+Beside the members you see **where the group is used**, with the way to every rule, source, setting and open message.
 A group can only be deleted once it is not used anywhere: not in the settings, in no rule, no source and no open
 message. Otherwise the error names the place. If a source from an older version still names a group that no
-longer exists, the list of sources shows a warning there; choose its recipients again.
+longer exists, the card of the source shows a warning; choose its recipients again.
 
 ## Where recipients are set
 

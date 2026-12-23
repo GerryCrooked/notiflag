@@ -481,6 +481,7 @@ test('click test rc.2: a change of language closes the open import', async ({ pa
 test('a change of language takes away the messages written in the old one', async ({ page }) => {
   await signIn(page);
   await openPage(page, 'deploy', 'groups');
+  await page.locator('#teamNew').click();
   await page.locator('#tName').fill('Nachtest-Gruppe');
   // Without members the server refuses: any message will do here.
   page.expectRefused();

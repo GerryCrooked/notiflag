@@ -39,14 +39,15 @@ Minute. Ohne Parameter bleiben die gespeicherten Werte.
 
 ### Woher bekomme ich die MSI?
 
-In der Weboberfläche unter **Computer → Installieren**:
+In der Weboberfläche unter **Computer → Installieren** wählst du, wie du verteilst: Softwareverteilung, Gruppenrichtlinie
+oder einzelner Computer. Danach stehen dort:
 
 - **Paket für diesen Server herunterladen**: ZIP mit der unveränderten `Notiflag.msi` sowie `install.cmd` und
   `uninstall.cmd`, ausgefüllt mit Adresse und Client-Token dieses Servers.
 - **Nur den Installer (Notiflag.msi)**: die MSI allein.
-- **Nur die Transformationsdatei (Notiflag.mst)**: Adresse und Client-Token dieses Servers als fertige MST, zum Beispiel
-  für Gruppenrichtlinien. Sie liegt auch im ZIP. Gibt es ab Version 0.8.0.
-- Darunter stehen die fertigen Befehle für Softwareverteilungen zum Kopieren.
+- **Transformationsdatei (Notiflag.mst)**, bei *Gruppenrichtlinie*: Adresse und Client-Token dieses Servers als fertige
+  MST. Sie liegt auch im ZIP. Gibt es ab Version 0.8.0.
+- Die fertigen Befehle. Der Client-Token ist darin verdeckt; **Kopieren** nimmt ihn mit.
 
 Das veröffentlichte Server-Image enthält die MSI. Bei einem selbst gebauten Server siehe [Client
 bauen](#client-bauen).
@@ -161,16 +162,31 @@ reserviert dort Platz wie auf einem lokalen Desktop und zeigt die Meldungen des 
   Ruhezustand geht (höchstens 2 Sekunden, ohne die Anmeldung aufzuhalten). Bis zum Aufwachen fragt er dann nicht
   mehr nach.
 
+### Was jeder Computer gerade tut
+
+**Computer → Übersicht** zeigt alle Computer der letzten 30 Tage in einer Liste, mit letztem Benutzer, Zustand und
+Client-Version. Ein Klick auf eine Spalte sortiert, die Knöpfe darüber filtern und nennen die Anzahl:
+
+| Zustand | Bedeutung |
+|---|---|
+| **Verbunden** | letzter Kontakt vor höchstens 90 Sekunden |
+| **Meldet sich nicht** | [unerwartet still](#computer-die-sich-nicht-mehr-melden) |
+| **Abgemeldet** | hat sich verabschiedet: abgemeldet, heruntergefahren oder im Ruhezustand (ab Client 0.13) |
+| **Zuletzt gesehen …** | alles andere, zum Beispiel länger ausgeschaltet |
+
+**Veraltet** ist ein Client, der älter ist als der Installer auf dem Server. Ein Klick auf einen Computer zeigt seine
+Angaben; von dort schreibst du ihm mit **Meldung von Hand senden** eine Meldung.
+
 ### Computer, die sich nicht mehr melden
 
-Unter **Computer → Übersicht** listet der Server die Computer auf, die sich nicht mehr melden; auf der Seite
+Unter **Computer → Übersicht → Meldet sich nicht** stehen die Computer, die unerwartet still sind; auf der Seite
 **Meldungen** steht dann oben eine ruhige Zeile wie „12 Computer haben sich seit 10:31 nicht mehr gemeldet ·
 Liste anzeigen“. Ohne Rot und ohne Ton, denn oft ist das einfach der Feierabend.
 
 Ein Computer zählt, wenn er
 
 - sich in den **letzten 24 Stunden** gemeldet hat – länger ausgeschaltete Computer (Wochenende, Urlaub) zählen nicht,
-- seit **mehr als 5 Minuten** still ist (einstellbar unter der Liste, 2–60 Minuten). Ein laufender Client meldet sich
+- seit **mehr als 5 Minuten** still ist (einstellbar über der Liste, 2–60 Minuten). Ein laufender Client meldet sich
   etwa alle 25 Sekunden; 5 Minuten sind also gut zehn verpasste Runden,
 - und sich **nicht verabschiedet** hat (Abmelden, Herunterfahren, Ruhezustand, ab Client 0.13). Ältere Clients
   verabschieden sich nicht; ein ausgeschalteter Computer mit einem älteren Client steht deshalb bis zu 24 Stunden
