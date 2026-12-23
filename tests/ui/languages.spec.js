@@ -79,10 +79,23 @@ test.describe('rule pages in every language', () => {
       for (const sub of ['alarm', 'monitoring']) {
         await page.goto(`/#rules/${sub}`);
         await page.reload();
-        const tools = page.locator(sub === 'alarm' ? '#alarmRulesTools' : '#rulesIo');
+        const tools = page.locator(sub === 'alarm' ? '#alarmIo' : '#rulesIo');
         await expect(page.locator(sub === 'alarm' ? '#alarmRules .item' : '#rules .item')).toHaveCount(3);
         await expect(page.locator(sub === 'alarm' ? '#alarmRules .never' : '#rules .never')).toHaveCount(1);
         // The import preview with problems shows the longest texts of the page.
+        if (sub === 'alarm') {
+          // The last row with a step and fallback recipients, and the answers of the check.
+          await page.locator('#alarmRest').click();
+          await page.locator('#sAlarmStepAdd').click();
+          await page.locator('#sAlarmFallback').selectOption('targets');
+          await page.locator('#sAlarmTexts summary').click();
+          await page.locator('#arComputer').fill('PC-A');
+          await page.locator('#arCheck').click();
+          await expect(page.locator('#arWhich')).not.toBeEmpty();
+          problems.push(...(await layoutProblems(page)).map((p) => `for everyone else: ${p}`));
+          await page.locator('#arCancel').click();
+          await page.locator('#alarmRules .choose').nth(1).click();
+        }
         if (sub === 'monitoring') {
           // A rule chosen, then what a filter offers for all rules shown.
           await page.locator('#rules .choose').nth(1).click();

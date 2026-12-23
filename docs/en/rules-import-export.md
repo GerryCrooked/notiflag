@@ -50,7 +50,7 @@ together, and a folder stands where its first rule is. A rule put into a folder 
   lower half: to its end) or with Alt+↑ and Alt+↓. If the list has several pages, bars appear above and below the
   list while dragging: holding the rule on one for a moment turns the page. At the edge of the list or the
   window it scrolls along. If rules would then [never apply](#rules-that-never-apply), Notiflag asks first and
-  names them. With the monitoring rules the buttons stand at the chosen rule, those of a folder in its menu **Folder**.
+  names them. The buttons stand at the chosen rule, those of a folder in its menu **Folder**.
 - **Closed folders** show the places of their rules, how many there are, how many are switched off and how many never
   apply.
 - The **filter** opens folders that hold matches.
@@ -84,7 +84,7 @@ Only certain cases are reported:
 
 ## Export
 
-**Rules → Silent alarm → Export** or **Rules → Monitoring → Import and export → Export** downloads
+**Import and export → Export** under **Rules → Silent alarm** or **Rules → Monitoring** downloads
 `notiflag-alarm-rules-<date>.json` or `notiflag-monitoring-rules-<date>.json`:
 
 ```json
@@ -173,9 +173,9 @@ The complete description, also for AI assistants and validators, is in the JSON 
 | `enabled` | `true` or `false`. **Left out, the rule is switched off** |
 | `sources` | Required: who raises the alarm, at least one recipient (see below). One match is enough |
 | `targets` | Who sees the alarm. Empty = every computer |
-| `escalation` | `null` = as in the standard settings, `[]` = none, or steps `{"minutes": 3, "all": false, "targets": [...]}` (1–1440 minutes, at most 10) |
-| `fallback`, `fallback_targets` | If none of the recipients is online: `null` = standard, `"off"`, `"all"` or `"targets"` with `fallback_targets` |
-| `title`, `message` | `null` = texts of the standard settings. Placeholders `{user}` `{computer}` |
+| `escalation` | `null` = as *For everyone else*, `[]` = none, or steps `{"minutes": 3, "all": false, "targets": [...]}` (1–1440 minutes, at most 10) |
+| `fallback`, `fallback_targets` | If none of the recipients is online: `null` = as *For everyone else*, `"off"`, `"all"` or `"targets"` with `fallback_targets` |
+| `title`, `message` | `null` = texts of *For everyone else*. Placeholders `{user}` `{computer}` |
 | `folder` | Optional: folder, levels separated by `/`, at most 3 (see [Folders](#folders)) |
 | `tags`, `id` | Optional |
 

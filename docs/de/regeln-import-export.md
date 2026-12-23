@@ -51,8 +51,7 @@ landet sie an dessen Ende, außer du wählst unter **Verschieben…** „An den 
   davor; auf die untere Hälfte: an sein Ende) oder mit Alt+↑ und Alt+↓. Hat die Liste mehrere Seiten, erscheinen beim
   Ziehen über und unter der Liste Leisten: Hältst du die Regel kurz darauf, blättert die Liste um. Am Rand
   der Liste oder des Fensters scrollt sie mit. Würden danach Regeln [nie mehr greifen](#regeln-die-nie-greifen), fragt Notiflag
-  vorher nach und nennt sie. Bei den Monitoring-Regeln stehen die Knöpfe an der gewählten Regel, für einen Ordner in
-  seinem Menü **Ordner**.
+  vorher nach und nennt sie. Die Knöpfe stehen an der gewählten Regel, für einen Ordner in seinem Menü **Ordner**.
 - **Zugeklappte Ordner** zeigen, welche Plätze ihre Regeln haben, wie viele es sind, wie viele ausgeschaltet sind und wie
   viele nie greifen.
 - Der **Filter** klappt Ordner mit Treffern automatisch auf.
@@ -87,7 +86,7 @@ Gemeldet werden nur sichere Fälle:
 
 ## Exportieren
 
-**Regeln → Stiller Alarm → Exportieren** bzw. **Regeln → Monitoring → Import und Export → Exportieren** lädt
+**Import und Export → Exportieren** unter **Regeln → Stiller Alarm** bzw. **Regeln → Monitoring** lädt
 `notiflag-alarm-rules-<datum>.json` bzw. `notiflag-monitoring-rules-<datum>.json` herunter:
 
 ```json
@@ -179,9 +178,9 @@ Die vollständige Beschreibung, auch für KI-Assistenten und Validatoren, steht 
 | `enabled` | `true` oder `false`. **Fehlt es, ist die Regel ausgeschaltet** |
 | `sources` | Pflicht: wer den Alarm auslöst, mindestens ein Empfänger (siehe unten). Ein Treffer genügt |
 | `targets` | Wer den Alarm sieht. Leer = alle Computer |
-| `escalation` | `null` = wie in den Standard-Einstellungen, `[]` = keine, oder Stufen `{"minutes": 3, "all": false, "targets": [...]}` (1–1440 Minuten, höchstens 10) |
-| `fallback`, `fallback_targets` | Wenn keiner der Empfänger online ist: `null` = Standard, `"off"`, `"all"` oder `"targets"` mit `fallback_targets` |
-| `title`, `message` | `null` = Texte der Standard-Einstellungen. Platzhalter `{user}` `{computer}` |
+| `escalation` | `null` = wie *Für alle anderen*, `[]` = keine, oder Stufen `{"minutes": 3, "all": false, "targets": [...]}` (1–1440 Minuten, höchstens 10) |
+| `fallback`, `fallback_targets` | Wenn keiner der Empfänger online ist: `null` = wie *Für alle anderen*, `"off"`, `"all"` oder `"targets"` mit `fallback_targets` |
+| `title`, `message` | `null` = Texte von *Für alle anderen*. Platzhalter `{user}` `{computer}` |
 | `folder` | Optional: Ordner, Ebenen getrennt durch `/`, höchstens 3 (siehe [Ordner](#ordner)) |
 | `tags`, `id` | Optional |
 

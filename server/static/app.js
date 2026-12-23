@@ -166,6 +166,7 @@ function picker(host, members, must, source, nobody, changed) {
   };
   const own = h('div', { hidden: '', style: 'flex:1 1 320px;min-width:0' });
   const chips = h('div', { class: 'chips' });
+  const choosing = h('summary', {});
   const kind = h('select', {});
   const value = h('input', { list: host.id + 'List', placeholder: 'PC-ACCOUNTING-*' });
   const list = h('datalist', { id: host.id + 'List' });
@@ -240,6 +241,7 @@ function picker(host, members, must, source, nobody, changed) {
     return target && !state.includes(target) ? target : null;
   };
   const draw = () => {
+    choosing.textContent = t('recipients_choose', 'Choose recipients');
     const next = pending();
     const waiting = next ? [h('span', { class: 'chip pending', title: next }, targetLabel(next))] : [];
     chips.replaceChildren(...(state.length || next
@@ -307,7 +309,9 @@ function picker(host, members, must, source, nobody, changed) {
   value.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); plusAdd(); } });
   own.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); plusAdd(); } });
   const pick = [h('div', { class: 'row' }, kind, value, own, plus), list, picks];
-  host.replaceChildren(...(choose ? [chips, ...pick] : [...pick, chips])); // to be chosen on purpose: what is chosen comes first
+  // Beside a rule list what is chosen comes first; class "fold": choosing more is folded away once somebody is chosen.
+  const folded = host.classList.contains('fold') ? h('details', { class: 'folded', open: '' }, choosing, ...pick) : null;
+  host.replaceChildren(...(folded ? [chips, folded] : host.closest('.flowstep') ? [chips, ...pick] : [...pick, chips]));
   options(); draw();
   // Nothing goes to everyone by accident: a value typed but not yet added with + counts as added,
   // and a search without a tick is asked about instead of meaning "no recipients".
@@ -336,9 +340,12 @@ function picker(host, members, must, source, nobody, changed) {
         const wanted = prefix === 'host' && !/[*?]/.test(rest) ? 'computer' : prefix;
         if ([...kind.options].some((o) => o.value === wanted)) { kind.value = wanted; touched = true; fill(); }
       }
+      if (folded) folded.open = !first;
       draw();
     },
     refresh: () => { options(); draw(); },
+    // For a text about what is chosen: null while nobody is, an empty list for everyone.
+    chosen: () => { const all = peek(); return all.length === 1 && all[0] === LOCAL ? [] : all.length ? all : null; },
     rename: (from, to) => {
       state.forEach((x, n) => { if (x.toLowerCase() === from.toLowerCase()) state[n] = to; });
       draw();
@@ -585,13 +592,17 @@ async function setTestMode(minutes, msg = 'testMsg') {
   await loadTestMode();
 }
 
-async function raiseTest() {
-  const computer = $('sTestComputer').value.trim();
-  if (!computer) return say('testMsg', t('alarm_test_need_computer', 'Enter a computer.'));
+// A test alarm goes to real people: the question names them. It runs with what is saved.
+async function raiseTest(msg, computer, user = '') {
+  if (!computer) return say(msg, t('alarm_test_need_computer', 'Enter a computer.'));
+  say(msg, '');
   try {
-    await api('POST', '/api/admin/alarm/test/raise', { computer });
-    say('testMsg', t('alarm_test_raised', 'Test alarm raised – see Messages.'), true);
-  } catch (e) { say('testMsg', e.message); }
+    const d = await api('GET', '/api/admin/alarm/rule?' + new URLSearchParams({ computer, user }));
+    if (!confirm(fill(t('alarm_test_confirm', 'Raise a test alarm from {computer} now? It goes to real people:'), { computer: d.computer.toUpperCase() })
+      + '\n\n' + [planRule(d.plan), ...planLines(d.plan).map(([name, text]) => name + ': ' + text)].join('\n'))) return;
+    await api('POST', '/api/admin/alarm/test/raise', { computer, user });
+    say(msg, t('alarm_test_raised', 'Test alarm raised – see Messages.'), true);
+  } catch (e) { say(msg, e.message); }
 }
 
 function drawNotifyState() {
@@ -900,7 +911,7 @@ async function loadDeploy() {
 const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguage: 'language', sPosition: 'position',
   sResolved: 'resolved_seconds', sHeight: 'height_px', sInitialHeight: 'initial_height_px', sInitialSeconds: 'initial_seconds',
   sRdpMode: 'rdp_mode', sHubMessages: 'hub_messages', sLabelError: 'label_error', sLabelWarning: 'label_warning', sLabelInfo: 'label_info', sLabelResolved: 'label_resolved', sLabelAlarm: 'label_alarm',
-  sAlarmHotkey: 'alarm_hotkey', sAlarmTitle: 'alarm_title', sAlarmMessage: 'alarm_message',
+  sAlarmHotkey: 'alarm_hotkey',
   sClaimHint: 'label_claim_hint', sClaimed: 'label_claimed', sClearHint: 'label_clear_hint',
   sClaimQuestion: 'label_claim_question', sClearQuestion: 'label_clear_question',
   sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes',
@@ -917,7 +928,8 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
 let stepSeq = 0;
 
 // The list of steps in `host`, with its add button: for the standard settings and for a rule.
-function stepsEditor(host, addButton) {
+// changed: called whenever a recipient, or the number of steps, changes.
+function stepsEditor(host, addButton, changed) {
   let steps = [];
   const number = () => {
     steps.forEach((e, n) => { e.number.textContent = fill(t('alarm_step', 'Step {n}'), { n: n + 1 }); });
@@ -928,17 +940,18 @@ function stepsEditor(host, addButton) {
     const minutes = h('input', { type: 'number', min: 1, max: 1440, value: step.minutes || last + 5,
       'aria-label': t('alarm_step_minutes', 'Minutes after the alarm') });
     const mode = h('select', { 'aria-label': t('alarm_step_mode', 'To whom') },
-      h('option', { value: 'targets' }, t('alarm_step_targets', 'also to these recipients')),
+      h('option', { value: 'targets' }, t('recipients', 'Recipients')),
       h('option', { value: 'all' }, t('alarm_step_all', 'to every computer')));
     mode.value = step.all ? 'all' : 'targets';
-    const box = h('div', { id: 'sAlarmStep' + (++stepSeq) });
+    const box = h('div', { id: 'sAlarmStep' + (++stepSeq), class: 'who fold' });
     const entry = { minutes, mode, number: h('strong', {}) };
-    const remove = h('button', { type: 'button', class: 'btn ghost small',
-      onclick: () => { entry.row.remove(); steps = steps.filter((e) => e !== entry); number(); } }, t('alarm_step_remove', 'Remove step'));
-    entry.row = h('div', { class: 'step' }, h('div', { class: 'row' }, entry.number,
-      h('span', {}, t('alarm_step_after', 'after')), minutes, h('span', {}, t('alarm_step_unit', 'min')), mode, remove), box);
+    const gone = t('alarm_step_remove', 'Remove step');
+    const remove = h('button', { type: 'button', class: 'btn ghost small drop', 'aria-label': gone, title: gone,
+      onclick: () => { entry.row.remove(); steps = steps.filter((e) => e !== entry); number(); changed(); addButton.focus(); } }, '×');
+    entry.row = h('div', { class: 'step' }, h('div', { class: 'row' }, entry.number, remove,
+      h('span', {}, t('alarm_step_after', 'after')), minutes, h('span', {}, t('alarm_step_unit', 'min'))), mode, box);
     host.append(entry.row);
-    entry.picker = picker(box);
+    entry.picker = picker(box, false, false, false, () => {}, changed);
     entry.picker.set(step.targets || []);
     const sync = () => { box.hidden = mode.value === 'all'; };
     mode.addEventListener('change', sync);
@@ -946,12 +959,13 @@ function stepsEditor(host, addButton) {
     steps.push(entry);
     number();
   };
-  addButton.addEventListener('click', () => add({}));
+  addButton.addEventListener('click', () => { add({}); changed(); });
   return {
     set: (list) => { steps = []; host.replaceChildren(); for (const step of list) add(step); number(); },
     get: () => steps.map((e) => ({ minutes: Number(e.minutes.value), all: e.mode.value === 'all',
       targets: e.mode.value === 'all' ? [] : e.picker.get() })),
     peek: () => steps.map((e) => [e.minutes.value, e.mode.value, e.picker.peek()]),
+    chosen: () => steps.map((e) => ({ minutes: Number(e.minutes.value), targets: e.mode.value === 'all' ? [] : e.picker.chosen() })),
     refresh: () => { for (const e of steps) e.picker.refresh(); },
     rename: (from, to) => { for (const e of steps) e.picker.rename(from, to); },
   };
@@ -971,8 +985,8 @@ function ruleList(o) {
   // o: { box, tools, base, empty, draw(rule, position, list), text(rule) for the filter, editing(), reset() }
   // never: the rules that never apply, by id, with the earlier rule that takes their place.
   // base: fingerprint of the list as shown, sent with an undo; lang: language of the last load.
-  // With io (a box above the page for import and export) the list stands beside its editor:
-  // o.show(id) opens a rule there, o.changed() is called after every change of the list.
+  // The list stands beside its editor: o.show(id) opens a rule there, o.changed() is called after every
+  // change of the list. io: a box above both for import and export, opened with ioButton.
   const st = { rules: [], never: new Map(), base: '', lang: null, max: 5000, filter: '', page: 0 };
   // Closed folders (by their name in lower case), kept in this browser.
   const closedKey = 'notiflag.closed.' + o.base;
@@ -1004,20 +1018,14 @@ function ruleList(o) {
   const importBox = h('div', { class: 'importbox', hidden: '' });
   const historyButton = h('button', { type: 'button', class: 'btn small ghost', 'aria-expanded': 'false', onclick: () => toggleHistory() });
   const historyBox = h('div', { class: 'histbox', hidden: '' });
-  const beside = !!o.io;
   const orderHint = h('p', { class: 'hint' });
   const ioPanel = h('div', { class: 'panel iopanel', hidden: '' });
   const showIo = (open) => { ioPanel.hidden = !open; o.ioButton.setAttribute('aria-expanded', String(open)); };
-  if (beside) {
-    ioPanel.append(h('div', { class: 'rtools' }, exportButton, importButton, templateButton, historyButton, file), importBox, historyBox);
-    o.io.replaceChildren(ioPanel, msg);
-    o.ioButton.addEventListener('click', () => showIo(ioPanel.hidden));
-    o.tools.replaceChildren(filter, orderHint, h('div', { class: 'rtools' }, count, openAll, closeAll),
-      h('div', { class: 'rtools' }, shownOn, shownOff, shownTag, shownExport, deleteShown), askBox);
-  } else o.tools.replaceChildren(
-    h('div', { class: 'rtools' }, filter, exportButton, importButton, templateButton, historyButton, file),
-    h('div', { class: 'rtools' }, count, openAll, closeAll, shownOn, shownOff, shownTag, shownExport, deleteShown),
-    importBox, askBox, msg, historyBox);
+  ioPanel.append(h('div', { class: 'rtools' }, exportButton, importButton, templateButton, historyButton, file), importBox, historyBox);
+  o.io.replaceChildren(msg, ioPanel); // an answer stands above what it is about
+  o.ioButton.addEventListener('click', () => showIo(ioPanel.hidden));
+  o.tools.replaceChildren(filter, orderHint, h('div', { class: 'rtools' }, count, openAll, closeAll),
+    h('div', { class: 'rtools' }, shownOn, shownOff, shownTag, shownExport, deleteShown), askBox);
   // The list is built before the language is loaded: its texts are set with every load.
   const label = () => {
     filter.placeholder = t('rules_filter', 'Filter: words or tag:keyword');
@@ -1050,7 +1058,7 @@ function ruleList(o) {
     if ((base || '') !== st.base) for (const b of msg.querySelectorAll('.undo')) b.remove();
     st.rules = rules; st.never = new Map((never || []).map((x) => [x.id, x])); st.base = base || '';
     draw();
-    if (o.changed) o.changed();
+    o.changed();
   };
   // "Never applies: rule 1 "Reception" comes first."
   const neverText = (x) => fill(t('rules_never', 'Never applies: rule {position} “{rule}” comes first.'), { position: x.by_position, rule: x.by_rule });
@@ -1062,7 +1070,7 @@ function ruleList(o) {
     for (const f of prefixes(st.rules[at].folder)) st.closed.delete(lc(f));
     keepClosed();
     st.flash = id;
-    if (o.show) o.show(id);
+    o.show(id);
     st.page = Math.floor(Math.max(0, rows().findIndex((x) => x.rule && x.rule.id === id)) / RULES_PAGE); draw();
     const el = o.box.querySelector(`[data-rule="${CSS.escape(id)}"]`);
     if (!el) return;
@@ -1077,7 +1085,7 @@ function ruleList(o) {
     const el = o.draw(r, n, api_);
     el.dataset.rule = r.id;
     if (st.flash === r.id) el.classList.add('flash');
-    if (row) { el.style.setProperty('--depth', row.depth); if (!beside) el.tabIndex = 0; draggable(el, row); }
+    if (row) { el.style.setProperty('--depth', row.depth); draggable(el, row); }
     const x = st.never.get(r.id);
     if (x) el.querySelector('.body').append(h('div', { class: 'never' }, neverText(x), ' ',
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => jump(x.by_id) },
@@ -1224,17 +1232,9 @@ function ruleList(o) {
     const sib = siblings();
     const me = sib.get(x.folder != null ? 'f:' + lc(x.folder) : 'r:' + x.rule.id);
     const first = !me || me.i === 0; const last = !me || me.i === me.list.length - 1;
-    if (beside) {
-      const place = (by, dir, end, text) => h('button', { type: 'button', class: 'btn small ghost', title: by < 0 ? 'Alt+↑' : 'Alt+↓',
-        'data-step': dir, disabled: end ? '' : null, onclick: () => step(x, by, x.rule ? dir : 'row') }, text);
-      return [place(-1, 'up', first, '↑ ' + t('rule_up', 'Up')), place(1, 'down', last, '↓ ' + t('rule_down', 'Down')),
-        h('button', { type: 'button', class: 'btn small ghost', onclick: () => askMove(x) }, t('rules_move_to', 'Move to…'))];
-    }
-    return [
-      h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_up', 'Move up'), title: t('alarm_rule_up', 'Move up') + ' (Alt+↑)',
-        'data-step': 'up', disabled: first ? '' : null, onclick: () => step(x, -1, 'up') }, '↑'),
-      h('button', { type: 'button', class: 'btn small ghost', 'aria-label': t('alarm_rule_down', 'Move down'), title: t('alarm_rule_down', 'Move down') + ' (Alt+↓)',
-        'data-step': 'down', disabled: last ? '' : null, onclick: () => step(x, 1, 'down') }, '↓'),
+    const place = (by, dir, end, text) => h('button', { type: 'button', class: 'btn small ghost', title: by < 0 ? 'Alt+↑' : 'Alt+↓',
+      'data-step': dir, disabled: end ? '' : null, onclick: () => step(x, by, x.rule ? dir : 'row') }, text);
+    return [place(-1, 'up', first, '↑ ' + t('rule_up', 'Up')), place(1, 'down', last, '↓ ' + t('rule_down', 'Down')),
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => askMove(x) }, t('rules_move_to', 'Move to…'))];
   }
 
@@ -1393,8 +1393,8 @@ function ruleList(o) {
   document.addEventListener('dragover', (ev) => {
     if (!dragging) return;
     const edge = 90;
-    // The list beside its editor scrolls in itself.
-    if (beside && o.box.scrollHeight > o.box.clientHeight) {
+    // The list scrolls in itself, unless it has the whole page.
+    if (o.box.scrollHeight > o.box.clientHeight) {
       const b = o.box.getBoundingClientRect(), near = 45;
       if (ev.clientX < b.left || ev.clientX > b.right) return;
       if (ev.clientY < b.top + near) o.box.scrollBy(0, -Math.ceil((b.top + near - ev.clientY) / 3));
@@ -1420,7 +1420,7 @@ function ruleList(o) {
     items.style.left = Math.max(8, b.right - m.width) + 'px';
     items.style.top = Math.max(8, b.bottom + 4 + m.height > innerHeight ? b.top - 4 - m.height : b.bottom + 4) + 'px';
   }
-  if (beside) for (const what of [window, o.box]) what.addEventListener('scroll', () => {
+  for (const what of [window, o.box]) what.addEventListener('scroll', () => {
     const open = o.box.querySelector('details.menu[open]'); if (open) placeMenu(open);
   });
 
@@ -1441,11 +1441,11 @@ function ruleList(o) {
         h('div', { class: 'meta' }, h('span', {}, (s.rules === 1 ? fill(t('rules_import_at', 'Rule {n}'), { n: s.from })
           : fill(t('rules_folder_places', 'Rules {from}–{to}'), { from: s.from, to: s.from + s.rules - 1 })) + ' · ' + info.join(' · ')),
           s.never ? h('span', { class: 'never-count' }, fill(t('rules_folder_never', '{count} never apply', s.never), { count: s.never })) : null)),
-      h('div', { class: 'acts' }, ...(beside ? [] : stepButtons(x)),
+      h('div', { class: 'acts' },
         // What applies to all rules of the folder, in a menu: the row stays readable when narrow.
-        h('details', { class: 'menu', ontoggle: (ev) => { if (beside && ev.target.open) placeMenu(ev.target); } }, h('summary', { class: 'btn small ghost' }, t('rules_folder_menu', 'Folder'), ' ▾'),
+        h('details', { class: 'menu', ontoggle: (ev) => { if (ev.target.open) placeMenu(ev.target); } }, h('summary', { class: 'btn small ghost' }, t('rules_folder_menu', 'Folder'), ' ▾'),
           h('div', { class: 'menu-items', onclick: (ev) => { ev.currentTarget.closest('details').open = false; } },
-            ...(beside ? stepButtons(x) : []),
+            ...stepButtons(x),
             s.off ? button({ onclick: () => bulk(s.ids, 'on') }, t('rules_folder_on', 'Turn all on')) : null,
             allOff ? null : button({ onclick: () => bulk(s.ids, 'off') }, t('rules_folder_off_all', 'Turn all off')),
             button({ onclick: () => askTag(s.ids) }, t('rules_shown_tag_short', 'Keyword…')),
@@ -1494,8 +1494,7 @@ function ruleList(o) {
     try { const d = await api('GET', o.base); st.max = d.max || st.max; set(d.rules, d.never, d.base); } catch (e) { alertError(e); }
     if (!historyBox.hidden) showHistory();
   }
-  // Returns the warning when the saved rule never applies (it is saved all the same).
-  const save = async (rule) => (await store(rule)).warning;
+  // Returns the rule's id, and a warning when it never applies (it is saved all the same).
   async function store(rule) {
     const d = rule.id ? await api('PUT', o.base + '/' + encodeURIComponent(rule.id), rule) : await api('POST', o.base, rule);
     set(d.rules, d.never, d.base);
@@ -1587,7 +1586,7 @@ function ruleList(o) {
     const f = file.files[0];
     file.value = '';
     if (!f) return;
-    if (beside) showIo(true);
+    showIo(true);
     try { parsed = JSON.parse(await f.text()); } catch (e) {
       say(msg, t('rules_import_not_json', 'The file is not valid JSON:') + ' ' + e.message); return;
     }
@@ -1682,41 +1681,136 @@ function ruleList(o) {
 
   // What a rule's own entry uses.
   const api_ = {
-    save: async (rule) => { try { say(msg, await save(rule)); } catch (e) { fail(e); } },
     moveButtons: (r, n) => stepButtons({ rule: r, n }),
-    deleteButton: (r) => h('button', { type: 'button', class: 'btn small danger', onclick: () => removeRule(r) }, t('delete', 'Delete')),
     // A keyword filters the list by it.
     tagChips: (r) => ((r.tags || []).length ? h('span', { class: 'tags' }, ...r.tags.map((tag) =>
       h('button', { type: 'button', class: 'chip tag', 'aria-label': fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
         title: fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
         onclick: () => { filter.value = st.filter = 'tag:' + tag; st.page = 0; draw(); } }, tag))) : null),
   };
-  return { load, save, store, jump, redraw: draw, focus: focusRule, remove: removeRule, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules, folders };
+  return { load, store, jump, redraw: draw, focus: focusRule, remove: removeRule, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules, folders };
 }
 
-// Rules for monitoring events: the first whose pattern fits decides text, severity and recipients.
-// The list stands on the left, the rule chosen in it on the right. Without a choice the first one is shown;
-// newRule: a new one is being written; ruleShown: the rule as it was filled in.
-let editingRule = null, newRule = false, ruleShown = '';
-function drawMonitoringRule(r, n, list) {
-  const on = r.enabled !== false, chosen = r.id === editingRule;
-  const choose = () => { if (chosen || openRule(r)) afterOpen(r); };
-  return h('div', { class: 'item ' + (r.severity || '') + (on ? '' : ' done') + (chosen ? ' chosen' : '') },
+// The editor beside a rule list. Without a choice the first rule is shown; id: the rule open, null for a new one.
+// REST: the last row of the list, for what no rule fits, opened like a rule (the silent alarm).
+const REST = 'rest';
+const sameRow = (a, b) => JSON.stringify(a) === b;
+function ruleDesk(o) {
+  // o: { desk, list(), msg, draft(id) the name in drafts, fill(rule or null), bar(), read() the rule as entered, first field;
+  //      rest() what stands in the last row, restRow, saveRest() }
+  let id = null, shown = ''; // shown: the rule as it was filled in
+  let fresh = false; // a new one is being written
+  const desk = $(o.desk), toList = desk.querySelector('.tolist');
+  const find = (x) => (x === REST ? o.rest() : o.list().find(x));
+  const changed = () => drafts.changed(o.draft(id));
+  // In half a window the editor takes the place of the list.
+  const listHidden = () => getComputedStyle(toList).display !== 'none';
+  const focus = () => (id === REST ? $(o.restRow).focus() : o.list().focus(id));
+  function fill(r) {
+    id = r ? r.id : null; shown = r ? JSON.stringify(r) : '';
+    say(o.msg, '');
+    o.fill(r);
+    drafts.mark(o.draft(id));
+    o.bar();
+  }
+  // Opens a rule, or an empty one (null), whatever is in the form.
+  function start(r) {
+    fresh = !r; fill(r);
+    desk.classList.add('open');
+    o.list().redraw();
+  }
+  // The same, but asks first. False when somebody chose to keep what is not saved.
+  function open(r) {
+    if (!drafts.mayDrop(o.draft(id))) return false;
+    start(r);
+    return true;
+  }
+  // A click in the list.
+  function choose(r) {
+    if (r.id !== id && !open(r)) return;
+    desk.classList.add('open');
+    if (!listHidden()) return focus();
+    toList.focus({ preventScroll: true }); desk.scrollIntoView({ block: 'start' });
+  }
+  function back() {
+    desk.classList.remove('open');
+    if (id && listHidden()) focus();
+  }
+  function reset() { if (id !== REST) { fresh = false; fill(null); } }
+  // The list changed, here or by somebody else: the editor follows, but never over what is being written.
+  function follow() {
+    const r = id && find(id);
+    if (r) {
+      if (changed()) return;
+      if (!sameRow(r, shown)) fill(r); else if (o.again) o.again(); // its place may be another one
+      return;
+    }
+    if (id && changed()) {
+      // Deleted meanwhile: what was written becomes a new rule.
+      id = null; fresh = true; o.bar();
+      return say(o.msg, t('rule_gone', 'This rule has been deleted meanwhile. Your entries are still here: “Create” saves them as a new rule.'));
+    }
+    if (fresh || changed()) return;
+    fill(o.list().all()[0] || (o.rest ? o.rest() : null));
+    if (id) o.list().redraw();
+  }
+  async function submit(ev) {
+    ev.preventDefault();
+    if (id && !changed()) return;
+    try {
+      const d = id === REST ? await o.saveRest() : await o.list().store({ id: id || '', ...o.read() });
+      fresh = false; fill(find(d.id));
+      o.list().redraw();
+      say(o.msg, d.warning ? t('saved', 'Saved.') + ' ' + d.warning : t('saved', 'Saved.'), !d.warning);
+    } catch (e) {
+      say(o.msg, e.message);
+      if (e.status === 404) o.list().load(); // gone meanwhile: follow says so
+    }
+  }
+  function cancel() {
+    if (id) return fill(find(id));
+    reset(); follow(); back();
+  }
+  // Heading and the bar at the bottom, after every change in the form.
+  function bar({ heading, save, cancel: no, remove }) {
+    const now = changed(), saved = !!id && !now;
+    $(heading).textContent = id === REST ? t('alarm_rest', 'For everyone else') : id ? t('rule_edit', 'Change rule') : t('rule_new', 'New rule');
+    $(save).textContent = saved ? t('all_saved', 'Everything saved') : id ? t('save', 'Save') : t('create', 'Create');
+    $(save).setAttribute('aria-disabled', String(saved)); // not disabled: it would lose the focus
+    $(no).hidden = !now && !fresh;
+    $(remove).hidden = !id || id === REST;
+  }
+  toList.addEventListener('click', back);
+  $(o.newButton).addEventListener('click', () => { if (!open(null)) return; if (listHidden()) desk.scrollIntoView({ block: 'start' }); $(o.field).focus(); });
+  return { id: () => id, start, choose, reset, follow, submit, cancel, bar, refill: () => { shown = ''; },
+    remove: async () => { const r = o.list().find(id); if (r && await o.list().remove(r)) desk.classList.remove('open'); },
+    // Opened from a link in the list; another rule being changed stays open.
+    show: (x) => { if (x !== id && !changed()) { fresh = false; fill(find(x)); } if (x === id) desk.classList.add('open'); } };
+}
+let monitoringDesk, alarmDesk;
+
+// A rule in its list; the one open in the editor has the buttons to move it.
+function ruleRow(desk, r, n, list, { look, name, detail }) {
+  const on = r.enabled !== false, chosen = r.id === desk.id(), choose = () => desk.choose(r);
+  return h('div', { class: 'item ' + (look || '') + (on ? '' : ' done') + (chosen ? ' chosen' : '') },
     h('div', { class: 'body' },
       // No <button>: browsers start no drag on one.
       h('div', { class: 'choose', role: 'button', tabindex: '0', 'aria-pressed': String(chosen), onclick: choose,
         onkeydown: (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && !ev.altKey) { ev.preventDefault(); choose(); } } },
-      // Title and message are templates: {host} and the like are filled in per event.
-      h('strong', {}, (n + 1) + '. ', h('span', { 'data-template': '' }, r.title)),
+      h('strong', {}, (n + 1) + '. ', name),
       on ? null : h('span', { class: 'chip' }, t('alarm_rule_is_off', 'off')),
-      h('div', { class: 'meta' }, h('code', {}, r.pattern), h('span', {}, '→ ' + labelList(r.targets)))),
+      h('div', { class: 'meta' }, ...detail)),
       list.tagChips(r)),
     chosen ? h('div', { class: 'acts' }, ...list.moveButtons(r, n)) : null);
 }
 
+// Rules for monitoring events: the first whose pattern fits decides text, severity and recipients.
+// Title and message are templates: {host} and the like are filled in per event.
+const drawMonitoringRule = (r, n, list) => ruleRow(monitoringDesk, r, n, list, { look: r.severity, name: h('span', { 'data-template': '' }, r.title),
+  detail: [h('code', {}, r.pattern), h('span', {}, '→ ' + labelList(r.targets))] });
+
 // Fills the editor; null: an empty rule.
 function fillRule(r) {
-  editingRule = r ? r.id : null; ruleShown = r ? JSON.stringify(r) : '';
   $('ruleForm').reset(); pickers.rule.clear();
   if (r) {
     $('rPattern').value = r.pattern; $('rTitle').value = r.title; $('rMessage').value = r.message;
@@ -1724,86 +1818,19 @@ function fillRule(r) {
     $('rEnabled').checked = r.enabled !== false;
     pickers.rule.set(r.targets);
   }
-  say('ruleMsg', '');
   ruleFrom.close();
   if (r) ruleTrial.run(); else ruleTrial.clear();
-  drafts.mark('rule');
-  ruleBar();
 }
-function resetRule() { newRule = false; fillRule(null); }
+const readRule = () => ({ pattern: $('rPattern').value, title: $('rTitle').value, message: $('rMessage').value, severity: $('rSeverity').value,
+  targets: pickers.rule.get(), tags: parseTags($('rTags').value), folder: $('rFolder').value, enabled: $('rEnabled').checked });
 
-// Heading, preview and the bar at the bottom, after every change in the form.
 function ruleBar() {
-  if (!pickers.rule || !monitoringRules) return; // still starting
-  const changed = drafts.changed('rule'), saved = !!editingRule && !changed;
-  $('ruleHeading').textContent = editingRule ? t('rule_edit', 'Change rule') : t('rule_new', 'New rule');
-  $('rSave').textContent = saved ? t('all_saved', 'Everything saved') : editingRule ? t('save', 'Save') : t('create', 'Create');
-  $('rSave').setAttribute('aria-disabled', String(saved)); // not disabled: it would lose the focus
-  $('rCancel').hidden = !changed && !newRule;
-  $('rDelete').hidden = !editingRule;
+  if (!pickers.rule || !monitoringDesk) return; // still starting
+  monitoringDesk.bar({ heading: 'ruleHeading', save: 'rSave', cancel: 'rCancel', remove: 'rDelete' });
   const title = $('rTitle').value.trim(), severity = $('rSeverity').value || 'error';
   $('rPreview').hidden = !title;
   $('rPreview').className = 'bar ' + severity;
   $('rPreview').textContent = barText(barLabel(severity), title, $('rMessage').value.trim());
-}
-
-// Opens a rule, or an empty one (null), in the editor. False when somebody chose to keep what is not saved.
-function openRule(r) {
-  if (!drafts.mayDrop('rule')) return false;
-  newRule = !r; fillRule(r);
-  $('ruleDesk').classList.add('open');
-  monitoringRules.redraw();
-  return true;
-}
-// In half a window the editor takes the place of the list.
-const listHidden = () => getComputedStyle($('ruleToList')).display !== 'none';
-function afterOpen(r) {
-  $('ruleDesk').classList.add('open');
-  if (listHidden()) { $('ruleToList').focus({ preventScroll: true }); $('ruleDesk').scrollIntoView({ block: 'start' }); }
-  else if (r) monitoringRules.focus(r.id);
-}
-function backToRules() {
-  $('ruleDesk').classList.remove('open');
-  if (editingRule && listHidden()) monitoringRules.focus(editingRule);
-}
-
-// The list changed, here or by somebody else: the editor follows, but never over what is being written.
-function rulesChanged() {
-  const changed = drafts.changed('rule'), r = editingRule && monitoringRules.find(editingRule);
-  if (r) {
-    if (changed) return;
-    if (JSON.stringify(r) !== ruleShown) fillRule(r); else ruleTrial.run(); // its place may be another one
-    return;
-  }
-  if (editingRule && changed) {
-    // Deleted meanwhile: what was written becomes a new rule.
-    editingRule = null; newRule = true; ruleBar();
-    return say('ruleMsg', t('rule_gone', 'This rule has been deleted meanwhile. Your entries are still here: “Create” saves them as a new rule.'));
-  }
-  if (newRule || changed) return;
-  fillRule(monitoringRules.all()[0] || null);
-  if (editingRule) monitoringRules.redraw();
-}
-
-async function submitRule(ev) {
-  ev.preventDefault();
-  if (editingRule && !drafts.changed('rule')) return;
-  try {
-    const d = await monitoringRules.store({ id: editingRule || '', pattern: $('rPattern').value, title: $('rTitle').value,
-      message: $('rMessage').value, severity: $('rSeverity').value, targets: pickers.rule.get(), tags: parseTags($('rTags').value),
-      folder: $('rFolder').value, enabled: $('rEnabled').checked });
-    newRule = false; fillRule(monitoringRules.find(d.id));
-    monitoringRules.redraw();
-    say('ruleMsg', d.warning ? t('saved', 'Saved.') + ' ' + d.warning : t('saved', 'Saved.'), !d.warning);
-  } catch (e) {
-    say('ruleMsg', e.message);
-    if (e.status === 404) monitoringRules.load(); // gone meanwhile: rulesChanged says so
-  }
-}
-
-function cancelRule() {
-  if (editingRule) return fillRule(monitoringRules.find(editingRule));
-  resetRule(); rulesChanged(); backToRules();
 }
 
 // "Would have fitted x of the last y events": the pattern tried on the inbound log, the way the
@@ -1829,7 +1856,7 @@ const ruleTrial = (() => {
     const pattern = $('rPattern').value.trim(), n = ++asked;
     if (!pattern) { last = null; return draw(); }
     try {
-      const r = await api('POST', '/api/admin/rules/trial', { pattern, id: editingRule || '' });
+      const r = await api('POST', '/api/admin/rules/trial', { pattern, id: monitoringDesk.id() || '' });
       if (n === asked) { last = r; draw(); }
     } catch { if (n === asked) { last = null; draw(); } }
   }
@@ -1873,8 +1900,7 @@ const ruleFrom = (() => {
     try { d = await api('GET', '/api/admin/rules/suggest?' + new URLSearchParams(q)); } catch (e) { return refused(e); }
     // The proposal takes the place of a rule being written.
     if (!drafts.mayDrop('rule') || !go('rules/monitoring')) return;
-    newRule = true; fillRule(null);
-    $('ruleDesk').classList.add('open'); monitoringRules.redraw();
+    monitoringDesk.start(null);
     ev = d;
     $('rSeverity').value = ['error', 'warning', 'info'].includes(d.severity) ? d.severity : '';
     $('rMessage').value = '{message}';
@@ -1952,10 +1978,8 @@ const ruleCheck = (() => {
 
 // ---- rules of the silent alarm --------------------------------------------------------------
 
-let editingAlarmRule = null;
-const ALARM_FALLBACKS = { all: ['alarm_fallback_all', 'Send it to every computer'],
-  targets: ['alarm_fallback_targets', 'Also send it to these fallback recipients'],
-  off: ['alarm_fallback_off', 'Send it nowhere else (only flag it)'] };
+const ALARM_FALLBACKS = { all: ['alarm_fallback_all', 'Every computer'], targets: ['alarm_fallback_targets', 'Fallback recipients'],
+  off: ['alarm_fallback_off', 'Only flag it'] };
 const alarmRuleTargets = (r) => [...r.sources, ...r.targets, ...r.fallback_targets,
   ...(r.escalation || []).flatMap((step) => step.targets)];
 const labelList = (targets) => (targets.length ? targets.map(targetLabel).join(', ') : everyone());
@@ -1963,94 +1987,108 @@ const stepText = (e) => e.minutes + ' ' + t('alarm_step_unit', 'min') + ': ' + (
 const stepsText = (steps) => (steps.length ? steps.map(stepText).join(' · ') : t('alarm_steps_none', 'no escalation'));
 const fallbackText = (kind, targets) => (kind === 'targets' ? labelList(targets) : t(...ALARM_FALLBACKS[kind]));
 
-// Rules of the silent alarm: who raises it decides who gets it. Every change is saved at once.
-function drawAlarmRule(r, n, list) {
-  const button = (attrs, text) => h('button', { type: 'button', class: 'btn small ghost', ...attrs }, text);
-  return h('div', { class: 'item ' + (r.enabled ? 'alarm' : 'done') },
-    h('div', { class: 'body' }, h('strong', {}, (n + 1) + '. ' + r.name),
-      r.enabled ? null : h('span', { class: 'chip' }, t('alarm_rule_is_off', 'off')),
-      list.tagChips(r),
-      h('div', { class: 'meta' },
-        h('span', {}, r.sources.map(targetLabel).join(', ') + ' → ' + labelList(r.targets)),
-        r.escalation ? h('span', {}, t('alarm_escalation_short', 'Escalation') + ': ' + stepsText(r.escalation)) : null,
-        r.fallback ? h('span', {}, t('alarm_fallback_short', 'Nobody online') + ': ' + fallbackText(r.fallback, r.fallback_targets)) : null)),
-    h('div', { class: 'acts' }, ...list.moveButtons(r, n),
-      button({ onclick: () => list.save({ ...r, enabled: !r.enabled }) },
-        r.enabled ? t('alarm_rule_off', 'Turn off') : t('alarm_rule_on', 'Turn on')),
-      button({ onclick: () => editAlarmRule(r) }, t('edit', 'Edit')),
-      list.deleteButton(r)));
-}
+// Rules of the silent alarm: who raises it decides who gets it.
+const drawAlarmRule = (r, n, list) => ruleRow(alarmDesk, r, n, list, { look: 'alarm', name: r.name,
+  detail: [h('span', {}, r.sources.map(targetLabel).join(', ') + ' → ' + labelList(r.targets))] });
 
-function syncAlarmRule() {
-  $('arStepsBox').hidden = $('arEscalation').value !== 'own';
-  $('arFallbackBox').hidden = $('arFallback').value !== 'targets';
-}
+// What applies when no rule fits: kept in the settings, shown and changed like a rule.
+const ALARM_FIELDS = ['alarm_targets', 'alarm_fallback', 'alarm_fallback_targets', 'alarm_escalation', 'alarm_title', 'alarm_message'];
+const alarmRest = () => ({ id: REST, ...Object.fromEntries(ALARM_FIELDS.map((k) => [k, settings[k]])) });
 
 function fillAlarmRule(r) {
-  $('arName').value = r.name || '';
-  $('arTags').value = (r.tags || []).join(' ');
-  $('arFolder').value = r.folder || '';
-  pickers.ruleSources.set(r.sources || []);
-  pickers.ruleTargets.set(r.targets || []);
-  $('arEscalation').value = r.escalation ? 'own' : '';
-  ruleSteps.set(r.escalation || []);
-  $('arFallback').value = r.fallback || '';
-  pickers.ruleFallback.set(r.fallback_targets || []);
-  $('arTitle').value = r.title || '';
-  $('arMessage').value = r.message || '';
-  $('arSave').textContent = r.id ? t('save', 'Save') : t('create', 'Create');
-  $('arCancel').hidden = !r.id;
-  syncAlarmRule();
+  const rest = !!r && r.id === REST;
+  $('alarmRuleForm').hidden = rest; $('alarmStandardForm').hidden = !rest;
+  $('arSave').setAttribute('form', rest ? 'alarmStandardForm' : 'alarmRuleForm');
+  // The form left is as saved again: what was typed there was dropped, or saved.
+  if (rest || drafts.changed('standard')) fillStandard();
+  $('alarmRuleForm').reset();
+  for (const p of [pickers.ruleSources, pickers.ruleTargets, pickers.ruleFallback]) p.clear();
+  ruleSteps.set([]);
+  if (r && !rest) {
+    $('arName').value = r.name; $('arTags').value = (r.tags || []).join(' '); $('arFolder').value = r.folder || '';
+    $('arEnabled').checked = r.enabled;
+    pickers.ruleSources.set(r.sources); pickers.ruleTargets.set(r.targets);
+    $('arEscalation').value = r.escalation ? 'own' : ''; ruleSteps.set(r.escalation || []);
+    $('arFallback').value = r.fallback || ''; pickers.ruleFallback.set(r.fallback_targets || []);
+    $('arTitle').value = r.title || ''; $('arMessage').value = r.message || '';
+  }
+  $('arTexts').open = !!r && !!(r.title || r.message);
+  $('arWhich').replaceChildren(); say('arWhichMsg', '');
   drafts.mark('alarmRule');
 }
+const readAlarmRule = () => {
+  const fallback = $('arFallback').value || null;
+  return { enabled: $('arEnabled').checked, name: $('arName').value, tags: parseTags($('arTags').value), folder: $('arFolder').value,
+    sources: pickers.ruleSources.get(), targets: pickers.ruleTargets.get(),
+    escalation: $('arEscalation').value === 'own' ? ruleSteps.get() : null,
+    fallback, fallback_targets: fallback === 'targets' ? pickers.ruleFallback.get() : [],
+    title: $('arTitle').value.trim() || null, message: $('arMessage').value.trim() || null };
+};
 
-function editAlarmRule(r) {
-  resetAlarmRule();
-  editingAlarmRule = r.id;
-  fillAlarmRule(r);
-  $('alarmRuleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  $('arName').focus({ preventScroll: true });
+function alarmBar() {
+  if (!alarmDesk || !ruleSteps) return; // still starting
+  $('arFallbackBox').hidden = $('arFallback').value !== 'targets';
+  $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets';
+  // Steps out of sight count for nothing: a wrong number there must not hold up saving either.
+  const own = $('arEscalation').value === 'own';
+  $('arStepsBox').hidden = !own;
+  for (const el of $('arSteps').querySelectorAll('input[type=number]')) el.disabled = !own;
+  alarmDesk.bar({ heading: 'arHeading', save: 'arSave', cancel: 'arCancel', remove: 'arDelete' });
+  const rest = alarmDesk.id() === REST;
+  $('alarmRest').classList.toggle('chosen', rest); $('alarmRest').setAttribute('aria-pressed', String(rest));
+  drawCourse();
 }
 
-function resetAlarmRule() {
-  editingAlarmRule = null;
-  for (const p of [pickers.ruleSources, pickers.ruleTargets, pickers.ruleFallback]) p.clear();
-  fillAlarmRule({});
-  say('arMsg', '');
+// "How this alarm runs", from what is entered. As alarm.rs decides it: the fallback counts while nobody among the
+// recipients is online; the steps count from the moment it was raised, until somebody takes care of it; the all-clear
+// is possible 2 minutes after that (CLEAR_AFTER_SECONDS), and without it the alarm goes to everyone after 5
+// (CLAIM_TIMEOUT_SECONDS).
+const CLEAR_AFTER = 2, CLAIM_TIMEOUT = 5;
+function drawCourse() {
+  const rest = alarmDesk.id() === REST;
+  const saved = (list) => (list || []).map((x) => ({ minutes: x.minutes, targets: x.all ? [] : x.targets }));
+  const first = (rest ? pickers.alarm : pickers.ruleTargets).chosen();
+  const steps = rest ? alarmSteps.chosen() : $('arEscalation').value === 'own' ? ruleSteps.chosen() : saved(settings.alarm_escalation);
+  const [kind, extra] = rest ? [$('sAlarmFallback').value, pickers.alarmFallback.chosen()]
+    : $('arFallback').value ? [$('arFallback').value, pickers.ruleFallback.chosen()] : [settings.alarm_fallback, settings.alarm_fallback_targets];
+  const who = (list) => (!list ? t('alarm_rule_no_source', 'Nobody chosen yet') : list.length ? labelList(list) : t('alarm_course_all', 'every computer'));
+  const after = (n) => fill(t('alarm_course_after', 'After {n} min'), { n });
+  const add = (list, key = 'alarm_course_add', text = 'Also to {who}') => (list ? fill(t(key, text), { who: who(list) }) : who(null));
+  const end = settings.alarm_minutes || 0;
+  let all = !!first && !first.length;
+  const rows = [[t('alarm_course_now', 'At once'), first && !first.length ? everyone() : who(first)]];
+  if (!all) rows.push([t('alarm_fallback_short', 'Nobody online'), kind === 'off' ? t('alarm_course_flag', 'Only a note under “Messages”') : add(kind === 'all' ? [] : extra)]);
+  for (const x of steps.slice().sort((a, b) => a.minutes - b.minutes)) {
+    rows.push([after(x.minutes), end && x.minutes >= end ? t('alarm_course_late', 'Never comes to this: the alarm ends before.')
+      : all ? t('alarm_course_nothing', 'Changes nothing: the alarm goes to everyone already.')
+      : add(x.targets, 'alarm_course_step', 'Also to {who}, if nobody has taken care of it yet')]);
+    if (x.targets && !x.targets.length && !(end && x.minutes >= end)) all = true;
+  }
+  rows.push([t('alarm_course_claimed', 'Taken care of'), fill(t('alarm_course_claimed_text', 'All recipients see by whom; the all-clear is possible after {n} minutes.'), { n: CLEAR_AFTER })],
+    [fill(t('alarm_course_plus', '+ {n} min'), { n: CLAIM_TIMEOUT }), t('alarm_course_expired', 'Without the all-clear the alarm goes to every computer.')]);
+  if (end) rows.push([after(end), t('alarm_course_end', 'The alarm ends by itself.')]);
+  $('arCourse').replaceChildren(...rows.map(([when, what]) => h('li', {}, h('strong', {}, when), h('span', {}, what))));
+  const open = all || kind === 'all' || [first, kind === 'targets' ? extra : [], ...steps.map((x) => x.targets)].some((list) => list && list.includes('host:*'));
+  $('arSecret').textContent = open ? t('alarm_course_open', 'Not confidential: this alarm can go to every computer even if nobody has taken care of it yet.')
+    : fill(t('alarm_course_secret', 'Stays with the chosen recipients, except {n} minutes after somebody took care of it without the all-clear.'), { n: CLAIM_TIMEOUT });
 }
 
-async function submitAlarmRule(ev) {
-  ev.preventDefault();
-  try {
-    const old = alarmRules.find(editingAlarmRule);
-    const fallback = $('arFallback').value || null;
-    const rule = { id: old ? old.id : '', enabled: old ? old.enabled : true, name: $('arName').value,
-      tags: parseTags($('arTags').value), folder: $('arFolder').value,
-      sources: pickers.ruleSources.get(), targets: pickers.ruleTargets.get(),
-      escalation: $('arEscalation').value === 'own' ? ruleSteps.get() : null,
-      fallback, fallback_targets: fallback === 'targets' ? pickers.ruleFallback.get() : [],
-      title: $('arTitle').value.trim() || null, message: $('arMessage').value.trim() || null };
-    const warning = await alarmRules.save(rule);
-    resetAlarmRule();
-    say('arMsg', warning ? t('saved', 'Saved.') + ' ' + warning : t('saved', 'Saved.'), !warning);
-  } catch (e) { say('arMsg', e.message); }
-}
+const planRule = (p) => (p.rule ? fill(t('alarm_rule_name', 'Rule “{name}”'), { name: p.rule }) : t('alarm_rule_standard', 'No rule fits: “For everyone else” applies'));
+// What an alarm would do, in lines of a name and a text.
+const planLines = (p) => [
+  [t('recipients', 'Recipients'), labelList(p.targets)],
+  [t('alarm_escalation_short', 'Escalation'), stepsText(p.escalation)],
+  [t('alarm_fallback_short', 'Nobody online'), fallbackText(p.fallback, p.fallback_targets)]];
 
 // Read only: what an alarm from this computer and user would do with the saved settings.
 async function whichAlarmRule() {
   const out = $('arWhich');
   try {
-    const d = await api('GET', '/api/admin/alarm/rule?computer=' + encodeURIComponent($('arComputer').value.trim())
-      + '&user=' + encodeURIComponent($('arUser').value.trim()));
-    const p = d.plan;
-    const line = (name, text) => h('div', {}, h('strong', {}, name + ': '), text);
+    const d = await api('GET', '/api/admin/alarm/rule?' + new URLSearchParams({ computer: $('arComputer').value.trim(), user: $('arUser').value.trim() }));
     out.replaceChildren(
-      h('p', { class: 'hint' }, [d.user, d.computer.toUpperCase()].filter(Boolean).join(' · ')),
-      h('div', {}, h('strong', {}, p.rule ? fill(t('alarm_rule_name', 'Rule “{name}”'), { name: p.rule })
-        : t('alarm_rule_standard', 'No rule, the standard settings apply'))),
-      line(t('recipients', 'Recipients'), labelList(p.targets)),
-      line(t('alarm_escalation_short', 'Escalation'), stepsText(p.escalation)),
-      line(t('alarm_fallback_short', 'Nobody online'), fallbackText(p.fallback, p.fallback_targets)),
+      h('p', { class: 'hint', style: 'margin-top:0' }, [d.user, d.computer.toUpperCase()].filter(Boolean).join(' · ')),
+      h('strong', {}, planRule(d.plan)),
+      ...planLines(d.plan).map(([name, text]) => h('div', { class: 'line' }, h('strong', {}, name + ': '), text)),
       ...(d.account_unknown ? [h('p', { class: 'hint' }, t('alarm_which_account',
         'Entra ID groups could not be checked: this user has not proved an account at this computer yet.'))] : []));
     say('arWhichMsg', '');
@@ -2069,7 +2107,7 @@ async function teamRenamed(from, to) {
   drafts.rename('team:' + from, 'team:' + to);
   try {
     const now = await api('GET', '/api/admin/settings');
-    for (const key of ['alarm_targets', 'alarm_fallback_targets', 'alarm_escalation']) settings[key] = now[key];
+    for (const key of ALARM_FIELDS) settings[key] = now[key];
   } catch (e) { return alertError(e); }
   alarmRules.load(); monitoringRules.load();
 }
@@ -2126,7 +2164,6 @@ async function loadSettings(force) {
   if (force || !drafts.changed('standard')) fillStandard();
   $('alarmRulesOff').hidden = !!settings.alarm_enabled;
   alarmRules.load();
-  if (!editingAlarmRule) $('arSave').textContent = t('create', 'Create');
   drawNotifyState();
   loadTestMode();
   $('sTestComputerList').replaceChildren(...(directory.computers || []).slice(0, 2000).map((c) => h('option', { value: c })));
@@ -2172,21 +2209,20 @@ function fillSettings() {
 // The standard settings of the silent alarm: they stand with its rules.
 function fillStandard() {
   $('sAlarmFallback').value = settings.alarm_fallback;
-  $('sAlarmFallbackBox').hidden = settings.alarm_fallback !== 'targets';
   pickers.alarm.set(settings.alarm_targets || []);
   pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
   alarmSteps.set(settings.alarm_escalation || []);
+  $('sAlarmTitle').value = settings.alarm_title; $('sAlarmMessage').value = settings.alarm_message;
+  $('sAlarmTexts').open = !!(settings.alarm_title || settings.alarm_message);
   drafts.mark('standard');
+  alarmBar();
 }
 
-async function saveStandard(ev) {
-  ev.preventDefault();
-  try {
-    settings = await api('PUT', '/api/admin/settings', { alarm_targets: pickers.alarm.get(), alarm_fallback: $('sAlarmFallback').value,
-      alarm_fallback_targets: pickers.alarmFallback.get(), alarm_escalation: alarmSteps.get() });
-    fillStandard();
-    say('alarmStandardMsg', t('saved', 'Saved.'), true);
-  } catch (e) { say('alarmStandardMsg', e.message); }
+async function saveStandard() {
+  settings = await api('PUT', '/api/admin/settings', { alarm_targets: pickers.alarm.get(), alarm_fallback: $('sAlarmFallback').value,
+    alarm_fallback_targets: pickers.alarmFallback.get(), alarm_escalation: alarmSteps.get(),
+    alarm_title: $('sAlarmTitle').value, alarm_message: $('sAlarmMessage').value });
+  return { id: REST };
 }
 
 // ---- Entra ID: sync state, recipients in use, connection test ------------------------------
@@ -2564,7 +2600,7 @@ async function boot(keepTab, saved) {
   }
   applyBrand();
   drawSeverity();
-  if (before && before !== meta.language) { ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); }
+  if (before && before !== meta.language) { ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); }
   if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(saved); }
   if (meta.signed_in) await enter(); else showLogin();
 }
@@ -2572,25 +2608,37 @@ async function boot(keepTab, saved) {
 document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets'), false, true), integration: picker($('gTargets'), false, true),
     rule: picker($('rTargets'), false, 'choose', false, null, () => ruleBar()),
-    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')), offlineAdmins: picker($('sOfflineAdmins'), false, false, false, (empty) => offline.noAdmins(empty)),
-    ruleSources: picker($('arSources'), false, false, true), ruleTargets: picker($('arTargets')), ruleFallback: picker($('arFallbackTargets')) };
-  alarmSteps = stepsEditor($('sAlarmSteps'), $('sAlarmStepAdd'));
-  alarmRules = ruleList({ box: $('alarmRules'), tools: $('alarmRulesTools'), base: '/api/admin/alarm/rules', draw: drawAlarmRule, folderList: 'arFolders',
-    empty: () => t('alarm_rules_none', 'No rules yet: the standard settings apply to every alarm.'),
+    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets'), false, 'choose', false, null, () => alarmBar()),
+    alarmFallback: picker($('sAlarmFallbackTargets'), false, false, false, () => {}, () => alarmBar()), offlineAdmins: picker($('sOfflineAdmins'), false, false, false, (empty) => offline.noAdmins(empty)),
+    ruleSources: picker($('arSources'), false, false, true, null, () => alarmBar()), ruleTargets: picker($('arTargets'), false, 'choose', false, null, () => alarmBar()),
+    ruleFallback: picker($('arFallbackTargets'), false, false, false, () => {}, () => alarmBar()) };
+  alarmSteps = stepsEditor($('sAlarmSteps'), $('sAlarmStepAdd'), alarmBar);
+  alarmRules = ruleList({ box: $('alarmRules'), tools: $('alarmRulesTools'), io: $('alarmIo'), ioButton: $('alarmIoOpen'), base: '/api/admin/alarm/rules', draw: drawAlarmRule, folderList: 'arFolders',
+    empty: () => t('no_rules', 'No rules yet. “New rule” creates the first one.'),
     text: (r) => [r.name, r.folder || '', r.title || '', r.message || '', ...alarmRuleTargets(r), ...alarmRuleTargets(r).map(targetLabel)].join(' '),
-    name: (r) => r.name, editing: () => editingAlarmRule, reset: resetAlarmRule });
+    name: (r) => r.name, editing: () => alarmDesk.id(), reset: () => alarmDesk.reset(), changed: () => alarmDesk.follow(), show: (id) => alarmDesk.show(id) });
   monitoringRules = ruleList({ box: $('rules'), tools: $('rulesTools'), io: $('rulesIo'), ioButton: $('rulesIoOpen'), base: '/api/admin/rules', draw: drawMonitoringRule, folderList: 'rFolders',
     empty: () => t('no_rules', 'No rules yet. “New rule” creates the first one.'),
     text: (r) => [r.pattern, r.folder || '', r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
-    name: (r) => r.pattern, editing: () => editingRule, reset: resetRule, changed: rulesChanged,
-    // Jumping to a rule opens it, unless another one is being changed.
-    show: (id) => { if (id !== editingRule && !drafts.changed('rule')) { newRule = false; fillRule(monitoringRules.find(id)); } if (id === editingRule) $('ruleDesk').classList.add('open'); } });
-  ruleSteps = stepsEditor($('arSteps'), $('arStepAdd'));
+    name: (r) => r.pattern, editing: () => monitoringDesk.id(), reset: () => monitoringDesk.reset(), changed: () => monitoringDesk.follow(), show: (id) => monitoringDesk.show(id) });
+  ruleSteps = stepsEditor($('arSteps'), $('arStepAdd'), alarmBar);
   drafts.mark('alarmRule', 'rule', 'integration', 'team', 'incident');
-  for (const id of ['arEscalation', 'arFallback']) $(id).addEventListener('change', syncAlarmRule);
-  $('alarmRuleForm').addEventListener('submit', submitAlarmRule);
-  $('arCancel').addEventListener('click', resetAlarmRule);
+  monitoringDesk = ruleDesk({ desk: 'ruleDesk', list: () => monitoringRules, msg: 'ruleMsg', draft: () => 'rule', newButton: 'ruleNew', field: 'rPattern',
+    fill: fillRule, read: readRule, bar: ruleBar, again: () => ruleTrial.run() });
+  alarmDesk = ruleDesk({ desk: 'alarmDesk', list: () => alarmRules, msg: 'arMsg', draft: (id) => (id === REST ? 'standard' : 'alarmRule'), newButton: 'alarmRuleNew', field: 'arName',
+    fill: fillAlarmRule, read: readAlarmRule, bar: alarmBar, rest: alarmRest, restRow: 'alarmRest', saveRest: saveStandard });
+  for (const [desk, forms, bar, msg, cancel, remove] of [[monitoringDesk, ['ruleForm'], ruleBar, 'ruleMsg', 'rCancel', 'rDelete'],
+    [alarmDesk, ['alarmRuleForm', 'alarmStandardForm'], alarmBar, 'arMsg', 'arCancel', 'arDelete']]) {
+    for (const f of forms) {
+      for (const type of ['input', 'change']) $(f).addEventListener(type, () => { say(msg, ''); bar(); });
+      $(f).addEventListener('submit', desk.submit);
+    }
+    $(cancel).addEventListener('click', desk.cancel);
+    $(remove).addEventListener('click', desk.remove);
+  }
+  $('alarmRest').addEventListener('click', () => alarmDesk.choose(alarmRest()));
   $('arCheck').addEventListener('click', whichAlarmRule);
+  $('arProbe').addEventListener('click', () => raiseTest('arWhichMsg', $('arComputer').value.trim(), $('arUser').value.trim()));
   for (const id of ['arComputer', 'arUser']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); whichAlarmRule(); } });
   $('sNotify').addEventListener('click', async () => { try { await Notification.requestPermission(); } catch { /* old API */ } drawNotifyState(); });
   setInterval(watchAlarms, 10000);
@@ -2599,8 +2647,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('newPageReload').addEventListener('click', () => location.reload());
   $('sTestModeOn').addEventListener('click', () => setTestMode(60));
   $('sTestModeOff').addEventListener('click', () => setTestMode(0));
-  $('sTestRaise').addEventListener('click', raiseTest);
-  $('sAlarmFallback').addEventListener('change', () => { $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets'; });
+  $('sTestRaise').addEventListener('click', () => raiseTest('testMsg', $('sTestComputer').value.trim()));
   $('testBannerEnd').addEventListener('click', async () => {
     await setTestMode(0, 'testBannerMsg');
     if ($('testBanner').hidden) $('nav').querySelector('[aria-current]').focus(); // the button is gone
@@ -2660,12 +2707,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('gCancel').addEventListener('click', resetIntegrationForm);
 
-  $('ruleForm').addEventListener('submit', submitRule);
-  for (const type of ['input', 'change']) $('ruleForm').addEventListener(type, () => { say('ruleMsg', ''); ruleBar(); });
-  $('ruleNew').addEventListener('click', () => { if (openRule(null)) { afterOpen(); $('rPattern').focus(); } });
-  $('rCancel').addEventListener('click', cancelRule);
-  $('rDelete').addEventListener('click', async () => { if (await monitoringRules.remove(monitoringRules.find(editingRule))) $('ruleDesk').classList.remove('open'); });
-  $('ruleToList').addEventListener('click', backToRules);
   $('rPattern').addEventListener('input', ruleTrial.later);
 
   document.addEventListener('click', async (e) => {
@@ -2691,7 +2732,6 @@ document.addEventListener('DOMContentLoaded', () => {
   $('sEntraTest').addEventListener('click', testEntra);
   $('cFilter').addEventListener('input', loadComputers);
   $('settingsForm').addEventListener('submit', saveSettings);
-  $('alarmStandardForm').addEventListener('submit', saveStandard);
   $('langUpload').addEventListener('click', uploadLanguage);
   $('logoRemove').addEventListener('click', async () => {
     try { await api('DELETE', '/api/admin/logo'); await boot(true); } catch (e) { say('settingsMsg', e.message); }
