@@ -164,6 +164,9 @@ test('a test alarm asks first and names the people it goes to', async ({ page, a
   const client = await playwright.request.newContext({ baseURL: process.env.UI_TEST_BASE, extraHTTPHeaders: { Authorization: 'Bearer ' + process.env.UI_TEST_CLIENT } });
   // The server only takes alarms from computers it has seen: the client checks in first.
   for (const pc of ['PC-PROBE-01', 'PC-ANDERS']) expect((await client.get(`/api/client/state?computer=${pc}&version=0.13.3`)).ok()).toBeTruthy();
+  // It stores them every few seconds, not at once.
+  await expect.poll(async () => (await (await api.get('/api/admin/computers')).json()).computers.map((c) => c.computer.toUpperCase()), { timeout: 20000 })
+    .toEqual(expect.arrayContaining(['PC-PROBE-01', 'PC-ANDERS']));
   await add(api, 'PROBE', { sources: ['host:PC-PROBE-01'], targets: ['team:Empfang'], escalation: [{ minutes: 2, all: true, targets: [] }] });
   const open_ = async () => (await (await api.get('/api/admin/incidents')).json()).incidents.filter((i) => i.status === 'active' && i.severity === 'alarm');
   try {
