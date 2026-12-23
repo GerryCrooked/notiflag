@@ -192,10 +192,39 @@ pub enum Place {
     Rule(String),
     /// A rule for monitoring events, by pattern.
     Monitoring(String),
+    /// An integration, by name.
+    Integration(String),
+    /// A message that is not over, by title.
+    Message(String),
 }
 
 fn is_team(target: &str, name: &str) -> bool {
     target.split_once(':').is_some_and(|(kind, v)| kind == "team" && v.trim().eq_ignore_ascii_case(name))
+}
+
+/// Everything an open message names: its recipients, and for a silent alarm those it may still
+/// escalate or fall back to.
+fn message_targets(i: &Incident) -> impl Iterator<Item = &String> {
+    let plan = i.alarm.iter().filter_map(|a| a.plan.as_ref());
+    let planned = plan.flat_map(|p| {
+        let steps = p.escalation.iter().flat_map(|step| &step.targets);
+        p.targets.iter().chain(&p.fallback_targets).chain(steps)
+    });
+    i.targets.iter().chain(planned)
+}
+
+/// The groups an integration names that do not exist (any more). They reach nobody.
+pub fn missing_teams<'a>(i: &'a store::Integration, teams: &[store::Team]) -> Vec<&'a str> {
+    let named = i.targets.iter().filter_map(|t| t.strip_prefix("team:")).map(str::trim);
+    named.filter(|name| !teams.iter().any(|t| t.name.eq_ignore_ascii_case(name))).collect()
+}
+
+/// Where else a group is used: integrations and messages that are not over.
+pub fn team_used_now(integrations: &[store::Integration], open: &[Incident], name: &str) -> Option<Place> {
+    if let Some(i) = integrations.iter().find(|i| i.targets.iter().any(|t| is_team(t, name))) {
+        return Some(Place::Integration(i.name.clone()));
+    }
+    open.iter().find(|i| message_targets(i).any(|t| is_team(t, name))).map(|i| Place::Message(i.title.clone()))
 }
 
 pub fn team_used(s: &store::Settings, rules: &[AlarmRule], monitoring: &[store::Rule], name: &str) -> Option<Place> {
@@ -242,6 +271,21 @@ pub fn rename_team_in_rules(rules: &mut [AlarmRule], old: &str, new: &str) -> bo
 /// The same for the rules for monitoring events.
 pub fn rename_team_in_monitoring(rules: &mut [store::Rule], old: &str, new: &str) -> bool {
     rename_in(rules.iter_mut().map(|r| &mut r.targets), old, new)
+}
+
+/// The same for an integration.
+pub fn rename_team_in_integration(i: &mut store::Integration, old: &str, new: &str) -> bool {
+    rename_in([&mut i.targets], old, new)
+}
+
+/// The same for a message, with everything a silent alarm still plans to do.
+pub fn rename_team_in_incident(i: &mut Incident, old: &str, new: &str) -> bool {
+    let mut lists: Vec<&mut Vec<String>> = vec![&mut i.targets];
+    if let Some(plan) = i.alarm.as_mut().and_then(|a| a.plan.as_mut()) {
+        lists.extend([&mut plan.targets, &mut plan.fallback_targets]);
+        lists.extend(plan.escalation.iter_mut().map(|step| &mut step.targets));
+    }
+    rename_in(lists, old, new)
 }
 
 #[derive(Deserialize)]
@@ -796,11 +840,12 @@ pub fn plan_reach(
 /// is online, and flags it when nobody at all would see it. Runs after each trigger and in
 /// the housekeeping loop.
 pub fn check_reach(app: &App) {
-    let s = app.settings.read().unwrap().clone();
-    let teams = app.teams.read().unwrap().clone();
     let mut changed = false;
     {
         let db = app.db.lock().unwrap();
+        // Read under the lock: a group renamed in between would look as if it had no members.
+        let s = app.settings.read().unwrap().clone();
+        let teams = app.teams.read().unwrap().clone();
         let open: Vec<Incident> = match store::open_by_source(&db, SOURCE) {
             Ok(list) => list.into_iter().filter(|i| i.status == "active").collect(),
             Err(e) => {
@@ -895,10 +940,11 @@ pub async fn trigger(State(app): State<App>, headers: HeaderMap, Json(form): Jso
     // Only desktops that have connected before: the client token alone, used from a script,
     // cannot raise alarms for invented computers.
     let lower = computer.to_lowercase();
-    let known = app.seen.lock().unwrap().keys().any(|(c, _)| *c == lower) || {
-        store::client_seen_since(&app.db.lock().unwrap(), &lower, now() - crate::uplink::ACTIVE_WINDOW)
-    }
-    .map_err(internal)?;
+    // One lock after the other: elsewhere `seen` is taken while the database is locked.
+    let waiting = { app.seen.lock().unwrap().keys().any(|(c, _)| *c == lower) };
+    let known =
+        waiting || { store::client_seen_since(&app.db.lock().unwrap(), &lower, now() - crate::uplink::ACTIVE_WINDOW) }
+            .map_err(internal)?;
     if !known {
         warn!(user = %user, computer = %computer, via = %via, "silent alarm from an unknown computer refused");
         return Err((StatusCode::FORBIDDEN, "Unknown computer".into()));
@@ -1352,6 +1398,35 @@ mod tests {
         assert_eq!(team_used(&s, &rules, &monitoring, "on call"), Some(Place::Offline));
         assert!(rename_team(&mut s, "On call", "Standby"));
         assert_eq!(s.offline_admin_recipients, ["team:Standby"]);
+    }
+
+    #[test]
+    fn groups_in_integrations_and_open_messages_are_found() {
+        let integration = |targets: &[&str]| store::Integration {
+            id: "i".into(),
+            name: "Zabbix".into(),
+            unmatched: "publish".into(),
+            delay_seconds: 0,
+            targets: targets.iter().map(|t| t.to_string()).collect(),
+            created_at: 0,
+            last_seen: None,
+            events: 0,
+        };
+        let conn = store::open(":memory:").unwrap();
+        let step = store::EscalationStep { minutes: 2, all: false, targets: vec!["team:Boss".into()] };
+        let council = AlarmRule { escalation: Some(vec![step]), ..rule("Council", &["host:*"]) };
+        let Outcome::Created(i) = raise_as(&conn, &settings(), Some(&council), "anna", "pc-07", None).unwrap() else {
+            panic!()
+        };
+        let used = |name: &str| team_used_now(&[integration(&["team:Desk"])], std::slice::from_ref(&*i), name);
+        assert_eq!(used("DESK"), Some(Place::Integration("Zabbix".into())));
+        assert_eq!(used("council"), Some(Place::Message(i.title.clone())));
+        assert_eq!(used("boss"), Some(Place::Message(i.title.clone())), "a step still to come");
+        assert_eq!(used("Other"), None);
+        // Names nobody has any more; no recipients at all means everyone and is fine.
+        let teams = [store::Team { id: "1".into(), name: "Desk".into(), targets: vec![], shared: false }];
+        assert_eq!(missing_teams(&integration(&["team:DESK", "team:Gone", "host:PC-1"]), &teams), ["Gone"]);
+        assert!(missing_teams(&integration(&[]), &teams).is_empty());
     }
 
     /// Colleagues on the same terminal server see the alarm; the one who raised it nowhere.

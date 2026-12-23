@@ -191,7 +191,7 @@ td.old{color:var(--amber);font-weight:600}
 .step{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px}
 .step .row{align-items:center}.step .row>strong,.step .row>span{flex:none;min-width:0}.step .row input[type=number]{flex:none;width:90px;min-width:0}.step .row select{flex:1 1 260px}
 .meta .warn{color:var(--red);font-weight:600}.meta .claimed{color:var(--green);font-weight:600}
-.msg.bad{color:var(--red)}.msg.good{color:var(--green)}
+.nobody{color:var(--red);font-weight:600}.msg.bad{color:var(--red)}.msg.good{color:var(--green)}
 code,pre{font:.83rem/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace}
 pre{background:var(--sunk);border:1px solid var(--line);padding:12px 14px;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0}
 .token{border:1px solid var(--green);border-radius:10px;padding:14px;margin-top:16px}
@@ -488,11 +488,12 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
           <label for="sOfflineMessage" data-i18n="offline_message">Text</label>
           <textarea id="sOfflineMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_message_default" placeholder="The connection to the status server is interrupted. New messages cannot arrive at the moment."></textarea>
         </details>
-        <details class="cause"><summary data-i18n="offline_cause_server_only">Only this server (the network works) – admin recipients only</summary>
+        <details class="cause"><summary><span data-i18n="offline_cause_server_only">Only this server (the network works) – admin recipients only</span> <span id="sOfflineNobodyShort" class="nobody" hidden>⚠ <span data-i18n="offline_admins_short">no recipient chosen</span></span></summary>
           <label class="check"><input type="checkbox" data-offline-cause="server_only"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
           <p class="hint" data-i18n="offline_admins_hint">Everyone else sees nothing new: for them, everything works.</p>
           <label data-i18n="offline_admins">Admin recipients</label>
           <div id="sOfflineAdmins"></div>
+          <p id="sOfflineNobody" class="nobody" role="status" hidden>⚠ <span data-i18n="offline_admins_warning">If only this server fails, nobody is told. Choose at least one recipient.</span></p>
           <label for="sOfflineAdminTitle" data-i18n="offline_admin_title">Title for admins</label>
           <input id="sOfflineAdminTitle" maxlength="120" data-i18n-placeholder="offline_admin_title_default" placeholder="Notiflag server not reachable">
           <label for="sOfflineAdminMessage" data-i18n="offline_admin_message">Text for admins</label>

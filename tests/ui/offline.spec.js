@@ -191,6 +191,65 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   expect((await put({ offline_after_unit: 'minutes', offline_after_value: 3, offline_checks: [] })).offline_checks).toEqual([]);
 });
 
+// Without admin recipients nobody hears that only the server is down: the field must not say "Alle".
+test('no admin recipients: a warning at the field and in the heading', async ({ page, request, api }) => {
+  const before = await (await api.get('/api/admin/settings')).json();
+  const put = async (data) => expect((await api.put('/api/admin/settings', { data })).ok()).toBeTruthy();
+  await put({ offline_enabled: true, offline_off: [], offline_admin_recipients: [], alarm_targets: [] });
+  try {
+    await signIn(page);
+    await page.goto('/#settings/bar');
+    await page.reload();
+    const heading = page.locator('summary', { hasText: 'Nur dieser Server' });
+    const short = heading.getByText('kein Empfänger gewählt');
+    const warning = page.getByText('Fällt nur dieser Server aus, erfährt es niemand. Wähle mindestens einen Empfänger.');
+    const field = page.locator('#sOfflineAdmins');
+    const chips = field.locator('.chips');
+    // Closed, the heading says it; opened, the field does as well.
+    await expect(short).toBeVisible();
+    await expect(warning).toBeHidden();
+    await heading.click();
+    await expect(warning).toBeVisible();
+    await expect(chips).toHaveText('Noch niemand gewählt');
+    await checkPage(page, request, 'no admin recipients');
+    // At once with every change, without saving.
+    await field.locator('select').selectOption('host');
+    await field.locator('input:visible').fill('ADM-*');
+    await expect(warning).toBeHidden();
+    await field.getByRole('button', { name: '+' }).click();
+    await expect(chips).toContainText('ADM-*');
+    await expect(chips).not.toContainText('Noch niemand gewählt');
+    for (const el of [warning, short]) await expect(el).toBeHidden();
+    await chips.getByRole('button').click();
+    await expect(chips).toHaveText('Noch niemand gewählt');
+    for (const el of [warning, short]) await expect(el).toBeVisible();
+    // Only while the cause and the whole message are on.
+    const cause = page.locator('[data-offline-cause="server_only"]');
+    await cause.uncheck();
+    for (const el of [warning, short]) await expect(el).toBeHidden();
+    await cause.check();
+    for (const el of [warning, short]) await expect(el).toBeVisible();
+    const on = page.locator('#sOfflineEnabled');
+    await on.uncheck();
+    for (const el of [warning, short]) await expect(el).toBeHidden();
+    await on.check();
+    // Saving works all the same.
+    await page.locator('[data-msg="offlineMsg"]').click();
+    await expect(page.locator('#offlineMsg')).toHaveText('Gespeichert.');
+    await expect(warning).toBeVisible();
+    // Everywhere else an empty choice keeps its meaning.
+    await page.locator('#settingsNav [data-sub="alarm"]').click();
+    await expect(page.locator('#sAlarmTargets .chips')).toHaveText('Alle');
+    await expect(page.locator('#arSources .chips')).toHaveText('Noch niemand gewählt');
+    await page.locator('#settingsNav [data-sub="groups"]').click();
+    await expect(page.locator('#tTargets .chips')).toHaveText('Noch keine Mitglieder');
+    await page.locator('#nav [data-tab="incidents"]').click();
+    await expect(page.locator('#iTargets .chips')).toHaveText('Alle');
+  } finally {
+    await put(before);
+  }
+});
+
 // After an update of the server an open page is the old one: it says so, and what it does not
 // know or never loaded is not reset when it saves.
 test('a page from before an update', async ({ page, api }) => {

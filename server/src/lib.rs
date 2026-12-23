@@ -259,11 +259,9 @@ pub fn clean(s: &str, max: usize) -> String {
 /// Rebuilds the client-visible incident list and wakes waiting clients if it changed.
 pub fn refresh(app: &App) {
     let resolved_seconds = app.settings.read().unwrap().resolved_seconds;
-    let fresh = {
-        let db = app.db.lock().unwrap();
-        store::live_incidents(&db, resolved_seconds)
-    };
-    match fresh {
+    // Held until the list is in place, so that an older one never replaces a newer one.
+    let db = app.db.lock().unwrap();
+    match store::live_incidents(&db, resolved_seconds) {
         Ok(list) => {
             let changed = **app.live.read().unwrap() != list;
             if changed {
@@ -560,8 +558,31 @@ fn visible(i: &Incident, user: &str, computer: &str, person: Option<&ad::Person>
     visible_with(i, &Desk { user, computer, person, ..Desk::default() }, &[])
 }
 
-/// A client says goodbye (sign-out, shutdown, sleep), so the overview of computers that stopped
-/// contacting the server leaves it out. Its next request makes it count again.
+/// Takes the contacts waiting to be stored, of one computer or of all, oldest first. Only with the
+/// database locked, until they are stored: a goodbye in between would otherwise be undone by them.
+fn take_seen(
+    _db: &Connection,
+    seen: &Mutex<HashMap<(String, String), Seen>>,
+    of: Option<&str>,
+) -> Vec<store::SeenClient> {
+    let mut taken = Vec::new();
+    seen.lock().unwrap().retain(|(computer, _), contact| {
+        if of.is_some_and(|of| of != computer) {
+            return true;
+        }
+        let (user, version, seen, who) = std::mem::take(contact);
+        let entra_oid = who.map(|w| w.oid).unwrap_or_default();
+        taken.push(store::SeenClient { computer: computer.clone(), user, version, seen, entra_oid });
+        false
+    });
+    // The computer list shows who was there last.
+    taken.sort_by_key(|c| c.seen);
+    taken
+}
+
+/// A client says goodbye (sign-out, shutdown, sleep): its session ends at once, also for the silent
+/// alarm. With the last session the overview of computers that stopped contacting the server leaves
+/// the computer out. The client's next request makes it count again.
 async fn client_bye(State(app): State<App>, headers: HeaderMap, Query(q): Query<ClientQuery>) -> Api {
     if !same(bearer(&headers), &app.cfg.client_token) {
         return Err((StatusCode::UNAUTHORIZED, "Client token required".into()));
@@ -570,9 +591,9 @@ async fn client_bye(State(app): State<App>, headers: HeaderMap, Query(q): Query<
     let computer = clean(q.computer.as_deref().unwrap_or(""), 200).to_lowercase();
     let key = if computer.is_empty() { user.to_lowercase() } else { computer };
     if !key.is_empty() {
-        // Contacts still waiting to be written are older than this, so they do not undo it.
         let db = app.db.lock().unwrap();
-        store::sign_off(&db, &key, now()).map_err(internal)?;
+        let waiting = take_seen(&db, &app.seen, Some(&key));
+        store::sign_off(&db, &waiting, &key, &user, now()).map_err(internal)?;
     }
     ok()
 }
@@ -649,8 +670,11 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         (dir.users.get(&user).cloned(), dir.last_sync.is_some())
     };
     let me = alarm::desktop_name(q.user.as_deref().unwrap_or(""), &computer);
-    let live = app.live.read().unwrap().clone();
-    let teams = app.teams.read().unwrap().clone();
+    // Both at once: a group that just got another name must not hide its messages for a moment.
+    let (live, teams) = {
+        let live = app.live.read().unwrap();
+        (live.clone(), app.teams.read().unwrap().clone())
+    };
     let snapshot = app.entra.read().unwrap();
     let desk = Desk {
         user: &user,
@@ -1061,8 +1085,8 @@ pub(crate) fn store_settings(app: &App, s: &Settings) -> Result<(), HttpError> {
     {
         let db = app.db.lock().unwrap();
         store::save_settings(&db, s).map_err(internal)?;
+        *app.settings.write().unwrap() = s.clone();
     }
-    *app.settings.write().unwrap() = s.clone();
     app.rev.send_modify(|v| *v += 1);
     refresh(app);
     app.uplink_wake.notify_one();
@@ -1300,13 +1324,10 @@ pub(crate) fn reload_after_restore(app: &App) -> Result<(), HttpError> {
 
 // ---- notification groups (admin) -----------------------------------------------------------
 
-fn reload_teams(app: &App) -> Result<(), HttpError> {
-    let teams = { store::teams(&app.db.lock().unwrap()) }.map_err(internal)?;
-    *app.teams.write().unwrap() = teams;
-    // Who sees what may have changed: let desktops ask again.
+/// Who sees what may have changed: desktops ask again, and the hub gets the names.
+fn teams_changed(app: &App) {
     app.rev.send_modify(|v| *v += 1);
     app.uplink_wake.notify_one();
-    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -1335,32 +1356,42 @@ fn save_team(app: &App, id: String, form: TeamForm) -> Api {
     if targets.iter().any(|t| t.starts_with("team:")) {
         return Err(bad("err_team_members_kind"));
     }
-    let before = app.teams.read().unwrap().iter().find(|t| t.id == id).cloned();
-    let shared = form.shared.unwrap_or(before.as_ref().is_some_and(|t| t.shared));
-    let team = store::Team { id, name, targets, shared };
-    {
+    let team = {
+        // Everything under one lock: a second change waits, and nothing is half done in between.
         let db = app.db.lock().unwrap();
+        let before = app.teams.read().unwrap().iter().find(|t| t.id == id).cloned();
+        let shared = form.shared.unwrap_or(before.as_ref().is_some_and(|t| t.shared));
+        let team = store::Team { id, name, targets, shared };
         if store::team_name_taken(&db, &team.name, &team.id).map_err(internal)? {
             return Err((StatusCode::CONFLICT, i18n::en("err_team_exists")));
         }
-        store::save_team(&db, &team).map_err(internal)?;
-    }
-    reload_teams(app)?;
-    // The silent alarm and the monitoring rules keep reaching a group that got another name.
-    if let Some(old) = before.filter(|old| old.name != team.name) {
-        let mut s = app.settings.read().unwrap().clone();
-        if alarm::rename_team(&mut s, &old.name, &team.name) {
-            store_settings(app, &s)?;
+        // Everything that names the group keeps reaching it when it gets another name.
+        let old = before.map(|t| t.name).filter(|old| *old != team.name);
+        let users = store::TeamUsers {
+            settings: app.settings.read().unwrap().clone(),
+            alarm_rules: app.alarm_rules.read().unwrap().to_vec(),
+            monitoring_rules: app.monitoring_rules.read().unwrap().to_vec(),
+        };
+        let (teams, users) = store::save_team_everywhere(&db, &team, old.as_deref(), &users).map_err(internal)?;
+        if old.is_some() {
+            let live = store::live_incidents(&db, users.settings.resolved_seconds);
+            // Messages and groups change together (see client_state): no desktop loses a message for a moment.
+            let mut shown = app.live.write().unwrap();
+            *app.teams.write().unwrap() = teams;
+            match live {
+                Ok(list) => *shown = Arc::new(list),
+                Err(e) => error!("refresh failed: {e}"), // the housekeeping reads them again
+            }
+            drop(shown);
+            *app.settings.write().unwrap() = users.settings;
+            *app.alarm_rules.write().unwrap() = Arc::new(users.alarm_rules);
+            *app.monitoring_rules.write().unwrap() = Arc::new(users.monitoring_rules);
+        } else {
+            *app.teams.write().unwrap() = teams;
         }
-        let mut rules = (**app.alarm_rules.read().unwrap()).clone();
-        if alarm::rename_team_in_rules(&mut rules, &old.name, &team.name) {
-            <rulesets::Alarm as rulesets::Kind>::store(app, rules)?;
-        }
-        let mut rules = (**app.monitoring_rules.read().unwrap()).clone();
-        if alarm::rename_team_in_monitoring(&mut rules, &old.name, &team.name) {
-            <rulesets::Monitoring as rulesets::Kind>::store(app, rules)?;
-        }
-    }
+        team
+    };
+    teams_changed(app);
     Ok(Json(json!(team)))
 }
 
@@ -1384,28 +1415,34 @@ async fn update_team(
 
 async fn delete_team(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
     admin(&app, &headers)?;
-    let name = app.teams.read().unwrap().iter().find(|t| t.id == id).map(|t| t.name.clone());
-    let used = name.and_then(|name| {
+    {
+        let db = app.db.lock().unwrap();
+        let name = app.teams.read().unwrap().iter().find(|t| t.id == id).map(|t| t.name.clone());
+        let Some(name) = name else { return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found"))) };
         let (alarm_rules, monitoring) =
             (app.alarm_rules.read().unwrap().clone(), app.monitoring_rules.read().unwrap().clone());
-        alarm::team_used(&app.settings.read().unwrap(), &alarm_rules, &monitoring, &name)
-    });
-    if let Some(place) = used {
-        // Deleting it would leave an alarm without recipients, or a rule that never applies.
-        return Err(match place {
-            alarm::Place::Settings => (StatusCode::CONFLICT, i18n::en("err_team_in_alarm")),
-            alarm::Place::Offline => (StatusCode::CONFLICT, i18n::en("err_team_in_offline")),
-            alarm::Place::Rule(rule) => (StatusCode::CONFLICT, format!("{}: {rule}", i18n::en("err_team_in_rule"))),
-            alarm::Place::Monitoring(rule) => {
-                (StatusCode::CONFLICT, format!("{}: {rule}", i18n::en("err_team_in_monitoring_rule")))
-            }
-        });
+        let mut used = alarm::team_used(&app.settings.read().unwrap(), &alarm_rules, &monitoring, &name);
+        if used.is_none() {
+            let integrations = store::integrations(&db).map_err(internal)?;
+            used = alarm::team_used_now(&integrations, &store::open_incidents(&db).map_err(internal)?, &name);
+        }
+        if let Some(place) = used {
+            // Deleting it would leave an alarm or a message without recipients, or a rule that never applies.
+            let (key, what) = match place {
+                alarm::Place::Settings => ("err_team_in_alarm", None),
+                alarm::Place::Offline => ("err_team_in_offline", None),
+                alarm::Place::Rule(rule) => ("err_team_in_rule", Some(rule)),
+                alarm::Place::Monitoring(rule) => ("err_team_in_monitoring_rule", Some(rule)),
+                alarm::Place::Integration(name) => ("err_team_in_integration", Some(name)),
+                alarm::Place::Message(title) => ("err_team_in_message", Some(title)),
+            };
+            let text = i18n::en(key);
+            return Err((StatusCode::CONFLICT, what.map_or(text.clone(), |what| format!("{text}: {what}"))));
+        }
+        store::delete_team(&db, &id).map_err(internal)?;
+        *app.teams.write().unwrap() = store::teams(&db).map_err(internal)?;
     }
-    let n = { store::delete_team(&app.db.lock().unwrap(), &id) }.map_err(internal)?;
-    if n == 0 {
-        return Err((StatusCode::NOT_FOUND, i18n::en("err_not_found")));
-    }
-    reload_teams(&app)?;
+    teams_changed(&app);
     ok()
 }
 
@@ -1423,7 +1460,16 @@ struct NewIntegration {
 async fn list_integrations(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
     let db = app.db.lock().unwrap();
-    let integrations = store::integrations(&db).map_err(internal)?;
+    let teams = app.teams.read().unwrap().clone();
+    let integrations: Vec<Value> = store::integrations(&db)
+        .map_err(internal)?
+        .iter()
+        .map(|i| {
+            let mut v = json!(i);
+            v["missing_teams"] = json!(alarm::missing_teams(i, &teams));
+            v
+        })
+        .collect();
     Ok(Json(json!({"integrations": integrations})))
 }
 
@@ -1729,23 +1775,9 @@ async fn directory_loop(app: App, adc: ad::AdConfig) {
 async fn housekeeping_loop(app: App) {
     loop {
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let mut seen: Vec<store::SeenClient> = app
-            .seen
-            .lock()
-            .unwrap()
-            .drain()
-            .map(|((computer, _), (user, version, at, who))| store::SeenClient {
-                computer,
-                user,
-                version,
-                seen: at,
-                entra_oid: who.map(|w| w.oid).unwrap_or_default(),
-            })
-            .collect();
-        // The computer list shows who was there last.
-        seen.sort_by_key(|c| c.seen);
         let result = {
             let db = app.db.lock().unwrap();
+            let seen = take_seen(&db, &app.seen, None);
             store::record_clients(&db, &seen).and_then(|_| store::housekeeping(&db, app.cfg.retention_days)).and_then(
                 |_| {
                     // The inbound log once a minute: after a change of the settings, at the latest then.

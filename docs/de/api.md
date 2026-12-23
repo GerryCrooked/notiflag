@@ -90,7 +90,7 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | `POST /api/admin/alarm/test/raise` `{"computer","user"}` | Probealarm wie von diesem Computer; `user` ist optional |
 | `PUT /api/admin/logo` (Rohdaten des Bildes), `DELETE /api/admin/logo` | Logo |
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{art}` (WAV), `DELETE /api/admin/sounds/{art}` | Eigene Töne; `{art}` = `alarm`, `error`, `warning`, `info`, `resolved` |
-| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen. `shared`: für den Dienstleister freigegeben; ohne Angabe bei neuen Gruppen `false`, beim Ändern unverändert. `DELETE` antwortet mit 409, solange der stille Alarm oder eine Regel die Gruppe verwendet |
+| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen. `shared`: für den Dienstleister freigegeben; ohne Angabe bei neuen Gruppen `false`, beim Ändern unverändert. `DELETE` antwortet mit 409, solange Einstellungen, eine Regel, eine Integration oder eine offene Meldung die Gruppe verwendet. Ein neuer Name gilt dort überall sofort |
 | `GET /api/admin/targets` | Vorschläge für Empfänger: Computer, Gruppen, OUs, Benutzer, Benachrichtigungsgruppen |
 
 ## Regeln
@@ -182,5 +182,5 @@ Diese Aufrufe nutzt der Windows-Client; sie sind hier zur Vollständigkeit aufge
 |---|---|
 | `GET /api/client/state?user=&computer=&version=&rev=&wait=` | Was ein Arbeitsplatz zeigen soll; Long-Poll bis `wait` Sekunden (höchstens 55) |
 | `POST /api/client/alarm` `{"user","computer"}` | Stiller Alarm (nur wenn eingeschaltet) |
-| `POST /api/client/bye?user=&computer=&version=` | Der Computer geht bewusst weg (Abmelden, Herunterfahren, Ruhezustand); ab 0.13 |
+| `POST /api/client/bye?user=&computer=&version=` | Die Sitzung endet bewusst (Abmelden, Herunterfahren, Ruhezustand); ab 0.13. Der Computer gilt als abgemeldet, sobald dort keine andere Sitzung mehr da ist |
 | `GET /api/sounds/{art}` | Ein hochgeladener Ton |

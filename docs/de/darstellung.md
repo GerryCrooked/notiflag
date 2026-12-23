@@ -181,6 +181,9 @@ Computern aufgelöst, und kein Computer bekommt eine Liste von Personen. Weil de
 speichert, gilt sie auch nach einem Neustart ohne Server. Ändert sich eine Gruppe, gilt das ab der nächsten Antwort
 des Servers.
 
+Ist kein Admin-Empfänger gewählt, erfährt **niemand**, dass nur der Server ausgefallen ist – anders als bei einer
+Meldung heißt eine leere Auswahl hier nicht „Alle“. Die Einstellungen warnen dann direkt am Feld.
+
 Einen Webhook an das Admin-Team, vom Client ausgelöst, gibt es bewusst nicht: Seine Adresse müsste auf jedem Computer
 für jeden Benutzer lesbar liegen und ließe sich missbrauchen. Überwache den Server zusätzlich mit deinem Monitoring
 (`GET /health`) – die Clients merken einen Ausfall nur, solange sie laufen. Welche Computer sich nicht mehr beim

@@ -40,7 +40,8 @@ base=$(inst "$INST/api/admin/settings" | jq -c '.alarm_enabled=true | .alarm_tar
 inst -X PUT "$INST/api/admin/settings" -d "$base" >/dev/null
 
 # ---- rules: checks, order, switched off ----
-finance='{"id":"fin","name":"Finance","enabled":true,"sources":["host:PC-FIN-*"],"targets":["host:PC-COUNCIL-*"],"title":"Help for {user}","fallback":"off","escalation":[{"minutes":1,"targets":["host:PC-BOSS-*"]}]}'
+bosses=$(inst -X POST "$INST/api/admin/teams" -d '{"name":"Bosses","targets":["host:PC-BOSS-*"]}' | jq -r .id)
+finance='{"id":"fin","name":"Finance","enabled":true,"sources":["host:PC-FIN-*"],"targets":["host:PC-COUNCIL-*"],"title":"Help for {user}","fallback":"off","escalation":[{"minutes":1,"targets":["team:Bosses"]}]}'
 pcs='{"name":"All PCs","enabled":true,"sources":["host:PC-*"],"targets":["team:Front"]}'
 expect "rules need the admin" "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' "$INST/api/admin/alarm/rules" -d '{"rules":[]}')" 401
 expect "the check needs the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/alarm/rule?user=x")" 401
@@ -200,6 +201,34 @@ sleep 3
 expect "a recipient is online there, so no fallback" "$(alarm bob@TS-01 | jq -c '[.targets,.alarm.fallback,.alarm.unseen]')" '\[\["host:TS-\*"\],false,false\]'
 expect "the license counts one computer" "$(inst "$INST/api/admin/computers" | jq '[.computers[]|select(.computer=="ts-01")]|length')" '^1$'
 
+# ---- signing out ends one session, not the whole terminal server ----
+bye() { curl -sS --max-time 40 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $IC" -X POST "$INST/api/client/bye?user=$1&computer=$2"; }
+active() { inst "$INST/api/admin/overdue" | jq .active; }
+off() { inst "$INST/api/admin/computers" | jq -r --arg c "$1" '.computers[]|select(.computer==$c)|if .signed_off_at >= .last_seen then "off" else "on" end'; }
+desktop kim TS-02 >/dev/null; desktop lee TS-02 >/dev/null; desktop mia PC-SOLO >/dev/null
+sleep 3
+before=$(active)
+expect "one of two users signs out" "$(bye 'CORP%5CKim' TS-02)" '^200$'
+expect "the terminal server stays active" "$(active) $(off ts-02)" "^$before on\$"
+bye lee TS-02 >/dev/null
+expect "after the last one it is signed off" "$(active) $(off ts-02)" "^$((before - 1)) off\$"
+bye mia PC-SOLO >/dev/null
+expect "a PC with one user is signed off at once" "$(active) $(off pc-solo)" "^$((before - 2)) off\$"
+# A contact not written to the database yet must not bring the session back; one of a colleague counts.
+desktop kim TS-03 >/dev/null; bye kim TS-03 >/dev/null
+sleep 3
+expect "a goodbye right after a contact holds" "$(off ts-03)" '^off$'
+desktop kim TS-03 >/dev/null; desktop lee TS-03 >/dev/null; bye kim TS-03 >/dev/null
+expect "a colleague who just arrived counts as there" "$(off ts-03)" '^on$'
+expect "without a user or a computer nothing breaks" "$(bye '' TS-03) $(bye lee '') $(bye '' '')" '^200 200 200$'
+expect "and nobody else's session ends" "$(off ts-03)" '^on$'
+# The only recipient signed out: the alarm knows at once that nobody is there.
+inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$base" | jq -c '.alarm_targets=["host:PC-DUTY"] | .alarm_fallback="all"')" >/dev/null
+desktop nia PC-DUTY >/dev/null; desktop ole PC-CALL >/dev/null; sleep 3
+bye nia PC-DUTY >/dev/null
+press ole PC-CALL >/dev/null
+expect "the only recipient signed out: sent on right away" "$(alarm ole@PC-CALL | jq -c '[.targets,.alarm.fallback]')" '^\[\[\],true\]$'
+
 # ---- notification groups in use ----
 inst -X PUT "$INST/api/admin/settings" -d "$base" >/dev/null
 expect "a group the alarm uses cannot be deleted" "$(try -X DELETE "$INST/api/admin/teams/$team")" 'settings of the silent alarm \[409\]'
@@ -209,12 +238,19 @@ expect "nor one in a rule, which is named" "$(try -X DELETE "$INST/api/admin/tea
 inst -X PUT "$INST/api/admin/teams/$team" -d '{"name":"Reception","targets":["host:PC-FRONT-*"]}' >/dev/null
 expect "rules follow a new name" "$(inst "$INST/api/admin/alarm/rules" | jq -c '.rules[0].targets')" '\["team:Reception"\]'
 rules '' >/dev/null
+expect "nor one an open alarm went to" "$(try -X DELETE "$INST/api/admin/teams/$team")" 'message that is still open: .* at TS-01 \[409\]'
+for who in anna@TS-01 bob@TS-01; do inst -X POST "$INST/api/admin/incidents/$(alarm $who | jq -r .id)/resolve" >/dev/null; done
 expect "an unused group can be deleted" "$(try -X DELETE "$INST/api/admin/teams/$team")" '\[200\]'
+
+# ---- the open alarm keeps its recipients when their group gets another name ----
+expect "a group only an open alarm may still escalate to cannot be deleted" "$(try -X DELETE "$INST/api/admin/teams/$bosses")" 'message that is still open: Help for fred \[409\]'
+inst -X PUT "$INST/api/admin/teams/$bosses" -d '{"name":"Management","targets":["host:PC-BOSS-*"]}' >/dev/null
+expect "the plan of the open alarm follows the new name" "$(alarm fred@PC-FIN-1 | jq -c '.alarm.plan.escalation[0].targets')" '^\["team:Management"\]$'
 
 # ---- escalation of the deleted rule ----
 while [ $(($(date +%s) - raised)) -lt 66 ]; do sleep 1; done
 expect "the open alarm escalates as its rule said" "$(desktop eve PC-BOSS-1)" "Help for fred"
-expect "and only there" "$(alarm fred@PC-FIN-1 | jq -c .targets)" '^\["host:PC-COUNCIL-\*","host:PC-BOSS-\*"\]$'
+expect "and only there" "$(alarm fred@PC-FIN-1 | jq -c .targets)" '^\["host:PC-COUNCIL-\*","team:Management"\]$'
 # ---- folders: the list is the tree, moves, several rules at once, sync keeps folders ----
 names() { inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[]|(.folder // "")+":"+.name]'; }
 top='{"name":"Top","enabled":true,"sources":["host:PC-NONE"]}'

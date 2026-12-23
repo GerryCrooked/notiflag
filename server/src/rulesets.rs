@@ -153,7 +153,9 @@ impl Kind for Alarm {
     }
     fn store(app: &App, mut rules: Vec<AlarmRule>) -> Result<(), HttpError> {
         arrange::<Self>(&mut rules);
-        store::save_alarm_rules(&app.db.lock().unwrap(), &rules).map_err(internal)?;
+        // Memory changes under the same lock, so that nobody sees one without the other.
+        let db = app.db.lock().unwrap();
+        store::save_alarm_rules(&db, &rules).map_err(internal)?;
         *app.alarm_rules.write().unwrap() = Arc::new(rules);
         Ok(())
     }
@@ -216,7 +218,9 @@ impl Kind for Monitoring {
     }
     fn store(app: &App, mut rules: Vec<Rule>) -> Result<(), HttpError> {
         arrange::<Self>(&mut rules);
-        store::save_rules(&app.db.lock().unwrap(), &rules).map_err(internal)?;
+        // Memory changes under the same lock, so that nobody sees one without the other.
+        let db = app.db.lock().unwrap();
+        store::save_rules(&db, &rules).map_err(internal)?;
         *app.monitoring_rules.write().unwrap() = Arc::new(rules);
         Ok(())
     }

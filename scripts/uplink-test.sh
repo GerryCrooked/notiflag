@@ -87,6 +87,19 @@ send '[{"id":"m2","title":"For finance only","message":"","severity":"warning","
 eventually 10 "message for a group reaches that group" "desktop PC-FIN-07" "For finance only"
 refuse "other desktops do not get it" "$(desktop PC-ACME-01)" "For finance only"
 
+# Another name for the group while the message is open: the hub still knows the old one. Its report
+# must stay as it was, not turn into a refusal.
+m2() { report | jq -c '[.states[]|select(.id=="m2")|[.state,.rejected]]'; }
+eventually 10 "the hub learns the message is shown" m2 '^\[\["shown",null\]\]$'
+inst -X PUT "$INST/api/admin/teams/$finance" -d '{"name":"Accounting","targets":["host:PC-FIN-*"]}' >/dev/null
+eventually 10 "the hub gets the new name" "report | jq -c .teams" '^\["Accounting"\]$'
+touch "$work/messages.json"   # new revision: the hub sends the message with the old name again
+sleep 2
+touch "$work/messages.json"
+sleep 2
+expect "a renamed group is not reported as refused" "$(m2)" '^\[\["shown",null\]\]$'
+expect "the group still sees the message" "$(desktop PC-FIN-07)" "For finance only"
+
 setting hub_messages approve
 send '[{"id":"m3","title":"Needs approval","message":"","severity":"info","status":"active","teams":[]}]'
 eventually 10 "approval mode holds hub messages back" "inst $INST/api/admin/incidents" "Needs approval"

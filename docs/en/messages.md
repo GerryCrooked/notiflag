@@ -37,7 +37,8 @@ Every row shows who created, approved and resolved the message and whom it is fo
 | **Recipients** | Empty = everyone. Otherwise computer patterns, notification groups and – with Active Directory – groups, OUs, users. See [Recipients](recipients.md) |
 | **Schedule** (optional) | *Show from* and *Resolve automatically at* |
 
-**Publish** – the message is on the screens in about a second.
+**Publish** – the message is on the screens in about a second. If you resolve a planned message before it begins, it
+appears on no screen, not even as "Resolved".
 
 Do not put confidential information in messages: the recipients decide which computers show a message – anyone with
 the client token could read it (see [Security and privacy](security-and-privacy.md)).

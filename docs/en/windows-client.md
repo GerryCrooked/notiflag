@@ -163,7 +163,8 @@ A computer counts when it
 - has been quiet for **more than 5 minutes** (adjustable below the list, 2–60 minutes). A running client contacts the
   server about every 25 seconds, so 5 minutes are more than ten missed rounds,
 - and did **not say goodbye** (sign-out, shutdown, sleep, from client 0.13 on). Older clients do not say goodbye; a
-  switched-off computer with an older client therefore stays in the list for up to 24 hours.
+  switched-off computer with an older client therefore stays in the list for up to 24 hours. On a terminal server,
+  signing out ends only the user's own session: the server counts as signed off once the last session has said goodbye.
 
 After a restart of the server, quiet time only counts from the start, so an update does not raise a false alarm. The
 time "since 10:31" is only shown when the computers went quiet within a quarter of an hour, otherwise only the number.

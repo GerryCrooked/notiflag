@@ -2,6 +2,7 @@
 # End-to-end check of the inbound log of the monitoring integrations: every result appears, with
 # its rule, message and decision; secrets are removed; repeats and floods are counted on one entry;
 # only admins see it; with the log off nothing is kept; a broken log never stops an alert.
+# Also here: integrations and open messages follow the name of a notification group.
 #   scripts/inbound-test.sh server/target/release/notiflag-server
 set -euo pipefail
 BIN="${1:?path to the notiflag-server binary}"
@@ -162,6 +163,45 @@ expect "limits are kept in range" "$(inst "$INST/api/admin/settings" | jq -c '[.
 # Something to empty: while the log was off, the housekeeping may already have emptied it.
 hook "$quiet" '{"status":"DOWN","host":"keep1"}' >/dev/null
 expect "the log can be emptied" "$(inst -X DELETE "$INST/api/admin/inbound" | jq '.deleted>0') $(inst "$INST/api/admin/inbound" | jq '.entries|length')" '^true 0$'
+
+# ---- a notification group gets another name: whoever is named as recipient still gets the message ----
+try() { curl -sS --max-time 40 -w ' [%{http_code}]' -H "Authorization: Bearer $IA" -H 'Content-Type: application/json' "$@"; }
+desktop() { curl -fsS --max-time 40 -H "Authorization: Bearer $IC" "$INST/api/client/state?user=anna&computer=$1&version=9.9.9" | jq -r '.incidents[].title'; }
+group() { try -X PUT "$INST/api/admin/teams/$old" -d "{\"name\":\"$1\",\"targets\":[\"host:PC-GRP-*\"]}"; }
+targets_of() { inst "$INST/api/admin/incidents" | jq -c --arg t "$1" '.incidents[]|select(.title==$t)|.targets'; }
+post() { inst -X POST "$INST/api/admin/incidents" -d "$1" | jq -r .id; }
+old=$(inst -X POST "$INST/api/admin/teams" -d '{"name":"Alt","targets":["host:PC-GRP-*"]}' | jq -r .id)
+read -r nagios_id nagios <<<"$(integration Nagios publish 0)"
+read -r wait_id waiting <<<"$(integration Waiting draft 0)"
+for id in "$nagios_id" "$wait_id"; do inst -X PUT "$INST/api/admin/integrations/$id" -d '{"targets":["team:ALT"]}' >/dev/null; done
+running=$(post '{"title":"Running","targets":["team:Alt"]}')
+planned=$(post "{\"title\":\"Planned\",\"targets\":[\"team:Alt\"],\"starts_at\":$(($(date +%s) + 3600))}")
+over=$(post '{"title":"Over","targets":["team:Alt"]}')
+inst -X POST "$INST/api/admin/incidents/$over/resolve" >/dev/null
+hook "$waiting" '{"status":"DOWN","host":"grp1","title":"Held back"}' >/dev/null
+expect "the group sees its message" "$(desktop PC-GRP-1)" '^Running$'
+expect "the group gets another name" "$(group Neu)" '\[200\]'
+expect "the group still sees the message" "$(desktop PC-GRP-1)" '^Running$'
+expect "running, planned and waiting messages carry the new name" "$(targets_of Running)$(targets_of Planned)$(targets_of 'Held back')" '^\["team:Neu"\]\["team:Neu"\]\["team:Neu"\]$'
+expect "a message that is over keeps the name it had" "$(targets_of Over)" '^\["team:Alt"\]$'
+expect "integrations follow, also spelled in capitals" "$(inst "$INST/api/admin/integrations" | jq -c --arg a "$nagios_id" --arg b "$wait_id" '[.integrations[]|select(.id==$a or .id==$b)|.targets[]]')" '^\["team:Neu","team:Neu"\]$'
+hook "$nagios" '{"status":"DOWN","host":"grp2","title":"No rule for this"}' >/dev/null
+expect "an alert without a rule reaches the group" "$(desktop PC-GRP-1)" '^No rule for this$'
+group NEU >/dev/null
+expect "another spelling of the name: still reached" "$(desktop PC-GRP-1)" '^Running$'
+
+# ---- a group in use cannot be deleted, and the answer says where it is used ----
+remove() { try -X DELETE "$INST/api/admin/teams/$old"; }
+expect "not while an integration uses it" "$(remove)" 'an integration: Nagios \[409\]'
+for id in "$nagios_id" "$wait_id"; do inst -X PUT "$INST/api/admin/integrations/$id" -d '{"targets":[]}' >/dev/null; done
+hook "$nagios" '{"status":"UP","host":"grp2"}' >/dev/null
+hook "$waiting" '{"status":"UP","host":"grp1"}' >/dev/null
+expect "not while a planned message goes to it" "$(inst -X POST "$INST/api/admin/incidents/$running/resolve" >/dev/null; remove)" 'message that is still open: Planned \[409\]'
+inst -X POST "$INST/api/admin/incidents/$planned/resolve" >/dev/null
+expect "after the message ended it can be deleted" "$(remove)" '\[200\]'
+# A name left over from an older version: the list says so, and only there. No recipients means everyone.
+python3 -c 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute("UPDATE integrations SET targets=? WHERE id=?", ("[\"team:Gone\",\"host:PC-1\"]", sys.argv[2])); c.commit()' "$work/server.sqlite" "$nagios_id"
+expect "an integration names the groups that no longer exist" "$(inst "$INST/api/admin/integrations" | jq -c '[.integrations[]|select(.missing_teams!=[])|[.name,.missing_teams]]')" '^\[\["Nagios",\["Gone"\]\]\]$'
 
 # ---- a broken log never stops an alert ----
 python3 -c 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute("DROP TABLE inbound_log"); c.commit()' "$work/server.sqlite"

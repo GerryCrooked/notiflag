@@ -1,5 +1,6 @@
 //! SQLite persistence. One connection, WAL mode, integer unix timestamps.
 
+use crate::alarm;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -471,6 +472,7 @@ pub fn migrate(conn: &mut Connection, hub: bool) -> DbResult<()> {
         ("incidents", "resolved_by", "TEXT"),
         ("clients", "version", "TEXT NOT NULL DEFAULT ''"),
         ("incidents", "alarm", "TEXT"),
+        ("incidents", "former_targets", "TEXT NOT NULL DEFAULT '[]'"),
         ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
         ("clients", "signed_off_at", "INTEGER NOT NULL DEFAULT 0"),
         ("teams", "shared", "INTEGER NOT NULL DEFAULT 0"),
@@ -609,6 +611,37 @@ pub fn set_alarm_reach(conn: &Connection, id: &str, targets: &[String], state: &
     )
 }
 
+/// Messages that are not over: active (also those that have not started yet) and waiting for approval.
+pub fn open_incidents(conn: &Connection) -> DbResult<Vec<Incident>> {
+    let mut st = conn.prepare(&format!("SELECT {COLS} FROM incidents WHERE status IN ('active','draft')"))?;
+    let rows = st.query_map([], row_incident)?;
+    rows.collect()
+}
+
+/// Stores the recipients of a message under the new name of a notification group. The ones it had
+/// before are kept: the service provider's hub goes on using them (see [`former_targets`]).
+fn rename_targets(conn: &Connection, i: &Incident, before: &[String]) -> DbResult<()> {
+    let mut former = former_targets(conn, &i.id)?;
+    former.extend(before.iter().filter(|t| !i.targets.contains(t)).cloned());
+    conn.execute(
+        "UPDATE incidents SET targets=?1, alarm=?2, former_targets=?3 WHERE id=?4",
+        params![
+            to_json(&i.targets),
+            i.alarm.as_ref().and_then(|a| serde_json::to_string(a).ok()),
+            to_json(&former),
+            i.id
+        ],
+    )?;
+    Ok(())
+}
+
+/// Recipients a message had under names its notification groups no longer have.
+pub fn former_targets(conn: &Connection, id: &str) -> DbResult<Vec<String>> {
+    let raw: Option<String> =
+        conn.query_row("SELECT former_targets FROM incidents WHERE id=?1", [id], |r| r.get(0)).optional()?;
+    Ok(raw.map(list_json).unwrap_or_default())
+}
+
 /// Newest incidents for the admin view.
 pub fn recent_incidents(conn: &Connection, limit: i64) -> DbResult<Vec<Incident>> {
     let mut st = conn.prepare(&format!(
@@ -618,13 +651,14 @@ pub fn recent_incidents(conn: &Connection, limit: i64) -> DbResult<Vec<Incident>
     rows.collect()
 }
 
-/// What clients may currently see: started active incidents plus recently resolved ones.
+/// What clients may currently see: started active incidents plus recently resolved ones. One that
+/// was called off before it began was never on a screen, so it does not get an all-clear.
 pub fn live_incidents(conn: &Connection, resolved_seconds: i64) -> DbResult<Vec<Incident>> {
     let now = now();
     let mut st = conn.prepare(&format!(
         "SELECT {COLS} FROM incidents
          WHERE (status='active' AND starts_at<=?1 AND (ends_at IS NULL OR ends_at>?1))
-            OR (status='resolved' AND resolved_at>?2)
+            OR (status='resolved' AND resolved_at>?2 AND resolved_at>=starts_at)
          ORDER BY (status='resolved'),
                   CASE severity WHEN 'alarm' THEN -1 WHEN 'error' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END,
                   created_at DESC"
@@ -862,10 +896,17 @@ pub struct Computer {
     pub signed_off_at: i64,
 }
 
-/// A client says goodbye: the user signs out, Windows shuts down or goes to sleep.
-pub fn sign_off(conn: &Connection, computer: &str, at: i64) -> DbResult<()> {
-    conn.execute("UPDATE clients SET signed_off_at=?2 WHERE computer=?1", params![computer, at])?;
-    Ok(())
+/// A client says goodbye: the user signs out, Windows shuts down or goes to sleep. That ends the
+/// session of this user only; the computer (lower case) is signed off once nobody else is there.
+/// `waiting` are the contacts of this computer not stored yet: they count as well.
+pub fn sign_off(conn: &Connection, waiting: &[SeenClient], computer: &str, user: &str, at: i64) -> DbResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    record_clients(&tx, waiting)?;
+    tx.execute("DELETE FROM sessions WHERE computer=?1 AND user=?2", [computer, &short_user(user)])?;
+    if !others_signed_in(&tx, computer, user, at - alarm::ONLINE_SECONDS)? {
+        tx.execute("UPDATE clients SET signed_off_at=?2 WHERE computer=?1", params![computer, at])?;
+    }
+    tx.commit()
 }
 
 /// Whether this computer (lower case) has contacted the server since `since`.
@@ -930,6 +971,53 @@ pub fn save_team(conn: &Connection, t: &Team) -> DbResult<()> {
 }
 pub fn delete_team(conn: &Connection, id: &str) -> DbResult<usize> {
     conn.execute("DELETE FROM teams WHERE id=?1", [id])
+}
+
+/// Everything kept in memory that names notification groups.
+#[derive(Clone)]
+pub struct TeamUsers {
+    pub settings: Settings,
+    pub alarm_rules: Vec<AlarmRule>,
+    pub monitoring_rules: Vec<Rule>,
+}
+
+/// Stores a notification group. If it was called `old` before, every place that names it follows:
+/// settings, rules, integrations and the messages that are not over. All of it or nothing.
+/// Returns the groups, and what `users` became if anything there changed.
+pub fn save_team_everywhere(
+    conn: &Connection,
+    team: &Team,
+    old: Option<&str>,
+    users: &TeamUsers,
+) -> DbResult<(Vec<Team>, TeamUsers)> {
+    let tx = conn.unchecked_transaction()?;
+    save_team(&tx, team)?;
+    let mut now = users.clone();
+    if let Some(old) = old {
+        if alarm::rename_team(&mut now.settings, old, &team.name) {
+            save_settings(&tx, &now.settings)?;
+        }
+        if alarm::rename_team_in_rules(&mut now.alarm_rules, old, &team.name) {
+            write_alarm_rules(&tx, &now.alarm_rules)?;
+        }
+        if alarm::rename_team_in_monitoring(&mut now.monitoring_rules, old, &team.name) {
+            write_rules(&tx, &now.monitoring_rules)?;
+        }
+        for mut i in integrations(&tx)? {
+            if alarm::rename_team_in_integration(&mut i, old, &team.name) {
+                update_integration(&tx, &i)?;
+            }
+        }
+        for mut i in open_incidents(&tx)? {
+            let before = i.targets.clone();
+            if alarm::rename_team_in_incident(&mut i, old, &team.name) {
+                rename_targets(&tx, &i, &before)?;
+            }
+        }
+    }
+    let all = teams(&tx)?;
+    tx.commit()?;
+    Ok((all, now))
 }
 
 // ---- integrations ----------------------------------------------------------
@@ -1006,6 +1094,11 @@ pub fn rules(conn: &Connection) -> DbResult<Vec<Rule>> {
 /// kept keep their creation time.
 pub fn save_rules(conn: &Connection, rules: &[Rule]) -> DbResult<()> {
     let tx = conn.unchecked_transaction()?;
+    write_rules(&tx, rules)?;
+    tx.commit()
+}
+
+fn write_rules(tx: &Connection, rules: &[Rule]) -> DbResult<()> {
     tx.execute("CREATE TEMP TABLE IF NOT EXISTS kept(id TEXT PRIMARY KEY)", [])?;
     tx.execute("DELETE FROM kept", [])?;
     {
@@ -1041,7 +1134,7 @@ pub fn save_rules(conn: &Connection, rules: &[Rule]) -> DbResult<()> {
         }
     }
     tx.execute("DROP TABLE kept", [])?;
-    tx.commit()
+    Ok(())
 }
 
 /// Rules of the silent alarm, in the order they are tried.
@@ -1189,7 +1282,7 @@ mod tests {
         };
         record_clients(&conn, &[seen(100)]).unwrap();
         assert_eq!(computers(&conn, 0).unwrap()[0].signed_off_at, 0);
-        sign_off(&conn, "pc-1", 130).unwrap();
+        sign_off(&conn, &[], "pc-1", "anna", 130).unwrap();
         let c = &computers(&conn, 0).unwrap()[0];
         assert!(crate::overdue::signed_off(c) && !crate::overdue::overdue(c, 1000, 5, 0));
         record_clients(&conn, &[seen(200)]).unwrap();
@@ -1198,6 +1291,57 @@ mod tests {
         assert!(!crate::overdue::signed_off(c) && crate::overdue::overdue(c, 1000, 5, 0));
         drop(conn);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn contact(computer: &str, user: &str, seen: i64) -> SeenClient {
+        SeenClient {
+            computer: computer.into(),
+            user: user.into(),
+            version: String::new(),
+            seen,
+            entra_oid: String::new(),
+        }
+    }
+
+    /// On a terminal server every user has a client of their own: one goodbye ends one session.
+    #[test]
+    fn a_terminal_server_is_signed_off_with_its_last_user() {
+        let conn = open(":memory:").unwrap();
+        let t = now();
+        let users = || -> Vec<String> { sessions(&conn, 0).unwrap().into_iter().map(|s| s.user).collect() };
+        let ts = || computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "ts01").unwrap();
+        record_clients(&conn, &[contact("ts01", "CORP\\Anna", t - 20), contact("ts01", "CORP\\Ben", t - 10)]).unwrap();
+        sign_off(&conn, &[], "ts01", "CORP\\anna", t).unwrap();
+        assert_eq!(users(), ["ben"]);
+        assert!(crate::overdue::active(&ts(), t));
+        // It fails now: listed once the time set is over.
+        assert!(!crate::overdue::overdue(&ts(), t + 60, 5, 0));
+        assert!(crate::overdue::overdue(&ts(), t + 300, 5, 0));
+        // Without a user no session of somebody else ends.
+        sign_off(&conn, &[], "ts01", "", t).unwrap();
+        assert_eq!(users(), ["ben"]);
+        assert!(crate::overdue::active(&ts(), t));
+        sign_off(&conn, &[], "ts01", "ben", t).unwrap();
+        assert!(users().is_empty() && !crate::overdue::active(&ts(), t));
+    }
+
+    #[test]
+    fn contacts_still_waiting_count_at_a_goodbye() {
+        let conn = open(":memory:").unwrap();
+        let t = now();
+        // First contact and goodbye before anything was stored: known, signed off, no session left.
+        sign_off(&conn, &[contact("pc-1", "anna", t)], "pc-1", "anna", t).unwrap();
+        assert!(crate::overdue::signed_off(&computers(&conn, 0).unwrap()[0]));
+        assert!(sessions(&conn, 0).unwrap().is_empty());
+        // A colleague whose first contact is still waiting is there.
+        sign_off(&conn, &[contact("ts01", "anna", t), contact("ts01", "ben", t)], "ts01", "anna", t).unwrap();
+        let ts = computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "ts01").unwrap();
+        assert!(!crate::overdue::signed_off(&ts));
+        // Somebody silent for longer than a running client ever is does not keep it signed in.
+        record_clients(&conn, &[contact("ts02", "ben", t - alarm::ONLINE_SECONDS - 1)]).unwrap();
+        sign_off(&conn, &[contact("ts02", "anna", t)], "ts02", "anna", t).unwrap();
+        let ts = computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "ts02").unwrap();
+        assert!(crate::overdue::signed_off(&ts));
     }
 
     fn temp_db() -> (std::path::PathBuf, String) {
@@ -1285,6 +1429,133 @@ mod tests {
         assert_eq!(snapshot_rules(&conn, "alarm", kept[0].id).unwrap().unwrap(), format!("[{}]", SNAPSHOTS_KEPT + 2));
         assert_eq!(snapshots(&conn, "monitoring").unwrap().len(), 1, "each kind keeps its own");
         assert!(snapshot_rules(&conn, "alarm", other).unwrap().is_none(), "a state belongs to its kind");
+    }
+
+    fn message(id: &str, status: &str, source: &str) -> Incident {
+        Incident {
+            id: id.into(),
+            title: id.into(),
+            message: String::new(),
+            severity: "error".into(),
+            targets: vec!["team:ALT".into(), "host:PC-9".into()],
+            status: status.into(),
+            source: source.into(),
+            ext_key: Some(id.into()),
+            created_at: now(),
+            starts_at: now(),
+            ends_at: None,
+            resolved_at: (status == "resolved").then(now),
+            created_by: String::new(),
+            approved_by: None,
+            resolved_by: None,
+            alarm: None,
+        }
+    }
+
+    /// One database with the group "Alt" named in every place, and what memory holds of it.
+    fn group_in_use() -> (Connection, Team, TeamUsers) {
+        let conn = open(":memory:").unwrap();
+        let old = Team { name: "Alt".into(), ..team("1", true) };
+        save_team(&conn, &old).unwrap();
+        let named = || vec!["team:Alt".to_string()];
+        let users = TeamUsers {
+            settings: Settings { alarm_targets: named(), ..Settings::default() },
+            alarm_rules: vec![AlarmRule { id: "a".into(), targets: named(), ..Default::default() }],
+            monitoring_rules: vec![Rule { id: "m".into(), targets: named(), ..Default::default() }],
+        };
+        save_settings(&conn, &users.settings).unwrap();
+        save_alarm_rules(&conn, &users.alarm_rules).unwrap();
+        save_rules(&conn, &users.monitoring_rules).unwrap();
+        let integration = Integration {
+            id: "i".into(),
+            name: "Zabbix".into(),
+            unmatched: "publish".into(),
+            delay_seconds: 0,
+            targets: named(),
+            created_at: 0,
+            last_seen: None,
+            events: 0,
+        };
+        insert_integration(&conn, &integration, "hash").unwrap();
+        for (id, status) in [("running", "active"), ("held", "draft"), ("over", "resolved")] {
+            insert_incident(&conn, &message(id, status, "manual")).unwrap();
+        }
+        let plan = AlarmPlan {
+            targets: named(),
+            fallback_targets: named(),
+            escalation: vec![EscalationStep { minutes: 1, all: false, targets: named() }],
+            ..Default::default()
+        };
+        let alarm = AlarmState { plan: Some(plan), ..Default::default() };
+        insert_incident(&conn, &Incident { alarm: Some(alarm), ..message("alarm", "active", "alarm") }).unwrap();
+        (conn, old, users)
+    }
+
+    #[test]
+    fn a_renamed_group_is_followed_everywhere() {
+        let (conn, old, users) = group_in_use();
+        let renamed = Team { name: "Neu".into(), ..old.clone() };
+        let (all, users) = save_team_everywhere(&conn, &renamed, Some("Alt"), &users).unwrap();
+        assert_eq!(all[0].name, "Neu");
+        assert_eq!(users.settings.alarm_targets, ["team:Neu"]);
+        assert_eq!(alarm_rules(&conn).unwrap()[0].targets, ["team:Neu"]);
+        assert_eq!(rules(&conn).unwrap(), users.monitoring_rules);
+        assert_eq!(rules(&conn).unwrap()[0].targets, ["team:Neu"]);
+        assert_eq!(integrations(&conn).unwrap()[0].targets, ["team:Neu"]);
+        let targets = |id: &str| incident(&conn, id).unwrap().unwrap().targets;
+        for id in ["running", "held", "alarm"] {
+            assert_eq!(targets(id), ["team:Neu", "host:PC-9"], "{id}");
+        }
+        assert_eq!(targets("over"), ["team:ALT", "host:PC-9"], "the history stays as it was");
+        let plan = incident(&conn, "alarm").unwrap().unwrap().alarm.unwrap().plan.unwrap();
+        assert_eq!([&plan.targets, &plan.fallback_targets, &plan.escalation[0].targets], [&["team:Neu"]; 3]);
+        // The names from before stay known for the hub, also after a second change.
+        let again = Team { name: "Drei".into(), ..old };
+        save_team_everywhere(&conn, &again, Some("Neu"), &users).unwrap();
+        assert_eq!(former_targets(&conn, "running").unwrap(), ["team:ALT", "team:Neu"]);
+        assert!(former_targets(&conn, "over").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_message_called_off_before_it_began_is_never_seen() {
+        let conn = open(":memory:").unwrap();
+        let t = now();
+        let planned = |id: &str, starts_at: i64, ends_at: Option<i64>| {
+            insert_incident(&conn, &Incident { starts_at, ends_at, ..message(id, "active", "manual") }).unwrap();
+        };
+        let live = || -> Vec<String> {
+            live_incidents(&conn, 60).unwrap().into_iter().map(|i| format!("{} {}", i.id, i.status)).collect()
+        };
+        planned("later", t + 3600, None);
+        assert!(live().is_empty());
+        resolve_incident(&conn, "later", "anna").unwrap();
+        assert!(live().is_empty(), "never shown, so no all-clear");
+        assert_eq!(incident(&conn, "later").unwrap().unwrap().status, "resolved", "the history has it");
+        planned("begun", t - 10, None);
+        assert_eq!(live(), ["begun active"]);
+        resolve_incident(&conn, "begun", "anna").unwrap();
+        assert_eq!(live(), ["begun resolved"]);
+        planned("window", t - 20, Some(t - 5));
+        housekeeping(&conn, 90).unwrap();
+        assert!(live().contains(&"window resolved".to_string()), "ended by the schedule");
+    }
+
+    /// An error on the way leaves everything as it was.
+    #[test]
+    fn a_group_is_renamed_as_a_whole_or_not_at_all() {
+        let (conn, old, users) = group_in_use();
+        conn.execute_batch(
+            "CREATE TRIGGER broken BEFORE UPDATE ON incidents WHEN old.id='alarm' BEGIN SELECT RAISE(ABORT,'broken'); END;",
+        )
+        .unwrap();
+        let renamed = Team { name: "Neu".into(), ..old };
+        assert!(save_team_everywhere(&conn, &renamed, Some("Alt"), &users).is_err());
+        assert_eq!(teams(&conn).unwrap()[0].name, "Alt");
+        assert_eq!(load_settings_raw(&conn).unwrap().unwrap()["alarm_targets"][0], "team:Alt");
+        assert_eq!(alarm_rules(&conn).unwrap(), users.alarm_rules);
+        assert_eq!(rules(&conn).unwrap(), users.monitoring_rules);
+        assert_eq!(integrations(&conn).unwrap()[0].targets, ["team:Alt"]);
+        assert_eq!(incident(&conn, "running").unwrap().unwrap().targets[0], "team:ALT");
     }
 
     #[test]

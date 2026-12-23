@@ -111,8 +111,9 @@ const GUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 // members: true for editing a notification group (plain recipients only, no nested groups).
 // must: with add-on recipient kinds, nothing is sent without a chosen recipient.
+// nobody: here an empty list means nobody, not everyone; it is called whenever the choice changes.
 // source: who raises an alarm. User groups come first, nobody is chosen at the start, and add-on kinds are left out.
-function picker(host, members, must, source) {
+function picker(host, members, must, source, nobody) {
   const state = [];
   let touched = false;
   const required = () => !!must && ext.kinds.length > 0;
@@ -205,9 +206,10 @@ function picker(host, members, must, source) {
       ? state.map((target, i) => h('span', { class: 'chip', title: target }, targetLabel(target),
           h('button', { type: 'button', 'aria-label': fill(t('remove_entry', 'Remove {name}'), { name: targetLabel(target) }), onclick: () => { state.splice(i, 1); draw(); } }, '×'))).concat(waiting)
       : [h('span', { class: 'chip' }, members ? t('no_members', 'No members yet')
-          : source ? t('alarm_rule_no_source', 'Nobody chosen yet')
+          : source || nobody ? t('alarm_rule_no_source', 'Nobody chosen yet')
           : required() ? t('no_recipient', 'No recipient chosen') : everyone())]));
     if (!picks.hidden) drawChecks();
+    if (nobody) nobody(!state.length && !next);
   };
   const options = () => {
     const kinds = [['computer', t('kind_computer', 'Computer')], ['host', t('kind_host_pattern', 'Computer pattern')]];
@@ -528,7 +530,8 @@ async function loadIncidents() {
   // Messages only for add-on recipients (e.g. other servers) are not on this server's desktops.
   const local = (i) => !(i.targets.length && i.targets.every((x) => extKind(x.split(':')[0])));
   onScreen = part('active').filter((i) => i.starts_at <= data.now && local(i))
-    .concat(part('resolved').filter((i) => data.now - i.resolved_at < settings.resolved_seconds && local(i)));
+    // Called off before it began: never on a screen, so no all-clear either (as live_incidents in store.rs).
+    .concat(part('resolved').filter((i) => data.now - i.resolved_at < settings.resolved_seconds && i.resolved_at >= i.starts_at && local(i)));
   drawPreview();
 }
 
@@ -577,6 +580,7 @@ async function loadMonitoring() {
           g.delay_seconds ? g.delay_seconds + ' s ' + t('delay_short', 'delay') : null,
           g.last_seen ? t('last_seen', 'last event') + ' ' + when(g.last_seen) + ' (' + g.events + ')' : t('never_seen', 'no events yet'),
           m365Line(g),
+          ...(g.missing_teams || []).map((name) => h('span', { class: 'warn' }, fill(t('integration_team_missing', 'Group “{name}” no longer exists: alerts without a rule reach nobody through it'), { name }))),
         ].filter(Boolean).map((p) => (typeof p === 'string' ? h('span', {}, p) : p)))),
       h('div', { class: 'acts' },
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => editIntegration(g) }, t('edit', 'Edit')),
@@ -2271,7 +2275,7 @@ async function boot(keepTab) {
 document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets'), false, true), integration: picker($('gTargets'), false, true),
     rule: picker($('rTargets'), false, true),
-    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')), offlineAdmins: picker($('sOfflineAdmins')),
+    team: picker($('tTargets'), true), alarm: picker($('sAlarmTargets')), alarmFallback: picker($('sAlarmFallbackTargets')), offlineAdmins: picker($('sOfflineAdmins'), false, false, false, (empty) => offline.noAdmins(empty)),
     ruleSources: picker($('arSources'), false, false, true), ruleTargets: picker($('arTargets')), ruleFallback: picker($('arFallbackTargets')) };
   alarmSteps = stepsEditor($('sAlarmSteps'), $('sAlarmStepAdd'));
   alarmRules = ruleList({ box: $('alarmRules'), tools: $('alarmRulesTools'), base: '/api/admin/alarm/rules', draw: drawAlarmRule, folderList: 'arFolders',
@@ -2432,7 +2436,16 @@ const offline = (() => {
     bar.replaceChildren(h('span', { class: 'text' }, barText(barLabel(sev), title, message)));
     if ($('sOfflineDismiss').checked) bar.append(h('span', { class: 'dismiss' }, '× ' + t('offline_dismiss_label', 'Hide')));
     for (const box of causeBoxes) box.closest('details').classList.toggle('off', !box.checked);
+    drawNobody();
   }
+  // Without admin recipients nobody hears that only this server is down: said at the field and, as
+  // the section may be closed, in its heading. Saving stays possible, the form holds other settings too.
+  let nobody = false;
+  function drawNobody() {
+    const shown = nobody && $('sOfflineEnabled').checked && !off().includes('server_only');
+    for (const id of ['sOfflineNobody', 'sOfflineNobodyShort']) $(id).hidden = !shown;
+  }
+  const noAdmins = (empty) => { nobody = empty; drawNobody(); };
   // One box per cause; the settings keep the ones switched off.
   const causeBoxes = [...document.querySelectorAll('[data-offline-cause]')];
   const off = () => causeBoxes.filter((b) => !b.checked).map((b) => b.dataset.offlineCause);
@@ -2497,7 +2510,7 @@ const offline = (() => {
     if (list.error) { list.error.field.focus(); throw new Error(list.error.text); }
     return list;
   };
-  return { draw, untilAttempt, setChecks, checks, setOff, off };
+  return { draw, untilAttempt, setChecks, checks, setOff, off, noAdmins };
 })();
 
 // ---- computers that stopped reporting -----------------------------------------------------

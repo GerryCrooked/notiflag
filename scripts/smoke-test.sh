@@ -23,6 +23,22 @@ expect "publisher and resolver are recorded" "$(admin "$BASE/api/admin/incidents
 expect "resolver is recorded" "$(admin "$BASE/api/admin/incidents")" '"resolved_by":"api"'
 admin -X DELETE "$BASE/api/admin/incidents/$id" >/dev/null
 
+# Called off before it began: nobody saw it, so nobody gets an all-clear either.
+id=$(admin -X POST "$BASE/api/admin/incidents" -d "{\"title\":\"Smoke maintenance\",\"starts_at\":$(($(date +%s) + 3600))}" | field id)
+refuse "a planned message is not shown yet" "$(client)" "Smoke maintenance"
+admin -X POST "$BASE/api/admin/incidents/$id/resolve" >/dev/null
+refuse "called off before it began, it never appears" "$(client)" "Smoke maintenance"
+expect "it is in the history" "$(admin "$BASE/api/admin/incidents" | jq -r '.incidents[]|select(.title=="Smoke maintenance").status')" '^resolved$'
+admin -X DELETE "$BASE/api/admin/incidents/$id" >/dev/null
+# It began and its time ran out: the all-clear comes as before.
+t=$(date +%s)
+id=$(admin -X POST "$BASE/api/admin/incidents" -d "{\"title\":\"Smoke window\",\"starts_at\":$((t + 2)),\"ends_at\":$((t + 6))}" | field id)
+sleep 4
+expect "a planned message begins on time" "$(client)" '"status":"active","title":"Smoke window"'
+sleep 5
+expect "ended by the schedule, it is delivered as all-clear" "$(client)" '"status":"resolved","title":"Smoke window"'
+admin -X DELETE "$BASE/api/admin/incidents/$id" >/dev/null
+
 id=$(admin -X POST "$BASE/api/admin/incidents" -d '{"title":"Only accounting","targets":["host:PC-ACC-*"]}' | field id)
 expect "host target matches" "$(client PC-ACC-07)" "Only accounting"
 refuse "host target excludes others" "$(client PC-HR-01)" "Only accounting"
