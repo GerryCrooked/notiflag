@@ -223,6 +223,18 @@ test('no admin recipients: a warning at the field and in the heading', async ({ 
     await chips.getByRole('button').click();
     await expect(chips).toHaveText('Noch niemand gewählt');
     for (const el of [warning, short]) await expect(el).toBeVisible();
+    // On a narrow window both fit in full.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 400, height: 800 });
+    for (const el of [heading, short, warning]) {
+      await el.scrollIntoViewIfNeeded();
+      const b = await el.boundingBox();
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(400);
+      expect(await el.evaluate((e) => e.scrollWidth <= e.clientWidth || getComputedStyle(e).display === 'inline')).toBe(true);
+    }
+    await page.screenshot({ path: test.info().outputPath('narrow.png') });
+    await page.setViewportSize(size);
     // Only while the cause and the whole message are on.
     const cause = page.locator('[data-offline-cause="server_only"]');
     await cause.uncheck();

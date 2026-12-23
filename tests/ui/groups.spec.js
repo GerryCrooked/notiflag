@@ -13,10 +13,30 @@ test('integrations and their notification groups', async ({ page, request, api }
     page.expectRefused();
     await group.getByRole('button', { name: 'Löschen' }).click();
     await expect(page.locator('#teamsMsg')).toHaveText('Klicktest Lager: Diese Gruppe wird in einer Integration verwendet: Klicktest Zabbix');
+    // The answer belongs to that click: another page and back, or editing the group, takes it away.
+    await page.locator('#nav [data-tab="incidents"]').click();
+    await page.locator('#nav [data-tab="settings"]').click();
+    await expect(group).toBeVisible();
+    await expect(page.locator('#teamsMsg')).toHaveText('');
+    page.expectRefused();
+    await group.getByRole('button', { name: 'Löschen' }).click();
+    await expect(page.locator('#teamsMsg')).toContainText('Klicktest Zabbix');
     await group.getByRole('button', { name: 'Bearbeiten' }).click();
+    await expect(page.locator('#teamsMsg')).toHaveText('');
     await page.locator('#tName').fill('Klicktest Versand');
     await page.locator('#teamSave').click();
     await expect(page.locator('#teamMsg')).toHaveText('Gespeichert.');
+    // "Saved." goes with the next input and with the next group opened.
+    await page.locator('#tName').fill('K');
+    await expect(page.locator('#teamMsg')).toHaveText('');
+    await page.locator('#tName').fill('');
+    const renamed = page.locator('#teams .item', { hasText: 'Klicktest Versand' });
+    await renamed.getByRole('button', { name: 'Bearbeiten' }).click();
+    await page.locator('#teamSave').click();
+    await expect(page.locator('#teamMsg')).toHaveText('Gespeichert.');
+    await renamed.getByRole('button', { name: 'Bearbeiten' }).click();
+    await expect(page.locator('#teamMsg')).toHaveText('');
+    await page.locator('#teamCancel').click();
 
     await page.locator('#settingsNav [data-sub="monitoring"]').click();
     const row = page.locator('#integrations .item', { hasText: 'Klicktest Zabbix' });
