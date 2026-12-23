@@ -16,7 +16,7 @@ Mit dieser Vorlage lässt du einen KI-Assistenten eine Importdatei für Notiflag
 
 ## Danach
 
-1. Die Datei der KI speichern und in Notiflag unter Einstellungen → Monitoring → Regeln mit „Importieren…“ öffnen.
+1. Die Datei der KI speichern und in Notiflag unter Regeln → Monitoring mit „Importieren…“ öffnen.
 2. Notiflag prüft jede Regel und zeigt eine Vorschau. Gespeichert wird erst mit „Übernehmen“.
 3. Meldet die Vorschau Probleme, gib sie der KI zurück und lass die Datei korrigieren.
 4. Lies die Reihenfolge noch einmal selbst: Es gilt die erste passende Regel von oben. Notiflag markiert Regeln, die nie greifen können.
