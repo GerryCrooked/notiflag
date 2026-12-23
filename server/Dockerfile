@@ -9,7 +9,7 @@ COPY locales locales
 ARG VERSION=""
 RUN if [ -n "$VERSION" ]; then export NOTIFLAG_VERSION="$VERSION"; fi; cargo build --release --locked
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 # Links the published package to its repository so the workflow token may push it.
 ARG SOURCE_URL=""
 ARG VERSION=""
