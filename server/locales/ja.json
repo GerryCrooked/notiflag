@@ -702,6 +702,8 @@
  "offline_check_name_ph2": "名前（例：インターネット）",
  "offline_check_target": "確認先 {n}",
  "offline_admins": "管理者の受信者",
+ "offline_admins_warning": "このサーバーだけが停止した場合、誰にも通知されません。宛先を1つ以上選択してください。",
+ "offline_admins_short": "宛先が未選択",
  "offline_admin_title": "管理者向けタイトル",
  "offline_admin_message": "管理者向け本文",
  "offline_admin_title_default": "Notiflag サーバーに接続できません",

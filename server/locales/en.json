@@ -702,6 +702,8 @@
  "offline_check_name_ph2": "Name, e.g. Internet",
  "offline_check_target": "Target {n}",
  "offline_admins": "Admin recipients",
+ "offline_admins_warning": "If only this server fails, nobody is told. Choose at least one recipient.",
+ "offline_admins_short": "no recipient chosen",
  "offline_admin_title": "Title for admins",
  "offline_admin_message": "Text for admins",
  "offline_admin_title_default": "Notiflag server not reachable",

@@ -702,6 +702,8 @@
  "offline_check_name_ph2": "Name, z. B. Internet",
  "offline_check_target": "Ziel {n}",
  "offline_admins": "Admin-Empfänger",
+ "offline_admins_warning": "Fällt nur dieser Server aus, erfährt es niemand. Wähle mindestens einen Empfänger.",
+ "offline_admins_short": "kein Empfänger gewählt",
  "offline_admin_title": "Titel für Admins",
  "offline_admin_message": "Text für Admins",
  "offline_admin_title_default": "Notiflag-Server nicht erreichbar",

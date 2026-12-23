@@ -702,6 +702,8 @@
  "offline_check_name_ph2": "Nazwa, np. Internet",
  "offline_check_target": "Cel {n}",
  "offline_admins": "Odbiorcy-administratorzy",
+ "offline_admins_warning": "Jeśli awarii ulegnie tylko ten serwer, nikt się o tym nie dowie. Wybierz co najmniej jednego odbiorcę.",
+ "offline_admins_short": "nie wybrano odbiorcy",
  "offline_admin_title": "Tytuł dla administratorów",
  "offline_admin_message": "Tekst dla administratorów",
  "offline_admin_title_default": "Serwer Notiflag niedostępny",

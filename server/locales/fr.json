@@ -702,6 +702,8 @@
  "offline_check_name_ph2": "Nom, p. ex. Internet",
  "offline_check_target": "Cible {n}",
  "offline_admins": "Destinataires admin",
+ "offline_admins_warning": "Si seul ce serveur tombe en panne, personne n’est prévenu. Choisissez au moins un destinataire.",
+ "offline_admins_short": "aucun destinataire choisi",
  "offline_admin_title": "Titre pour les admins",
  "offline_admin_message": "Texte pour les admins",
  "offline_admin_title_default": "Serveur Notiflag injoignable",

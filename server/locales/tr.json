@@ -702,6 +702,8 @@
  "offline_check_name_ph2": "Ad, ör. İnternet",
  "offline_check_target": "{n}. hedef",
  "offline_admins": "Yönetici alıcılar",
+ "offline_admins_warning": "Yalnızca bu sunucu devre dışı kalırsa kimsenin haberi olmaz. En az bir alıcı seçin.",
+ "offline_admins_short": "alıcı seçilmedi",
  "offline_admin_title": "Yöneticiler için başlık",
  "offline_admin_message": "Yöneticiler için metin",
  "offline_admin_title_default": "Notiflag sunucusuna ulaşılamıyor",

@@ -178,6 +178,9 @@ yes or no with *Title for admins* and *Text for admins*. So groups are not resol
 gets a list of people. As the client keeps the answer in `offline.json`, it also applies after a restart without the
 server. When a group changes, that applies from the server's next answer.
 
+Without an admin recipient, **nobody** hears that only the server is down – unlike for a message, an empty choice does
+not mean "everyone" here. The settings then show a warning right at the field.
+
 There is deliberately no webhook to the admin team triggered by the client: its address would have to be readable on
 every computer for every user and could be misused. Also watch the server with your monitoring (`GET /health`) – the
 clients only notice an outage while they are running. Which computers stopped contacting the server is shown in the

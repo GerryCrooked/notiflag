@@ -702,6 +702,8 @@
  "offline_check_name_ph2": "名称，例如：互联网",
  "offline_check_target": "目标 {n}",
  "offline_admins": "管理员接收者",
+ "offline_admins_warning": "如果只有此服务器发生故障，将无人得知。请至少选择一个接收者。",
+ "offline_admins_short": "未选择接收者",
  "offline_admin_title": "管理员标题",
  "offline_admin_message": "管理员正文",
  "offline_admin_title_default": "无法连接 Notiflag 服务器",

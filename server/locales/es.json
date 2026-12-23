@@ -702,6 +702,8 @@
  "offline_check_name_ph2": "Nombre, p. ej. Internet",
  "offline_check_target": "Destino {n}",
  "offline_admins": "Destinatarios administradores",
+ "offline_admins_warning": "Si solo falla este servidor, nadie se entera. Elige al menos un destinatario.",
+ "offline_admins_short": "ningún destinatario elegido",
  "offline_admin_title": "Título para administradores",
  "offline_admin_message": "Texto para administradores",
  "offline_admin_title_default": "Servidor Notiflag no disponible",

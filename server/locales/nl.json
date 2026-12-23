@@ -702,6 +702,8 @@
  "offline_check_name_ph2": "Naam, bijv. internet",
  "offline_check_target": "Doel {n}",
  "offline_admins": "Beheerontvangers",
+ "offline_admins_warning": "Als alleen deze server uitvalt, krijgt niemand bericht. Kies ten minste één ontvanger.",
+ "offline_admins_short": "geen ontvanger gekozen",
  "offline_admin_title": "Titel voor beheerders",
  "offline_admin_message": "Tekst voor beheerders",
  "offline_admin_title_default": "Notiflag-server niet bereikbaar",
