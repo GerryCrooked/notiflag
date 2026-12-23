@@ -317,7 +317,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     <div>
       <div class="panel" id="draftCard" hidden>
         <h2 data-i18n="drafts">Waiting for approval</h2>
-        <p class="hint" data-i18n="drafts_hint">From monitoring or your service provider, not shown to anyone yet.</p>
+        <p class="hint" data-i18n="drafts_hint" data-i18n-hub="drafts_hint_hub">From monitoring, not shown to anyone yet.</p>
         <div id="drafts"></div>
       </div>
       <div class="panel">
@@ -555,7 +555,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
       </select>
       <div id="sAlarmFallbackBox" hidden><div id="sAlarmFallbackTargets"></div></div>
-      <p class="hint" data-i18n="alarm_fallback_hint">Checked when the alarm is raised and every few seconds while it is open: a computer counts as online when its client contacted the server in the last 90 seconds. If nobody at all would see the alarm, it is marked here and reported to your service provider.</p>
+      <p class="hint" data-i18n="alarm_fallback_hint" data-i18n-hub="alarm_fallback_hint_hub">Checked when the alarm is raised and every few seconds while it is open: a computer counts as online when its client contacted the server in the last 90 seconds. If nobody at all would see the alarm, it is marked here.</p>
       <label data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
       <div id="sAlarmSteps"></div>
       <button type="button" class="btn ghost small" id="sAlarmStepAdd" data-i18n="alarm_step_add">+ Add step</button>
@@ -645,7 +645,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   <div class="grid even" data-sub="groups" hidden>
     <div class="panel">
       <h2 data-i18n="teams">Notification groups</h2>
-      <p class="hint" data-i18n="teams_hint">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages. A connected service provider only sees groups you share.</p>
+      <p class="hint" data-i18n="teams_hint" data-i18n-hub="teams_hint_hub">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages.</p>
       <div id="teams"></div>
       <div class="msg" id="teamsMsg" role="status"></div>
     </div>

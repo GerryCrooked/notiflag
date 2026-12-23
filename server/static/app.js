@@ -2146,7 +2146,10 @@ function applyBrand() {
   document.documentElement.lang = meta.language;
   $('logo').hidden = !meta.has_logo;
   if (meta.has_logo) $('logo').src = '/api/logo?' + Date.now();
-  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n, el.textContent); });
+  // data-i18n-hub: the text for a server with a service provider; without one nothing mentions them.
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t((meta.uplink && el.dataset.i18nHub) || el.dataset.i18n, el.textContent);
+  });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder, el.placeholder); });
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria, el.getAttribute('aria-label'))); });
   const standalone = meta.mode !== 'directory';
