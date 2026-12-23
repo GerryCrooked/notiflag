@@ -38,7 +38,7 @@ replays all sample payloads from `integrations/` against your own server.
 ## Contents
 
 * [How it works](#how-it-works)
-* [Create the integration](#create-the-integration)
+* [Connect the source](#connect-the-source)
 * [Problem and recovery](#problem-and-recovery)
 * [The key: how a recovery finds its problem](#the-key-how-a-recovery-finds-its-problem)
 * [Rules: from technical alert to plain words](#rules-from-technical-alert-to-plain-words)
@@ -56,7 +56,7 @@ replays all sample payloads from `integrations/` against your own server.
              problem ──► already open for this key? ── yes ──► "duplicate" (nothing changes)
                 │ no
                 ├─ a rule matches ─────────────► message published (rule's words, rule's recipients)  "created"
-                └─ no rule: integration policy ─► Hold for approval → "Waiting for approval"          "draft"
+                └─ no rule: source's setting ──► Hold for approval → "Waiting for approval"          "draft"
                                                   Publish as received → published as sent              "created"
                                                   Ignore → nothing                                    "ignored"
              recovery ─► open message for this key? ─► published: green "Resolved", then gone       "resolved"
@@ -64,16 +64,18 @@ replays all sample payloads from `integrations/` against your own server.
                                                         none: nothing                                 "ignored"
 ```
 
-* **One integration per monitoring system** (or per instance). Keys are only compared within one
-  integration, so two Zabbix servers with the same event IDs do not collide if each has its own integration.
-* **Rules apply to all integrations.** They are checked in the order they were created; the first match wins.
+* **One source per monitoring system** (or per instance). Keys are only compared within one
+  source, so two Zabbix servers with the same event IDs do not collide if each has its own source.
+* **Rules apply to all sources.** They are checked in the order they were created; the first match wins.
 * **Delay** ("Wait before showing", default 60 s in the form): a published message only reaches screens after
   this time. If the recovery arrives first, the message is deleted and nobody ever saw it.
   Set it to `0` while you test.
-* **Recipients**: a rule's recipients win; without a rule the integration's *Default recipients* are used.
+* **Recipients**: a rule's recipients win; without a rule those of the source are used.
   Empty means everyone.
 
-## Create the integration
+<a id="create-the-integration"></a>
+
+## Connect the source
 
 1. Sign in to the Notiflag web UI as an administrator and open **Monitoring**.
 2. Click **Connect a source** and enter:
@@ -81,16 +83,16 @@ replays all sample payloads from `integrations/` against your own server.
    * **Alerts without a matching rule** – start with **Hold for approval**. Alerts then wait under
      *Messages → Waiting for approval* until someone clicks *Publish* or *Discard*.
    * **Wait before showing (seconds)** – `60` is a good default against short blips; `0` while testing.
-   * **Default recipients** – leave empty for everyone.
-3. Click **Create**. A green box shows the **webhook URL** and a ready-made `curl` test:
+   * **Recipients** – who gets alerts without a matching rule; leave empty for everyone.
+3. Click **Create**. Step 2 of the form now shows the **webhook URL** and a ready-made `curl` test:
    ```
    https://status.example.com/api/hooks/sb_0123456789abcdef…
    ```
-   **Copy it now.** Only a hash of the token is stored; if you lose it, delete the integration and create a new one.
+   **Copy it now.** Only a hash of the token is stored; if you lose it, delete the source and connect it anew.
 4. Treat the URL like a password: whoever has it can put messages on every screen. Keep it in your
    monitoring system's secret store or in a file readable only by the monitoring service (the guides show how).
 
-The integration list shows *last event* and a counter, which is the quickest way to see whether
+The card of the source shows its *last event* and a counter, which is the quickest way to see whether
 anything arrives at all.
 
 ## Problem and recovery
@@ -280,7 +282,7 @@ A successful call answers `HTTP 200` with one outcome per recognised event:
 
 | HTTP status | Body | Cause |
 |---|---|---|
-| `401` | `Unknown integration token` | token wrong, shortened, or the integration was deleted |
+| `401` | `Unknown integration token` | token wrong, shortened, or the source was deleted |
 | `400` | `JSON body required` | body is not valid JSON (form data, unescaped quotes, empty body); checked before the token |
 | `404` / `405` | | wrong path, or `GET` instead of `POST` |
 
@@ -308,7 +310,7 @@ curl -sS -X POST 'https://status.example.com/api/hooks/<token>' -H 'Content-Type
 
 | Symptom | Cause and fix |
 |---|---|
-| `401 Unknown integration token` | Token incomplete (copied without the `sb_` prefix or cut off) or the integration was deleted. Create a new integration. |
+| `401 Unknown integration token` | Token incomplete (copied without the `sb_` prefix or cut off) or the source was deleted. Connect a new source. |
 | `400 JSON body required` | The tool sends form data (Uptime Kuma: choose *application/json*) or inserts text with quotes into a hand-written JSON template (PRTG HTTP action: use the PowerShell script). |
 | `curl: (60) SSL certificate problem` / `certificate verify failed` | The monitoring server does not trust your Notiflag certificate. Install your internal root CA on that server; do not switch verification off. |
 | Connection refused / timeout | Firewall or proxy between monitoring and Notiflag. Notiflag listens on `BIND_ADDRESS:HTTP_PORT` (default `127.0.0.1:8080`) behind your reverse proxy. |
@@ -316,11 +318,11 @@ curl -sS -X POST 'https://status.example.com/api/hooks/<token>' -H 'Content-Type
 | `draft`, but nothing on screen | Working as designed: *Hold for approval*. Publish it under *Messages → Waiting for approval*, or add a rule. |
 | `created`, but nothing on screen yet | The delay ("Wait before showing") is running. The default in the form is 60 seconds. |
 | Message does not go away | The recovery never arrived (recovery notifications switched off in the monitoring tool), or it arrived with a different key – compare the `key=` of both events in the server log (`docker compose logs notiflag | grep "monitoring event"`). |
-| `ignored` for a recovery | No open message with that key: it was already resolved, discarded, or the problem was sent to a different integration. |
+| `ignored` for a recovery | No open message with that key: it was already resolved, discarded, or the problem was sent to a different source. |
 | A discarded alert comes back | The monitoring tool repeats notifications (re-notification, escalation, Alertmanager `repeat_interval`). After *Discard* the key is free again. Stop the alert at the source or route it away from Notiflag. |
 | Rule does not match | Patterns must match the whole text: `mail01/*` instead of `mail01`, `*/SMTP` instead of `SMTP`. Check the `host/service` subject table above for what your tool sends. |
 
-The server log has one line per event, with integration, key, problem/recovery and outcome:
+The server log has one line per event, with source, key, problem/recovery and outcome:
 
 ```bash
 docker compose logs --since 1h notiflag | grep "monitoring event"
