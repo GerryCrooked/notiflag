@@ -4,13 +4,14 @@ const { test, expect, signIn, checkPage } = require('./fixtures');
 
 test('which rule applies: typed in and from the inbound log, nothing stored', async ({ page, api, request }) => {
   expect((await api.delete('/api/admin/inbound')).ok()).toBeTruthy();
+  for (const i of (await (await api.get('/api/admin/incidents')).json()).incidents) await api.delete('/api/admin/incidents/' + i.id);
   const held = await (await api.post('/api/admin/integrations', { data: { name: 'Klicktest Prüfung Checkmk', unmatched: 'draft', delay_seconds: 0 } })).json();
   const slow = await (await api.post('/api/admin/integrations', { data: { name: 'Klicktest Prüfung Zabbix', unmatched: 'publish', delay_seconds: 90 } })).json();
   await api.post('/api/admin/rules', { data: { pattern: 'klicktest-mail*/*', title: 'E-Mail auf {host} gestört', message: '{message}', severity: 'error', targets: ['team:EDV'] } });
   const incidents = async () => (await (await api.get('/api/admin/incidents')).json()).incidents.length;
   try {
     await signIn(page);
-    await page.goto('/#settings/monitoring');
+    await page.goto('/#rules/monitoring');
     await page.reload();
     const result = page.locator('#mcResult');
 
@@ -50,9 +51,11 @@ test('which rule applies: typed in and from the inbound log, nothing stored', as
 
     // From the inbound log: the fields filled as received, with the integration it came from.
     expect((await request.post('/api/hooks/' + held.token, { data: { status: 'DOWN', host: 'klicktest-nas1', service: 'RAID', title: 'RAID beeinträchtigt', message: 'Platte 3 fehlt', severity: 'info' } })).ok()).toBeTruthy();
+    await page.locator('#nav [data-tab="monitoring"]').click();
     const entry = page.locator('#inbound details.draft');
     await entry.locator('summary').click();
     await entry.getByRole('button', { name: 'Welche Regel greift?' }).click();
+    await expect(page).toHaveURL(/#rules\/monitoring$/);
     await expect(page.locator('#mcIntegration')).toHaveValue(held.integration.id);
     await expect(page.locator('#mcHost')).toHaveValue('klicktest-nas1');
     await expect(page.locator('#mcService')).toHaveValue('RAID');

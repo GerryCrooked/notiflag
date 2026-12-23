@@ -30,7 +30,7 @@ test('folders: open and close, keep it, filter opens them, the order stays the o
   expect((await listed(api)).map((r) => r.pattern)).toEqual(['klicktest-a', 'klicktest-n1', 'klicktest-e1', 'klicktest-n2', 'klicktest-s1']);
   await signIn(page);
   await page.evaluate(() => localStorage.clear());
-  await page.goto('/#settings/monitoring');
+  await page.goto('/#rules/monitoring');
   await page.reload();
   await expect.poll(() => shownRows(page)).toEqual(['1. klicktest-a', 'F:Nord', '2. klicktest-n1', 'F:Nord/EDV', '3. klicktest-e1', '4. klicktest-n2', 'F:Süd', '5. klicktest-s1']);
   await sameOrder(page, api);
@@ -63,7 +63,7 @@ test('moving: keyboard, dialog, dragging; a warning before rules would never app
   }
   await signIn(page);
   await page.evaluate(() => localStorage.clear());
-  await page.goto('/#settings/monitoring');
+  await page.goto('/#rules/monitoring');
   await page.reload();
   const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ hasText: pattern + '  →' });
   const folder = (name) => page.locator(`#rules > .item.folder[data-folder="${name}"]`);
@@ -118,7 +118,7 @@ test('folder actions: off and on, keyword, rename, export, delete with undo', as
   }
   await signIn(page);
   await page.evaluate(() => localStorage.clear());
-  await page.goto('/#settings/monitoring');
+  await page.goto('/#rules/monitoring');
   await page.reload();
   const nord = page.locator('#rules > .item.folder[data-folder="Nord"]');
   const menu = async (f) => f.locator(':scope > .acts > details.menu > summary').click();
@@ -178,7 +178,7 @@ test('5000 rules in folders stay quick to use', async ({ page, api }) => {
     console.log(`${what}: ${ms} ms`);
     expect(ms, what).toBeLessThan(3000);
   };
-  await timed('open the list', () => page.goto('/#settings/monitoring').then(() => page.reload()),
+  await timed('open the list', () => page.goto('/#rules/monitoring').then(() => page.reload()),
     () => expect(page.locator('#rules > .item').first()).toBeVisible());
   await sameOrder(page, api);
   // Closed, only the folders at the top and the rules outside any folder are rows.
@@ -202,7 +202,7 @@ test('click test: in front of its own folder, menus close, Alt+arrows again, sta
   }
   await signIn(page);
   await page.evaluate(() => localStorage.clear());
-  await page.goto('/#settings/monitoring');
+  await page.goto('/#rules/monitoring');
   await page.reload();
   const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ hasText: pattern + '  →' });
   const folder = (name) => page.locator(`#rules > .item.folder[data-folder="${name}"]`);
@@ -277,7 +277,7 @@ test('click test: a long list, dragged across pages; a refusal far down is seen;
   expect((await (await api.post('/api/admin/rules/import', { data: { file: many, mode: 'replace', apply: true } })).json()).applied).toBeTruthy();
   await signIn(page);
   await page.evaluate(() => localStorage.clear());
-  await page.goto('/#settings/monitoring');
+  await page.goto('/#rules/monitoring');
   await page.reload();
   const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ hasText: pattern + '  →' });
   const order = async () => (await listed(api)).map((r) => r.pattern);

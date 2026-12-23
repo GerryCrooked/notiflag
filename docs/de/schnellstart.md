@@ -44,14 +44,14 @@ Beispiele für Caddy und nginx stehen unter [Server installieren und betreiben](
 
 ## 2. Einen Windows-Client verbinden
 
-In der Weboberfläche unter **Computer**:
+In der Weboberfläche unter **Computer → Installieren**:
 
 1. **Paket für diesen Server herunterladen** – ein ZIP mit `Notiflag.msi`, `install.cmd` und `uninstall.cmd`,
    bereits ausgefüllt mit Serveradresse und Client-Token.
 2. Auf dem Test-PC entpacken und `install.cmd` als Administrator ausführen.
 3. Abmelden und wieder anmelden (oder `C:\Program Files\Notiflag\notiflag-client.exe` einmal starten).
 
-Nach wenigen Sekunden steht der PC unter **Computer** mit Benutzer und Client-Version.
+Nach wenigen Sekunden steht der PC unter **Computer → Übersicht** mit Benutzer und Client-Version.
 
 ## 3. Die erste Meldung
 
@@ -60,7 +60,7 @@ erscheint auf dem Test-PC. **Als behoben markieren** färbt sie grün, nach 90 S
 
 ## 4. Eine Meldung aus dem Monitoring
 
-Unter **Einstellungen → Monitoring → Integration hinzufügen**: Name `Test`, *Alarme ohne passende Regel* = **Unverändert
+Unter **Monitoring → Integration hinzufügen**: Name `Test`, *Alarme ohne passende Regel* = **Unverändert
 veröffentlichen**, Wartezeit `0`, **Anlegen**. Notiflag zeigt die Webhook-URL einmalig an – kopieren.
 
 ```bash

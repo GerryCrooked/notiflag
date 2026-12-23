@@ -109,7 +109,7 @@ see the Atera guide.
 
 ## Create an integration
 
-1. **Settings → Monitoring → Add integration**:
+1. **Monitoring → Add integration**:
    - **Name**, e.g. `Zabbix`. It appears as the origin in the history.
    - **Alerts without a matching rule**: start with **Hold for approval**. Such alerts wait under *Messages → Waiting
      for approval* until someone clicks *Publish* or *Discard*.
@@ -160,7 +160,7 @@ message. After it is resolved or discarded, the key is free again.
 ## Rules
 
 Users should read "E-mail is disrupted. We are working on it." rather than `SMTP CRITICAL - connect to port 25 failed`.
-That is what rules are for. **Settings → Monitoring → Add rule**:
+That is what rules are for. **Rules → Monitoring → Add rule**:
 
 | Field | Meaning |
 |---|---|
@@ -274,7 +274,7 @@ Answer: `{"ok": true, "events": ["created"]}` – per recognised event one of `c
 
 ## Inbound log
 
-From 0.12. Under **Settings → Monitoring → Inbound log** you see what the integrations sent and what became of it. New
+From 0.12. Under **Monitoring → Inbound log** you see what the integrations sent and what became of it. New
 entries appear within a few seconds, without reloading the page. This helps most when an alert was dropped because no
 rule fitted: such entries are marked red.
 

@@ -35,9 +35,9 @@ function rules(page, kind) {
   };
 }
 
-async function openSettings(page, sub) {
-  await page.locator(`#nav [data-tab=settings]`).click();
-  await page.locator(`#settingsNav [data-sub=${sub}]`).click();
+async function openPage(page, tab, sub) {
+  await page.locator(`#nav [data-tab=${tab}]`).click();
+  await page.locator(`#${tab}Nav [data-sub=${sub}]`).click();
 }
 
 async function addAlarmRule(page, { name, tags, source }) {
@@ -61,7 +61,7 @@ async function addMonitoringRule(page, { pattern, title, tags }) {
 
 test('silent alarm rules: create, keywords, filter, order, edit, export, import, delete', async ({ page, api, request }, testInfo) => {
   await signIn(page);
-  await openSettings(page, 'alarm');
+  await openPage(page, 'rules', 'alarm');
   const r = rules(page, 'alarm');
   await expect(r.count).toHaveText('Regeln: 0 von höchstens 5000');
   await checkPage(page, request, 'empty alarm rules');
@@ -232,7 +232,7 @@ test('undo: a state that names a deleted group says so and changes nothing', asy
   await api.post('/api/admin/alarm/rules', { data: { name: 'Nacht', enabled: true, sources: ['team:Nachtschicht'] } });
   await api.post('/api/admin/alarm/rules', { data: { name: 'Tag', enabled: true, sources: ['host:PC-*'] } });
   await signIn(page);
-  await openSettings(page, 'alarm');
+  await openPage(page, 'rules', 'alarm');
   const r = rules(page, 'alarm');
   await r.item('Nacht').getByRole('button', { name: 'Löschen' }).click();
   await expect(r.items).toHaveCount(1);
@@ -247,7 +247,7 @@ test('undo: a state that names a deleted group says so and changes nothing', asy
 
 test('monitoring rules: create, edit, cancel, order, filter, export, import, wrong kind, delete', async ({ page, api, request }, testInfo) => {
   await signIn(page);
-  await openSettings(page, 'monitoring');
+  await openPage(page, 'rules', 'monitoring');
   const r = rules(page, 'monitoring');
   await checkPage(page, request, 'empty monitoring rules');
 
@@ -332,14 +332,14 @@ test('monitoring rules: create, edit, cancel, order, filter, export, import, wro
 
 test('the address switches tabs at once, with Back and Forward', async ({ page }) => {
   await signIn(page);
-  await page.evaluate(() => { location.hash = '#settings/monitoring'; });
-  await expect(page.locator('#settingsNav [data-sub=monitoring]')).toHaveClass(/on/);
-  await page.locator('#settingsNav [data-sub=alarm]').click();
-  await expect(page).toHaveURL(/#settings\/alarm$/);
+  await page.evaluate(() => { location.hash = '#rules/monitoring'; });
+  await expect(page.locator('#rulesNav [data-sub=monitoring]')).toHaveClass(/on/);
+  await page.locator('#rulesNav [data-sub=alarm]').click();
+  await expect(page).toHaveURL(/#rules\/alarm$/);
   await page.goBack();
-  await expect(page.locator('#settingsNav [data-sub=monitoring]')).toHaveClass(/on/);
+  await expect(page.locator('#rulesNav [data-sub=monitoring]')).toHaveClass(/on/);
   await page.goForward();
-  await expect(page.locator('#settingsNav [data-sub=alarm]')).toHaveClass(/on/);
+  await expect(page.locator('#rulesNav [data-sub=alarm]')).toHaveClass(/on/);
   await page.evaluate(() => { location.hash = '#incidents'; });
   await expect(page.locator('#tab-incidents')).toBeVisible();
 });
@@ -350,7 +350,7 @@ test('rules that never apply: warning at the rule, jump, after saving, in the im
     { name: 'Empfang 1', enabled: true, sources: ['host:PC-EMPFANG-01'] },
   ]) expect((await api.post('/api/admin/alarm/rules', { data: rule })).ok()).toBeTruthy();
   await signIn(page);
-  await openSettings(page, 'alarm');
+  await openPage(page, 'rules', 'alarm');
   const r = rules(page, 'alarm');
   const note = r.item('Empfang 1').locator('.never');
   await expect(note).toHaveText('Greift nie: Regel 1 „Empfang“ kommt vorher. Regel 1 zeigen');
@@ -373,7 +373,7 @@ test('rules that never apply: warning at the rule, jump, after saving, in the im
   await expect(r.items.locator('.never')).toHaveCount(0);
 
   // Monitoring: the import preview names the rules that would never apply, and still allows Apply.
-  await openSettings(page, 'monitoring');
+  await openPage(page, 'rules', 'monitoring');
   const m = rules(page, 'monitoring');
   const file = testInfo.outputPath('greift-nie.json');
   fs.writeFileSync(file, JSON.stringify([{ pattern: '*', title: 'Alles' }, { pattern: 'mail*', title: 'Mail' }]));
@@ -390,7 +390,7 @@ test('click test rc.2: undo ends with the next change, stale preview reloads the
   for (const name of ['Klicktest A', 'Klicktest B', 'Klicktest C'])
     expect((await api.post('/api/admin/alarm/rules', { data: { name, enabled: name !== 'Klicktest C', sources: ['host:PC-' + name.slice(-1)] } })).ok()).toBeTruthy();
   await signIn(page);
-  await openSettings(page, 'alarm');
+  await openPage(page, 'rules', 'alarm');
   const r = rules(page, 'alarm');
 
   // The question names the rule; Undo is gone once another rule is added (B1).
@@ -432,7 +432,7 @@ test('click test rc.2: undo ends with the next change, stale preview reloads the
 test('click test rc.2: a change of language closes the open import', async ({ page, api, request }) => {
   await api.post('/api/admin/alarm/rules', { data: { name: 'Klicktest A', enabled: true, sources: ['host:PC-A'] } });
   await signIn(page);
-  await openSettings(page, 'alarm');
+  await openPage(page, 'rules', 'alarm');
   const r = rules(page, 'alarm');
   await r.choose(path.join(FILES, 'kaputt.json'));
   await expect(r.importBox).toBeVisible();
@@ -441,7 +441,7 @@ test('click test rc.2: a change of language closes the open import', async ({ pa
   await api.put('/api/admin/settings', { data: { ...settings, language: 'en' } });
   try {
     await page.reload();
-    await openSettings(page, 'alarm');
+    await openPage(page, 'rules', 'alarm');
     await expect(rules(page, 'alarm').importBox).toBeHidden();
   } finally {
     await api.put('/api/admin/settings', { data: { ...settings, language: 'de' } });
@@ -452,21 +452,21 @@ test('click test rc.2: a change of language closes the open import', async ({ pa
 // Nachtest N1: a message of the group form stayed in the old language after a change of language.
 test('a change of language takes away the messages written in the old one', async ({ page }) => {
   await signIn(page);
-  await openSettings(page, 'groups');
+  await openPage(page, 'deploy', 'groups');
   await page.locator('#tName').fill('Nachtest-Gruppe');
   // Without members the server refuses: any message will do here.
   page.expectRefused();
   await page.locator('#teamSave').click();
   await expect(page.locator('#teamMsg')).not.toHaveText('');
-  await openSettings(page, 'general');
+  await openPage(page, 'settings', 'general');
   await page.locator('#sLanguage').selectOption('en');
   try {
     await page.locator('#settingsForm button[data-msg="brandingMsg"]').click();
     await expect(page.locator('#brandingMsg')).toHaveText('Saved.');
-    await openSettings(page, 'groups');
+    await openPage(page, 'deploy', 'groups');
     await expect(page.locator('#teamMsg')).toHaveText('');
   } finally {
-    await openSettings(page, 'general');
+    await openPage(page, 'settings', 'general');
     await page.locator('#sLanguage').selectOption('de');
     await page.locator('#settingsForm button[data-msg="brandingMsg"]').click();
     await expect(page.locator('#brandingMsg')).toHaveText('Gespeichert.');

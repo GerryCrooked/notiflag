@@ -12,13 +12,13 @@ test('make a rule from an inbound log entry and from a waiting message', async (
   try {
     await hook(quiet.token, { status: 'DOWN', host: 'klicktest-drucker3', service: 'Toner', title: 'Toner fast leer', severity: 'warning' });
     await signIn(page);
-    await page.goto('/#settings/monitoring');
+    await page.goto('/#monitoring');
     await page.reload();
     const dropped = page.locator('#inbound details.dropped');
     await dropped.locator('summary').click();
     await dropped.getByRole('button', { name: 'Regel daraus machen' }).click();
 
-    // The form, filled with the most precise pattern; the trial on the inbound log beside it.
+    // The rules have their own page. The form is filled with the most precise pattern; the trial on the inbound log beside it.
     const form = page.locator('#ruleForm');
     await expect(form.locator('#rFromWhat')).toHaveText('Vorschlag aus einem Ereignis von Klicktest Kuma: klicktest-drucker3 / Toner – Toner fast leer. Gespeichert wird erst, wenn du die Regel anlegst.');
     await expect(form.getByLabel('genau diesen Dienst auf diesem Host')).toBeChecked();
@@ -74,7 +74,7 @@ test('make a rule from an inbound log entry and from a waiting message', async (
     const draft = page.locator('#tab-incidents .item.draft', { hasText: 'RAID beeinträchtigt' });
     await expect(draft.locator('.acts button')).toHaveText(['Veröffentlichen', 'Verwerfen', 'Regel daraus machen']);
     await draft.getByRole('button', { name: 'Regel daraus machen' }).click();
-    await expect(page).toHaveURL(/#settings\/monitoring$/);
+    await expect(page).toHaveURL(/#rules\/monitoring$/);
     await expect(form.locator('#rFromWhat')).toHaveText('Vorschlag aus einem Ereignis von Klicktest Checkmk: klicktest-nas1 / RAID – RAID beeinträchtigt. Gespeichert wird erst, wenn du die Regel anlegst.');
     await expect(form.locator('#rPattern')).toHaveValue('klicktest-nas1/RAID');
     await expect(form.locator('#rSeverity')).toHaveValue('error');

@@ -8,6 +8,7 @@ const ENGLISH_ALLOWED = new Set([
   'notiflag', 'microsoft', 'entra', 'windows', 'webhook', 'webhooks', 'monitoring', 'json', 'api', 'host',
   'hub', 'tag', 'teams', 'rdp', 'mst', 'msi', 'license_key', 'altgr', 'win', 'alt', 'ctrl', 'shift', 'github',
   'escape', 'docker', 'smtp', 'url', 'id', 'ids', 'push', 'online', 'offline', 'test',
+  'english', // its own name in the list of languages
 ]);
 
 // Words of the English texts that German never uses: their appearance means an untranslated text.

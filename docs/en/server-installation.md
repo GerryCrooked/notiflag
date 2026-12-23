@@ -63,7 +63,7 @@ docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 
 A self-built server contains no Windows installer. Put `Notiflag.msi` at `/data/Notiflag.msi` in the volume (or
-set `CLIENT_MSI`) so the **Computers** page offers the package – see [Windows client](windows-client.md#build-the-client).
+set `CLIENT_MSI`) so **Computers → Install** offers the package – see [Windows client](windows-client.md#build-the-client).
 
 ### Installed from a checkout before 0.8.1
 
@@ -173,10 +173,10 @@ their folders. Export the rules, or back up the database, before updating.
 
 **Before updating to 0.11.0:** the rules of the silent alarm move from the settings into a table of their own at the
 first start. Going back to 0.10 they are missing there: the standard settings apply until you update again or import the
-rules exported before (*Settings → Silent alarm → Export*). Export them, or back up the database, before updating.
+rules exported before (*Rules → Silent alarm → Export*). Export them, or back up the database, before updating.
 
 **Before updating to 0.10.0** (only with a connection to a [hub](service-provider-hub.md)): your service provider now only sees the
-notification groups you share. Existing ones stay shared by the update; check them afterwards under *Settings → Groups*.
+notification groups you share. Existing ones stay shared by the update; check them afterwards under *Computers → Groups*.
 New ones are not shared. In the hub itself, every new message, rule and integration needs a chosen recipient.
 
 When going back from 0.10 to 0.9, the [rules of the silent alarm](silent-alarm.md#rules-other-recipients-depending-on-who-raises-it)
@@ -269,5 +269,5 @@ docker compose logs -f notiflag                         # everything
 docker compose logs notiflag | grep "monitoring event"  # incoming monitoring events
 ```
 
-`GET /health` answers `ok`, `GET /api/meta` returns version and name. The web UI shows the state of the license, the
-hub connection and Microsoft 365 under **Settings** (sub-pages *General* and *Monitoring*).
+`GET /health` answers `ok`, `GET /api/meta` returns version and name. The web UI shows the state of the license and the
+hub connection under **Settings → General**, that of Microsoft 365 under **Monitoring**.

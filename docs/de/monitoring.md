@@ -111,7 +111,7 @@ Die Doku von ConnectWise und die API-Referenz von Atera liegen hinter einem Logi
 
 ## Integration anlegen
 
-1. **Einstellungen → Monitoring → Integration hinzufügen**:
+1. **Monitoring → Integration hinzufügen**:
    - **Name**, z. B. `Zabbix`. Er erscheint in der Historie als Herkunft.
    - **Alarme ohne passende Regel**: am Anfang **Zur Freigabe vorhalten**. Solche Alarme warten unter
      *Meldungen → Wartet auf Freigabe*, bis jemand *Veröffentlichen* oder *Verwerfen* klickt.
@@ -163,7 +163,7 @@ zu *Critical* erzeugen keine zweite Meldung. Nach Beheben oder Verwerfen ist der
 ## Regeln
 
 Anwender sollen „E-Mail ist gestört. Wir arbeiten daran.“ lesen, nicht `SMTP CRITICAL - connect to port 25 failed`.
-Dafür gibt es Regeln. **Einstellungen → Monitoring → Regel hinzufügen**:
+Dafür gibt es Regeln. **Regeln → Monitoring → Regel hinzufügen**:
 
 | Feld | Bedeutung |
 |---|---|
@@ -280,7 +280,7 @@ Antwort: `{"ok": true, "events": ["created"]}` – pro erkanntem Ereignis eines 
 
 ## Eingangsprotokoll
 
-Ab 0.12. Unter **Einstellungen → Monitoring → Eingangsprotokoll** siehst du, was die Integrationen gesendet haben und
+Ab 0.12. Unter **Monitoring → Eingangsprotokoll** siehst du, was die Integrationen gesendet haben und
 was daraus wurde. Neue Einträge erscheinen nach wenigen Sekunden, ohne dass du die Seite neu lädst. Das ist vor allem
 nützlich, wenn ein Alarm ohne passende Regel verworfen wurde: Solche Einträge sind rot markiert.
 

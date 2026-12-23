@@ -15,7 +15,7 @@ Notiflag hat zwei Orte für Einstellungen:
 - **`.env`** neben `compose.yaml`: Geheimnisse, Netz, Verzeichnisdienst, Entra ID, Lizenz, Hub, Microsoft 365. Änderungen
   gelten nach `docker compose up -d`.
 - **Weboberfläche → Einstellungen**: alles, was die Anwender sehen und hören. Änderungen gelten sofort auf allen
-  Clients.
+  Clients. Integrationen, Regeln und Gruppen haben eigene Seiten: **Monitoring**, **Regeln** und **Computer → Gruppen**.
 
 ## Einstellungen in `.env`
 
@@ -33,7 +33,7 @@ Notiflag hat zwei Orte für Einstellungen:
 | `LOCALES_DIR` | `/data/locales` | Ordner für hochgeladene oder eigene Sprachdateien (siehe [Darstellung und Töne](darstellung.md#sprache)) |
 | `BACKUP_DIR` | `backups` neben der Datenbank, also `/data/backups` | Ordner der Sicherungen auf dem Server (siehe [Sichern und Wiederherstellen](server-installation.md#sichern-und-wiederherstellen)) |
 | `BACKUP_MAX_MB` | `512` | Größte Sicherung, die sich hochladen und wiederherstellen lässt (1 bis 4000) |
-| `CLIENT_MSI` | `/data/Notiflag.msi`, sonst der im Image | Installer, den die Seite **Computer** anbietet |
+| `CLIENT_MSI` | `/data/Notiflag.msi`, sonst der im Image | Installer, den **Computer → Installieren** anbietet |
 | `ADMIN_SESSION_HOURS` | `8` | Wie lange eine Anmeldung an der Weboberfläche gilt |
 | `UPDATE_CHECK` | `yes` | `no` = nicht bei GitHub nach neuen Releases fragen; die Weboberfläche zeigt dann keinen Update-Hinweis. Siehe [Aktualisieren](server-installation.md#aktualisieren) |
 | `UPDATE_CHECK_HOURS` | `6` | Abstand dieser Abfrage (1 bis 168) |

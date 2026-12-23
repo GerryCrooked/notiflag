@@ -63,7 +63,7 @@ docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 ```
 
 Ein selbst gebauter Server enthält keinen Windows-Installer. Lege `Notiflag.msi` unter `/data/Notiflag.msi` im
-Volume ab (oder setze `CLIENT_MSI`), damit die Seite **Computer** das Paket anbietet – siehe
+Volume ab (oder setze `CLIENT_MSI`), damit **Computer → Installieren** das Paket anbietet – siehe
 [Windows-Client](windows-client.md#client-bauen).
 
 ### Vor 0.8.1 aus einem Git-Checkout installiert
@@ -178,12 +178,12 @@ Alarms entfernt dort alle Ordner. Exportiere die Regeln oder sichere die Datenba
 
 **Vor dem Update auf 0.11.0:** Die Regeln des stillen Alarms ziehen beim ersten Start aus den Einstellungen in eine
 eigene Tabelle um. Beim Rückschritt auf 0.10 fehlen sie dort: Es gelten die Standard-Einstellungen, bis du wieder
-aktualisierst oder die vorher exportierten Regeln importierst (*Einstellungen → Stiller Alarm → Exportieren*). Exportiere
+aktualisierst oder die vorher exportierten Regeln importierst (*Regeln → Stiller Alarm → Exportieren*). Exportiere
 sie oder sichere die Datenbank vor dem Update.
 
 **Vor dem Update auf 0.10.0** (nur mit Verbindung zu einem [Hub](dienstleister-hub.md)): Dein Dienstleister sieht künftig nur noch
 Benachrichtigungsgruppen, die du freigibst. Die vorhandenen bleiben beim Update freigegeben; prüfe sie danach unter
-*Einstellungen → Gruppen*. Neue sind nicht freigegeben. Im Hub selbst braucht jede neue Meldung, Regel und Integration
+*Computer → Gruppen*. Neue sind nicht freigegeben. Im Hub selbst braucht jede neue Meldung, Regel und Integration
 einen gewählten Empfänger.
 
 Beim Rückschritt von 0.10 auf 0.9 gehen die [Regeln des stillen Alarms](stiller-alarm.md#regeln-andere-empfänger-je-nach-auslöser)
@@ -278,5 +278,5 @@ docker compose logs -f notiflag                         # alles
 docker compose logs notiflag | grep "monitoring event"  # eingehende Monitoring-Ereignisse
 ```
 
-`GET /health` antwortet `ok`, `GET /api/meta` liefert Version und Namen. Den Zustand von Lizenz, Hub-Verbindung
-und Microsoft 365 zeigt die Weboberfläche unter **Einstellungen** (Unterseiten *Allgemein* und *Monitoring*).
+`GET /health` antwortet `ok`, `GET /api/meta` liefert Version und Namen. Den Zustand von Lizenz und Hub-Verbindung
+zeigt die Weboberfläche unter **Einstellungen → Allgemein**, den von Microsoft 365 unter **Monitoring**.

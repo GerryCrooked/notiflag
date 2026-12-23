@@ -7,7 +7,7 @@ test('integrations and their notification groups', async ({ page, request, api }
   const { integration } = await (await api.post('/api/admin/integrations', { data: { name: 'Klicktest Zabbix', unmatched: 'publish', targets: ['team:Klicktest Lager'] } })).json();
   try {
     await signIn(page);
-    await page.goto('/#settings/groups');
+    await page.goto('/#deploy/groups');
     await page.reload();
     const group = page.locator('#teams .item', { hasText: 'Klicktest Lager' });
     page.expectRefused();
@@ -15,7 +15,7 @@ test('integrations and their notification groups', async ({ page, request, api }
     await expect(page.locator('#teamsMsg')).toHaveText('Klicktest Lager: Diese Gruppe wird in einer Integration verwendet: Klicktest Zabbix');
     // The answer belongs to that click: another page and back, or editing the group, takes it away.
     await page.locator('#nav [data-tab="incidents"]').click();
-    await page.locator('#nav [data-tab="settings"]').click();
+    await page.locator('#nav [data-tab="deploy"]').click();
     await expect(group).toBeVisible();
     await expect(page.locator('#teamsMsg')).toHaveText('');
     page.expectRefused();
@@ -38,7 +38,7 @@ test('integrations and their notification groups', async ({ page, request, api }
     await expect(page.locator('#teamMsg')).toHaveText('');
     await page.locator('#teamCancel').click();
 
-    await page.locator('#settingsNav [data-sub="monitoring"]').click();
+    await page.locator('#nav [data-tab="monitoring"]').click();
     const row = page.locator('#integrations .item', { hasText: 'Klicktest Zabbix' });
     await expect(row).toContainText('Klicktest Versand');
     await expect(row.locator('.warn')).toHaveCount(0);

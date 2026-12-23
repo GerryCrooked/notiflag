@@ -31,9 +31,14 @@ Gedacht für Empfang, Schalter, Praxen, Kanzleien und alle, die unauffällig Hil
 | *Zweimal drücken* | aus | Die Kombination muss innerhalb von 3 Sekunden zweimal gedrückt werden; gegen versehentliches Auslösen. Clients vor 0.7 lösen weiter beim ersten Drücken aus |
 | *Titel* | Standardtext der Sprache, auf Deutsch „Stiller Alarm von {user} an {computer}“ | `{user}` und `{computer}` werden ersetzt. Leer folgt der eingestellten Sprache |
 | *Meldung* | Standardtext der Sprache, auf Deutsch „Bitte sofort nachsehen.“ | Was die Empfänger tun sollen. Leer folgt der eingestellten Sprache |
-| *Empfänger* | alle | Am besten eine [Benachrichtigungsgruppe](empfaenger.md#benachrichtigungsgruppen) wie *Empfang und Haustechnik* |
 | *Wiederholungen ignorieren für (s)* | 300 | Nach dem Ende eines Alarms ignoriert Notiflag weitere Auslösungen derselben Sitzung so lange |
 | *Beenden nach (min, 0 = bei Erledigt)* | 0 | 0 = der Alarm bleibt, bis jemand ihn entwarnt |
+
+## Wer den Alarm bekommt
+
+**Regeln → Stiller Alarm → Standard-Einstellungen**: Empfänger, Ersatz und Eskalation für jeden Alarm, auf den keine
+[Regel](#regeln-andere-empfänger-je-nach-auslöser) passt. Sind keine *Empfänger* gewählt, geht er an alle; am besten wählst du eine
+[Benachrichtigungsgruppe](empfaenger.md#benachrichtigungsgruppen) wie *Empfang und Haustechnik*.
 
 ### Wenn keiner der Empfänger online ist
 
@@ -68,7 +73,7 @@ Sobald jemand **Ich kümmere mich** bestätigt, endet die Eskalation. Erreichte 
 
 ### Regeln: andere Empfänger je nach Auslöser
 
-Ab Version 0.10.0. Unter **Einstellungen → Stiller Alarm → Regeln für den stillen Alarm** legst du fest, dass ein Alarm
+Ab Version 0.10.0. Unter **Regeln → Stiller Alarm → Regeln für den stillen Alarm** legst du fest, dass ein Alarm
 je nach auslösender Person an andere Empfänger geht – zum Beispiel aus der Personalabteilung nur an die
 Geschäftsleitung.
 

@@ -9,7 +9,7 @@ test('inbound log: a dropped alert is there within seconds, as text, with how it
   const hook = async (token, data) => expect((await request.post('/api/hooks/' + token, { data })).ok()).toBeTruthy();
   try {
     await signIn(page);
-    await page.goto('/#settings/monitoring');
+    await page.goto('/#monitoring');
     await page.reload();
     const log = page.locator('#inbound');
     const entries = log.locator('.iblist details');

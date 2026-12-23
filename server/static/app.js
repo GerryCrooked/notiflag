@@ -10,10 +10,15 @@ let settings = {};
 let directory = { directory: false, groups: [], ous: [], users: [] };
 let timer = null;
 let onScreen = [];
-const TABS = ['incidents', 'deploy', 'settings'];
-// Settings is split into sub-pages; Monitoring (integrations and rules) is one of them.
-const SUBS = ['general', 'bar', 'alarm', 'sounds', 'groups', 'monitoring', 'backup'];
-let sub = 'general';
+// The pages of the menu, some split into sub-pages. The address names both: #rules/alarm.
+const PAGES = { incidents: [], monitoring: [], rules: ['monitoring', 'alarm'], deploy: ['overview', 'groups', 'install'],
+  settings: ['general', 'bar', 'alarm', 'sounds', 'backup'] };
+const TABS = Object.keys(PAGES);
+// Addresses from before 0.14 whose content moved.
+const MOVED = { 'settings/monitoring': 'monitoring', 'settings/groups': 'deploy/groups' };
+// The page on screen, and the sub-page last seen of every page.
+const here = { tab: '', sub: '', address: () => '#' + here.tab + (here.sub ? '/' + here.sub : '') };
+const lastSub = {};
 // Add-on hooks (see Notiflag.extend at the end of this file).
 const ext = { kinds: [], meta: [], loaders: {} };
 const extKind = (k) => ext.kinds.find((x) => x.kind === k);
@@ -55,12 +60,31 @@ async function api(method, path, body) {
   const opts = { method, credentials: 'same-origin', headers: {} };
   if (body instanceof Blob) opts.body = body;
   else if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
-  const res = await fetch(path, opts);
-  const text = await res.text();
+  let res, text;
+  try { res = await fetch(path, opts); text = await res.text(); } catch { res = null; }
+  // No answer at all, or the proxy in front says that the server is gone.
+  if (!res || [502, 503, 504].includes(res.status)) {
+    answering(false);
+    throw new Error(t('server_gone', 'The server is not answering.'));
+  }
+  answering(true);
   if (!res.ok) {
     const e = new Error(translateError(text) || res.statusText); e.status = res.status; throw e;
   }
   try { return JSON.parse(text); } catch { return text; }
+}
+
+// The server stopped answering: said at the top of every page, with the time of the last answer.
+// What is on screen stays, and so do entries. Once it answers again, the page is brought up to date.
+let lastAnswer = null, gone = false;
+function answering(yes) {
+  if (yes) lastAnswer = Date.now() / 1000;
+  if (gone === !yes) return;
+  gone = !yes;
+  $('serverGone').textContent = gone ? t('server_gone', 'The server is not answering.')
+    + (lastAnswer ? ' ' + fill(t('server_gone_since', 'You see the state of {time}.'), { time: when(lastAnswer) }) : '') : '';
+  $('serverGone').hidden = !gone;
+  if (!gone && !$('side').hidden) loadPage();
 }
 
 function say(id, text, good) {
@@ -281,7 +305,9 @@ function picker(host, members, must, source, nobody) {
     const others = state.filter((x) => x !== LOCAL);
     return others.length && others.length < state.length ? ['host:*', ...others] : others;
   };
-  return { get, clear: () => { state.length = 0; if (kind.value === 'local' || source) { kind.selectedIndex = 0; touched = false; } for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
+  // What is chosen or typed, only to see whether something changed (drafts).
+  const peek = () => [...state, value.value.trim() ? pending() : null].filter((x) => x && x !== LOCAL);
+  return { get, peek, clear: () => { state.length = 0; if (kind.value === 'local' || source) { kind.selectedIndex = 0; touched = false; } for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
     set: (list) => {
       state.length = 0; state.push(...(list.length || !required() ? list : [LOCAL]));
       // The kind chosen fits the first entry: editing a rule for one computer shows computers.
@@ -301,6 +327,38 @@ function picker(host, members, must, source, nobody) {
 }
 
 let pickers = {};
+
+// ---- entries not saved yet ----------------------------------------------------------
+// Every form, and what it held when it was last filled or saved. The forms of the settings are filled
+// from the server again when their page is opened: leaving it with changes asks first. A new message
+// or a rule being written just stays in its form while another page is looked at.
+const drafts = (() => {
+  // Fields with an id; those that only choose what to show, or are saved some other way, do not count.
+  const IGNORED = ['sOfflinePreviewCause', 'sTestComputer', 'langFile', 'langCode'];
+  const fields = (form) => [...$(form).elements].filter((el) => el.id && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)
+    && !IGNORED.includes(el.id) && !/^sound(File)?-/.test(el.id))
+    .map((el) => [el.id, el.type === 'file' ? el.files.length : el.type === 'checkbox' ? el.checked : el.value]);
+  const soundsChanged = () => (soundInfo.kinds || []).some((k) => $('sound-' + k)
+    && ($('sound-' + k).value !== (settings['sound_' + k] || '') || $('soundFile-' + k).files.length > 0));
+  const forms = {
+    settings: () => [fields('settingsForm'), offline.typed(), pickers.offlineAdmins.peek()],
+    standard: () => [fields('alarmStandardForm'), pickers.alarm.peek(), pickers.alarmFallback.peek(), alarmSteps.peek()],
+    alarmRule: () => [fields('alarmRuleForm'), pickers.ruleSources.peek(), pickers.ruleTargets.peek(), pickers.ruleFallback.peek(), ruleSteps.peek()],
+    rule: () => [fields('ruleForm'), pickers.rule.peek()],
+    integration: () => [fields('integrationForm'), pickers.integration.peek()],
+    team: () => [fields('teamForm'), pickers.team.peek()],
+    incident: () => [fields('incidentForm'), pickers.incident.peek()],
+  };
+  const base = {};
+  const mark = (...names) => { for (const n of names) base[n] = JSON.stringify(forms[n]()); };
+  const changed = (n) => n in base && (base[n] !== JSON.stringify(forms[n]()) || (n === 'settings' && soundsChanged()));
+  const mayDrop = (...names) => !names.some(changed)
+    || confirm(t('unsaved_confirm', 'Your changes are not saved yet and will be lost. Continue anyway?'));
+  // A notification group got a new name everywhere: that is no change made in a form.
+  const rename = (from, to) => { for (const n of Object.keys(base)) base[n] = base[n].replaceAll(JSON.stringify(from), JSON.stringify(to)); };
+  return { mark, changed, mayDrop, rename, any: () => Object.keys(base).some(changed) };
+})();
+window.addEventListener('beforeunload', (ev) => { if (!$('side').hidden && drafts.any()) ev.preventDefault(); });
 
 // ---- incidents -----------------------------------------------------------------
 
@@ -458,18 +516,25 @@ function noteAlarms(incidents) {
   const button = $('nav').querySelector('[data-tab="incidents"]');
   button.classList.toggle('alarm', waiting > 0);
   if (waiting > 0) button.dataset.alarms = waiting; else delete button.dataset.alarms;
+  const held = incidents.filter((i) => i.status === 'draft').length;
+  const heldText = held ? fill(t('drafts_waiting', '{n} waiting for approval', held), { n: held }) : '';
+  $('draftCount').hidden = !held;
+  $('draftCount').replaceChildren(...(held ? [h('span', { 'aria-hidden': 'true' }, String(held)), h('span', { class: 'sr' }, ' ' + heldText)] : []));
+  button.title = [waiting ? fill(t('alarms_open', '{n} silent alarms nobody has taken yet', waiting), { n: waiting }) : '', heldText].filter(Boolean).join(', ');
 }
 
 function notify(title, body, tag) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
     const n = new Notification(title, { body: body || '', tag, requireInteraction: true });
-    n.onclick = () => { window.focus(); showTab('incidents'); n.close(); };
+    n.onclick = () => { window.focus(); go('incidents'); n.close(); };
   } catch { /* some browsers only allow notifications from a service worker */ }
 }
 
 async function watchAlarms() {
-  if ($('side').hidden || !$('tab-incidents').hidden) return; // signed out, or Messages polls anyway
+  if ($('side').hidden) return; // signed out
+  loadTestMode();
+  if (!$('tab-incidents').hidden) return; // Messages polls anyway
   try { noteAlarms((await api('GET', '/api/admin/incidents')).incidents); } catch { /* next round */ }
 }
 
@@ -479,17 +544,26 @@ async function loadTestMode() {
   let m;
   try { m = await api('GET', '/api/admin/alarm/test'); } catch { return; }
   const on = m.until > m.now;
+  drawTestBanner(m);
   $('sTestModeState').textContent = on
     ? fill(t('alarm_test_mode_until', 'Test mode is on until {time}: every alarm raised with the key combination is a test alarm.'), { time: when(m.until) })
     : t('alarm_test_mode_hint', 'For a drill, switch on test mode: for the next hour every alarm raised with the key combination is a test alarm.');
   $('sTestModeOn').hidden = on;
   $('sTestModeOff').hidden = !on;
-  $('sTestComputerList').replaceChildren(...(directory.computers || []).slice(0, 2000).map((c) => h('option', { value: c })));
 }
 
-async function setTestMode(minutes) {
-  try { await api('POST', '/api/admin/alarm/test', { minutes }); say('testMsg', ''); } catch (e) { say('testMsg', e.message); }
-  loadTestMode();
+// A running drill is shown on top of every page: until it ends, a real alarm looks like a test.
+function drawTestBanner(m) {
+  const on = m.until > m.now;
+  const text = on ? fill(t('alarm_test_mode_until', 'Test mode is on until {time}: every alarm raised with the key combination is a test alarm.'), { time: when(m.until) }) : '';
+  if ($('testBannerText').textContent !== text) $('testBannerText').textContent = text; // the same text again would be read out again
+  if (!on) $('testBannerMsg').textContent = '';
+  $('testBanner').hidden = !on || $('side').hidden;
+}
+
+async function setTestMode(minutes, msg = 'testMsg') {
+  try { await api('POST', '/api/admin/alarm/test', { minutes }); say(msg, ''); } catch (e) { say(msg, e.message); }
+  await loadTestMode();
 }
 
 async function raiseTest() {
@@ -547,6 +621,7 @@ function editIntegration(g) {
   pickers.integration.set(g.targets);
   $('gHeading').textContent = t('edit', 'Edit') + ': ' + g.name;
   $('gSave').textContent = t('save', 'Save'); $('gCancel').hidden = false;
+  drafts.mark('integration');
   say('integrationMsg', ''); $('gName').focus();
 }
 
@@ -554,6 +629,7 @@ function resetIntegrationForm() {
   editingIntegration = null; $('integrationForm').reset(); pickers.integration.clear(); say('integrationMsg', '');
   $('gHeading').textContent = t('add_integration', 'Add integration');
   $('gSave').textContent = t('create', 'Create'); $('gCancel').hidden = true;
+  drafts.mark('integration');
 }
 
 async function loadMonitoring() {
@@ -638,7 +714,7 @@ const inbound = (() => {
     const links = [];
     const rule = e.rule && ruleName(e.rule);
     if (rule) links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => monitoringRules.jump(e.rule) }, fill(t('inbound_show_rule', 'Show rule {n}'), rule)));
-    if (e.incident && e.result !== 'cancelled') links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => showTab('incidents') }, t('inbound_show_message', 'Show messages')));
+    if (e.incident && e.result !== 'cancelled') links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => go('incidents') }, t('inbound_show_message', 'Show messages')));
     if (!['rejected', 'unrecognized'].includes(e.result) && (e.host || e.service || e.title || e.key))
       links.push(h('button', { type: 'button', class: 'btn small ghost', 'data-act': 'rule-from', onclick: () => ruleFrom.open({ inbound: e.id }) }, t('rule_from', 'Make a rule from it')));
     if (e.problem !== null && e.problem !== undefined)
@@ -699,7 +775,7 @@ const inbound = (() => {
   }
   function tick() {
     clearTimeout(st.timer);
-    shown = !$('inbound').hidden && !$('tab-settings').hidden;
+    shown = !$('tab-monitoring').hidden;
     if (!shown) return;
     if (!st.paused && !document.hidden) fetchEntries(false);
     st.timer = setTimeout(tick, 2000);
@@ -725,7 +801,7 @@ const inbound = (() => {
   $('ibPause').addEventListener('click', () => { st.paused = !st.paused; draw(); if (!st.paused) fetchEntries(false); });
   $('ibSave').addEventListener('click', async () => {
     try {
-      settings = await api('PUT', '/api/admin/settings', { ...settings, inbound_log_days: Number($('ibDays').value), inbound_log_max: Number($('ibMax').value) });
+      settings = await api('PUT', '/api/admin/settings', { inbound_log_days: Number($('ibDays').value), inbound_log_max: Number($('ibMax').value) });
       $('ibDays').value = settings.inbound_log_days; $('ibMax').value = settings.inbound_log_max;
       say('ibMsg', t('saved', 'Saved.'), true);
       fetchEntries(true);
@@ -739,7 +815,7 @@ const inbound = (() => {
       st.details.clear(); fetchEntries(true);
     } catch (e) { say('ibMsg', e.message); }
   });
-  return { start, stepText, redraw: () => { if (st.entries.size || !$('inbound').hidden) draw(); } };
+  return { start, stepText, redraw: () => { if (st.entries.size || !$('tab-monitoring').hidden) draw(); } };
 })();
 
 // ---- computers -------------------------------------------------------------------
@@ -789,7 +865,6 @@ async function loadComputers() {
 }
 
 async function loadDeploy() {
-  loadComputers();
   let d;
   try { d = await api('GET', '/api/admin/deploy'); } catch (e) { return alertError(e); }
   $('dMsi').hidden = !d.has_msi;
@@ -809,7 +884,7 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
   sAlarmHotkey: 'alarm_hotkey', sAlarmTitle: 'alarm_title', sAlarmMessage: 'alarm_message',
   sClaimHint: 'label_claim_hint', sClaimed: 'label_claimed', sClearHint: 'label_clear_hint',
   sClaimQuestion: 'label_claim_question', sClearQuestion: 'label_clear_question',
-  sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes', sAlarmFallback: 'alarm_fallback',
+  sAlarmCooldown: 'alarm_cooldown_seconds', sAlarmMinutes: 'alarm_minutes',
   sOfflineValue: 'offline_after_value', sOfflineUnit: 'offline_after_unit', sOfflineSeverity: 'offline_severity',
   sOfflineTitle: 'offline_title', sOfflineMessage: 'offline_message', sOfflineAdminTitle: 'offline_admin_title',
   sOfflineAdminMessage: 'offline_admin_message',
@@ -857,6 +932,7 @@ function stepsEditor(host, addButton) {
     set: (list) => { steps = []; host.replaceChildren(); for (const step of list) add(step); number(); },
     get: () => steps.map((e) => ({ minutes: Number(e.minutes.value), all: e.mode.value === 'all',
       targets: e.mode.value === 'all' ? [] : e.picker.get() })),
+    peek: () => steps.map((e) => [e.minutes.value, e.mode.value, e.picker.peek()]),
     refresh: () => { for (const e of steps) e.picker.refresh(); },
     rename: (from, to) => { for (const e of steps) e.picker.rename(from, to); },
   };
@@ -1572,6 +1648,7 @@ function editRule(r) {
   $('rPattern').value = r.pattern; $('rTitle').value = r.title; $('rMessage').value = r.message;
   $('rSeverity').value = r.severity || ''; $('rTags').value = (r.tags || []).join(' '); $('rFolder').value = r.folder || '';
   pickers.rule.set(r.targets);
+  drafts.mark('rule');
   $('ruleHeading').textContent = t('rule_edit', 'Change rule');
   $('rSave').textContent = t('save', 'Save'); $('rCancel').hidden = false;
   $('ruleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1583,6 +1660,7 @@ function resetRule() {
   editingRule = null; $('ruleForm').reset(); pickers.rule.clear(); say('ruleMsg', '');
   $('ruleHeading').textContent = t('add_rule', 'Add rule');
   $('rSave').textContent = t('create', 'Create'); $('rCancel').hidden = true;
+  drafts.mark('rule');
   ruleFrom.close(); ruleTrial.clear();
 }
 
@@ -1651,7 +1729,8 @@ const ruleFrom = (() => {
   async function open(q) {
     let d;
     try { d = await api('GET', '/api/admin/rules/suggest?' + new URLSearchParams(q)); } catch (e) { return refused(e); }
-    sub = 'monitoring'; showTab('settings');
+    // The proposal takes the place of a rule being written.
+    if (!drafts.mayDrop('rule') || !go('rules/monitoring')) return;
     resetRule();
     ev = d;
     $('rSeverity').value = ['error', 'warning', 'info'].includes(d.severity) ? d.severity : '';
@@ -1705,7 +1784,7 @@ const ruleCheck = (() => {
   const typed = () => run({ integration: $('mcIntegration').value, host: $('mcHost').value, service: $('mcService').value,
     title: $('mcTitle').value, message: $('mcMessage').value, severity: $('mcSeverity').value });
   async function fromLog(id) {
-    sub = 'monitoring'; showTab('settings');
+    if (!go('rules/monitoring')) return;
     const r = await run({ inbound: id });
     if (r) {
       $('mcIntegration').value = r.integration.id;
@@ -1778,6 +1857,7 @@ function fillAlarmRule(r) {
   $('arSave').textContent = r.id ? t('save', 'Save') : t('create', 'Create');
   $('arCancel').hidden = !r.id;
   syncAlarmRule();
+  drafts.mark('alarmRule');
 }
 
 function editAlarmRule(r) {
@@ -1842,6 +1922,7 @@ let editingTeamName = '';
 // Do the same in what is open here, also in forms not saved yet, without loading the page again.
 async function teamRenamed(from, to) {
   for (const p of [...Object.values(pickers), alarmSteps, ruleSteps]) p.rename('team:' + from, 'team:' + to);
+  drafts.rename('team:' + from, 'team:' + to);
   try {
     const now = await api('GET', '/api/admin/settings');
     for (const key of ['alarm_targets', 'alarm_fallback_targets', 'alarm_escalation']) settings[key] = now[key];
@@ -1868,7 +1949,7 @@ async function loadTeams() {
           teamAnswers();
           editingTeam = team.id; editingTeamName = team.name; $('tName').value = team.name; pickers.team.set(team.targets);
           $('tShared').checked = team.shared;
-          $('teamSave').textContent = t('save', 'Save'); $('teamCancel').hidden = false; $('tName').focus();
+          $('teamSave').textContent = t('save', 'Save'); $('teamCancel').hidden = false; drafts.mark('team'); $('tName').focus();
         } }, t('edit', 'Edit')),
         h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
           if (!confirm(fill(t('team_delete_confirm', 'Delete the notification group “{name}”?'), { name: team.name }))) return;
@@ -1891,34 +1972,20 @@ function teamAnswers() { say('teamsMsg', ''); say('teamMsg', ''); }
 function resetTeamForm() {
   editingTeam = null; $('teamForm').reset(); pickers.team.clear();
   $('teamSave').textContent = t('create', 'Create'); $('teamCancel').hidden = true;
+  drafts.mark('team');
 }
 
-async function loadSettings() {
+// The forms are filled from the server, except one with changes not saved yet. force: fill it all the same.
+async function loadSettings(force) {
   try { settings = await api('GET', '/api/admin/settings'); } catch (e) { return alertError(e); }
-  $('sLanguage').replaceChildren(...(meta.languages || [{ code: 'en', name: 'English' }])
-    .map((l) => h('option', { value: l.code }, l.name === l.code ? l.code : l.name + ' (' + l.code + ')')));
-  for (const [id, key] of Object.entries(FIELDS)) $(id).value = settings[key];
-  $('sAllMonitors').checked = settings.all_monitors;
-  $('sFullscreen').checked = settings.over_fullscreen;
-  $('sOfflineEnabled').checked = !!settings.offline_enabled;
-  $('sOfflineDismiss').checked = settings.offline_dismiss;
-  $('sOfflineQuietAway').checked = settings.offline_quiet_away;
-  offline.setOff(settings.offline_off || []);
-  pickers.offlineAdmins.set(settings.offline_admin_recipients || []);
-  offline.setChecks(settings.offline_checks || []);
-  offline.draw();
-  $('sAlarmEnabled').checked = settings.alarm_enabled;
-  $('sAlarmDouble').checked = settings.alarm_double_press;
-  pickers.alarm.set(settings.alarm_targets || []);
-  pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
-  alarmSteps.set(settings.alarm_escalation || []);
+  if (force || !drafts.changed('settings')) fillSettings();
+  if (force || !drafts.changed('standard')) fillStandard();
   $('alarmRulesOff').hidden = !!settings.alarm_enabled;
   alarmRules.load();
   if (!editingAlarmRule) $('arSave').textContent = t('create', 'Create');
   drawNotifyState();
   loadTestMode();
-  $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets';
-  loadSounds();
+  $('sTestComputerList').replaceChildren(...(directory.computers || []).slice(0, 2000).map((c) => h('option', { value: c })));
   $('logoRemove').hidden = !meta.has_logo;
   loadLanguages();
   loadTeams();
@@ -1936,6 +2003,46 @@ async function loadSettings() {
   loadEntra();
   loadLicense();
   drawPreview();
+}
+
+function fillSettings() {
+  $('sLanguage').replaceChildren(...(meta.languages || [{ code: 'en', name: 'English' }])
+    .map((l) => h('option', { value: l.code }, l.name === l.code ? l.code : l.name + ' (' + l.code + ')')));
+  for (const [id, key] of Object.entries(FIELDS)) $(id).value = settings[key];
+  $('sAllMonitors').checked = settings.all_monitors;
+  $('sFullscreen').checked = settings.over_fullscreen;
+  $('sOfflineEnabled').checked = !!settings.offline_enabled;
+  $('sOfflineDismiss').checked = settings.offline_dismiss;
+  $('sOfflineQuietAway').checked = settings.offline_quiet_away;
+  offline.setOff(settings.offline_off || []);
+  pickers.offlineAdmins.set(settings.offline_admin_recipients || []);
+  offline.setChecks(settings.offline_checks || []);
+  offline.draw();
+  $('sLogo').value = '';
+  $('sAlarmEnabled').checked = settings.alarm_enabled;
+  $('sAlarmDouble').checked = settings.alarm_double_press;
+  drafts.mark('settings');
+  loadSounds();
+}
+
+// The standard settings of the silent alarm: they stand with its rules.
+function fillStandard() {
+  $('sAlarmFallback').value = settings.alarm_fallback;
+  $('sAlarmFallbackBox').hidden = settings.alarm_fallback !== 'targets';
+  pickers.alarm.set(settings.alarm_targets || []);
+  pickers.alarmFallback.set(settings.alarm_fallback_targets || []);
+  alarmSteps.set(settings.alarm_escalation || []);
+  drafts.mark('standard');
+}
+
+async function saveStandard(ev) {
+  ev.preventDefault();
+  try {
+    settings = await api('PUT', '/api/admin/settings', { alarm_targets: pickers.alarm.get(), alarm_fallback: $('sAlarmFallback').value,
+      alarm_fallback_targets: pickers.alarmFallback.get(), alarm_escalation: alarmSteps.get() });
+    fillStandard();
+    say('alarmStandardMsg', t('saved', 'Saved.'), true);
+  } catch (e) { say('alarmStandardMsg', e.message); }
 }
 
 // ---- Entra ID: sync state, recipients in use, connection test ------------------------------
@@ -2066,13 +2173,12 @@ async function saveSettings(ev) {
   ev.preventDefault();
   // Both panels have a save button; answer next to the one that was used.
   const msg = (ev.submitter && ev.submitter.dataset.msg) || 'settingsMsg';
-  for (const other of ['brandingMsg', 'settingsMsg', 'offlineMsg', 'alarmMsg', 'soundsMsg', 'arMsg']) if (other !== msg) say(other, '');
+  for (const other of ['brandingMsg', 'settingsMsg', 'offlineMsg', 'alarmMsg', 'soundsMsg']) if (other !== msg) say(other, '');
   const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked, offline_enabled: $('sOfflineEnabled').checked,
     offline_dismiss: $('sOfflineDismiss').checked, offline_quiet_away: $('sOfflineQuietAway').checked, offline_off: offline.off(),
     alarm_enabled: $('sAlarmEnabled').checked, alarm_double_press: $('sAlarmDouble').checked };
   try {
-    Object.assign(next, { alarm_targets: pickers.alarm.get(), alarm_fallback_targets: pickers.alarmFallback.get(),
-      alarm_escalation: alarmSteps.get(), offline_admin_recipients: pickers.offlineAdmins.get(), offline_checks: offline.checks() });
+    Object.assign(next, { offline_admin_recipients: pickers.offlineAdmins.get(), offline_checks: offline.checks() });
   } catch (e) { return say(msg, e.message); }
   for (const [id, key] of Object.entries(FIELDS)) next[key] = $(id).type === 'number' ? Number($(id).value) : $(id).value;
   for (const kind of soundInfo.kinds || []) next['sound_' + kind] = $('sound-' + kind).value;
@@ -2085,7 +2191,7 @@ async function saveSettings(ev) {
     if (file) await api('PUT', '/api/admin/logo', file);
     await api('PUT', '/api/admin/settings', next);
     $('sLogo').value = '';
-    await boot(true);
+    await boot(true, true);
     say(msg, t('saved', 'Saved.'), true);
   } catch (e) { say(msg, e.message); }
 }
@@ -2134,6 +2240,17 @@ async function uploadLanguage() {
 
 // ---- shell -----------------------------------------------------------------------
 
+// The menu stands on the customer's colour: white or dark text, whichever reads better on it. Marks
+// (chosen entry, hover) go the other way, so the text on them reads even better.
+function brandInk(color) {
+  const part = (i) => { const v = parseInt(color.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+  const light = 0.2126 * part(1) + 0.7152 * part(3) + 0.0722 * part(5);
+  const dark = (light + .05) / .05 > 1.05 / (light + .05); // contrast to black against contrast to white
+  $('side').classList.toggle('light', dark);
+  $('side').style.setProperty('--on-brand', dark ? '#000' : '#fff');
+  $('side').style.setProperty('--brand-mark', dark ? 'rgb(255 255 255/.4)' : 'rgb(0 0 0/.24)');
+}
+
 function applyBrand() {
   document.title = meta.name;
   $('brandName').textContent = meta.name;
@@ -2143,6 +2260,7 @@ function applyBrand() {
   $('version').title = meta.product ? 'Notiflag Core ' + meta.version : '';
   drawUpdate();
   document.documentElement.style.setProperty('--brand', meta.color);
+  brandInk(meta.color);
   document.documentElement.lang = meta.language;
   $('logo').hidden = !meta.has_logo;
   if (meta.has_logo) $('logo').src = '/api/logo?' + Date.now();
@@ -2163,6 +2281,7 @@ function showLogin() {
   clearInterval(timer);
   for (const id of TABS) $('tab-' + id).hidden = true;
   $('side').hidden = true;
+  $('testBanner').hidden = true;
   $('login').hidden = false;
 }
 
@@ -2175,38 +2294,65 @@ function setHash(hash, fromUrl) {
 
 function route() {
   if ($('side').hidden) return; // not signed in
-  const [wanted, page] = location.hash.slice(1).split('/');
-  if (page) sub = page;
-  showTab(TABS.includes(wanted) || wanted === 'monitoring' ? wanted : 'incidents', true);
+  go(location.hash.slice(1), true);
 }
 window.addEventListener('hashchange', route);
 
-function showSub(name, fromUrl) {
-  sub = SUBS.includes(name) ? name : 'general';
-  for (const b of $('settingsNav').children) {
-    b.classList.toggle('on', b.dataset.sub === sub);
-    b.setAttribute('aria-selected', String(b.dataset.sub === sub));
+// Opens a page: 'rules/alarm', or 'rules' for the sub-page last seen there. fromUrl: see setHash.
+// Returns false when somebody chose to stay because of changes not saved yet.
+function go(address, fromUrl) {
+  let [tab, sub] = (MOVED[address] || address).split('/');
+  if (!TABS.includes(tab)) tab = 'incidents';
+  const subs = PAGES[tab] || []; // none: a page of an add-on
+  sub = subs.includes(sub) ? sub : lastSub[tab] || subs[0] || '';
+  if (!mayLeave(tab, sub)) {
+    // Back or an address typed in: the address on screen is the one of the page again.
+    if (fromUrl && location.hash !== here.address()) history.pushState(null, '', here.address());
+    return false;
   }
-  for (const el of document.querySelectorAll('#tab-settings > [data-sub], #settingsForm > [data-sub]')) el.hidden = el.dataset.sub !== sub;
-  setHash('#settings/' + sub, fromUrl);
-  if (!fromUrl) window.scrollTo(0, 0);
+  here.tab = tab; here.sub = sub;
+  if (sub) lastSub[tab] = sub;
+  for (const b of $('nav').children) {
+    b.classList.toggle('on', b.dataset.tab === tab);
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  for (const id of TABS) $('tab-' + id).hidden = id !== tab;
+  if (subs.length) for (const el of $('tab-' + tab).querySelectorAll('[data-sub]')) {
+    if (el.getAttribute('role') !== 'tab') { el.hidden = el.dataset.sub !== sub; continue; }
+    el.classList.toggle('on', el.dataset.sub === sub);
+    el.setAttribute('aria-selected', String(el.dataset.sub === sub));
+  }
+  setHash(here.address(), fromUrl);
+  if (!fromUrl) window.scrollTo(0, 0); // a new page starts at its top; Back and Forward keep the place
   teamAnswers();
-  if (sub === 'monitoring') loadMonitoring();
-  if (sub === 'backup') backups.load();
+  loadPage();
+  return true;
 }
 
-function showTab(name, fromUrl) {
-  // Old links: #monitoring now lives under Settings.
-  if (name === 'monitoring') { sub = 'monitoring'; name = 'settings'; }
-  for (const b of $('nav').children) b.classList.toggle('on', b.dataset.tab === name);
-  for (const id of TABS) $('tab-' + id).hidden = id !== name;
+// The settings share one form over their sub-pages, the standard settings of the silent alarm have one.
+function mayLeave(tab, sub) {
+  const left = [];
+  if (tab !== 'settings') left.push('settings');
+  if (tab !== 'rules' || sub !== 'alarm') left.push('standard');
+  if (!drafts.mayDrop(...left)) return false;
+  if (left.includes('settings') && drafts.changed('settings')) fillSettings();
+  if (left.includes('standard') && drafts.changed('standard')) fillStandard();
+  return true;
+}
+
+// Fetches what the page on screen shows, and keeps the lists that change on their own up to date.
+function loadPage() {
   clearInterval(timer);
-  if (name !== 'settings') setHash('#' + name, fromUrl); // settings: showSub sets #settings/…
-  if (!fromUrl) window.scrollTo(0, 0); // a new page starts at its top; Back and Forward keep the place
-  if (name === 'incidents') { loadIncidents(); timer = setInterval(loadIncidents, 5000); }
-  if (name === 'settings') { loadSettings(); showSub(sub, fromUrl); }
-  if (name === 'deploy') { loadDeploy(); overdue.load(); timer = setInterval(() => { loadComputers(); overdue.load(); }, 15000); }
-  const added = ext.loaders[name];
+  const { tab, sub } = here;
+  const every = (load, seconds) => { load(); timer = setInterval(load, seconds * 1000); };
+  if (tab === 'incidents') every(loadIncidents, 5);
+  if (tab === 'monitoring' || (tab === 'rules' && sub === 'monitoring')) loadMonitoring();
+  if (tab === 'settings' || (tab === 'rules' && sub === 'alarm')) loadSettings();
+  if (tab === 'settings' && sub === 'backup') backups.load();
+  if (tab === 'deploy' && sub === 'overview') every(() => { loadComputers(); overdue.load(); }, 15);
+  if (tab === 'deploy' && sub === 'groups') { loadTeams(); refreshDirectory(); }
+  if (tab === 'deploy' && sub === 'install') loadDeploy();
+  const added = ext.loaders[tab];
   if (added) { added.load(); if (added.every) timer = setInterval(added.load, added.every * 1000); }
 }
 
@@ -2243,16 +2389,16 @@ async function enter() {
   $('login').hidden = true;
   $('side').hidden = false;
   loadUpdate();
+  try { $('who').textContent = (await api('GET', '/api/me')).username; } catch { $('who').textContent = ''; }
   try { directory = await api('GET', '/api/admin/targets'); } catch (e) { /* host targets still work */ }
   for (const p of Object.values(pickers)) p.refresh();
   await loadSettings();
-  const [wanted, page] = location.hash.slice(1).split('/');
-  if (page) sub = page;
-  showTab(TABS.includes(wanted) || wanted === 'monitoring' ? wanted : 'incidents', true);
+  go(location.hash.slice(1), true);
   watchAlarms();
 }
 
-async function boot(keepTab) {
+// keepTab: stay on the page. saved: the settings were just saved, fill their form from the server.
+async function boot(keepTab, saved) {
   const before = meta && meta.language;
   meta = await api('GET', '/api/meta');
   noteNewPage(meta);
@@ -2275,7 +2421,7 @@ async function boot(keepTab) {
   applyBrand();
   drawSeverity();
   if (before && before !== meta.language) { ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); }
-  if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(); }
+  if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(saved); }
   if (meta.signed_in) await enter(); else showLogin();
 }
 
@@ -2294,6 +2440,7 @@ document.addEventListener('DOMContentLoaded', () => {
     text: (r) => [r.pattern, r.folder || '', r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
     name: (r) => r.pattern, editing: () => editingRule, reset: resetRule });
   ruleSteps = stepsEditor($('arSteps'), $('arStepAdd'));
+  drafts.mark('alarmRule', 'rule', 'integration', 'team', 'incident');
   for (const id of ['arEscalation', 'arFallback']) $(id).addEventListener('change', syncAlarmRule);
   $('alarmRuleForm').addEventListener('submit', submitAlarmRule);
   $('arCancel').addEventListener('click', resetAlarmRule);
@@ -2308,8 +2455,18 @@ document.addEventListener('DOMContentLoaded', () => {
   $('sTestModeOff').addEventListener('click', () => setTestMode(0));
   $('sTestRaise').addEventListener('click', raiseTest);
   $('sAlarmFallback').addEventListener('change', () => { $('sAlarmFallbackBox').hidden = $('sAlarmFallback').value !== 'targets'; });
-  $('nav').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
-  $('settingsNav').addEventListener('click', (e) => { if (e.target.dataset.sub) showSub(e.target.dataset.sub); });
+  $('testBannerEnd').addEventListener('click', async () => {
+    await setTestMode(0, 'testBannerMsg');
+    if ($('testBanner').hidden) $('nav').querySelector('[aria-current]').focus(); // the button is gone
+  });
+  // A link to another page of this web UI: like a click in the menu.
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="#"]');
+    if (!link || link.getAttribute('href') === '#' || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); go(link.getAttribute('href').slice(1));
+  });
+  $('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+  for (const bar of document.querySelectorAll('.subtabs')) bar.addEventListener('click', (e) => { if (e.target.dataset.sub) go(here.tab + '/' + e.target.dataset.sub); });
   $('iTitle').addEventListener('input', drawPreview);
   $('iMessage').addEventListener('input', drawPreview);
 
@@ -2322,14 +2479,14 @@ document.addEventListener('DOMContentLoaded', () => {
       await enter();
     } catch (e) { say('loginMsg', t('login_failed', 'Sign-in failed.')); }
   });
-  $('logout').addEventListener('click', async () => { try { await api('POST', '/api/logout'); } catch { /* ignore */ } showLogin(); });
+  $('logout').addEventListener('click', async () => { if (!mayLeave()) return; try { await api('POST', '/api/logout'); } catch { /* ignore */ } showLogin(); });
 
   $('incidentForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
       await api('POST', '/api/admin/incidents', { title: $('iTitle').value, message: $('iMessage').value, severity,
         targets: pickers.incident.get(), starts_at: toUnix($('iStart').value), ends_at: toUnix($('iEnd').value) });
-      ev.target.reset(); pickers.incident.clear(); drawPreview();
+      ev.target.reset(); pickers.incident.clear(); drafts.mark('incident'); drawPreview();
       say('incidentMsg', t('published', 'Published.'), true);
       loadIncidents();
     } catch (e) { say('incidentMsg', e.message); }
@@ -2393,6 +2550,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('sEntraTest').addEventListener('click', testEntra);
   $('cFilter').addEventListener('input', loadComputers);
   $('settingsForm').addEventListener('submit', saveSettings);
+  $('alarmStandardForm').addEventListener('submit', saveStandard);
   $('langUpload').addEventListener('click', uploadLanguage);
   $('logoRemove').addEventListener('click', async () => {
     try { await api('DELETE', '/api/admin/logo'); await boot(true); } catch (e) { say('settingsMsg', e.message); }
@@ -2517,7 +2675,9 @@ const offline = (() => {
     if (list.error) { list.error.field.focus(); throw new Error(list.error.text); }
     return list;
   };
-  return { draw, untilAttempt, setChecks, checks, setOff, off, noAdmins };
+  // The rows as they stand, also wrong ones (drafts).
+  const typed = () => [(rows || []).map((r) => [r.name.value, r.target.value, r.scope.value]), off()];
+  return { draw, untilAttempt, typed, setChecks, checks, setOff, off, noAdmins };
 })();
 
 // ---- computers that stopped reporting -----------------------------------------------------
@@ -2549,7 +2709,7 @@ const overdue = (() => {
     el.hidden = !data.computers.length;
     if (!el.hidden) {
       el.replaceChildren(sentence(data) + ' \u00b7 ', h('button', { type: 'button', onclick: () => {
-        showTab('deploy');
+        if (!go('deploy/overview')) return;
         $('overduePanel').scrollIntoView({ block: 'start' });
       } }, t('overdue_show', 'Show list')));
     }
@@ -2585,8 +2745,7 @@ const overdue = (() => {
   }
   async function save() {
     try {
-      const s = await api('GET', '/api/admin/settings');
-      await api('PUT', '/api/admin/settings', { ...s, overdue_minutes: Number($('odMinutes').value) });
+      settings = await api('PUT', '/api/admin/settings', { overdue_minutes: Number($('odMinutes').value) });
       say('odMsg', t('saved', 'Saved.'), true);
       await load();
     } catch (e) { say('odMsg', e.message); }
@@ -2705,7 +2864,7 @@ const backups = (() => {
       pending = null; $('bkPreview').hidden = true; $('bkFile').value = ''; $('bkRestorePassword').value = '';
       // Settings, language and everything else may have changed.
       meta = await api('GET', '/api/meta');
-      await loadSettings();
+      await loadSettings(true);
       await load();
       say(msg, fill(t('backup_restored', 'Restored. The state before is saved on the server as backup of {date}.'), { date: when(d.saved.created_at) }), true);
     } catch (e) { alertError(e); say(msg, e.message); }
@@ -2721,7 +2880,7 @@ const backups = (() => {
   });
   $('bkKeepSave').addEventListener('click', async () => {
     try {
-      settings = await api('PUT', '/api/admin/settings', { ...settings, backup_keep: Number($('bkKeep').value) });
+      settings = await api('PUT', '/api/admin/settings', { backup_keep: Number($('bkKeep').value) });
       $('bkKeep').value = settings.backup_keep;
       say('bkListMsg', t('saved', 'Saved.'), true);
     } catch (e) { alertError(e); say('bkListMsg', e.message); }

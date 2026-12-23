@@ -84,7 +84,7 @@ Only certain cases are reported:
 
 ## Export
 
-**Settings → Silent alarm** or **Settings → Monitoring → Export** downloads
+**Rules → Silent alarm → Export** or **Rules → Monitoring → Export** downloads
 `notiflag-alarm-rules-<date>.json` or `notiflag-monitoring-rules-<date>.json`:
 
 ```json

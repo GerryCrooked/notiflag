@@ -4,8 +4,8 @@ const fs = require('fs');
 const { test, expect, signIn, checkPage } = require('./fixtures');
 
 for (const [kind, hash, tools, file] of [
-  ['alarm', '#settings/alarm', '#alarmRulesTools', 'notiflag-alarm-rules-ki-vorlage.zip'],
-  ['monitoring', '#settings/monitoring', '#rulesTools', 'notiflag-monitoring-rules-ki-vorlage.zip'],
+  ['alarm', '#rules/alarm', '#alarmRulesTools', 'notiflag-alarm-rules-ki-vorlage.zip'],
+  ['monitoring', '#rules/monitoring', '#rulesTools', 'notiflag-monitoring-rules-ki-vorlage.zip'],
 ]) {
   test(`AI template for ${kind} rules`, async ({ page, request }, testInfo) => {
     await signIn(page);

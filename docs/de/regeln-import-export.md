@@ -86,7 +86,7 @@ Gemeldet werden nur sichere Fälle:
 
 ## Exportieren
 
-**Einstellungen → Stiller Alarm** bzw. **Einstellungen → Monitoring → Exportieren** lädt
+**Regeln → Stiller Alarm → Exportieren** bzw. **Regeln → Monitoring → Exportieren** lädt
 `notiflag-alarm-rules-<datum>.json` bzw. `notiflag-monitoring-rules-<datum>.json` herunter:
 
 ```json

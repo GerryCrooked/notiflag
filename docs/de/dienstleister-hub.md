@@ -76,7 +76,7 @@ Einen Kunden entfernen: im Hub *Löschen*. Sein Server kann sich danach nicht me
 
 ## Was der Kunde steuert
 
-*Einstellungen → Meldungen deines Dienstleisters*:
+*Einstellungen → Allgemein → Meldungen deines Dienstleisters*:
 
 | Einstellung | Wirkung |
 |---|---|
@@ -91,8 +91,8 @@ gekennzeichnet.
 ### Gruppen für den Dienstleister freigeben
 
 Der Dienstleister kann alle beim Kunden ansprechen oder eine **Benachrichtigungsgruppe**, die der Kunde freigegeben hat:
-*Einstellungen → Gruppen*, Gruppe bearbeiten, **Für den Dienstleister freigeben**. Der Schalter erscheint nur, wenn ein
-Hub verbunden ist. Unter *Meldungen deines Dienstleisters* steht, welche Gruppen er sieht.
+*Computer → Gruppen*, Gruppe bearbeiten, **Für den Dienstleister freigeben**. Der Schalter erscheint nur, wenn ein
+Hub verbunden ist. Unter *Einstellungen → Allgemein → Meldungen deines Dienstleisters* steht, welche Gruppen er sieht.
 
 - Neue Gruppen sind **nicht** freigegeben; ihre Namen verlassen den Server nicht.
 - Eine Meldung an eine Gruppe, die nicht freigegeben ist, wird niemandem angezeigt. Der Dienstleister sieht das bei der
