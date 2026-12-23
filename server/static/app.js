@@ -1865,6 +1865,7 @@ async function loadTeams() {
         h('div', { class: 'meta' }, team.targets.map((x) => h('span', {}, targetLabel(x))))),
       h('div', { class: 'acts' },
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => {
+          teamAnswers();
           editingTeam = team.id; editingTeamName = team.name; $('tName').value = team.name; pickers.team.set(team.targets);
           $('tShared').checked = team.shared;
           $('teamSave').textContent = t('save', 'Save'); $('teamCancel').hidden = false; $('tName').focus();
@@ -1885,6 +1886,8 @@ async function loadTeams() {
     : t('hub_sees_no_groups', 'Your service provider sees none of your notification groups.');
 }
 
+// Answers to an earlier click on the groups page go away once something else is done.
+function teamAnswers() { say('teamsMsg', ''); say('teamMsg', ''); }
 function resetTeamForm() {
   editingTeam = null; $('teamForm').reset(); pickers.team.clear();
   $('teamSave').textContent = t('create', 'Create'); $('teamCancel').hidden = true;
@@ -2184,6 +2187,7 @@ function showSub(name, fromUrl) {
   for (const el of document.querySelectorAll('#tab-settings > [data-sub], #settingsForm > [data-sub]')) el.hidden = el.dataset.sub !== sub;
   setHash('#settings/' + sub, fromUrl);
   if (!fromUrl) window.scrollTo(0, 0);
+  teamAnswers();
   if (sub === 'monitoring') loadMonitoring();
   if (sub === 'backup') backups.load();
 }
@@ -2377,12 +2381,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const saved = await api('PUT', '/api/admin/teams/' + editingTeam, body);
         await teamRenamed(editingTeamName, saved.name || body.name.trim());
       } else await api('POST', '/api/admin/teams', body);
-      say('teamsMsg', '');
-      resetTeamForm(); say('teamMsg', t('saved', 'Saved.'), true);
+      teamAnswers(); resetTeamForm(); say('teamMsg', t('saved', 'Saved.'), true);
       loadTeams(); refreshDirectory();
     } catch (e) { say('teamMsg', e.status === 409 ? t('team_exists', 'A notification group with this name exists.') : e.message); }
   });
-  $('teamCancel').addEventListener('click', resetTeamForm);
+  $('teamForm').addEventListener('input', teamAnswers);
+  $('teamCancel').addEventListener('click', () => { teamAnswers(); resetTeamForm(); });
   $('sEntraTest').addEventListener('click', testEntra);
   $('cFilter').addEventListener('input', loadComputers);
   $('settingsForm').addEventListener('submit', saveSettings);
