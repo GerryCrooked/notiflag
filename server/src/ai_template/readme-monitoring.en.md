@@ -16,7 +16,7 @@ With this template you let an AI assistant prepare an import file for Notiflag, 
 
 ## Afterwards
 
-1. Save the AI's file and open it in Notiflag under Settings → Monitoring → Rules with "Import…".
+1. Save the AI's file and open it in Notiflag under Rules → Monitoring with "Import…".
 2. Notiflag checks every rule and shows a preview. Nothing is stored before "Apply".
 3. If the preview reports problems, give them back to the AI and let it correct the file.
 4. Read the order once more yourself: the first rule that fits, from the top, applies. Notiflag marks rules that can never apply.

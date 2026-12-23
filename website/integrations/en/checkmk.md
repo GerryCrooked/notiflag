@@ -26,7 +26,7 @@ again, the bar turns green and goes away.
 
 ## Setup in three steps
 
-1. **Create the integration in Notiflag.** *Settings → Monitoring → Add integration*, name `Checkmk`, *Hold for
+1. **Create the integration in Notiflag.** *Monitoring → Add integration*, name `Checkmk`, *Hold for
    approval*, delay `60` seconds. Copy the webhook URL.
 2. **Install the script.** As the site user, copy it to `~/local/share/check_mk/notifications/notiflag` and make it
    executable. No restart needed.
