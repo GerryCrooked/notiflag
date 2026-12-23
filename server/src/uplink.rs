@@ -263,12 +263,13 @@ pub fn resolve_alarms(db: &rusqlite::Connection, actor: &str, ids: &[String]) ->
 
 /// Mirrors the hub's messages into local incidents. Returns whether anything changed.
 fn apply(app: &App, hub: &str, messages: &[HubMessage], resolve: &[String]) -> Result<bool, rusqlite::Error> {
-    let mode = app.settings.read().unwrap().hub_messages.clone();
     let actor = format!("hub:{}", clean(if hub.is_empty() { "service provider" } else { hub }, 70));
-    let teams = app.teams.read().unwrap().clone();
     let before = app.uplink.lock().unwrap().rejected.clone();
     let mut rejected = HashMap::new();
     let db = app.db.lock().unwrap();
+    // Read under the lock, so that no message arrives for a name a group has just lost.
+    let mode = app.settings.read().unwrap().hub_messages.clone();
+    let teams = app.teams.read().unwrap().clone();
     let mut changed = resolve_alarms(&db, &actor, resolve)? > 0;
     let mut listed = HashSet::new();
     for m in messages.iter().take(100) {
@@ -281,8 +282,11 @@ fn apply(app: &App, hub: &str, messages: &[HubMessage], resolve: &[String]) -> R
         let known = store::latest_by_key(&db, SOURCE, &id)?;
         let (groups, refused) = match &known {
             // Decided when it arrived; sharing or unsharing a group later does not change it.
+            // The hub keeps the name it used, also after the group got another one here.
             Some(local) => {
-                let here = |g: &String| local.targets.iter().any(|t| t.eq_ignore_ascii_case(&format!("team:{g}")));
+                let mut named = store::former_targets(&db, &local.id)?;
+                named.extend(local.targets.iter().cloned());
+                let here = |g: &String| named.iter().any(|t| t.eq_ignore_ascii_case(&format!("team:{g}")));
                 let all = m.teams.iter().take(20).map(|t| clean(t, 60));
                 all.partition(|g| local.targets.is_empty() || here(g))
             }

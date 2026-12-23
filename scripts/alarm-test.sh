@@ -40,7 +40,8 @@ base=$(inst "$INST/api/admin/settings" | jq -c '.alarm_enabled=true | .alarm_tar
 inst -X PUT "$INST/api/admin/settings" -d "$base" >/dev/null
 
 # ---- rules: checks, order, switched off ----
-finance='{"id":"fin","name":"Finance","enabled":true,"sources":["host:PC-FIN-*"],"targets":["host:PC-COUNCIL-*"],"title":"Help for {user}","fallback":"off","escalation":[{"minutes":1,"targets":["host:PC-BOSS-*"]}]}'
+bosses=$(inst -X POST "$INST/api/admin/teams" -d '{"name":"Bosses","targets":["host:PC-BOSS-*"]}' | jq -r .id)
+finance='{"id":"fin","name":"Finance","enabled":true,"sources":["host:PC-FIN-*"],"targets":["host:PC-COUNCIL-*"],"title":"Help for {user}","fallback":"off","escalation":[{"minutes":1,"targets":["team:Bosses"]}]}'
 pcs='{"name":"All PCs","enabled":true,"sources":["host:PC-*"],"targets":["team:Front"]}'
 expect "rules need the admin" "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/json' "$INST/api/admin/alarm/rules" -d '{"rules":[]}')" 401
 expect "the check needs the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/alarm/rule?user=x")" 401
@@ -209,12 +210,19 @@ expect "nor one in a rule, which is named" "$(try -X DELETE "$INST/api/admin/tea
 inst -X PUT "$INST/api/admin/teams/$team" -d '{"name":"Reception","targets":["host:PC-FRONT-*"]}' >/dev/null
 expect "rules follow a new name" "$(inst "$INST/api/admin/alarm/rules" | jq -c '.rules[0].targets')" '\["team:Reception"\]'
 rules '' >/dev/null
+expect "nor one an open alarm went to" "$(try -X DELETE "$INST/api/admin/teams/$team")" 'message that is still open: .* at TS-01 \[409\]'
+for who in anna@TS-01 bob@TS-01; do inst -X POST "$INST/api/admin/incidents/$(alarm $who | jq -r .id)/resolve" >/dev/null; done
 expect "an unused group can be deleted" "$(try -X DELETE "$INST/api/admin/teams/$team")" '\[200\]'
+
+# ---- the open alarm keeps its recipients when their group gets another name ----
+expect "a group only an open alarm may still escalate to cannot be deleted" "$(try -X DELETE "$INST/api/admin/teams/$bosses")" 'message that is still open: Help for fred \[409\]'
+inst -X PUT "$INST/api/admin/teams/$bosses" -d '{"name":"Management","targets":["host:PC-BOSS-*"]}' >/dev/null
+expect "the plan of the open alarm follows the new name" "$(alarm fred@PC-FIN-1 | jq -c '.alarm.plan.escalation[0].targets')" '^\["team:Management"\]$'
 
 # ---- escalation of the deleted rule ----
 while [ $(($(date +%s) - raised)) -lt 66 ]; do sleep 1; done
 expect "the open alarm escalates as its rule said" "$(desktop eve PC-BOSS-1)" "Help for fred"
-expect "and only there" "$(alarm fred@PC-FIN-1 | jq -c .targets)" '^\["host:PC-COUNCIL-\*","host:PC-BOSS-\*"\]$'
+expect "and only there" "$(alarm fred@PC-FIN-1 | jq -c .targets)" '^\["host:PC-COUNCIL-\*","team:Management"\]$'
 # ---- folders: the list is the tree, moves, several rules at once, sync keeps folders ----
 names() { inst "$INST/api/admin/alarm/rules" | jq -c '[.rules[]|(.folder // "")+":"+.name]'; }
 top='{"name":"Top","enabled":true,"sources":["host:PC-NONE"]}'

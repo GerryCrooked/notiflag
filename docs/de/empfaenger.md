@@ -51,11 +51,17 @@ oben), **Speichern**. Danach steht die Gruppe bei jeder Meldung, Regel und Integ
 Warum Gruppen?
 
 - Wer dazugehört, pflegst du an einer Stelle; Regeln und Integrationen bleiben unverändert.
+- Ein neuer Name wirkt überall sofort: in Einstellungen, Regeln, Integrationen und allen Meldungen, die noch laufen,
+  geplant sind oder auf Freigabe warten. Beendete Meldungen im Verlauf behalten den alten Namen.
 - Mit einem [Hub](dienstleister-hub.md) sieht dein Dienstleister nur die **Namen** der Gruppen, die du für ihn
   [freigibst](dienstleister-hub.md#gruppen-für-den-dienstleister-freigeben), und kann sie ansprechen – wer drin ist,
   entscheidest du.
-- Der [stille Alarm](stiller-alarm.md) geht typischerweise an eine Gruppe wie *Empfang und Haustechnik*;
-  solange er sie verwendet, lässt sie sich nicht löschen.
+- Der [stille Alarm](stiller-alarm.md) geht typischerweise an eine Gruppe wie *Empfang und Haustechnik*.
+
+Löschen lässt sich eine Gruppe erst, wenn sie nirgends mehr verwendet wird: nicht in den Einstellungen, in keiner
+Regel, keiner Integration und keiner offenen Meldung. Sonst nennt die Fehlermeldung die Stelle. Steht bei einer
+Integration aus einer älteren Version noch eine Gruppe, die es nicht mehr gibt, zeigt die Liste der Integrationen
+dort eine Warnung; wähle dann die Empfänger neu.
 
 ## Wo Empfänger gesetzt werden
 

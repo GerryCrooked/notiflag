@@ -90,7 +90,7 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | `POST /api/admin/alarm/test/raise` `{"computer","user"}` | Probealarm wie von diesem Computer; `user` ist optional |
 | `PUT /api/admin/logo` (Rohdaten des Bildes), `DELETE /api/admin/logo` | Logo |
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{art}` (WAV), `DELETE /api/admin/sounds/{art}` | Eigene Töne; `{art}` = `alarm`, `error`, `warning`, `info`, `resolved` |
-| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen. `shared`: für den Dienstleister freigegeben; ohne Angabe bei neuen Gruppen `false`, beim Ändern unverändert. `DELETE` antwortet mit 409, solange der stille Alarm oder eine Regel die Gruppe verwendet |
+| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen. `shared`: für den Dienstleister freigegeben; ohne Angabe bei neuen Gruppen `false`, beim Ändern unverändert. `DELETE` antwortet mit 409, solange Einstellungen, eine Regel, eine Integration oder eine offene Meldung die Gruppe verwendet. Ein neuer Name gilt dort überall sofort |
 | `GET /api/admin/targets` | Vorschläge für Empfänger: Computer, Gruppen, OUs, Benutzer, Benachrichtigungsgruppen |
 
 ## Regeln

@@ -90,7 +90,7 @@ A message in the answer and in the list:
 | `POST /api/admin/alarm/test/raise` `{"computer","user"}` | Test alarm as if from this computer; `user` is optional |
 | `PUT /api/admin/logo` (raw image bytes), `DELETE /api/admin/logo` | Logo |
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{kind}` (WAV), `DELETE /api/admin/sounds/{kind}` | Own sounds; `{kind}` = `alarm`, `error`, `warning`, `info`, `resolved` |
-| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups. `shared`: shared with the service provider; left out, it is `false` for a new group and unchanged for an existing one. `DELETE` answers 409 while the silent alarm or a rule uses the group |
+| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups. `shared`: shared with the service provider; left out, it is `false` for a new group and unchanged for an existing one. `DELETE` answers 409 while settings, a rule, an integration or an open message uses the group. A new name applies in all of them at once |
 | `GET /api/admin/targets` | Recipient suggestions: computers, groups, OUs, users, notification groups |
 
 ## Rules

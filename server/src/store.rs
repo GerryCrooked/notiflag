@@ -1,5 +1,6 @@
 //! SQLite persistence. One connection, WAL mode, integer unix timestamps.
 
+use crate::alarm;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -471,6 +472,7 @@ pub fn migrate(conn: &mut Connection, hub: bool) -> DbResult<()> {
         ("incidents", "resolved_by", "TEXT"),
         ("clients", "version", "TEXT NOT NULL DEFAULT ''"),
         ("incidents", "alarm", "TEXT"),
+        ("incidents", "former_targets", "TEXT NOT NULL DEFAULT '[]'"),
         ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
         ("clients", "signed_off_at", "INTEGER NOT NULL DEFAULT 0"),
         ("teams", "shared", "INTEGER NOT NULL DEFAULT 0"),
@@ -607,6 +609,37 @@ pub fn set_alarm_reach(conn: &Connection, id: &str, targets: &[String], state: &
         "UPDATE incidents SET targets=?1, alarm=?2 WHERE id=?3",
         params![to_json(targets), serde_json::to_string(state).unwrap_or_default(), id],
     )
+}
+
+/// Messages that are not over: active (also those that have not started yet) and waiting for approval.
+pub fn open_incidents(conn: &Connection) -> DbResult<Vec<Incident>> {
+    let mut st = conn.prepare(&format!("SELECT {COLS} FROM incidents WHERE status IN ('active','draft')"))?;
+    let rows = st.query_map([], row_incident)?;
+    rows.collect()
+}
+
+/// Stores the recipients of a message under the new name of a notification group. The ones it had
+/// before are kept: the service provider's hub goes on using them (see [`former_targets`]).
+fn rename_targets(conn: &Connection, i: &Incident, before: &[String]) -> DbResult<()> {
+    let mut former = former_targets(conn, &i.id)?;
+    former.extend(before.iter().filter(|t| !i.targets.contains(t)).cloned());
+    conn.execute(
+        "UPDATE incidents SET targets=?1, alarm=?2, former_targets=?3 WHERE id=?4",
+        params![
+            to_json(&i.targets),
+            i.alarm.as_ref().and_then(|a| serde_json::to_string(a).ok()),
+            to_json(&former),
+            i.id
+        ],
+    )?;
+    Ok(())
+}
+
+/// Recipients a message had under names its notification groups no longer have.
+pub fn former_targets(conn: &Connection, id: &str) -> DbResult<Vec<String>> {
+    let raw: Option<String> =
+        conn.query_row("SELECT former_targets FROM incidents WHERE id=?1", [id], |r| r.get(0)).optional()?;
+    Ok(raw.map(list_json).unwrap_or_default())
 }
 
 /// Newest incidents for the admin view.
@@ -932,6 +965,53 @@ pub fn delete_team(conn: &Connection, id: &str) -> DbResult<usize> {
     conn.execute("DELETE FROM teams WHERE id=?1", [id])
 }
 
+/// Everything kept in memory that names notification groups.
+#[derive(Clone)]
+pub struct TeamUsers {
+    pub settings: Settings,
+    pub alarm_rules: Vec<AlarmRule>,
+    pub monitoring_rules: Vec<Rule>,
+}
+
+/// Stores a notification group. If it was called `old` before, every place that names it follows:
+/// settings, rules, integrations and the messages that are not over. All of it or nothing.
+/// Returns the groups, and what `users` became if anything there changed.
+pub fn save_team_everywhere(
+    conn: &Connection,
+    team: &Team,
+    old: Option<&str>,
+    users: &TeamUsers,
+) -> DbResult<(Vec<Team>, TeamUsers)> {
+    let tx = conn.unchecked_transaction()?;
+    save_team(&tx, team)?;
+    let mut now = users.clone();
+    if let Some(old) = old {
+        if alarm::rename_team(&mut now.settings, old, &team.name) {
+            save_settings(&tx, &now.settings)?;
+        }
+        if alarm::rename_team_in_rules(&mut now.alarm_rules, old, &team.name) {
+            write_alarm_rules(&tx, &now.alarm_rules)?;
+        }
+        if alarm::rename_team_in_monitoring(&mut now.monitoring_rules, old, &team.name) {
+            write_rules(&tx, &now.monitoring_rules)?;
+        }
+        for mut i in integrations(&tx)? {
+            if alarm::rename_team_in_integration(&mut i, old, &team.name) {
+                update_integration(&tx, &i)?;
+            }
+        }
+        for mut i in open_incidents(&tx)? {
+            let before = i.targets.clone();
+            if alarm::rename_team_in_incident(&mut i, old, &team.name) {
+                rename_targets(&tx, &i, &before)?;
+            }
+        }
+    }
+    let all = teams(&tx)?;
+    tx.commit()?;
+    Ok((all, now))
+}
+
 // ---- integrations ----------------------------------------------------------
 
 fn row_integration(r: &Row) -> rusqlite::Result<Integration> {
@@ -1006,6 +1086,11 @@ pub fn rules(conn: &Connection) -> DbResult<Vec<Rule>> {
 /// kept keep their creation time.
 pub fn save_rules(conn: &Connection, rules: &[Rule]) -> DbResult<()> {
     let tx = conn.unchecked_transaction()?;
+    write_rules(&tx, rules)?;
+    tx.commit()
+}
+
+fn write_rules(tx: &Connection, rules: &[Rule]) -> DbResult<()> {
     tx.execute("CREATE TEMP TABLE IF NOT EXISTS kept(id TEXT PRIMARY KEY)", [])?;
     tx.execute("DELETE FROM kept", [])?;
     {
@@ -1041,7 +1126,7 @@ pub fn save_rules(conn: &Connection, rules: &[Rule]) -> DbResult<()> {
         }
     }
     tx.execute("DROP TABLE kept", [])?;
-    tx.commit()
+    Ok(())
 }
 
 /// Rules of the silent alarm, in the order they are tried.
@@ -1285,6 +1370,109 @@ mod tests {
         assert_eq!(snapshot_rules(&conn, "alarm", kept[0].id).unwrap().unwrap(), format!("[{}]", SNAPSHOTS_KEPT + 2));
         assert_eq!(snapshots(&conn, "monitoring").unwrap().len(), 1, "each kind keeps its own");
         assert!(snapshot_rules(&conn, "alarm", other).unwrap().is_none(), "a state belongs to its kind");
+    }
+
+    fn message(id: &str, status: &str, source: &str) -> Incident {
+        Incident {
+            id: id.into(),
+            title: id.into(),
+            message: String::new(),
+            severity: "error".into(),
+            targets: vec!["team:ALT".into(), "host:PC-9".into()],
+            status: status.into(),
+            source: source.into(),
+            ext_key: Some(id.into()),
+            created_at: now(),
+            starts_at: now(),
+            ends_at: None,
+            resolved_at: (status == "resolved").then(now),
+            created_by: String::new(),
+            approved_by: None,
+            resolved_by: None,
+            alarm: None,
+        }
+    }
+
+    /// One database with the group "Alt" named in every place, and what memory holds of it.
+    fn group_in_use() -> (Connection, Team, TeamUsers) {
+        let conn = open(":memory:").unwrap();
+        let old = Team { name: "Alt".into(), ..team("1", true) };
+        save_team(&conn, &old).unwrap();
+        let named = || vec!["team:Alt".to_string()];
+        let users = TeamUsers {
+            settings: Settings { alarm_targets: named(), ..Settings::default() },
+            alarm_rules: vec![AlarmRule { id: "a".into(), targets: named(), ..Default::default() }],
+            monitoring_rules: vec![Rule { id: "m".into(), targets: named(), ..Default::default() }],
+        };
+        save_settings(&conn, &users.settings).unwrap();
+        save_alarm_rules(&conn, &users.alarm_rules).unwrap();
+        save_rules(&conn, &users.monitoring_rules).unwrap();
+        let integration = Integration {
+            id: "i".into(),
+            name: "Zabbix".into(),
+            unmatched: "publish".into(),
+            delay_seconds: 0,
+            targets: named(),
+            created_at: 0,
+            last_seen: None,
+            events: 0,
+        };
+        insert_integration(&conn, &integration, "hash").unwrap();
+        for (id, status) in [("running", "active"), ("held", "draft"), ("over", "resolved")] {
+            insert_incident(&conn, &message(id, status, "manual")).unwrap();
+        }
+        let plan = AlarmPlan {
+            targets: named(),
+            fallback_targets: named(),
+            escalation: vec![EscalationStep { minutes: 1, all: false, targets: named() }],
+            ..Default::default()
+        };
+        let alarm = AlarmState { plan: Some(plan), ..Default::default() };
+        insert_incident(&conn, &Incident { alarm: Some(alarm), ..message("alarm", "active", "alarm") }).unwrap();
+        (conn, old, users)
+    }
+
+    #[test]
+    fn a_renamed_group_is_followed_everywhere() {
+        let (conn, old, users) = group_in_use();
+        let renamed = Team { name: "Neu".into(), ..old.clone() };
+        let (all, users) = save_team_everywhere(&conn, &renamed, Some("Alt"), &users).unwrap();
+        assert_eq!(all[0].name, "Neu");
+        assert_eq!(users.settings.alarm_targets, ["team:Neu"]);
+        assert_eq!(alarm_rules(&conn).unwrap()[0].targets, ["team:Neu"]);
+        assert_eq!(rules(&conn).unwrap(), users.monitoring_rules);
+        assert_eq!(rules(&conn).unwrap()[0].targets, ["team:Neu"]);
+        assert_eq!(integrations(&conn).unwrap()[0].targets, ["team:Neu"]);
+        let targets = |id: &str| incident(&conn, id).unwrap().unwrap().targets;
+        for id in ["running", "held", "alarm"] {
+            assert_eq!(targets(id), ["team:Neu", "host:PC-9"], "{id}");
+        }
+        assert_eq!(targets("over"), ["team:ALT", "host:PC-9"], "the history stays as it was");
+        let plan = incident(&conn, "alarm").unwrap().unwrap().alarm.unwrap().plan.unwrap();
+        assert_eq!([&plan.targets, &plan.fallback_targets, &plan.escalation[0].targets], [&["team:Neu"]; 3]);
+        // The names from before stay known for the hub, also after a second change.
+        let again = Team { name: "Drei".into(), ..old };
+        save_team_everywhere(&conn, &again, Some("Neu"), &users).unwrap();
+        assert_eq!(former_targets(&conn, "running").unwrap(), ["team:ALT", "team:Neu"]);
+        assert!(former_targets(&conn, "over").unwrap().is_empty());
+    }
+
+    /// An error on the way leaves everything as it was.
+    #[test]
+    fn a_group_is_renamed_as_a_whole_or_not_at_all() {
+        let (conn, old, users) = group_in_use();
+        conn.execute_batch(
+            "CREATE TRIGGER broken BEFORE UPDATE ON incidents WHEN old.id='alarm' BEGIN SELECT RAISE(ABORT,'broken'); END;",
+        )
+        .unwrap();
+        let renamed = Team { name: "Neu".into(), ..old };
+        assert!(save_team_everywhere(&conn, &renamed, Some("Alt"), &users).is_err());
+        assert_eq!(teams(&conn).unwrap()[0].name, "Alt");
+        assert_eq!(load_settings_raw(&conn).unwrap().unwrap()["alarm_targets"][0], "team:Alt");
+        assert_eq!(alarm_rules(&conn).unwrap(), users.alarm_rules);
+        assert_eq!(rules(&conn).unwrap(), users.monitoring_rules);
+        assert_eq!(integrations(&conn).unwrap()[0].targets, ["team:Alt"]);
+        assert_eq!(incident(&conn, "running").unwrap().unwrap().targets[0], "team:ALT");
     }
 
     #[test]

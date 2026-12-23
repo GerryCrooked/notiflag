@@ -577,6 +577,7 @@ async function loadMonitoring() {
           g.delay_seconds ? g.delay_seconds + ' s ' + t('delay_short', 'delay') : null,
           g.last_seen ? t('last_seen', 'last event') + ' ' + when(g.last_seen) + ' (' + g.events + ')' : t('never_seen', 'no events yet'),
           m365Line(g),
+          ...(g.missing_teams || []).map((name) => h('span', { class: 'warn' }, fill(t('integration_team_missing', 'Group “{name}” no longer exists: alerts without a rule reach nobody through it'), { name }))),
         ].filter(Boolean).map((p) => (typeof p === 'string' ? h('span', {}, p) : p)))),
       h('div', { class: 'acts' },
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => editIntegration(g) }, t('edit', 'Edit')),
