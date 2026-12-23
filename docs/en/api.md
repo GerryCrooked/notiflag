@@ -17,7 +17,7 @@ Everything the web UI does is available over HTTP. All calls speak JSON.
 | Area | Authentication |
 |---|---|
 | `/api/admin/…` | `Authorization: Bearer <ADMIN_TOKEN>` – actions appear in the history as *API* –, or the web UI's session cookie |
-| `/api/hooks/…` | An integration's token (see [Connect your monitoring](monitoring.md#generic-format)) |
+| `/api/hooks/…` | A source's token (see [Connect your monitoring](monitoring.md#generic-format)) |
 | `/api/client/…`, `/api/sounds/…` | `Authorization: Bearer <CLIENT_TOKEN>` |
 | `/health`, `/api/meta` | none |
 
@@ -61,7 +61,7 @@ A message in the answer and in the list:
 ```
 
 `status`: `draft` (waiting for approval), `active`, `resolved`, `discarded`. `severity` can also be `alarm` for alarms.
-`created_by` / `resolved_by`: user name, `admin`, `api`, `monitoring:<integration>`, `hub:<hub>`,
+`created_by` / `resolved_by`: user name, `admin`, `api`, `monitoring:<source>`, `hub:<hub>`,
 `alarm:<user>@<computer>` or `schedule`.
 
 ## Monitoring
@@ -69,10 +69,10 @@ A message in the answer and in the list:
 | Call | Effect |
 |---|---|
 | `POST /api/hooks/{token}` (or `/api/hooks` with bearer token or `?token=`) | Report a problem or recovery – format in [Connect your monitoring](monitoring.md#generic-format) |
-| `GET /api/admin/integrations` | Integrations (the rules are under [Rules](#rules) from 0.11.0) |
+| `GET /api/admin/integrations` | Sources (the rules are under [Rules](#rules) from 0.11.0) |
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – the answer contains `token` once |
 | `PUT /api/admin/integrations/{id}` | Change the same fields; omitted ones keep their value, the token stays |
-| `DELETE /api/admin/integrations/{id}` | Delete an integration |
+| `DELETE /api/admin/integrations/{id}` | Delete a source |
 | `GET /api/admin/inbound` | [Inbound log](monitoring.md#inbound-log) (from 0.12), last changed first: `{"entries","seq","days","max"}`. Filters: `integration`, `result` (comma-separated, e.g. `dropped,draft`), `q` (text), `limit` (up to 500); `since={seq}` returns only what changed since |
 | `GET /api/admin/inbound/{id}` | One entry with `format`, `path` (steps of the decision) and `payload` (received data, cleaned) |
 | `DELETE /api/admin/inbound` | Empty the inbound log: `{"deleted"}` |
@@ -90,7 +90,7 @@ A message in the answer and in the list:
 | `POST /api/admin/alarm/test/raise` `{"computer","user"}` | Test alarm as if from this computer; `user` is optional |
 | `PUT /api/admin/logo` (raw image bytes), `DELETE /api/admin/logo` | Logo |
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{kind}` (WAV), `DELETE /api/admin/sounds/{kind}` | Own sounds; `{kind}` = `alarm`, `error`, `warning`, `info`, `resolved` |
-| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups. `shared`: shared with the service provider; left out, it is `false` for a new group and unchanged for an existing one. `DELETE` answers 409 while settings, a rule, an integration or an open message uses the group. A new name applies in all of them at once |
+| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups. `shared`: shared with the service provider; left out, it is `false` for a new group and unchanged for an existing one. `DELETE` answers 409 while settings, a rule, a source or an open message uses the group. A new name applies in all of them at once |
 | `GET /api/admin/targets` | Recipient suggestions: computers, groups, OUs, users, notification groups |
 
 ## Rules

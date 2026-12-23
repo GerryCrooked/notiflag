@@ -40,9 +40,9 @@ Every customer keeps a complete server of their own; it keeps working when the h
   discarded – and by whom – or that the group is not shared.
 - **Patterns** can be typed into the customer field and used through the API: `Practice*` for all customers whose name
   starts like that, `*/Accounting` for that group at every customer, `Name/group` for one group of one customer.
-- **Nothing is sent by accident**: in the hub, every message, rule and integration needs a chosen recipient. *Only
+- **Nothing is sent by accident**: in the hub, every message, rule and source needs a chosen recipient. *Only
   computers directly on this hub* means the provider's own desktops, not those of the customers.
-- **Central monitoring**: integrations and rules work in the hub like in any server; with recipient *Customer* a
+- **Central monitoring**: sources and rules work in the hub like in any server; with recipient *Customer* a
   central monitoring feeds the customers' bars.
 - **Silent alarms** of customers are visible to the provider with title and time and can be ended there.
 
@@ -103,7 +103,7 @@ Who belongs to a group is decided by the customer; the hub only knows its name. 
 once, the provider addresses it as `Customer/Group`, without access to the customer's tenant.
 
 For its own desktops, the provider connects the hub to [Entra ID](entra-id.md) like any server, with its own tenant. Entra
-groups and users can then be chosen in the hub too, for messages, rules and integrations.
+groups and users can then be chosen in the hub too, for messages, rules and sources.
 
 ## What is sent to the hub
 

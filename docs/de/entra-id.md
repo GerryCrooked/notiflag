@@ -121,7 +121,7 @@ erscheint mit dem vollständigen Text von Microsoft samt `AADSTS`-Code. Die häu
 
 ## Empfänger wählen
 
-Überall, wo Empfänger gesetzt werden – Meldung, Regel, Integration, Benachrichtigungsgruppe, stiller Alarm –, gibt es die
+Überall, wo Empfänger gesetzt werden – Meldung, Regel, Quelle, Benachrichtigungsgruppe, stiller Alarm –, gibt es die
 Arten **Entra-Gruppe** und **Entra-Benutzer**: mindestens zwei Zeichen des Namens tippen und Treffer anhaken.
 
 - Mitglieder verwendeter Gruppen liest der Server sofort und dann alle `ENTRA_SYNC_MINUTES`, auch über verschachtelte

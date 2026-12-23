@@ -61,7 +61,7 @@ async function visibleTexts(page) {
       }
     }
     for (const sel of document.querySelectorAll('select')) {
-      if (shown(sel)) for (const o of sel.options) out.push({ text: o.textContent.trim(), staticText: false, where: 'option' });
+      if (shown(sel)) for (const o of sel.options) if (o.translate) out.push({ text: o.textContent.trim(), staticText: false, where: 'option' });
     }
     return out;
   });

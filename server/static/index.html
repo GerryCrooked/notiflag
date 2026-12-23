@@ -203,7 +203,6 @@ td.old{color:var(--amber);font-weight:600}
 .nobody{color:var(--red-text);font-weight:600}.msg.bad{color:var(--red-text)}.msg.good{color:var(--green-text)}
 code,pre{font:.83rem/1.55 ui-monospace,"Cascadia Mono",Consolas,monospace}
 pre{background:var(--sunk);border:1px solid var(--line);padding:12px 14px;border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0}
-.token{border:1px solid var(--green);border-radius:10px;padding:14px;margin-top:16px}
 details{margin-top:14px}
 .rtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .rtools .rfilter{flex:1 1 220px;min-width:0}
@@ -229,17 +228,28 @@ details{margin-top:14px}
 .item.flash{outline:2px solid var(--amber);outline-offset:2px}
 .ibtools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0}
 .ibtools select,.ibtools input[type=search]{width:auto;flex:1 1 160px;margin:0}
-.iblist{display:flex;flex-direction:column;gap:6px}
-.iblist details{border:1px solid var(--line);border-radius:8px;padding:6px 10px}
-.iblist details.dropped,.iblist details.rejected{border-left:4px solid var(--red)}
-.iblist summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
-.iblist summary{list-style:none}.iblist summary::-webkit-details-marker{display:none}
-.iblist summary::before{content:'▸';color:var(--soft)}.iblist details[open]>summary::before{content:'▾'}
-.iblist summary .what{flex:1 1 260px;overflow-wrap:anywhere}
-.iblist summary .res{font-size:.87rem}
-.iblist .dropped .res,.iblist .rejected .res{color:var(--red);font-weight:600}
-.iblist pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:var(--sunk);padding:8px;border-radius:6px;font-size:.8rem}
-.iblist ol{margin:6px 0 6px 20px;padding:0;font-size:.9rem}
+.iblist{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.93rem}
+.iblist .c1{width:13%}.iblist .c2{width:17%}.iblist .c4{width:23%}.iblist .c5{width:18%}
+.iblist th{position:static;text-align:left;font-size:.83rem;color:var(--soft);padding:8px;border-bottom:1px solid var(--field)}
+.iblist td{white-space:normal;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.iblist .entry.open{background:var(--sunk)}.iblist .entry.open+.detail>td{border-top:0;background:var(--sunk)}
+.iblist .toggle,.iblist .link{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:32px;margin:-4px 0;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.iblist .toggle::before{content:'▸ ';color:var(--soft)}.iblist .toggle[aria-expanded=true]::before{content:'▾ '}
+.iblist .toggle{margin-right:6px}.iblist .toggle:hover,.iblist .link{text-decoration:underline;text-underline-offset:3px}
+.iblist .chip{margin:0 4px 0 0}
+.iblist .res{font-weight:600}.iblist .draft .res{color:var(--amber-text)}.iblist .resolved .res{color:var(--green-text)}
+.iblist .dropped .res,.iblist .rejected .res{color:var(--red-text)}
+.iblist pre{max-height:320px;padding:8px;border-radius:6px;font-size:.8rem;background:var(--surface)}
+.iblist ol{margin:6px 0 6px 20px;padding:0;font-size:.9rem}.iblist .acts{margin:8px 0}
+.sources{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;margin-bottom:20px}
+.source{display:flex;flex-direction:column;gap:4px;margin:0;padding:16px 18px}.source.chosen{outline:2px solid var(--blue);outline-offset:-1px}
+.source h3{margin:0;font-size:1.07rem;overflow-wrap:anywhere}.source p{margin:0;font-size:.9rem;color:var(--soft);overflow-wrap:anywhere}
+.source .acts{margin-top:auto;padding-top:10px}.source .acts .btn{margin:0}
+.source .waits,.arrival.waits{color:var(--amber-text);font-weight:600}.arrival.there{color:var(--green-text);font-weight:600}.source .warn{color:var(--red-text);font-weight:600}
+.sources>.empty{grid-column:1/-1;margin:0;padding:18px 22px}.sources .empty .btn{margin-left:8px}
+#sourcesMsg:empty{display:none}.pagename{flex:1 1 auto;margin:0;padding-bottom:10px;font-size:1.3rem}
+.guide{margin:12px 0 0}.guide a{color:inherit}.arrival{margin:8px 0 0}#tokenBox strong{display:block;margin-top:10px}#tokenBox .btn{margin-top:8px}#tokenBox details{margin-top:10px}
+.onlyfolder{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:8px 0 0;font-size:.87rem}.onlyfolder[hidden]{display:none}
 .ibkeep{margin-top:14px}
 .ibkeep summary{cursor:pointer}
 .problems{margin:6px 0 0;padding-left:20px;max-height:260px;overflow:auto;font-size:.87rem}
@@ -274,7 +284,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 .rest{display:block;box-sizing:border-box;width:100%;padding:12px 14px;border:0;border-top:2px solid var(--field);background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
 .rest.chosen{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
 .rest:hover strong{text-decoration:underline;text-underline-offset:3px}.rest .hint{display:block;margin:0}
-.ruleedit{margin-bottom:0;padding:20px 18px 0}.ruleedit select{min-height:42px}.flowstep select{padding-left:8px;padding-right:4px;font-size:.93rem}#mcMsg,#arWhichMsg{min-height:0}
+#sourceBox{margin-bottom:20px;scroll-margin-top:16px}.ruledesk .ruleedit{margin-bottom:0}.ruleedit{padding:20px 18px 0}.ruleedit select{min-height:42px}.flowstep select{padding-left:8px;padding-right:4px;font-size:.93rem}#mcMsg,#arWhichMsg{min-height:0}
 .ruleedit h3{font-size:1rem;margin:22px 0 0;font-weight:650}
 .ruleedit input,.ruleedit select,.ruleedit textarea{scroll-margin-bottom:90px}
 .tolist{display:none}
@@ -408,50 +418,74 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 </section>
 
 <section id="tab-monitoring" hidden>
-  <div class="grid even">
-    <div class="panel">
-      <h2 data-i18n="integrations">Integrations</h2>
-      <p class="hint" data-i18n="integrations_hint">One webhook per monitoring system. Problems open a message, recoveries resolve it.</p>
-      <div id="integrations"></div>
-      <div class="token" id="tokenBox" hidden>
-        <strong data-i18n="token_once">Copy this now – the token is shown only once.</strong>
-        <pre id="tokenUrl"></pre>
-        <p class="hint" data-i18n="token_test">Test it:</p>
-        <pre id="tokenCurl"></pre>
+  <div class="pagehead">
+    <h2 class="pagename" data-i18n="tab_monitoring">Monitoring</h2>
+    <div class="headacts"><button type="button" class="btn" id="sourceNew" data-i18n="source_connect">Connect a source</button></div>
+  </div>
+  <div class="msg" id="sourcesMsg" role="status"></div>
+  <div id="integrations" class="sources"></div>
+  <div class="panel ruleedit" id="sourceBox" hidden>
+    <h2 id="gHeading" data-i18n="source_connect">Connect a source</h2>
+    <form id="integrationForm">
+      <div class="flow">
+        <div class="flowstep">
+          <h3><span class="num">1</span><span data-i18n="source_step_what">What do you connect?</span></h3>
+          <label for="gSystem" data-i18n="source_system">System</label><select id="gSystem"></select>
+          <label for="gName" data-i18n="name">Name</label><input id="gName" maxlength="60" autocomplete="off" placeholder="Zabbix" required aria-describedby="gNameHint">
+          <p class="hint" id="gNameHint" data-i18n="source_name_hint">“Rules” at the source uses this name as the folder.</p>
+        </div>
+        <div class="flowstep">
+          <h3><span class="num">2</span><span data-i18n="source_step_address">Enter the address</span></h3>
+          <p class="hint" id="gAddressHint"></p>
+          <div id="tokenBox" hidden>
+            <strong data-i18n="token_once">Copy this now – the address is shown only once.</strong>
+            <pre id="tokenUrl"></pre>
+            <button type="button" class="btn small ghost" id="gCopyUrl" data-copy="tokenUrl"></button>
+            <details><summary data-i18n="token_test">Test command</summary><pre id="tokenCurl"></pre></details>
+            <button type="button" class="btn small ghost" id="gCopyTest" data-copy="tokenCurl"></button>
+          </div>
+          <p class="guide"><a id="gGuide" target="_blank" rel="noopener"></a></p>
+          <p class="arrival" id="gArrival" role="status"></p>
+        </div>
+        <div class="flowstep">
+          <h3><span class="num">3</span><span data-i18n="source_step_rest">What if no rule fits?</span></h3>
+          <label for="gUnmatched" data-i18n="unmatched">Alerts without a matching rule</label>
+          <select id="gUnmatched">
+            <option value="draft" data-i18n="unmatched_draft">Hold for approval</option>
+            <option value="publish" data-i18n="unmatched_publish">Publish as received</option>
+            <option value="ignore" data-i18n="unmatched_ignore">Ignore</option>
+          </select>
+          <label data-i18n="recipients">Recipients</label><div class="who fold" id="gTargets"></div>
+          <label for="gDelay" data-i18n="delay">Wait before showing (seconds)</label><input id="gDelay" type="number" min="0" max="3600" value="60" aria-describedby="gDelayHint">
+          <p class="hint" id="gDelayHint" data-i18n="delay_hint">Short blips that recover within this time never reach a screen.</p>
+        </div>
       </div>
-    </div>
-    <div class="panel">
-      <h2 id="gHeading" data-i18n="add_integration">Add integration</h2>
-      <form id="integrationForm">
-        <label for="gName" data-i18n="name">Name</label><input id="gName" maxlength="60" placeholder="Zabbix" required>
-        <label for="gUnmatched" data-i18n="unmatched">Alerts without a matching rule</label>
-        <select id="gUnmatched">
-          <option value="draft" data-i18n="unmatched_draft">Hold for approval</option>
-          <option value="publish" data-i18n="unmatched_publish">Publish as received</option>
-          <option value="ignore" data-i18n="unmatched_ignore">Ignore</option>
-        </select>
-        <label for="gDelay" data-i18n="delay">Wait before showing (seconds)</label><input id="gDelay" type="number" min="0" max="3600" value="60">
-        <p class="hint" data-i18n="delay_hint">Short blips that recover within this time never reach a screen.</p>
-        <label data-i18n="default_recipients">Default recipients</label>
-        <div id="gTargets"></div>
+      <div class="savebar">
         <button class="btn" id="gSave" data-i18n="create">Create</button>
-        <button type="button" class="btn ghost" id="gCancel" data-i18n="cancel" hidden>Cancel</button>
+        <button type="button" class="btn ghost" id="gRules" data-i18n="source_to_rules" hidden>Continue to the rules</button>
+        <button type="button" class="btn ghost" id="gCancel" data-i18n="close">Close</button>
         <div class="msg" id="integrationMsg" role="status"></div>
-      </form>
-    </div>
+        <button type="button" class="btn danger" id="gDelete" data-i18n="delete" hidden>Delete</button>
+      </div>
+    </form>
   </div>
   <div class="panel" id="inbound">
     <h2 data-i18n="inbound_title">Inbound log</h2>
     <p class="hint" id="ibHint"></p>
     <div class="ibtools">
-      <select id="ibIntegration" data-i18n-aria="inbound_integration" aria-label="Integration"></select>
+      <select id="ibIntegration" data-i18n-aria="inbound_integration" aria-label="Source"></select>
       <select id="ibResult" data-i18n-aria="inbound_result" aria-label="Result"></select>
       <input id="ibText" type="search" data-i18n-placeholder="filter" placeholder="Filter" aria-label="Filter">
       <label class="check"><input id="ibDropped" type="checkbox"><span data-i18n="inbound_only_dropped">Only dropped</span></label>
       <button type="button" class="btn small ghost" id="ibPause" data-i18n="inbound_pause">Pause</button>
       <span class="hint" id="ibState" role="status"></span>
     </div>
-    <div id="ibList" class="iblist"></div>
+    <table class="iblist" id="ibTable">
+      <colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup>
+      <thead><tr><th scope="col" data-i18n="inbound_col_time">Time</th><th scope="col" data-i18n="inbound_integration">Source</th><th scope="col" data-i18n="inbound_col_alert">Alert</th><th scope="col" data-i18n="inbound_col_done">What Notiflag did</th><th scope="col" data-i18n="inbound_col_rule">Rule</th></tr></thead>
+      <tbody id="ibList"></tbody>
+    </table>
+    <div class="empty" id="ibEmpty" hidden></div>
     <details class="ibkeep">
       <summary data-i18n="inbound_keep">Keeping entries</summary>
       <div class="row">
@@ -488,7 +522,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <div class="listtools" id="rulesTools"></div>
         <div class="rules" id="rules"></div>
         <a class="rest" id="rulesRest" href="#monitoring"><strong data-i18n="rules_rest">Everything else</strong>
-          <span class="hint" data-i18n="rules_rest_hint">The integration decides: hold for approval, publish or ignore.</span></a>
+          <span class="hint" data-i18n="rules_rest_hint">The source decides: hold for approval, publish or ignore.</span></a>
       </div>
       <div class="panel ruleedit">
         <button type="button" class="btn small ghost tolist" id="ruleToList">‹ <span data-i18n="rules_to_list">Back to the list</span></button>
@@ -496,7 +530,8 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <form id="ruleForm">
           <div class="row ruletop">
             <div><label for="rFolder" data-i18n="rule_folder">Folder</label><input id="rFolder" maxlength="185" autocomplete="off" list="rFolders" placeholder="Server/Mail" aria-describedby="rFolderHint"><datalist id="rFolders"></datalist>
-              <p class="hint" id="rFolderHint" data-i18n="rule_folder_short">Levels separated by /, at most 3.</p></div>
+              <p class="hint" id="rFolderHint" data-i18n="rule_folder_short">Levels separated by /, at most 3.</p>
+              <p class="hint" data-i18n="rules_all_sources">It only sorts the list: rules apply to all sources.</p></div>
             <div><label for="rTags" data-i18n="rule_tags">Keywords</label><input id="rTags" maxlength="440" autocomplete="off" placeholder="mail exchange" aria-describedby="rTagsHint">
               <p class="hint" id="rTagsHint" data-i18n="rule_tags_short">Separated by spaces, at most 10.</p></div>
             <label class="check active"><input id="rEnabled" type="checkbox" checked><span data-i18n="rule_active">Active</span></label>
@@ -528,7 +563,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
             <div class="flowstep" role="group" aria-labelledby="rStep3">
               <h3 id="rStep3"><span class="num">3</span><span data-i18n="rule_step_to">To these people</span></h3>
               <div class="who" id="rTargets"></div>
-              <p class="hint" data-i18n="rule_step_to_hint">Appears without approval after the waiting time of the integration, and ends once the monitoring reports it resolved.</p>
+              <p class="hint" data-i18n="rule_step_to_hint">Appears without approval after the waiting time of the source, and ends once the monitoring reports it resolved.</p>
             </div>
           </div>
         </form>
@@ -536,7 +571,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <h3 id="mcHeading" data-i18n="alarm_which">Which rule applies?</h3>
         <p class="hint" data-i18n="monitoring_which_hint">Nothing is stored or sent.</p>
         <div class="row whichrow">
-          <div><label for="mcIntegration" data-i18n="inbound_integration">Integration</label><select id="mcIntegration"></select></div>
+          <div><label for="mcIntegration" data-i18n="inbound_integration">Source</label><select id="mcIntegration"></select></div>
           <div><label for="mcHost" data-i18n="check_host">Host</label><input id="mcHost" maxlength="200" autocomplete="off" placeholder="mail01"></div>
           <div><label for="mcService" data-i18n="check_service">Service</label><input id="mcService" maxlength="200" autocomplete="off" placeholder="SMTP"></div>
           <button type="button" class="btn ghost" id="mcCheck" data-i18n="alarm_which_check">Check</button>
@@ -1014,7 +1049,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     <div>
       <div class="panel">
         <h2 data-i18n="backup_download_title">Download a backup</h2>
-        <p class="hint" data-i18n="backup_download_hint">A backup holds all data of this server: messages, settings, logo, sounds, groups, rules, integrations and computers. Not in it: the .env file with tokens and passwords – keep it safe separately.</p>
+        <p class="hint" data-i18n="backup_download_hint">A backup holds all data of this server: messages, settings, logo, sounds, groups, rules, sources and computers. Not in it: the .env file with tokens and passwords – keep it safe separately.</p>
         <label for="bkPassword" data-i18n="backup_password">Password for the backup</label>
         <input id="bkPassword" type="password" autocomplete="new-password" maxlength="1024">
         <label for="bkPassword2" data-i18n="backup_password_repeat">Repeat the password</label>

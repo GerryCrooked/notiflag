@@ -360,7 +360,7 @@ let pickers = {};
 // or a rule being written just stays in its form while another page is looked at.
 const drafts = (() => {
   // Fields with an id; those that only choose what to show, or are saved some other way, do not count.
-  const IGNORED = ['sOfflinePreviewCause', 'sTestComputer', 'langFile', 'langCode'];
+  const IGNORED = ['gSystem', 'sOfflinePreviewCause', 'sTestComputer', 'langFile', 'langCode'];
   const fields = (form) => [...$(form).elements].filter((el) => el.id && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)
     && !IGNORED.includes(el.id) && !/^sound(File)?-/.test(el.id))
     .map((el) => [el.id, el.type === 'file' ? el.files.length : el.type === 'checkbox' ? el.checked : el.value]);
@@ -382,7 +382,7 @@ const drafts = (() => {
     || confirm(t('unsaved_confirm', 'Your changes are not saved yet and will be lost. Continue anyway?'));
   // A notification group got a new name everywhere: that is no change made in a form.
   const rename = (from, to) => { for (const n of Object.keys(base)) base[n] = base[n].replaceAll(JSON.stringify(from), JSON.stringify(to)); };
-  return { mark, changed, mayDrop, rename, any: () => Object.keys(base).some(changed) };
+  return { mark, changed, mayDrop, rename, state: base, any: () => Object.keys(base).some(changed) };
 })();
 window.addEventListener('beforeunload', (ev) => { if (!$('side').hidden && drafts.any()) ev.preventDefault(); });
 
@@ -643,62 +643,227 @@ const toUnix = (value) => (value ? Math.floor(new Date(value).getTime() / 1000) 
 
 // ---- monitoring ------------------------------------------------------------------
 
-let editingIntegration = null;
+// The systems with a guide. The choice only helps with the name and the guide; it is not stored.
+const SYSTEMS = [['Zabbix', 'zabbix', true], ['Checkmk', 'checkmk', true], ['PRTG', 'prtg', true], ['Nagios / Icinga', 'nagios-icinga'],
+  ['Prometheus Alertmanager', 'alertmanager'], ['Grafana', 'grafana'], ['Uptime Kuma', 'uptime-kuma'], ['LibreNMS', 'librenms'],
+  ['Microsoft 365', 'microsoft-365'], ['Azure Monitor', 'azure-monitor'], ['Power Automate', 'power-automate'], ['NinjaOne', 'ninjaone'], ['Atera', 'atera'],
+  ['Datto RMM', 'datto-rmm'], ['N-able N-central', 'n-able'], ['Tactical RMM', 'tactical-rmm'], ['ConnectWise / Kaseya VSA / N-sight', 'other-rmm'],
+  ['Zammad', 'zammad'], ['GLPI', 'glpi'], ['Znuny / OTRS', 'znuny-otrs'], ['Jira Service Management', 'jira-service-management'],
+  ['ServiceNow', 'servicenow'], ['TOPdesk', 'topdesk'], ['curl', 'curl']];
+const guideOf = (system) => {
+  const de = meta.language === 'de', x = SYSTEMS.find(([, id]) => id === system);
+  if (!x) return 'https://notiflag.de/' + (de ? 'doku' : 'en/docs') + '/monitoring/';
+  return x[2] ? `https://notiflag.de/${de ? 'integrationen' : 'en/integrations'}/${x[1]}/`
+    : `https://github.com/GerryCrooked/notiflag/blob/main/integrations/${x[1]}/README.md`;
+};
+// A name as a folder of the rules: "/" would make levels of it.
+const folderName = (name) => name.replace(/\s*\/\s*/g, ' - ').trim();
 
-function editIntegration(g) {
-  editingIntegration = g.id;
-  $('gName').value = g.name; $('gUnmatched').value = g.unmatched; $('gDelay').value = g.delay_seconds;
-  pickers.integration.set(g.targets);
-  $('gHeading').textContent = t('edit', 'Edit') + ': ' + g.name;
-  $('gSave').textContent = t('save', 'Save'); $('gCancel').hidden = false;
-  drafts.mark('integration');
-  say('integrationMsg', ''); $('gName').focus();
-}
+// The sources (in the API: integrations): a card each, and the form that connects or changes one.
+// The address is known only right after creating: secret holds the source it belongs to until then.
+const sources = (() => {
+  let list = [], m365 = null, id = null, shown = '', asked = 0;
+  let secret = null; // { id, safe: copied, or something arrived through it }
+  let guessed = ''; // the name put in for the chosen system
+  const find = (x) => list.find((g) => g.id === x);
+  const card = (x) => [...$('integrations').children].find((el) => el.dataset.source === x);
+  const lastText = (g) => fill(t('source_last', 'Last event: {when} ({count} in total)'), { when: when(g.last_seen), count: g.events });
 
-function resetIntegrationForm() {
-  editingIntegration = null; $('integrationForm').reset(); pickers.integration.clear(); say('integrationMsg', '');
-  $('gHeading').textContent = t('add_integration', 'Add integration');
-  $('gSave').textContent = t('create', 'Create'); $('gCancel').hidden = true;
-  drafts.mark('integration');
-}
+  // Microsoft 365 service health is polled by the server and shown with its source.
+  function m365Line(g) {
+    if (!m365 || !m365.configured || g.name.toLowerCase() !== (m365.integration || '').toLowerCase()) return null;
+    if (m365.last_error) return h('p', { class: 'warn' }, t('m365_error', 'Microsoft 365:') + ' ' + m365.last_error);
+    return h('p', {}, m365.last_ok ? fill(t('m365_ok', 'Microsoft 365 checked {when}, {count} open issues', m365.open.length), { when: when(m365.last_ok), count: m365.open.length })
+      : t('m365_connecting', 'Microsoft 365: connecting…'));
+  }
+  const draw1 = (g) => h('div', { class: 'panel source' + (g.id === id && !$('sourceBox').hidden ? ' chosen' : ''), 'data-source': g.id },
+    h('h3', {}, g.name),
+    g.last_seen ? h('p', {}, lastText(g)) : h('p', { class: 'waits' }, t('source_waiting', 'Waiting for the first event')),
+    h('p', {}, fill(t('source_rest', 'Without a rule: {what}'), { what: t('unmatched_' + g.unmatched, g.unmatched) })
+      + (g.unmatched === 'ignore' ? '' : ' → ' + (g.targets.length ? g.targets.map(targetLabel).join(', ') : everyone()))),
+    g.delay_seconds ? h('p', {}, fill(t('source_delay', 'Waits {seconds} s before showing'), { seconds: g.delay_seconds })) : null,
+    m365Line(g),
+    (g.missing_teams || []).map((name) => h('p', { class: 'warn' }, fill(t('integration_team_missing', 'Group “{name}” no longer exists: alerts without a rule reach nobody through it'), { name }))),
+    h('div', { class: 'acts' },
+      h('button', { type: 'button', class: 'btn small', 'data-act': 'rules', onclick: () => toRules(g.id) }, t('rules', 'Rules')),
+      h('button', { type: 'button', class: 'btn small ghost', 'data-act': 'open', onclick: () => { if (g.id === id && !$('sourceBox').hidden) return show(); if (mayLeaveForm()) open(find(g.id)); } }, t('source_connection', 'Connection'))));
+  // Only a card that reads differently is replaced, and keeps the focus: the cards refresh on their own.
+  function draw() {
+    const box = $('integrations');
+    if (!list.length) {
+      if (!box.querySelector('.empty') || box.dataset.lang !== meta.language) box.replaceChildren(h('div', { class: 'panel empty' }, t('no_integrations', 'Every source is listed here with its last event.'), ' ',
+        h('button', { type: 'button', class: 'btn small', onclick: () => $('sourceNew').click() }, t('source_connect', 'Connect a source'))));
+      box.dataset.lang = meta.language;
+      return;
+    }
+    const at = document.activeElement, focus = box.contains(at) && at.dataset.act ? [at.closest('.source').dataset.source, at.dataset.act] : null;
+    for (const el of [...box.children]) if (!find(el.dataset.source)) el.remove();
+    list.forEach((g, n) => {
+      const next = draw1(g), old = card(g.id);
+      if (old && old.outerHTML === next.outerHTML) { if (box.children[n] !== old) box.insertBefore(old, box.children[n] || null); return; }
+      if (old) old.remove();
+      box.insertBefore(next, box.children[n] || null);
+    });
+    if (focus && !box.contains(document.activeElement)) card(focus[0])?.querySelector(`[data-act=${focus[1]}]`)?.focus({ preventScroll: true });
+  }
+
+  // ---- the form ----
+  function bar() {
+    if (!pickers.integration || !('integration' in drafts.state)) return; // still starting
+    const g = find(id), changed = drafts.changed('integration'), saved = !!id && !changed;
+    $('gHeading').textContent = g ? t('source_connection', 'Connection') + ': ' + g.name : t('source_connect', 'Connect a source');
+    $('gSave').textContent = saved ? t('all_saved', 'Everything saved') : id ? t('save', 'Save') : t('create', 'Create');
+    $('gSave').setAttribute('aria-disabled', String(saved));
+    $('gRules').hidden = $('gDelete').hidden = !id;
+    const fresh = secret && secret.id === id;
+    $('tokenBox').hidden = !fresh;
+    $('gAddressHint').hidden = !!fresh;
+    $('gAddressHint').textContent = id ? t('source_address_gone', 'The address was shown only when it was created. If it is lost, connect a new source.')
+      : t('source_address_later', 'The address appears here after “Create”, only this one time.');
+    const system = $('gSystem').value, label = (SYSTEMS.find((x) => x[1] === system) || [])[0];
+    $('gGuide').href = guideOf(system);
+    $('gGuide').textContent = label ? fill(t('source_guide', 'Guide for {system}'), { system: label }) : t('source_guide_other', 'Guide for other systems');
+    const text = !g ? '' : !g.last_seen ? t('source_waiting', 'Waiting for the first event') : fresh ? t('source_arrived', 'Connected: the first event has arrived.') : lastText(g);
+    if ($('gArrival').textContent !== text) $('gArrival').textContent = text; // read out only when it changes
+    $('gArrival').className = 'arrival' + (!g ? '' : !g.last_seen ? ' waits' : fresh ? ' there' : '');
+  }
+  function systems() {
+    const was = $('gSystem').value;
+    $('gSystem').replaceChildren(...SYSTEMS.map(([label, x]) => h('option', { value: x, translate: 'no' }, label)), h('option', { value: '' }, t('source_system_other', 'Other system')));
+    $('gSystem').value = was;
+  }
+  function fillForm(g) {
+    id = g ? g.id : null; shown = g ? key(g) : '';
+    $('integrationForm').reset(); pickers.integration.clear(); say('integrationMsg', '');
+    systems();
+    if (g) {
+      $('gName').value = g.name; $('gUnmatched').value = g.unmatched; $('gDelay').value = g.delay_seconds;
+      pickers.integration.set(g.targets);
+      const name = g.name.toLowerCase();
+      $('gSystem').value = (SYSTEMS.find(([label]) => label.toLowerCase().split(' / ').some((x) => name.includes(x))) || ['', ''])[1];
+    } else { $('gSystem').value = 'zabbix'; $('gName').value = guessed = 'Zabbix'; }
+    drafts.mark('integration');
+    bar();
+  }
+  // What the form shows of a source; the last event is not part of it.
+  const key = (g) => JSON.stringify([g.name, g.unmatched, g.delay_seconds, g.targets]);
+  const show = () => { $('sourceBox').hidden = false; $('sourceBox').scrollIntoView({ block: 'start' }); $('gName').focus({ preventScroll: true }); };
+  function open(g) {
+    if (secret && (!g || g.id !== secret.id)) forget();
+    fillForm(g); $('sourceBox').hidden = false; draw(); show();
+    if (!g) $('gSystem').focus({ preventScroll: true });
+  }
+  function forget() { secret = null; $('tokenUrl').textContent = $('tokenCurl').textContent = ''; }
+  // Asks before entries or the address, shown only once, are lost.
+  const keeps = () => !!secret && !secret.safe;
+  const mayLeaveForm = () => $('sourceBox').hidden || (drafts.mayDrop('integration')
+    && (!keeps() || confirm(t('source_address_confirm', 'The address will not be shown again, and you have not copied it. Continue anyway?'))));
+  function shut() {
+    const was = id;
+    forget(); fillForm(null); $('sourceBox').hidden = true; draw();
+    (card(was)?.querySelector('[data-act=open]') || $('sourceNew')).focus();
+  }
+
+  async function refresh() {
+    if (document.hidden) return;
+    const n = ++asked;
+    let d;
+    try { d = await api('GET', '/api/admin/integrations'); } catch { return; } // the log below says so
+    if (n === asked) take(d.integrations);
+  }
+  // The form follows what others change, but never over what is being written.
+  function take(next) {
+    list = next;
+    const g = id && find(id);
+    if (g && g.last_seen && secret && secret.id === id) secret.safe = true;
+    if (id && !g) {
+      const written = drafts.changed('integration');
+      forget();
+      if (written) { id = null; say('integrationMsg', t('source_gone', 'This source has been deleted meanwhile. Your entries are still here: “Create” connects it anew.')); }
+      else { fillForm(null); $('sourceBox').hidden = true; }
+    } else if (g && key(g) !== shown && !drafts.changed('integration')) fillForm(g);
+    draw(); bar();
+  }
+  async function load() {
+    const n = ++asked;
+    let d;
+    try { d = await api('GET', '/api/admin/integrations'); } catch (e) { alertError(e); return null; }
+    try { m365 = await api('GET', '/api/admin/m365'); } catch { /* status is informational */ }
+    if (n === asked) take(d.integrations);
+    return d.integrations;
+  }
+
+  // The rules, narrowed to the folder with the name of the source; a new rule goes into that folder.
+  function toRules(x) {
+    const g = find(x);
+    if (g && go('rules/monitoring')) monitoringRules.only(folderName(g.name));
+  }
+
+  function init() {
+    systems();
+    $('sourceNew').addEventListener('click', () => { if (!$('sourceBox').hidden && !id) return show(); if (mayLeaveForm()) open(null); });
+    $('gSystem').addEventListener('change', () => {
+      const label = (SYSTEMS.find((x) => x[1] === $('gSystem').value) || [''])[0];
+      if (!id && (!$('gName').value.trim() || $('gName').value === guessed)) $('gName').value = guessed = label.replace(/ \/.*/, '');
+      bar();
+    });
+    for (const ev of ['input', 'change', 'click']) $('integrationForm').addEventListener(ev, () => setTimeout(bar));
+    $('integrationForm').addEventListener('submit', submit);
+    $('gCancel').addEventListener('click', () => { if (mayLeaveForm()) shut(); });
+    $('gRules').addEventListener('click', () => toRules(id));
+    $('gDelete').addEventListener('click', remove);
+    window.addEventListener('beforeunload', (ev) => { if (!$('side').hidden && keeps()) ev.preventDefault(); });
+  }
+  async function submit(ev) {
+    ev.preventDefault();
+    if (id && !drafts.changed('integration')) return;
+    try {
+      const body = { name: $('gName').value, unmatched: $('gUnmatched').value, delay_seconds: Number($('gDelay').value) || 0, targets: pickers.integration.get() };
+      let g;
+      if (id) g = (await api('PUT', '/api/admin/integrations/' + id, body)).integration || { ...find(id), ...body };
+      else {
+        const made = await api('POST', '/api/admin/integrations', body);
+        g = made.integration;
+        secret = { id: g.id, safe: false };
+        const url = location.origin + '/api/hooks/' + made.token;
+        $('tokenUrl').textContent = url;
+        $('tokenCurl').textContent = "curl -X POST '" + url + "' -H 'Content-Type: application/json' \\\n  -d '{\"status\":\"problem\",\"host\":\"mail01\",\"service\":\"SMTP\",\"message\":\"test\"}'";
+        $('gCopyUrl').textContent = t('source_copy_address', 'Copy address'); $('gCopyTest').textContent = t('source_copy_test', 'Copy test command');
+      }
+      const fresh = !id, system = $('gSystem').value;
+      id = g.id; shown = key(g);
+      drafts.mark('integration');
+      loadMonitoring();
+      list = list.filter((x) => x.id !== id).concat(g);
+      $('gSystem').value = system;
+      bar();
+      say('integrationMsg', t('saved', 'Saved.'), true);
+      if (fresh) { $('gCopyUrl').focus({ preventScroll: true }); $('tokenBox').scrollIntoView({ block: 'nearest' }); }
+    } catch (e) { say('integrationMsg', e.message); if (e.status === 404) refresh(); }
+  }
+  async function remove() {
+    const g = find(id);
+    if (!g || !confirm(fill(t('source_delete_confirm', 'Delete the source “{name}”?'), { name: g.name }) + '\n'
+      + (g.last_seen ? lastText(g) : t('source_never', 'Nothing has arrived from it yet.')) + '\n\n'
+      + t('source_delete_effect', 'Its alerts will be refused from then on. You end open messages from it by hand.'))) return;
+    try { await api('DELETE', '/api/admin/integrations/' + g.id); } catch (e) { if (e.status !== 404) return say('integrationMsg', e.message); }
+    list = list.filter((x) => x.id !== g.id);
+    shut(); say('sourcesMsg', fill(t('source_deleted', 'Source “{name}” deleted.'), { name: g.name }), true);
+    loadMonitoring();
+  }
+  return { init, load, refresh, bar, copied: () => { if (secret) secret.safe = true; }, redraw: () => { systems(); draw(); bar(); } };
+})();
 
 async function loadMonitoring() {
-  let data, m365 = null;
-  try { data = await api('GET', '/api/admin/integrations'); } catch (e) { return alertError(e); }
-  try { m365 = await api('GET', '/api/admin/m365'); } catch { /* status is informational */ }
-  // Microsoft 365 service health is polled by the server and shown with its integration.
-  const m365Line = (g) => {
-    if (!m365 || !m365.configured || g.name.toLowerCase() !== (m365.integration || '').toLowerCase()) return null;
-    if (m365.last_error) return h('span', { style: 'color: var(--red)' }, t('m365_error', 'Microsoft 365:') + ' ' + m365.last_error);
-    if (!m365.last_ok) return t('m365_connecting', 'Microsoft 365: connecting…');
-    return fill(t('m365_ok', 'Microsoft 365 checked {when}, {count} open issues', m365.open.length), { when: when(m365.last_ok), count: m365.open.length });
-  };
-  const del = (path, id) => h('button', { type: 'button', class: 'btn small danger', onclick: async () => {
-    if (!confirm(t('confirm_delete', 'Delete?'))) return;
-    try { await api('DELETE', path + id); if (id === editingIntegration) resetIntegrationForm(); } catch (e) { refused(e); }
-    loadMonitoring();
-  } }, t('delete', 'Delete'));
-  $('integrations').replaceChildren(...(data.integrations.length ? data.integrations.map((g) =>
-    h('div', { class: 'item' },
-      h('div', { class: 'body' }, h('strong', {}, g.name),
-        h('div', { class: 'meta' }, [t('unmatched_' + g.unmatched, g.unmatched),
-          t('to', 'to') + ' ' + (g.targets.length ? g.targets.map(targetLabel).join(', ') : everyone()),
-          g.delay_seconds ? g.delay_seconds + ' s ' + t('delay_short', 'delay') : null,
-          g.last_seen ? t('last_seen', 'last event') + ' ' + when(g.last_seen) + ' (' + g.events + ')' : t('never_seen', 'no events yet'),
-          m365Line(g),
-          ...(g.missing_teams || []).map((name) => h('span', { class: 'warn' }, fill(t('integration_team_missing', 'Group “{name}” no longer exists: alerts without a rule reach nobody through it'), { name }))),
-        ].filter(Boolean).map((p) => (typeof p === 'string' ? h('span', {}, p) : p)))),
-      h('div', { class: 'acts' },
-        h('button', { type: 'button', class: 'btn small ghost', onclick: () => editIntegration(g) }, t('edit', 'Edit')),
-        del('/api/admin/integrations/', g.id))))
-    : [h('div', { class: 'empty' }, t('no_integrations', 'No integration yet.'))]));
+  const list = await sources.load();
+  if (!list) return;
   await monitoringRules.load();
-  inbound.start(data.integrations);
-  ruleCheck.integrations(data.integrations);
+  inbound.start(list);
+  ruleCheck.integrations(list);
 }
 
 // ---- inbound log -----------------------------------------------------------------
-// What the integrations sent and what became of it. New entries come in every 2 seconds while the
+// What the sources sent and what became of it. New entries come in every 2 seconds while the
 // page is open and not paused; the server counts repeats on one entry. Received data is shown as
 // text only (h() never parses HTML).
 
@@ -716,7 +881,7 @@ const inbound = (() => {
   };
   const ruleName = (id) => {
     const all = monitoringRules.all(), at = all.findIndex((r) => r.id === id);
-    return at < 0 ? null : { n: at + 1, rule: all[at].pattern };
+    return at < 0 ? null : { n: at + 1, title: all[at].title };
   };
   const query = (since) => {
     const p = new URLSearchParams({ limit: '200' });
@@ -739,13 +904,15 @@ const inbound = (() => {
       default: return s.step;
     }
   }
+  const canRule = (e) => !['rejected', 'unrecognized'].includes(e.result) && !!(e.host || e.service || e.title || e.key);
+  const showRule = (id) => { if (go('rules/monitoring')) monitoringRules.jump(id); };
   function body(e, d) {
-    if (!d) return h('p', { class: 'hint' }, '…');
+    if (!d || d.failed) return h('p', { class: 'hint' }, d ? d.failed : '…');
     const links = [];
     const rule = e.rule && ruleName(e.rule);
-    if (rule) links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => { if (go('rules/monitoring')) monitoringRules.jump(e.rule); } }, fill(t('inbound_show_rule', 'Show rule {n}'), rule)));
+    if (rule) links.push(h('button', { type: 'button', class: 'btn small ghost', 'data-act': 'show-rule', onclick: () => showRule(e.rule) }, fill(t('inbound_show_rule', 'Show rule {n}'), rule)));
     if (e.incident && e.result !== 'cancelled') links.push(h('button', { type: 'button', class: 'btn small ghost', onclick: () => go('incidents') }, t('inbound_show_message', 'Show messages')));
-    if (!['rejected', 'unrecognized'].includes(e.result) && (e.host || e.service || e.title || e.key))
+    if (canRule(e))
       links.push(h('button', { type: 'button', class: 'btn small ghost', 'data-act': 'rule-from', onclick: () => ruleFrom.open({ inbound: e.id }) }, t('rule_from', 'Make a rule from it')));
     if (e.problem !== null && e.problem !== undefined)
       links.push(h('button', { type: 'button', class: 'btn small ghost', 'data-act': 'check', onclick: () => ruleCheck.fromLog(e.id) }, t('alarm_which', 'Which rule applies?')));
@@ -756,37 +923,56 @@ const inbound = (() => {
       h('strong', {}, t('inbound_received', 'Received data')),
       h('pre', {}, d.payload || ''));
   }
-  function entry(e) {
+  // An alert as two rows: what happened, and below it, when opened, how it was decided.
+  function rowsOf(e) {
     const what = [e.host && e.service ? e.host + ' / ' + e.service : e.host || e.service, e.title].filter(Boolean).join(' – ');
-    const rule = e.result === 'rule' && e.rule ? ruleName(e.rule) : null;
-    const box = h('details', { class: e.result, 'data-entry': e.id },
-      h('summary', {},
-        h('span', { class: 'hint', title: when(e.at) }, time(e.last_at)),
-        h('strong', {}, e.integration_name || t('inbound_unknown_integration', 'unknown integration')),
-        h('span', { class: 'what' }, what || e.key || '–'),
-        e.severity && e.problem ? h('span', { class: 'chip' }, t('sev_' + e.severity, e.severity)) : null,
-        h('span', { class: 'res' }, rule ? fill(t('inbound_result_rule_named', 'Rule {n} “{rule}” applied, published'), rule) : resultText(e)),
+    const rule = e.rule ? ruleName(e.rule) : null, open = st.open.has(e.id);
+    const toggle = h('button', { type: 'button', class: 'toggle', 'aria-expanded': String(open), 'data-act': 'toggle', onclick: () => flip(e.id) }, what || e.key || '–');
+    const row = h('tr', { class: 'entry ' + e.result + (open ? ' open' : ''), 'data-entry': e.id },
+      h('td', { title: when(e.at) }, time(e.last_at)),
+      h('td', {}, e.integration_name || t('inbound_unknown_integration', 'unknown source')),
+      h('td', {}, toggle, e.severity && e.problem ? h('span', { class: 'chip' }, t('sev_' + e.severity, e.severity)) : null,
         e.count > 1 ? h('span', { class: 'chip' }, fill(t('inbound_count', '{count} times, first {first}', e.count), { count: e.count, first: time(e.at) })) : null),
-      body(e, st.details.get(e.id)));
-    if (st.open.has(e.id)) box.open = true;
-    box.addEventListener('toggle', async () => {
-      if (!box.open) return st.open.delete(e.id);
-      st.open.add(e.id);
-      if (st.details.get(e.id)?.seq === e.seq) return;
-      try {
-        const d = await api('GET', '/api/admin/inbound/' + e.id);
-        st.details.set(e.id, d);
-        box.replaceChildren(box.firstChild, body(e, d));
-      } catch (err) { box.replaceChildren(box.firstChild, h('p', { class: 'hint' }, err.message)); }
-    });
-    return box;
+      h('td', {}, h('span', { class: 'res' }, resultText(e))),
+      h('td', {}, rule ? h('button', { type: 'button', class: 'link', 'data-act': 'rule', 'data-template': '', title: fill(t('inbound_show_rule', 'Show rule {n}'), rule), onclick: () => showRule(e.rule) }, rule.n + '. ' + rule.title)
+        : ['draft', 'published', 'dropped'].includes(e.result) && canRule(e) ? h('button', { type: 'button', class: 'link', 'data-act': 'rule-new', onclick: () => ruleFrom.open({ inbound: e.id }) }, t('inbound_make_rule', 'Create a rule')) : '–'));
+    return open ? [row, h('tr', { class: 'detail', 'data-detail': e.id }, h('td', { colspan: '5' }, body(e, st.details.get(e.id))))] : [row];
   }
+  async function flip(id) {
+    if (st.open.delete(id)) return draw();
+    st.open.add(id); draw();
+    await fetchDetails(id);
+  }
+  async function fetchDetails(id) {
+    const e = st.entries.get(id);
+    if (!e || st.details.get(id)?.seq === e.seq) return;
+    try { st.details.set(id, await api('GET', '/api/admin/inbound/' + id)); } catch (err) { st.details.set(id, { failed: err.message }); }
+    draw();
+  }
+  // Rows that say the same stay as they are: focus, selected text and place are kept while new ones come in.
   function draw() {
+    const box = $('ibList');
     const list = [...st.entries.values()].sort((a, b) => b.seq - a.seq).slice(0, 200);
+    const at = box.contains(document.activeElement) ? document.activeElement : null;
+    const focus = at && at.dataset.act ? [at.closest('tr').dataset.entry || at.closest('tr').dataset.detail, at.dataset.act] : null;
+    const old = new Map([...box.children].map((el) => [el.dataset.entry ? 'e' + el.dataset.entry : 'd' + el.dataset.detail, el]));
+    let place = box.firstChild;
+    for (const next of list.flatMap(rowsOf)) {
+      const k = next.dataset.entry ? 'e' + next.dataset.entry : 'd' + next.dataset.detail, was = old.get(k);
+      old.delete(k);
+      if (was && was.outerHTML === next.outerHTML) {
+        if (was === place) place = place.nextSibling; else box.insertBefore(was, place);
+        continue;
+      }
+      if (was) { if (was === place) place = place.nextSibling; was.remove(); }
+      box.insertBefore(next, place);
+    }
+    for (const el of old.values()) el.remove();
+    if (focus && !box.contains(document.activeElement)) box.querySelector(`[data-entry="${focus[0]}"] [data-act="${focus[1]}"], [data-detail="${focus[0]}"] [data-act="${focus[1]}"]`)?.focus({ preventScroll: true });
     const filtered = $('ibIntegration').value || $('ibResult').value || $('ibDropped').checked || $('ibText').value.trim();
-    $('ibList').replaceChildren(...(list.length ? list.map(entry)
-      : [h('div', { class: 'empty' }, st.days ? (filtered ? t('inbound_none_filtered', 'No entries for this filter.') : t('inbound_none', 'Nothing received yet.')) : t('inbound_off', 'The inbound log is switched off.'))]));
-    $('ibHint').textContent = fill(t('inbound_hint', 'What the integrations sent and what became of it. Kept {days} days, at most {max} entries; only admins see it.', st.days), { days: st.days, max: st.max });
+    $('ibTable').hidden = !list.length; $('ibEmpty').hidden = !!list.length;
+    $('ibEmpty').textContent = !st.days ? t('inbound_off', 'The inbound log is switched off.') : filtered ? t('inbound_none_filtered', 'No entries for this filter.') : t('inbound_none', 'Nothing received yet.');
+    $('ibHint').textContent = fill(t('inbound_hint', 'What the sources sent and what became of it. Kept {days} days, at most {max} entries; only admins see it.', st.days), { days: st.days, max: st.max });
     $('ibState').textContent = st.paused ? t('inbound_paused', 'Paused') : t('inbound_live', 'Live');
     $('ibPause').textContent = st.paused ? t('inbound_resume', 'Resume') : t('inbound_pause', 'Pause');
   }
@@ -800,6 +986,7 @@ const inbound = (() => {
       for (const e of d.entries) st.entries.set(e.id, e);
       st.seq = d.seq; st.days = d.days; st.max = d.max;
       if (reset || d.entries.length) draw();
+      for (const e of d.entries) if (st.open.has(e.id)) fetchDetails(e.id); // the same alert again
     } catch (e) { $('ibState').textContent = e.message; } finally { st.busy = false; }
     if (st.again) fetchEntries(true);
   }
@@ -812,7 +999,7 @@ const inbound = (() => {
   }
   function start(integrations) {
     const pick = $('ibIntegration'), chosen = pick.value;
-    pick.replaceChildren(h('option', { value: '' }, t('inbound_all_integrations', 'All integrations')),
+    pick.replaceChildren(h('option', { value: '' }, t('inbound_all_integrations', 'All sources')),
       ...integrations.map((g) => h('option', { value: g.id }, g.name)));
     pick.value = integrations.some((g) => g.id === chosen) ? chosen : '';
     const result = $('ibResult'), was = result.value;
@@ -830,6 +1017,7 @@ const inbound = (() => {
   $('ibText').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(refilter, 300); });
   $('ibPause').addEventListener('click', () => { st.paused = !st.paused; draw(); if (!st.paused) fetchEntries(false); });
   $('ibSave').addEventListener('click', async () => {
+    if (Number($('ibDays').value) <= 0 && st.days && !confirm(t('inbound_keep_off_confirm', 'With 0 days nothing is logged any more, and all entries are deleted. Continue?'))) return;
     try {
       settings = await api('PUT', '/api/admin/settings', { inbound_log_days: Number($('ibDays').value), inbound_log_max: Number($('ibMax').value) });
       $('ibDays').value = settings.inbound_log_days; $('ibMax').value = settings.inbound_log_max;
@@ -987,7 +1175,7 @@ function ruleList(o) {
   // base: fingerprint of the list as shown, sent with an undo; lang: language of the last load.
   // The list stands beside its editor: o.show(id) opens a rule there, o.changed() is called after every
   // change of the list. io: a box above both for import and export, opened with ioButton.
-  const st = { rules: [], never: new Map(), base: '', lang: null, max: 5000, filter: '', page: 0 };
+  const st = { rules: [], never: new Map(), base: '', lang: null, max: 5000, filter: '', only: '', page: 0 };
   // Closed folders (by their name in lower case), kept in this browser.
   const closedKey = 'notiflag.closed.' + o.base;
   try { st.closed = new Set(JSON.parse(localStorage.getItem(closedKey) || '[]')); } catch { st.closed = new Set(); }
@@ -1046,7 +1234,15 @@ function ruleList(o) {
   };
   o.box.after(pager);
 
+  // Coming from a source: only its folder, as long as there is one; new rules go into it.
+  const onlyFolder = () => (st.only && st.rules.some((r) => within(r.folder, st.only)) ? st.only : '');
+  const filtered = () => !!st.filter.trim() || !!onlyFolder();
+  const onlyText = h('span', {});
+  const onlyClear = h('button', { type: 'button', class: 'btn small ghost', onclick: () => { st.only = ''; st.page = 0; draw(); filter.focus(); } });
+  const onlyBox = h('div', { class: 'onlyfolder', hidden: '' }, onlyText, onlyClear);
+  filter.after(onlyBox);
   const fits = (r) => {
+    if (!within(r.folder, onlyFolder())) return false;
     const words = st.filter.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return true;
     const text = [o.text(r), ...(r.tags || [])].join(' ').toLowerCase();
@@ -1066,7 +1262,7 @@ function ruleList(o) {
   function jump(id) {
     const at = st.rules.findIndex((r) => r.id === id);
     if (at < 0) return;
-    filter.value = st.filter = '';
+    filter.value = st.filter = st.only = '';
     for (const f of prefixes(st.rules[at].folder)) st.closed.delete(lc(f));
     keepClosed();
     st.flash = id;
@@ -1113,9 +1309,9 @@ function ruleList(o) {
   // ---- folders ----
   // The server keeps the rules of a folder together, where its first rule is: the list read from
   // top to bottom is the tree fully opened, and the running number is a rule's place in both.
-  const lc = (f) => (f || '').toLowerCase();
+  function lc(f) { return (f || '').toLowerCase(); }
   const levels = (f) => (f ? f.split('/') : []);
-  const within = (f, of) => !of || lc(f) === lc(of) || lc(f).startsWith(lc(of) + '/');
+  function within(f, of) { return !of || lc(f) === lc(of) || lc(f).startsWith(lc(of) + '/'); }
   const parentOf = (f) => f.slice(0, Math.max(0, f.lastIndexOf('/')));
   const nameOf = (f) => f.slice(f.lastIndexOf('/') + 1);
   const prefixes = (f) => levels(f).map((_, i, all) => all.slice(0, i + 1).join('/'));
@@ -1158,7 +1354,7 @@ function ruleList(o) {
   }
   // The tree as rows from top to bottom. With a filter, the folders of the rules shown are open.
   function rows() {
-    const filtering = !!st.filter.trim();
+    const filtering = filtered();
     const stats = folderStats();
     const out = [];
     let open = [];
@@ -1426,7 +1622,7 @@ function ruleList(o) {
 
   function folderRow(x) {
     const s = x.stat;
-    const closed = !st.filter.trim() && st.closed.has(lc(x.folder));
+    const closed = !filtered() && st.closed.has(lc(x.folder));
     const info = [fill(t('rules_folder_count', '{count} rules', s.rules), { count: s.rules })];
     if (s.off) info.push(fill(t('rules_folder_off', '{count} off', s.off), { count: s.off }));
     const allOff = s.off === s.rules;
@@ -1469,13 +1665,17 @@ function ruleList(o) {
     if (st.page > 0 && part.length) o.box.prepend(prevZone);
     prevZone.textContent = '‹ ' + t('rules_drag_prev', 'Hold here: previous page');
     nextZone.textContent = t('rules_drag_next', 'Hold here: next page') + ' ›';
-    count.textContent = st.filter
+    count.textContent = filtered()
       ? fill(t('rules_count_filtered', 'Rules shown: {shown} of {total}'), { shown: list.length, total: st.rules.length })
       : fill(t('rules_count', 'Rules: {total} of at most {max}'), { total: st.rules.length, max: st.max });
-    deleteShown.hidden = !st.filter.trim() || !list.length;
+    deleteShown.hidden = !st.filter.trim() || !list.length; // a folder has its own menu for this
     for (const b of [shownOn, shownOff, shownTag, shownExport]) b.hidden = deleteShown.hidden;
     const anyFolder = st.rules.some((r) => r.folder);
-    openAll.hidden = closeAll.hidden = !anyFolder || !!st.filter.trim();
+    openAll.hidden = closeAll.hidden = !anyFolder || filtered();
+    onlyBox.hidden = !st.only;
+    onlyText.textContent = fill(onlyFolder() ? t('rules_only_folder', 'Only folder “{folder}”') : t('rules_new_folder', 'New rules go into the folder “{folder}”'), { folder: st.only });
+    onlyClear.textContent = '×';
+    onlyClear.setAttribute('aria-label', t('rules_only_clear', 'Show all rules')); onlyClear.title = t('rules_only_clear', 'Show all rules');
     if (o.folderList) $(o.folderList).replaceChildren(...folders().map((f) => h('option', { value: f })));
     pager.replaceChildren(...(pages > 1 ? [
       turnOnDrag(h('button', { type: 'button', class: 'btn small ghost', disabled: st.page === 0 ? '' : null, onclick: () => { st.page--; draw(); } }, '‹'), -1),
@@ -1688,7 +1888,16 @@ function ruleList(o) {
         title: fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
         onclick: () => { filter.value = st.filter = 'tag:' + tag; st.page = 0; draw(); } }, tag))) : null),
   };
-  return { load, store, jump, redraw: draw, focus: focusRule, remove: removeRule, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules, folders };
+  // Narrowed to a folder, and its first rule opened beside the list.
+  function only(folder) {
+    filter.value = st.filter = ''; st.only = folder; st.page = 0;
+    const first = shown()[0];
+    if (first && onlyFolder()) o.show(first[0].id);
+    draw();
+  }
+  // A rule just saved is to be seen, whatever folder it went into.
+  const reveal = (id) => { const r = st.rules.find((x) => x.id === id); if (r && st.only && !within(r.folder, st.only)) { st.only = ''; draw(); } };
+  return { load, store, jump, only, reveal, newFolder: () => st.only, redraw: draw, focus: focusRule, remove: removeRule, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules, folders };
 }
 
 // The editor beside a rule list. Without a choice the first rule is shown; id: the rule open, null for a new one.
@@ -1760,6 +1969,7 @@ function ruleDesk(o) {
     try {
       const d = id === REST ? await o.saveRest() : await o.list().store({ id: id || '', ...o.read() });
       fresh = false; fill(find(d.id));
+      o.list().reveal(d.id);
       o.list().redraw();
       say(o.msg, d.warning ? t('saved', 'Saved.') + ' ' + d.warning : t('saved', 'Saved.'), !d.warning);
     } catch (e) {
@@ -1817,7 +2027,7 @@ function fillRule(r) {
     $('rSeverity').value = r.severity || ''; $('rTags').value = (r.tags || []).join(' '); $('rFolder').value = r.folder || '';
     $('rEnabled').checked = r.enabled !== false;
     pickers.rule.set(r.targets);
-  }
+  } else $('rFolder').value = monitoringRules.newFolder(); // coming from a source
   ruleFrom.close();
   if (r) ruleTrial.run(); else ruleTrial.clear();
 }
@@ -1901,6 +2111,7 @@ const ruleFrom = (() => {
     // The proposal takes the place of a rule being written.
     if (!drafts.mayDrop('rule') || !go('rules/monitoring')) return;
     monitoringDesk.start(null);
+    $('rFolder').value = '';
     ev = d;
     $('rSeverity').value = ['error', 'warning', 'info'].includes(d.severity) ? d.severity : '';
     $('rMessage').value = '{message}';
@@ -1967,7 +2178,7 @@ const ruleCheck = (() => {
   function integrations(list) {
     const pick = $('mcIntegration'), was = pick.value;
     pick.replaceChildren(...(list.length ? list.map((g) => h('option', { value: g.id }, g.name))
-      : [h('option', { value: '' }, t('check_no_integration', 'Create an integration first'))]));
+      : [h('option', { value: '' }, t('check_no_integration', 'Connect a source first'))]));
     pick.value = list.some((g) => g.id === was) ? was : (list[0] ? list[0].id : '');
     $('mcCheck').disabled = !list.length;
   }
@@ -2527,6 +2738,7 @@ function loadPage() {
   const every = (load, seconds) => { load(); timer = setInterval(load, seconds * 1000); };
   if (tab === 'incidents') every(loadIncidents, 5);
   if (tab === 'monitoring' || (tab === 'rules' && sub === 'monitoring')) loadMonitoring();
+  if (tab === 'monitoring') timer = setInterval(sources.refresh, 5000);
   if (tab === 'settings' || (tab === 'rules' && sub === 'alarm')) loadSettings();
   if (tab === 'settings' && sub === 'backup') backups.load();
   if (tab === 'deploy' && sub === 'overview') every(() => { loadComputers(); overdue.load(); }, 15);
@@ -2600,7 +2812,7 @@ async function boot(keepTab, saved) {
   }
   applyBrand();
   drawSeverity();
-  if (before && before !== meta.language) { ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); }
+  if (before && before !== meta.language) { sources.redraw(); ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); }
   if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(saved); }
   if (meta.signed_in) await enter(); else showLogin();
 }
@@ -2685,34 +2897,22 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) { say('incidentMsg', e.message); }
   });
 
-  $('integrationForm').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    try {
-      const body = { name: $('gName').value, unmatched: $('gUnmatched').value,
-        delay_seconds: Number($('gDelay').value) || 0, targets: pickers.integration.get() };
-      if (editingIntegration) {
-        await api('PUT', '/api/admin/integrations/' + editingIntegration, body);
-        resetIntegrationForm(); say('integrationMsg', t('saved', 'Saved.'), true);
-        return loadMonitoring();
-      }
-      const made = await api('POST', '/api/admin/integrations', body);
-      const url = location.origin + '/api/hooks/' + made.token;
-      $('tokenUrl').textContent = url;
-      $('tokenCurl').textContent = "curl -X POST '" + url + "' -H 'Content-Type: application/json' \\\n  -d '{\"status\":\"problem\",\"host\":\"mail01\",\"service\":\"SMTP\",\"message\":\"test\"}'";
-      $('tokenBox').hidden = false;
-      resetIntegrationForm();
-      loadMonitoring();
-    } catch (e) { say('integrationMsg', e.message); }
-  });
-
-  $('gCancel').addEventListener('click', resetIntegrationForm);
+  sources.init();
 
   $('rPattern').addEventListener('input', ruleTrial.later);
 
   document.addEventListener('click', async (e) => {
     const id = e.target.dataset && e.target.dataset.copy;
     if (!id) return;
-    try { await navigator.clipboard.writeText($(id).textContent); e.target.textContent = t('copied', 'Copied'); } catch { /* clipboard blocked */ }
+    let ok = true;
+    try { await navigator.clipboard.writeText($(id).textContent); } catch {
+      // Without HTTPS browsers offer no clipboard: the old way, and the text stays selected for Ctrl+C.
+      getSelection().selectAllChildren($(id));
+      ok = document.execCommand('copy');
+    }
+    if (!ok) return;
+    e.target.textContent = t('copied', 'Copied');
+    if (id.startsWith('token')) sources.copied();
   });
   $('teamForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -2993,7 +3193,7 @@ const backups = (() => {
   const COUNTS = ['incidents', 'alarm_rules', 'rules', 'integrations', 'teams', 'clients', 'customers'];
   const countText = (k) => ({
     incidents: t('backup_count_incidents', 'Messages'), alarm_rules: t('backup_count_alarm_rules', 'Silent alarm rules'),
-    rules: t('backup_count_rules', 'Monitoring rules'), integrations: t('backup_count_integrations', 'Integrations'),
+    rules: t('backup_count_rules', 'Monitoring rules'), integrations: t('backup_count_integrations', 'Sources'),
     teams: t('backup_count_teams', 'Notification groups'), clients: t('backup_count_clients', 'Computers'),
     customers: t('backup_count_customers', 'Customers'),
   })[k];

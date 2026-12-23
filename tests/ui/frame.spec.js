@@ -27,7 +27,7 @@ test('the menu, every page with its address, and Back', async ({ page, request }
   for (const id of ['#alarmRest', '#alarmDesk .ruleedit']) await expect(page.locator(id)).toBeVisible();
   await nav(page, 'monitoring').click();
   await expect(page).toHaveURL(/#monitoring$/);
-  for (const id of ['#integrationForm', '#inbound']) await expect(page.locator(id)).toBeVisible();
+  for (const id of ['#integrations', '#sourceNew', '#inbound']) await expect(page.locator(id)).toBeVisible();
   await nav(page, 'deploy').click();
   await expect(page).toHaveURL(/#deploy\/overview$/);
   await expect(page.locator('#overduePanel')).toBeVisible();
@@ -57,7 +57,7 @@ test('the menu, every page with its address, and Back', async ({ page, request }
 test('old addresses lead to the new pages', async ({ page }) => {
   await signIn(page);
   for (const [old, now, shown] of [
-    ['incidents', 'incidents', '#incidentForm'], ['deploy', 'deploy/overview', '#computers'], ['monitoring', 'monitoring', '#integrationForm'],
+    ['incidents', 'incidents', '#incidentForm'], ['deploy', 'deploy/overview', '#computers'], ['monitoring', 'monitoring', '#sourceNew'],
     ['settings/monitoring', 'monitoring', '#inbound'], ['settings/groups', 'deploy/groups', '#teamForm'],
     ['settings/alarm', 'settings/alarm', '#sAlarmHotkey'], ['settings/general', 'settings/general', '#sName'], ['settings/bar', 'settings/bar', '#sPosition'],
     ['settings/sounds', 'settings/sounds', '#sSounds'], ['settings/backup', 'settings/backup', '#bkDownload'], ['nowhere/at-all', 'incidents', '#incidentForm'],
@@ -227,10 +227,10 @@ test('a rule being written is not replaced by a proposal without asking', async 
     await page.locator('#rPattern').fill('meine/regel');
     await nav(page, 'monitoring').click();
     expect(page.dialogs).toEqual([]);
-    const entry = page.locator('#inbound details.dropped');
-    await entry.locator('summary').click();
+    const entry = page.locator('#inbound .entry.dropped');
+    await entry.locator('.toggle').click();
     sayNo(page);
-    await entry.getByRole('button', { name: 'Regel daraus machen' }).click();
+    await page.locator('#inbound .entry.dropped + .detail').getByRole('button', { name: 'Regel daraus machen' }).click();
     await expect.poll(() => page.dialogs).toEqual([UNSAVED]);
     await expect(page).toHaveURL(/#monitoring$/);
     await nav(page, 'rules').click();

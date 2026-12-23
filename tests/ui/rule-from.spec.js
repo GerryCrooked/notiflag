@@ -14,9 +14,9 @@ test('make a rule from an inbound log entry and from a waiting message', async (
     await signIn(page);
     await page.goto('/#monitoring');
     await page.reload();
-    const dropped = page.locator('#inbound details.dropped');
-    await dropped.locator('summary').click();
-    await dropped.getByRole('button', { name: 'Regel daraus machen' }).click();
+    const dropped = page.locator('#inbound .entry.dropped');
+    await dropped.locator('.toggle').click();
+    await page.locator('#inbound .entry.dropped + .detail').getByRole('button', { name: 'Regel daraus machen' }).click();
 
     // The rules have their own page. The form is filled with the most precise pattern; the trial on the inbound log beside it.
     const form = page.locator('#ruleForm');

@@ -17,7 +17,7 @@ Alles, was die Weboberfläche kann, geht auch per HTTP. Alle Aufrufe sprechen JS
 | Bereich | Anmeldung |
 |---|---|
 | `/api/admin/…` | `Authorization: Bearer <ADMIN_TOKEN>` – Aktionen erscheinen in der Historie als *API* –, oder das Sitzungs-Cookie der Weboberfläche |
-| `/api/hooks/…` | Token einer Integration (siehe [Monitoring anbinden](monitoring.md#allgemeines-format)) |
+| `/api/hooks/…` | Token einer Quelle (siehe [Monitoring anbinden](monitoring.md#allgemeines-format)) |
 | `/api/client/…`, `/api/sounds/…` | `Authorization: Bearer <CLIENT_TOKEN>` |
 | `/health`, `/api/meta` | keine |
 
@@ -61,7 +61,7 @@ Eine Meldung in der Antwort und in der Liste:
 ```
 
 `status`: `draft` (wartet auf Freigabe), `active`, `resolved`, `discarded`. `severity` kann bei Alarmen auch `alarm`
-sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<Integration>`, `hub:<Hub>`,
+sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<Quelle>`, `hub:<Hub>`,
 `alarm:<benutzer>@<computer>` oder `schedule`.
 
 ## Monitoring
@@ -69,10 +69,10 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | Aufruf | Wirkung |
 |---|---|
 | `POST /api/hooks/{token}` (oder `/api/hooks` mit Bearer-Token oder `?token=`) | Problem oder Erholung melden – Format unter [Monitoring anbinden](monitoring.md#allgemeines-format) |
-| `GET /api/admin/integrations` | Integrationen (die Regeln stehen ab 0.11.0 unter [Regeln](#regeln)) |
+| `GET /api/admin/integrations` | Quellen (die Regeln stehen ab 0.11.0 unter [Regeln](#regeln)) |
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – Antwort enthält einmalig `token` |
 | `PUT /api/admin/integrations/{id}` | Dieselben Felder ändern; weggelassene behalten ihren Wert, der Token bleibt |
-| `DELETE /api/admin/integrations/{id}` | Integration löschen |
+| `DELETE /api/admin/integrations/{id}` | Quelle löschen |
 | `GET /api/admin/inbound` | [Eingangsprotokoll](monitoring.md#eingangsprotokoll) (ab 0.12), zuletzt Geändertes zuerst: `{"entries","seq","days","max"}`. Filter: `integration`, `result` (mit Kommas, z. B. `dropped,draft`), `q` (Text), `limit` (bis 500); `since={seq}` liefert nur, was sich seitdem geändert hat |
 | `GET /api/admin/inbound/{id}` | Ein Eintrag mit `format`, `path` (Schritte der Entscheidung) und `payload` (empfangene Daten, bereinigt) |
 | `DELETE /api/admin/inbound` | Eingangsprotokoll leeren: `{"deleted"}` |
@@ -90,7 +90,7 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<I
 | `POST /api/admin/alarm/test/raise` `{"computer","user"}` | Probealarm wie von diesem Computer; `user` ist optional |
 | `PUT /api/admin/logo` (Rohdaten des Bildes), `DELETE /api/admin/logo` | Logo |
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{art}` (WAV), `DELETE /api/admin/sounds/{art}` | Eigene Töne; `{art}` = `alarm`, `error`, `warning`, `info`, `resolved` |
-| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen. `shared`: für den Dienstleister freigegeben; ohne Angabe bei neuen Gruppen `false`, beim Ändern unverändert. `DELETE` antwortet mit 409, solange Einstellungen, eine Regel, eine Integration oder eine offene Meldung die Gruppe verwendet. Ein neuer Name gilt dort überall sofort |
+| `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen. `shared`: für den Dienstleister freigegeben; ohne Angabe bei neuen Gruppen `false`, beim Ändern unverändert. `DELETE` antwortet mit 409, solange Einstellungen, eine Regel, eine Quelle oder eine offene Meldung die Gruppe verwendet. Ein neuer Name gilt dort überall sofort |
 | `GET /api/admin/targets` | Vorschläge für Empfänger: Computer, Gruppen, OUs, Benutzer, Benachrichtigungsgruppen |
 
 ## Regeln

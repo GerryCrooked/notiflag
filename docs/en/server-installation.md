@@ -177,7 +177,7 @@ rules exported before (*Rules → Silent alarm → Export*). Export them, or bac
 
 **Before updating to 0.10.0** (only with a connection to a [hub](service-provider-hub.md)): your service provider now only sees the
 notification groups you share. Existing ones stay shared by the update; check them afterwards under *Computers → Groups*.
-New ones are not shared. In the hub itself, every new message, rule and integration needs a chosen recipient.
+New ones are not shared. In the hub itself, every new message, rule and source needs a chosen recipient.
 
 When going back from 0.10 to 0.9, the [rules of the silent alarm](silent-alarm.md#rules-other-recipients-depending-on-who-raises-it)
 are lost as soon as settings are saved there; the standard settings apply. Back up the database first.
@@ -197,7 +197,7 @@ empty. Set `DATABASE_PATH=/data/statusbar.sqlite` in `.env` first. If your own
 
 ## Backup and restore
 
-All data – messages, settings, logo, own sounds, groups, rules, integrations, computers – is in the database
+All data – messages, settings, logo, own sounds, groups, rules, sources, computers – is in the database
 `/data/notiflag.sqlite` in the volume `status-data`, plus any own language files in `/data/locales`. The `.env` file
 with tokens, passwords and license key is not in the database: back it up separately. Without the tokens every client
 has to be redeployed.

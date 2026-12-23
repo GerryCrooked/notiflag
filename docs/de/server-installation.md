@@ -183,7 +183,7 @@ sie oder sichere die Datenbank vor dem Update.
 
 **Vor dem Update auf 0.10.0** (nur mit Verbindung zu einem [Hub](dienstleister-hub.md)): Dein Dienstleister sieht künftig nur noch
 Benachrichtigungsgruppen, die du freigibst. Die vorhandenen bleiben beim Update freigegeben; prüfe sie danach unter
-*Computer → Gruppen*. Neue sind nicht freigegeben. Im Hub selbst braucht jede neue Meldung, Regel und Integration
+*Computer → Gruppen*. Neue sind nicht freigegeben. Im Hub selbst braucht jede neue Meldung, Regel und Quelle
 einen gewählten Empfänger.
 
 Beim Rückschritt von 0.10 auf 0.9 gehen die [Regeln des stillen Alarms](stiller-alarm.md#regeln-andere-empfänger-je-nach-auslöser)
@@ -205,7 +205,7 @@ aktualisieren, dann auf 0.8.0.
 
 ## Sichern und Wiederherstellen
 
-Alle Daten – Meldungen, Einstellungen, Logo, eigene Töne, Gruppen, Regeln, Integrationen, Computer – liegen in der
+Alle Daten – Meldungen, Einstellungen, Logo, eigene Töne, Gruppen, Regeln, Quellen, Computer – liegen in der
 Datenbank `/data/notiflag.sqlite` im Volume `status-data`, dazu eventuell eigene Sprachdateien unter `/data/locales`.
 Nicht in der Datenbank steht die `.env` mit Tokens, Passwörtern und Lizenzschlüssel: Sichere sie getrennt. Ohne die
 Tokens müssen alle Clients neu verteilt werden.

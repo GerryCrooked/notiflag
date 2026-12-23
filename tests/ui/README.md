@@ -41,6 +41,9 @@ unsaved changes, two admins, and half a window (960 px).
 `rules-alarm.spec.js` checks the page of the silent alarm: the row "for everyone else", how an alarm runs in words, own
 recipients and steps, and that a test alarm asks first and names the people it goes to.
 
+`sources.spec.js` checks the page Monitoring: connecting a source in three steps with an address shown only once, changing
+and deleting it, the way to its rules, and the log that keeps focus and opened entries while new ones come in.
+
 `frame.spec.js` checks the frame of the UI: menu, sub-pages and old addresses, the signs on the menu, the note while a
 drill runs, the question before changes are dropped, a server that is gone, an add-on through `/ext.js`, the contrast of
 the menu on light and dark brand colours, and that no page scrolls sideways at 1366 and 960 pixels.
