@@ -65,7 +65,7 @@ test('moving: keyboard, dialog, dragging; a warning before rules would never app
   await page.evaluate(() => localStorage.clear());
   await page.goto('/#rules/monitoring');
   await page.reload();
-  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ has: page.locator('code', { hasText: new RegExp('^' + pattern.replace(/[*?]/g, '\\$&') + '$') }) });
+  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ has: page.locator('code').getByText(pattern, { exact: true }) });
   const folder = (name) => page.locator(`#rules > .item.folder[data-folder="${name}"]`);
   await expect.poll(() => shownRows(page)).toEqual(['1. klicktest-a', 'F:Nord', '2. klicktest-n1', '3. klicktest-n2', 'F:Süd', '4. klicktest-s*', '5. klicktest-sx']);
 
@@ -209,7 +209,7 @@ test('click test: in front of its own folder, menus close, Alt+arrows again, sta
   await page.evaluate(() => localStorage.clear());
   await page.goto('/#rules/monitoring');
   await page.reload();
-  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ has: page.locator('code', { hasText: new RegExp('^' + pattern.replace(/[*?]/g, '\\$&') + '$') }) });
+  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ has: page.locator('code').getByText(pattern, { exact: true }) });
   const folder = (name) => page.locator(`#rules > .item.folder[data-folder="${name}"]`);
   const order = async () => (await listed(api)).map((r) => `${r.folder || ''}:${r.pattern}`);
 
@@ -289,7 +289,7 @@ test('click test: a long list, dragged across pages; a refusal far down is seen;
   await page.evaluate(() => localStorage.clear());
   await page.goto('/#rules/monitoring');
   await page.reload();
-  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ has: page.locator('code', { hasText: new RegExp('^' + pattern.replace(/[*?]/g, '\\$&') + '$') }) });
+  const row = (pattern) => page.locator('#rules > .item:not(.folder)').filter({ has: page.locator('code').getByText(pattern, { exact: true }) });
   const order = async () => (await listed(api)).map((r) => r.pattern);
 
   // F4: on page 2, held on the bar above the rows the list turns to page 1, and the rule goes to
