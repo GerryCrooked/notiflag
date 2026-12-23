@@ -30,11 +30,11 @@ test('the menu, every page with its address, and Back', async ({ page, request }
   for (const id of ['#integrations', '#sourceNew', '#inbound']) await expect(page.locator(id)).toBeVisible();
   await nav(page, 'deploy').click();
   await expect(page).toHaveURL(/#deploy\/overview$/);
-  await expect(page.locator('#overduePanel')).toBeVisible();
+  await expect(page.locator('#cStates')).toBeVisible();
   await expect(page.locator('#dInstall')).toBeHidden();
   await sub(page, 'deploy', 'install').click();
   await expect(page.locator('#dInstall')).toContainText('msiexec');
-  await expect(page.locator('#overduePanel')).toBeHidden();
+  await expect(page.locator('#cStates')).toBeHidden();
   // The menu opens the sub-page seen last; the chosen entry is marked for screen readers too.
   await nav(page, 'rules').click();
   await expect(page).toHaveURL(/#rules\/alarm$/);

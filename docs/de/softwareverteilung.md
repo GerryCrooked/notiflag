@@ -21,7 +21,7 @@ stehen die Werte, die alle brauchen, und danach die Schritte für die verbreitet
 
 ## Werte für jedes System
 
-Lade in Notiflag unter **Computer → Paket für diesen Server herunterladen** das ZIP und entpacke es in einen eigenen
+Lade in Notiflag unter **Computer → Installieren → Paket für diesen Server herunterladen** das ZIP und entpacke es in einen eigenen
 Ordner je Version. `install.cmd` enthält Adresse und Client-Token deines Servers, das Paket gehört also nur an interne Orte.
 
 | Angabe | Wert |

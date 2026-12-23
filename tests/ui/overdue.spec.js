@@ -37,16 +37,19 @@ test('computers that stopped reporting', async ({ page, request, api }) => {
     ],
   };
   await page.route('**/api/admin/overdue', (route) => route.fulfill({ json: answer }));
+  await page.route('**/api/admin/computers', (route) => route.fulfill({ json: { now: answer.now, msi_version: null, entra_min_version: null, server_version: '0.13.0',
+    computers: answer.computers.map(({ groups, ...c }) => ({ ...c, signed_off_at: 0, entra: false })) } }));
   await page.reload();
   // Sober: a line in the colours of the page, no red, a link to the list.
   await expect(note).toHaveText(/^3 Computer haben sich seit 10:31 nicht mehr gemeldet · Liste anzeigen$/);
   await expect(note).not.toHaveClass(/error|alarm/);
   await note.getByRole('button', { name: 'Liste anzeigen' }).click();
   await expect(page).toHaveURL(/#deploy\/overview$/);
-  const panel = page.locator('#overduePanel');
-  await expect(panel.getByRole('heading', { name: 'Computer, die sich nicht mehr melden' })).toBeVisible();
-  await expect(page.locator('#odCount')).toHaveText('3 von 40 Computern, die in den letzten 24 Stunden aktiv waren');
-  const rows = page.locator('#odList tr');
+  // The one list of computers, narrowed to those that do not report.
+  await expect(page.locator('#cStates [data-state=overdue]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#cStates [data-state=overdue] b')).toHaveText('3');
+  await expect(page.locator('#cCount')).toContainText('3 von 40 Computern, die in den letzten 24 Stunden aktiv waren');
+  const rows = page.locator('#computers tr');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(2)).toContainText('PC-LAGER-07');
   await expect(rows.nth(2)).toContainText('unbekannt');
@@ -69,9 +72,11 @@ test('computers that stopped reporting', async ({ page, request, api }) => {
   await page.reload();
   await expect(note).toHaveText(/^1 Computer hat sich seit 10:31 nicht mehr gemeldet · /);
   await page.unroute('**/api/admin/overdue');
+  await page.unroute('**/api/admin/computers');
 
   // The time is saved from the list.
   await page.goto('/#deploy');
+  await page.locator('#cStates [data-state=overdue]').click();
   await page.locator('#odMinutes').fill('15');
   await page.locator('#odSave').click();
   await expect(page.locator('#odMsg')).toHaveText('Gespeichert.');

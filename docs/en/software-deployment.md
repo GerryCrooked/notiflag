@@ -21,7 +21,7 @@ values every tool needs, then the steps for the common ones. For Group Policy se
 
 ## Values for every tool
 
-In Notiflag, download the ZIP under **Computers → Download the package for this server** and unpack it into one folder per
+In Notiflag, download the ZIP under **Computers → Install → Download the package for this server** and unpack it into one folder per
 version. `install.cmd` contains your server's address and client token, so keep the package in internal places.
 
 | Setting | Value |

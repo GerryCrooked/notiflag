@@ -91,7 +91,7 @@ gekennzeichnet.
 ### Gruppen für den Dienstleister freigeben
 
 Der Dienstleister kann alle beim Kunden ansprechen oder eine **Benachrichtigungsgruppe**, die der Kunde freigegeben hat:
-*Computer → Gruppen*, Gruppe bearbeiten, **Für den Dienstleister freigeben**. Der Schalter erscheint nur, wenn ein
+*Computer → Gruppen*, Gruppe wählen, **Für den Dienstleister freigeben**. Der Schalter erscheint nur, wenn ein
 Hub verbunden ist. Unter *Einstellungen → Allgemein → Meldungen deines Dienstleisters* steht, welche Gruppen er sieht.
 
 - Neue Gruppen sind **nicht** freigegeben; ihre Namen verlassen den Server nicht.

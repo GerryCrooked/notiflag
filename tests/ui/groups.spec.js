@@ -9,32 +9,32 @@ test('integrations and their notification groups', async ({ page, request, api }
     await signIn(page);
     await page.goto('/#deploy/groups');
     await page.reload();
-    const group = page.locator('#teams .item', { hasText: 'Klicktest Lager' });
+    const group = page.locator('#teams .team', { hasText: 'Klicktest Lager' });
+    await group.click();
     page.expectRefused();
-    await group.getByRole('button', { name: 'Löschen' }).click();
-    await expect(page.locator('#teamsMsg')).toHaveText('Klicktest Lager: Diese Gruppe wird in einer Quelle verwendet: Klicktest Zabbix');
-    // The answer belongs to that click: another page and back, or editing the group, takes it away.
+    await page.locator('#teamDelete').click();
+    await expect(page.locator('#teamMsg')).toHaveText('Diese Gruppe wird in einer Quelle verwendet: Klicktest Zabbix');
+    // The answer belongs to that click: another page and back, or changing the group, takes it away.
     await page.locator('#nav [data-tab="incidents"]').click();
     await page.locator('#nav [data-tab="deploy"]').click();
     await expect(group).toBeVisible();
-    await expect(page.locator('#teamsMsg')).toHaveText('');
+    await expect(page.locator('#teamMsg')).toHaveText('');
     page.expectRefused();
-    await group.getByRole('button', { name: 'Löschen' }).click();
-    await expect(page.locator('#teamsMsg')).toContainText('Klicktest Zabbix');
-    await group.getByRole('button', { name: 'Bearbeiten' }).click();
-    await expect(page.locator('#teamsMsg')).toHaveText('');
+    await page.locator('#teamDelete').click();
+    await expect(page.locator('#teamMsg')).toContainText('Klicktest Zabbix');
     await page.locator('#tName').fill('Klicktest Versand');
+    await expect(page.locator('#teamMsg')).toHaveText('');
     await page.locator('#teamSave').click();
     await expect(page.locator('#teamMsg')).toHaveText('Gespeichert.');
     // "Saved." goes with the next input and with the next group opened.
     await page.locator('#tName').fill('K');
     await expect(page.locator('#teamMsg')).toHaveText('');
-    await page.locator('#tName').fill('');
-    const renamed = page.locator('#teams .item', { hasText: 'Klicktest Versand' });
-    await renamed.getByRole('button', { name: 'Bearbeiten' }).click();
+    await page.locator('#tName').fill('Klicktest Versand');
+    await expect(page.locator('#teamSave')).toHaveText('Alles gespeichert');
+    await page.locator('#tName').fill('Klicktest Versand 2');
     await page.locator('#teamSave').click();
     await expect(page.locator('#teamMsg')).toHaveText('Gespeichert.');
-    await renamed.getByRole('button', { name: 'Bearbeiten' }).click();
+    await page.locator('#teamNew').click();
     await expect(page.locator('#teamMsg')).toHaveText('');
     await page.locator('#teamCancel').click();
 
@@ -54,5 +54,85 @@ test('integrations and their notification groups', async ({ page, request, api }
   } finally {
     await api.delete('/api/admin/integrations/' + integration.id);
     expect((await api.delete('/api/admin/teams/' + made.id)).ok()).toBeTruthy();
+  }
+});
+
+test('groups: the list, the editor beside it, and where a group is used', async ({ page, request, api }) => {
+  const made = [];
+  for (const [name, targets] of [['Klicktest Empfang', ['host:PC-EMP-*']], ['Klicktest Leitung', ['host:PC-LTG-1', 'host:PC-LTG-2', 'host:PC-LTG-3', 'host:PC-LTG-4']]]) made.push((await (await api.post('/api/admin/teams', { data: { name, targets } })).json()).id);
+  const target = ['team:Klicktest Empfang'];
+  await api.post('/api/admin/rules', { data: { pattern: 'klicktest/*', title: 'Klicktest Regel', message: '', severity: 'info', targets: target, enabled: true } });
+  const { integration } = await (await api.post('/api/admin/integrations', { data: { name: 'Klicktest Quelle', unmatched: 'draft', targets: target } })).json();
+  const incident = await (await api.post('/api/admin/incidents', { data: { title: 'Klicktest Meldung', severity: 'info', targets: target } })).json();
+  const row = (name) => page.locator('#teams .team', { hasText: 'Klicktest ' + name });
+  const places = page.locator('#tPlaces .place');
+  try {
+    await signIn(page);
+    await page.goto('/#deploy/groups');
+    await row('Empfang').click();
+    await expect(row('Empfang')).toHaveAttribute('aria-pressed', 'true');
+    await expect(row('Empfang')).toBeFocused();
+    await expect(row('Empfang')).toContainText('Verwendet: 3');
+    await expect(row('Leitung')).toContainText('+1');
+    await expect(row('Leitung')).toContainText('Nicht verwendet');
+    await expect(places.locator('strong')).toHaveText(['Klicktest Regel', 'Klicktest Quelle', 'Klicktest Meldung']);
+    await checkPage(page, request, 'groups');
+    // Each place is a way to it.
+    await places.nth(0).click();
+    await expect(page).toHaveURL(/#rules\/monitoring$/);
+    await expect(page.locator('#rPattern')).toHaveValue('klicktest/*');
+    await page.goBack();
+    await places.nth(1).click();
+    await expect(page).toHaveURL(/#monitoring$/);
+    await expect(page.locator('#gName')).toHaveValue('Klicktest Quelle');
+    await page.locator('#nav [data-tab="deploy"]').click();
+    // The search looks at members, too; nothing found is not the same as no groups.
+    await page.locator('#tFilter').fill('pc-ltg-4');
+    await expect(page.locator('#teams .team')).toHaveCount(1);
+    await page.locator('#tFilter').fill('gibt es nicht');
+    await expect(page.locator('#teams')).toHaveText('Keine Treffer.');
+    await page.locator('#tFilter').fill('');
+    // Changes not saved are asked about before another group is opened.
+    await page.locator('#tName').fill('Klicktest Empfang neu');
+    const asked = page.dialogs.length;
+    await row('Leitung').click();
+    expect(page.dialogs.length).toBe(asked + 1);
+    await expect(page.locator('#tName')).toHaveValue('Klicktest Leitung');
+    await expect(page.locator('#tPlaces')).toContainText('Noch nirgends');
+    // Deleted by somebody else meanwhile: nothing written is lost.
+    await page.locator('#tName').fill('Klicktest Chefs');
+    await api.delete('/api/admin/teams/' + made[1]);
+    page.expectRefused();
+    await page.locator('#teamSave').click();
+    await expect(page.locator('#teamMsg')).toContainText('inzwischen gelöscht');
+    await page.locator('#teamSave').click();
+    await expect(page.locator('#teamMsg')).toHaveText('Gespeichert.');
+    await expect(row('Chefs')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#teamDelete').click();
+    await expect(page.locator('#teamMsg')).toHaveText('Gruppe „Klicktest Chefs“ gelöscht.');
+    await expect(row('Chefs')).toHaveCount(0);
+    // A new one; a name taken is refused at the button, and the entries stay.
+    await page.locator('#teamNew').click();
+    await expect(page.locator('#tName')).toBeFocused();
+    await page.locator('#tName').fill('Klicktest Empfang');
+    await page.locator('#tTargets select').selectOption('host');
+    await page.locator('#tTargets input[list]').fill('PC-NEU-*');
+    page.expectRefused();
+    await page.locator('#teamSave').click();
+    await expect(page.locator('#teamMsg')).toHaveText('Eine Benachrichtigungsgruppe mit diesem Namen existiert bereits.');
+    await expect(page.locator('#tName')).toHaveValue('Klicktest Empfang');
+    await page.locator('#teamCancel').click();
+    // Half a window: the editor takes the place of the list.
+    await page.setViewportSize({ width: 960, height: 768 });
+    await expect(page.locator('#teamForm')).toBeHidden();
+    await row('Empfang').click();
+    await expect(page.locator('#teams')).toBeHidden();
+    await page.locator('#teamDesk .tolist').click();
+    await expect(row('Empfang')).toBeFocused();
+  } finally {
+    await api.post(`/api/admin/incidents/${incident.incident ? incident.incident.id : incident.id}/resolve`);
+    await api.delete('/api/admin/integrations/' + integration.id);
+    await api.put('/api/admin/rules', { data: { rules: [] } });
+    for (const x of (await (await api.get('/api/admin/teams')).json()).teams) if (x.name.startsWith('Klicktest')) await api.delete('/api/admin/teams/' + x.id);
   }
 });

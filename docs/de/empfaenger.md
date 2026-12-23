@@ -45,8 +45,7 @@ Treffer an; gespeichert wird die Objekt-ID, Umbenennen in Entra schadet also nic
 Eine Benachrichtigungsgruppe fasst beliebige Empfänger unter einem Namen zusammen – zum Beispiel *Buchhaltung* =
 OU Buchhaltung + Computer `PC-BUCH-*` + Benutzer `chefin`.
 
-**Computer → Gruppen → Gruppe anlegen oder ändern**: Name, Mitglieder (dieselben Arten wie
-oben), **Speichern**. Danach steht die Gruppe bei jeder Meldung, Regel und Quelle als Empfänger zur Wahl.
+**Computer → Gruppen → Neue Gruppe**: Name, Mitglieder (dieselben Arten wie oben), **Anlegen**. Danach steht die Gruppe bei jeder Meldung, Regel und Quelle als Empfänger zur Wahl.
 
 Warum Gruppen?
 
@@ -58,10 +57,11 @@ Warum Gruppen?
   entscheidest du.
 - Der [stille Alarm](stiller-alarm.md) geht typischerweise an eine Gruppe wie *Empfang und Haustechnik*.
 
-Löschen lässt sich eine Gruppe erst, wenn sie nirgends mehr verwendet wird: nicht in den Einstellungen, in keiner
+Neben den Mitgliedern steht, **wo die Gruppe benutzt wird**, mit dem Weg zu jeder Regel, Quelle, Einstellung und offenen
+Meldung. Löschen lässt sich eine Gruppe erst, wenn sie nirgends mehr verwendet wird: nicht in den Einstellungen, in keiner
 Regel, keiner Quelle und keiner offenen Meldung. Sonst nennt die Fehlermeldung die Stelle. Steht bei einer
-Quelle aus einer älteren Version noch eine Gruppe, die es nicht mehr gibt, zeigt die Liste der Quellen
-dort eine Warnung; wähle dann die Empfänger neu.
+Quelle aus einer älteren Version noch eine Gruppe, die es nicht mehr gibt, zeigt die Karte der Quelle
+eine Warnung; wähle dann die Empfänger neu.
 
 ## Wo Empfänger gesetzt werden
 
