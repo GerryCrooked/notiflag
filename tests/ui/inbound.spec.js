@@ -52,6 +52,10 @@ test('inbound log: a dropped alert is there within seconds, as text, with how it
     await expect(applied.locator('ol li').nth(1)).toHaveText('Regel 1 „klicktest-mail*/*“ passt (verglichen mit: Host/Dienst).');
     await applied.getByRole('button', { name: 'Regel 1 zeigen' }).click();
     await expect(page.locator(`#rules [data-rule="${rule.id}"]`)).toHaveClass(/flash/);
+    // The rules have their own page: the way leads there, and the rule is open.
+    await expect(page).toHaveURL(/#rules\/monitoring$/);
+    await expect(page.locator('#rPattern')).toHaveValue('klicktest-mail*/*');
+    await page.locator('#nav [data-tab=monitoring]').click();
 
     // Filters: only dropped, by integration, by text; paused, nothing new comes in.
     await log.getByLabel('Nur verworfene').check();

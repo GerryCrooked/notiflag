@@ -163,18 +163,23 @@ zu *Critical* erzeugen keine zweite Meldung. Nach Beheben oder Verwerfen ist der
 ## Regeln
 
 Anwender sollen „E-Mail ist gestört. Wir arbeiten daran.“ lesen, nicht `SMTP CRITICAL - connect to port 25 failed`.
-Dafür gibt es Regeln. **Regeln → Monitoring → Regel hinzufügen**:
+Dafür gibt es Regeln. **Regeln → Monitoring → Neue Regel**. Links steht die Liste, rechts die
+gewählte Regel, von links nach rechts zu lesen: *Wenn das hereinkommt* → *Zeige das* → *Bei diesen Leuten*.
 
 | Feld | Bedeutung |
 |---|---|
-| **Wenn Host/Service passt auf** | Muster mit `*` (beliebiger Text) und `?` (ein Zeichen), Groß-/Kleinschreibung egal. Verglichen mit `host/service`, dem Schlüssel und dem Titel; eins davon muss passen. Das Muster muss den **ganzen** Text treffen: `mail01` passt nicht auf `mail01/SMTP`, `mail01/*` schon. `*` überspringt auch `/` |
-| **Diesen Titel anzeigen** / **Und diese Nachricht** | Was Anwender lesen. Variablen: `{host}` `{service}` `{title}` `{message}` |
+| **Host/Dienst** | Muster mit `*` (beliebiger Text) und `?` (ein Zeichen), Groß-/Kleinschreibung egal. Verglichen mit `host/service`, dem Schlüssel und dem Titel; eins davon muss passen. Das Muster muss den **ganzen** Text treffen: `mail01` passt nicht auf `mail01/SMTP`, `mail01/*` schon. `*` überspringt auch `/` |
+| **Titel** / **Nachricht** | Was Anwender lesen. Variablen: `{host}` `{service}` `{title}` `{message}` |
 | **Dringlichkeit** | *Wie gemeldet* übernimmt die Dringlichkeit des Alarms |
-| **Empfänger** | Wer es sieht. Leer = alle |
+| **Empfänger** | Wer es sieht. Eine neue Regel hat noch keine: Wähle Empfänger oder bewusst **Alle**, sonst lässt sie sich nicht speichern |
+| **Ordner** | Optional, siehe [Ordner](regeln-import-export.md#ordner) |
 | **Schlagwörter** | Optional, um Regeln wiederzufinden: Liste mit `tag:schlagwort` filtern |
+| **Aktiv** | Ausgeschaltet bleibt die Regel stehen, greift aber nicht |
 
 Regeln gelten für alle Integrationen und werden von oben nach unten probiert: Die erste passende gewinnt. Die Reihenfolge
-änderst du mit ↑ und ↓, eine Regel mit **Bearbeiten**. Ab 0.11.0 sind bis zu 5000 Regeln möglich, und sie lassen sich
+änderst du mit **↑ Hoch** und **↓ Runter** an der gewählten Regel. Zum Ändern klickst du eine Regel an und speicherst
+unten; mit ungespeicherten Änderungen fragt Notiflag nach, bevor es zur nächsten Regel geht. Für alles, was auf keine
+Regel passt, gilt die Einstellung der Integration (letzte Zeile der Liste, **Alles andere**). Ab 0.11.0 sind bis zu 5000 Regeln möglich, und sie lassen sich
 [als JSON exportieren und importieren](regeln-import-export.md), etwa mit einem KI-Assistenten vorbereitet. Eine Regel
 hinter einem weiter gefassten Muster ist mit [*Greift nie*](regeln-import-export.md#regeln-die-nie-greifen) markiert.
 
@@ -200,13 +205,13 @@ als Nachricht `{message}`. Für das Muster wählst du:
 
 Bei den beiden weiter gefassten Mustern schlägt Notiflag `{title}` als Titel vor, damit jeder Alarm seinen eigenen
 Titel behält. Einen Titel, den du selbst geschrieben hast, ändert die Auswahl nicht mehr. Gespeichert wird erst, wenn
-du **Anlegen** klickst; neue Regeln kommen ans Ende der Liste. Hat ein Alarm weder Host noch Dienst, gibt es nur die
+du Empfänger gewählt hast und **Anlegen** klickst; neue Regeln kommen ans Ende der Liste. Hat ein Alarm weder Host noch Dienst, gibt es nur die
 Auswahl nach dem Titel; fehlt auch der Titel, wird der Schlüssel zum Muster.
 
 ### Welche Regel greift?
 
-Ab 0.12. Unter der Regelliste gibst du Integration, Host, Dienst, Titel, Nachricht und Dringlichkeit ein und klickst
-**Prüfen**. Notiflag zeigt, welche Regel greifen würde (oder was die Integration ohne passende Regel tut), wer die
+Ab 0.12. Unter der gewählten Regel gibst du Integration, Host und Dienst ein, bei Bedarf auch Titel, Nachricht und
+Dringlichkeit, und klickst **Prüfen**. Notiflag zeigt, welche Regel greifen würde (oder was die Integration ohne passende Regel tut), wer die
 Meldung bekäme, wie die Leiste mit ersetzten Platzhaltern aussähe, die Wartezeit und die Schritte der Entscheidung.
 Mit **Welche Regel greift?** an einem Eintrag im [Eingangsprotokoll](#eingangsprotokoll) übernimmst du ein Ereignis so,
 wie es angekommen ist, samt seiner Integration.

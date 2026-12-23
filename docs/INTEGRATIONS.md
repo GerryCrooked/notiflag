@@ -153,14 +153,14 @@ discarded, no longer blocks the key: the next problem opens a new one.
 ## Rules: from technical alert to plain words
 
 Users should read "E-mail is disrupted. We are working on it." rather than `SMTP CRITICAL - connect to
-port 25 failed`. Rules do that. **Rules → Monitoring → Add rule**:
+port 25 failed`. Rules do that. **Rules → Monitoring → New rule**:
 
 | Field | Meaning |
 |---|---|
-| **When host/service matches** | Pattern with `*` (any text) and `?` (one character), case-insensitive. It is compared with `host/service`, with the key and with the title; any of the three may match. The pattern must match the **whole** text: `mail01` does not match `mail01/SMTP`, `mail01/*` does. `*` also spans the `/`. |
-| **Show this title** / **And this message** | What users read. Placeholders: `{host}` `{service}` `{title}` `{message}` (the alert's own values). |
+| **Host/service** | Pattern with `*` (any text) and `?` (one character), case-insensitive. It is compared with `host/service`, with the key and with the title; any of the three may match. The pattern must match the **whole** text: `mail01` does not match `mail01/SMTP`, `mail01/*` does. `*` also spans the `/`. |
+| **Title** / **Message** | What users read. Placeholders: `{host}` `{service}` `{title}` `{message}` (the alert's own values). |
 | **Severity** | *As reported* keeps the alert's severity. |
-| **Recipients** | Who sees it. Empty = everyone. |
+| **Recipients** | Who sees it. Choose recipients, or **Everyone** on purpose. |
 
 A message created by a rule is **published without approval** (after the delay). So the usual set-up is:
 rules for the alerts you have thought about, *Hold for approval* for everything else.

@@ -48,9 +48,9 @@ together, and a folder stands where its first rule is. A rule put into a folder 
 - **Move:** rules and whole folders with ↑ and ↓ within their folder, with **Move to…** into another folder (to its
   start or its end), by dragging (onto a rule: in front of it; onto the upper half of a folder: in front of it; onto the
   lower half: to its end) or with Alt+↑ and Alt+↓. If the list has several pages, bars appear above and below the
-  list while dragging: holding the rule on one for a moment turns the page. At the edge of the window the page
-  scrolls along. If rules would then [never apply](#rules-that-never-apply), Notiflag asks first and
-  names them.
+  list while dragging: holding the rule on one for a moment turns the page. At the edge of the list or the
+  window it scrolls along. If rules would then [never apply](#rules-that-never-apply), Notiflag asks first and
+  names them. With the monitoring rules the buttons stand at the chosen rule, those of a folder in its menu **Folder**.
 - **Closed folders** show the places of their rules, how many there are, how many are switched off and how many never
   apply.
 - The **filter** opens folders that hold matches.
@@ -84,7 +84,7 @@ Only certain cases are reported:
 
 ## Export
 
-**Rules → Silent alarm → Export** or **Rules → Monitoring → Export** downloads
+**Rules → Silent alarm → Export** or **Rules → Monitoring → Import and export → Export** downloads
 `notiflag-alarm-rules-<date>.json` or `notiflag-monitoring-rules-<date>.json`:
 
 ```json

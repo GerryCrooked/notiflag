@@ -19,6 +19,7 @@ test('which rule applies: typed in and from the inbound log, nothing stored', as
     await page.locator('#mcIntegration').selectOption({ label: 'Klicktest Prüfung Zabbix' });
     await page.locator('#mcHost').fill('klicktest-mail01');
     await page.locator('#mcService').fill('SMTP');
+    await page.locator('#mcMore summary').click();
     await page.locator('#mcMessage').fill('Port 25 antwortet nicht');
     await page.locator('#mcSeverity').selectOption('warning');
     await page.locator('#mcCheck').click();
