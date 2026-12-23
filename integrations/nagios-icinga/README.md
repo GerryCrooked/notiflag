@@ -23,11 +23,11 @@ Icinga and Naemon link to the current version.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Nagios` (or `Icinga`), policy *Hold for approval*, delay `60`.
+*Monitoring → Connect a source*, name `Nagios` (or `Icinga`), policy *Hold for approval*, delay `60`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Install the sender (both)
 
@@ -166,7 +166,7 @@ SERVICE NOTIFICATION: notiflag;mail01;SMTP;CRITICAL;notiflag-service;Notiflag te
 
 ## 6. Example rule
 
-In Notiflag (*Monitoring → Add rule*):
+In Notiflag (*Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|

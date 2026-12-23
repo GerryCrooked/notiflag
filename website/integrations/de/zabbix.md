@@ -25,7 +25,7 @@ sich das Problem (oder schließt du es von Hand), wird die Leiste grün und vers
 
 ## Einrichtung in drei Schritten
 
-1. **Integration in Notiflag anlegen.** *Monitoring → Integration hinzufügen*, Name `Zabbix`,
+1. **Quelle in Notiflag verbinden.** *Monitoring → Quelle verbinden*, Name `Zabbix`,
    *Zur Freigabe vorhalten*, Wartezeit `60` Sekunden. Die Webhook-URL kopieren.
 2. **Medientyp importieren.** Ab Zabbix 7.0: *Alerts → Media types → Import* mit `media_notiflag.yaml`. Für
    Zabbix 6.0 bis 6.4 liegt das Skript einzeln bei.

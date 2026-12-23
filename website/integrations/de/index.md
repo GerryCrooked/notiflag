@@ -16,7 +16,7 @@ Windows-Desktop, die Erholung zur grünen Entwarnung. Ohne E-Mail-Verteiler, ohn
 
 ## So funktioniert jede Anbindung
 
-1. In Notiflag legst du eine **Integration** an und bekommst eine Webhook-URL.
+1. In Notiflag verbindest du eine **Quelle** und bekommst eine Webhook-URL.
 2. Dein Monitoring schickt bei **Problem** und **Erholung** eine Nachricht an diese URL.
 3. Eine **Regel** macht aus `mail01/SMTP CRITICAL` den Satz „E-Mail ist gestört. Wir arbeiten daran.“ –
    oder der Alarm wartet auf deine Freigabe per Klick.

@@ -16,7 +16,7 @@ the recovery becomes a green all-clear. No mailing list, no Teams channel nobody
 
 ## How every integration works
 
-1. In Notiflag you create an **integration** and get a webhook URL.
+1. In Notiflag you connect a **source** and get a webhook URL.
 2. Your monitoring posts to that URL on **problem** and **recovery**.
 3. A **rule** turns `mail01/SMTP CRITICAL` into "Email is down. We are on it." – or the alert waits for your
    approval with one click.

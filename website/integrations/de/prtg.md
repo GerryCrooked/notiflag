@@ -26,7 +26,7 @@ jedes Windows-Desktops: „Das ERP-System ist nicht verfügbar. Bitte speichert 
 
 ## Einrichtung in drei Schritten
 
-1. **Integration in Notiflag anlegen.** *Monitoring → Integration hinzufügen*, Name `PRTG`,
+1. **Quelle in Notiflag verbinden.** *Monitoring → Quelle verbinden*, Name `PRTG`,
    *Zur Freigabe vorhalten*, Wartezeit `60` Sekunden. Die Webhook-URL kopieren.
 2. **Skript auf den PRTG-Core-Server.** `notiflag.ps1` nach
    `C:\Program Files (x86)\PRTG Network Monitor\Notifications\EXE\` kopieren, die Webhook-URL in eine Datei legen,

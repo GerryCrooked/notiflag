@@ -17,11 +17,11 @@ exit codes for wrong token and unreachable server.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Checkmk`, policy *Hold for approval*, delay `60`.
+*Monitoring → Connect a source*, name `Checkmk`, policy *Hold for approval*, delay `60`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up Checkmk
 
@@ -99,7 +99,7 @@ In 2.3 and later, *Setup → Events → Test notifications* simulates an event a
 
 ## 5. Example rule
 
-In Notiflag (*Monitoring → Add rule*):
+In Notiflag (*Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|
@@ -118,7 +118,7 @@ All notification activity is logged in `~/var/log/notify.log` on the site. For m
 | In `notify.log` / symptom | Fix |
 |---|---|
 | `Notiflag: parameter 1 must be the webhook URL` | Parameter 1 of the rule is empty or not a URL. |
-| `Notiflag answered HTTP 401: Unknown integration token` | URL incomplete or integration deleted. |
+| `Notiflag answered HTTP 401: Unknown integration token` | URL incomplete or source deleted. |
 | `Notiflag webhook failed: <urlopen error [Errno -2] Name or service not known>` | The Checkmk server cannot resolve/reach Notiflag. Test with `curl` as the site user. A proxy is taken from `https_proxy` in the site's environment (`~/etc/environment`). |
 | `CERTIFICATE_VERIFY_FAILED` | Install your internal root CA on the Checkmk server (`update-ca-certificates`) – the site's Python uses the system store. |
 | Method *Notiflag* missing in the rule | Script not in `~/local/share/check_mk/notifications/` of the site, or not executable. |

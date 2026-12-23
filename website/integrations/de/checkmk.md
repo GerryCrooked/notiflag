@@ -26,7 +26,7 @@ daran.“ Ist alles wieder OK, wird die Leiste grün und verschwindet.
 
 ## Einrichtung in drei Schritten
 
-1. **Integration in Notiflag anlegen.** *Monitoring → Integration hinzufügen*, Name `Checkmk`,
+1. **Quelle in Notiflag verbinden.** *Monitoring → Quelle verbinden*, Name `Checkmk`,
    *Zur Freigabe vorhalten*, Wartezeit `60` Sekunden. Die Webhook-URL kopieren.
 2. **Skript installieren.** Als Site-Benutzer nach `~/local/share/check_mk/notifications/notiflag` kopieren und
    ausführbar machen. Ein Neustart ist nicht nötig.

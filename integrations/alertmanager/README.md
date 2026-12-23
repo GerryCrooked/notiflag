@@ -20,11 +20,11 @@ resolved delivered with the Bearer token from a file).
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Alertmanager`, policy *Hold for approval*, delay `60`.
+*Monitoring → Connect a source*, name `Alertmanager`, policy *Hold for approval*, delay `60`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up Alertmanager
 
@@ -123,7 +123,7 @@ the alert: an alert that resolves before its first notification is never sent at
 ## 5. Example rule
 
 The cleanest way is to write the user-facing words into the Prometheus rule (`notiflag-rules.yml`).
-For alerts you cannot change, a Notiflag rule translates them (*Monitoring → Add rule*):
+For alerts you cannot change, a Notiflag rule translates them (*Rules → Monitoring → New rule*):
 
 | Field | Value |
 |---|---|
@@ -142,7 +142,7 @@ Alertmanager logs failed deliveries (`level=error … msg="Notify for alerts fai
 
 | Symptom | Fix |
 |---|---|
-| `unexpected status code 401` | Token file contains more than the token (whole URL, `Bearer ` prefix), or the integration was deleted. |
+| `unexpected status code 401` | Token file contains more than the token (whole URL, `Bearer ` prefix), or the source was deleted. |
 | `unexpected status code 400` | Not Alertmanager's format – a template or proxy changed the body. |
 | `x509: certificate signed by unknown authority` | Add `tls_config: { ca_file: /etc/ssl/certs/your-root-ca.pem }` under `http_config`, or install the CA system-wide. |
 | `context deadline exceeded` | Notiflag not reachable; set `proxy_url` under `http_config` if needed. |

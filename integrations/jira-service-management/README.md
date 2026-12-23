@@ -25,11 +25,11 @@ them). Jira Data Center sends from your own server.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Jira`, policy **Hold for approval**, delay `0`.
+*Monitoring → Connect a source*, name `Jira`, policy **Hold for approval**, delay `0`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up Jira
 
@@ -115,7 +115,7 @@ The subject is `<project name>/<summary>`.
 
 | Audit log | Fix |
 |---|---|
-| `401` | URL incomplete or integration deleted. |
+| `401` | URL incomplete or source deleted. |
 | `400 JSON body required` | A smart value without `.jsonEncode` inserted a quote, or *Custom data* is not selected. |
 | connection / port error | Notiflag not reachable from the internet on 443/8443, or its certificate is not publicly trusted. |
 | Rule does not run | Label condition misspelled, or rule limited to other projects. |

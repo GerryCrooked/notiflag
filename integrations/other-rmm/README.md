@@ -33,7 +33,7 @@ Vendor documentation: [Kaseya VSA 9: alerts](https://help.vsa9.kaseya.com/help/C
 Every RMM can e-mail its alerts, including "back to normal". Send them to a shared mailbox and let a flow
 turn them into messages:
 
-1. In Notiflag: an integration `RMM alerts` (*Hold for approval*, delay `0`).
+1. In Notiflag: a source `RMM alerts` (*Hold for approval*, delay `0`).
 2. In the RMM: alert e-mails for the devices users depend on to `rmm-alerts@example.com`, with the
    **recovery / alert cleared** e-mail switched on. Keep the subject predictable, e.g.
    `ALERT: <device> - <monitor>` and `CLEARED: <device> - <monitor>` (most RMMs have subject templates).

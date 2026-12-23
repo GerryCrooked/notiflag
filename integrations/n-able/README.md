@@ -26,12 +26,12 @@ According to N-able, XML notifications are an option that must be enabled with t
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-One integration **per customer**, in that customer's Notiflag: *Monitoring → Add integration*, name
+One source **per customer**, in that customer's Notiflag: *Monitoring → Connect a source*, name
 `N-central`, policy **Hold for approval**, delay `60`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Set up N-central
 

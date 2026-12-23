@@ -26,11 +26,11 @@ The links go to the current versions.
 
 Links checked: December 8, 2026.
 
-## 1. Create the integration in Notiflag
+## 1. Connect the source in Notiflag
 
-*Monitoring → Add integration*, name `Znuny`, policy **Hold for approval**, delay `0`.
+*Monitoring → Connect a source*, name `Znuny`, policy **Hold for approval**, delay `0`.
 Copy the webhook URL `https://status.example.com/api/hooks/sb_…` – it is shown only once.
-Details: [Create the integration](../../docs/INTEGRATIONS.md#create-the-integration).
+Details: [Connect the source](../../docs/INTEGRATIONS.md#connect-the-source).
 
 ## 2. Install the module
 
@@ -111,6 +111,6 @@ The subject is `<queue>/<ticket title>`.
 | `Use module (…) is not allowed by the system configuration` | Turn on *Ticket::GenericAgentAllowCustomModuleExecution*. |
 | `Can't locate Kernel/System/GenericAgent/Notiflag.pm` | File not in `Custom/Kernel/System/GenericAgent/`, or Apache not reloaded. |
 | `Notiflag: cannot read …` | URL file missing or not readable by the `otrs` user. |
-| `Notiflag: ticket …: 401 Unauthorized` | URL incomplete or integration deleted. |
+| `Notiflag: ticket …: 401 Unauthorized` | URL incomplete or source deleted. |
 | `500 Can't connect` / `SSL connect attempt failed` | Network, or Znuny does not trust your certificate (install your root CA on the Znuny server). A proxy from *WebUserAgent::Proxy* is used. |
 | Nothing in the log | Job not event-based, events missing, or job invalid. |
