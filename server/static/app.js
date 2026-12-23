@@ -653,8 +653,8 @@ const SYSTEMS = [['Zabbix', 'zabbix', true], ['Checkmk', 'checkmk', true], ['PRT
 const guideOf = (system) => {
   const de = meta.language === 'de', x = SYSTEMS.find(([, id]) => id === system);
   if (!x) return 'https://notiflag.de/' + (de ? 'doku' : 'en/docs') + '/monitoring/';
-  return x[2] ? `https://notiflag.de/${de ? 'integrationen' : 'en/integrations'}/${system}/`
-    : `https://github.com/GerryCrooked/notiflag/blob/main/integrations/${system}/README.md`;
+  return x[2] ? `https://notiflag.de/${de ? 'integrationen' : 'en/integrations'}/${x[1]}/`
+    : `https://github.com/GerryCrooked/notiflag/blob/main/integrations/${x[1]}/README.md`;
 };
 // A name as a folder of the rules: "/" would make levels of it.
 const folderName = (name) => name.replace(/\s*\/\s*/g, ' - ').trim();
