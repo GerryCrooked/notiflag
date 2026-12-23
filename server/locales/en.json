@@ -541,7 +541,7 @@
  "err_alarm_rule_name": "The rule needs a name",
  "err_alarm_rule_exists": "A rule with this name exists",
  "err_alarm_rule_sources": "Choose who raises the alarm",
- "err_team_in_alarm": "This group is used in the settings of the silent alarm (Rules → Silent alarm)",
+ "err_team_in_alarm": "Under Rules → Silent alarm, this group is used in the settings of the silent alarm",
  "err_team_in_rule": "This group is used in a rule of the silent alarm",
  "err_team_in_integration": "This group is used in an integration",
  "err_team_in_message": "This group is a recipient of a message that is still open",
