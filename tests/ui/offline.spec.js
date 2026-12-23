@@ -252,7 +252,7 @@ test('no admin recipients: a warning at the field and in the heading', async ({ 
     // Everywhere else an empty choice keeps its meaning.
     await page.locator('#nav [data-tab="rules"]').click();
     await page.locator('#rulesNav [data-sub="alarm"]').click();
-    await expect(page.locator('#sAlarmTargets .chips')).toHaveText('Alle');
+    await expect(page.locator('#sAlarmTargets .chips')).toHaveText('Alle×');
     await expect(page.locator('#arSources .chips')).toHaveText('Noch niemand gewählt');
     await page.locator('#nav [data-tab="deploy"]').click();
     await page.locator('#deployNav [data-sub="groups"]').click();

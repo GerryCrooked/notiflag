@@ -158,8 +158,8 @@ h2+div,.hint+div{margin-top:8px}
 .meta{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.8rem;color:var(--soft);margin-top:6px}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 /* Rule lists as a tree: indented by folder level; a folder's row opens and closes it. */
-#alarmRules .item,#rules .item{padding-left:calc(14px + var(--depth,0) * 24px)}
-#alarmRules .item::before,#rules .item::before{left:calc(var(--depth,0) * 24px)}
+.rules .item{padding-left:calc(14px + var(--depth,0) * 24px)}
+.rules .item::before{left:calc(var(--depth,0) * 24px)}
 .item.folder{background:var(--sunk);border-radius:6px}
 .item.folder::before{background:var(--soft)}
 .item.folder .fold{all:unset;cursor:pointer;font-weight:600;display:inline-flex;gap:4px;align-items:center}
@@ -171,9 +171,7 @@ h2+div,.hint+div{margin-top:8px}
 .item.drop-before{box-shadow:inset 0 3px 0 var(--blue)}
 .item.drop-into{outline:2px dashed var(--blue);outline-offset:-2px}
 .dropend{height:10px}
-#alarmRules .item,#rules .item{flex-wrap:wrap}
-#alarmRules .acts,#rules .acts{align-items:flex-start}
-#alarmRules .item .body,#rules .item .body{flex:1 1 260px}
+.rules .acts{align-items:flex-start}
 .menu{position:relative;display:flex;margin-top:0}
 .menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center}
 .menu>summary::-webkit-details-marker{display:none}
@@ -253,14 +251,14 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 .headacts{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:8px}.headacts .btn{margin:0}
 .ruledesk{display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr);gap:16px;align-items:start}
 .rulelist{position:sticky;top:16px;padding:0;overflow:hidden}
-.rulelist #rulesTools{padding:14px 14px 6px}
+.rulelist .listtools{padding:14px 14px 6px}
 .rulelist .rtools{margin:6px 0;gap:6px}
-#rules{max-height:max(240px,calc(100vh - 410px));overflow:auto;border-top:1px solid var(--line);margin:0}
-#rules>.empty{padding:14px}
-.rulelist #rules .item{padding:10px 12px 10px calc(14px + var(--depth,0) * 14px);gap:8px;border-radius:0}
-.rulelist #rules .item::before{left:calc(var(--depth,0) * 14px);top:0;bottom:0;border-radius:0}
-.rulelist #rules .item:first-child{border-top:0}
-.rulelist #rules .item .body{flex:1 1 140px}
+.rulelist .rules{max-height:max(240px,calc(100vh - 410px));overflow:auto;border-top:1px solid var(--line);margin:0}
+.rules>.empty{padding:14px}
+.rulelist .rules .item{padding:10px 12px 10px calc(14px + var(--depth,0) * 14px);gap:8px;border-radius:0}
+.rulelist .rules .item::before{left:calc(var(--depth,0) * 14px);top:0;bottom:0;border-radius:0}
+.rulelist .rules .item:first-child{border-top:0}
+.rulelist .rules .item .body{flex:1 1 140px}
 .rulelist .item.chosen{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
 .rulelist .item.chosen .acts{flex:1 1 100%}
 .rulelist .choose{cursor:pointer;border-radius:4px}
@@ -273,9 +271,10 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 .rulelist .menu-items{position:fixed;right:auto;top:auto;max-height:calc(100vh - 16px);overflow:auto}
 .rulelist .dropturn{position:sticky;top:0;z-index:2;margin:0;background:var(--surface)}.rulelist .item~.dropturn{top:auto;bottom:0}
 .rulelist .pager:empty{display:none}.rulelist .pager{margin:0;padding:8px;border-top:1px solid var(--line)}
-.rest{display:block;padding:12px 14px;border-top:2px solid var(--field);color:inherit;text-decoration:none}
+.rest{display:block;box-sizing:border-box;width:100%;padding:12px 14px;border:0;border-top:2px solid var(--field);background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.rest.chosen{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
 .rest:hover strong{text-decoration:underline;text-underline-offset:3px}.rest .hint{display:block;margin:0}
-.ruleedit{margin-bottom:0;padding:20px 18px 0}.ruleedit select{min-height:42px}.flowstep select{padding-left:8px;padding-right:4px;font-size:.93rem}#mcMsg{min-height:0}
+.ruleedit{margin-bottom:0;padding:20px 18px 0}.ruleedit select{min-height:42px}.flowstep select{padding-left:8px;padding-right:4px;font-size:.93rem}#mcMsg,#arWhichMsg{min-height:0}
 .ruleedit h3{font-size:1rem;margin:22px 0 0;font-weight:650}
 .ruleedit input,.ruleedit select,.ruleedit textarea{scroll-margin-bottom:90px}
 .tolist{display:none}
@@ -286,20 +285,26 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 .flowstep h3{display:flex;align-items:center;gap:10px;margin:0}
 .flowstep label{margin-top:12px}.flowstep .picks .check{margin:0}
 .flowstep .chip,.flowstep .btn.ghost{background:var(--surface)}
-.flowstep #rTargets{margin-top:12px}.flowstep #rTargets .chips{margin:0 0 10px}
+.flowstep .who{margin-top:12px}.flowstep .who .chips{margin:0 0 10px}
+.flowstep .step{background:var(--surface);padding:10px}.flowstep .step .row{gap:6px 8px}.flowstep .step .row input[type=number]{width:64px}
+.flowstep .step .row>strong{flex:1 1 60%}.flowstep .step .drop{margin:0;flex:none;min-width:32px}.flowstep .folded{margin-top:4px}.flowstep .folded summary{padding:6px 0}.msg a{color:inherit}.flowstep .step select{margin-top:8px}.flowstep>.btn{margin-top:10px}
+.course{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:16px}.ruleedit .course h3{margin:0}
+.course ol{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.course li{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr);gap:0 14px;overflow-wrap:anywhere}
+.course .secret{margin:12px 0 0;padding:8px 12px;border-left:3px solid var(--amber);background:var(--sunk);font-size:.93rem}
 .num{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--btn);color:var(--btn-ink);font-size:.95rem}
 #rPreview{margin-top:16px;border-radius:8px}
 .whichrow{align-items:flex-end}.whichrow .btn{margin:0}
 .savebar{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:22px -18px 0;padding:12px 18px;border-top:1px solid var(--line);border-radius:0 0 12px 12px;background:var(--surface)}
-.savebar .btn{margin:0}.savebar .msg{flex:1 1 160px;margin:0;min-height:0}.savebar #rDelete{margin-left:auto}
+.savebar .btn{margin:0}.savebar .msg{flex:1 1 160px;margin:0;min-height:0}.savebar .danger{margin-left:auto}
 .btn[aria-disabled=true]{background:var(--sunk);color:var(--soft);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
 .iopanel{margin-bottom:12px;padding:12px 16px}.iopanel .rtools{margin:0}
-#rulesIo>.msg{margin:0 0 12px;min-height:0}#rulesIo>.msg:empty{display:none}
+.iobox>.msg{margin:0 0 12px;min-height:0}.iobox>.msg:empty{display:none}
 /* half a window (960 px): what stands side by side goes below each other */
 @media(max-width:1100px){
   .ruledesk,.flow{grid-template-columns:minmax(0,1fr)}
   /* The list first; a rule chosen takes its place, and "Back to the list" brings it back. */
-  .rulelist{position:static}#rules{max-height:none}
+  .rulelist{position:static}.rulelist .rules{max-height:none}
   .ruledesk:not(.open) .ruleedit,.ruledesk.open .rulelist{display:none}
   .tolist{display:inline-block;margin-bottom:12px}
 }
@@ -312,7 +317,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   .foot{margin-top:12px}
   .stage{flex-direction:column;align-items:flex-start}
   .screen{flex:none;width:100%}
-  #alarmRules .item{flex-wrap:wrap}#alarmRules .body{flex-basis:100%}
 }
 </style>
 </head>
@@ -472,13 +476,17 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <button type="button" class="btn ghost" id="rulesIoOpen" aria-expanded="false" aria-controls="rulesIo" data-i18n="rules_io">Import and export</button>
       <button type="button" class="btn" id="ruleNew" data-i18n="rule_new">New rule</button>
     </div>
+    <div class="headacts" data-sub="alarm" hidden>
+      <button type="button" class="btn ghost" id="alarmIoOpen" aria-expanded="false" aria-controls="alarmIo" data-i18n="rules_io">Import and export</button>
+      <button type="button" class="btn" id="alarmRuleNew" data-i18n="rule_new">New rule</button>
+    </div>
   </div>
   <div data-sub="monitoring" hidden>
-    <div id="rulesIo"></div>
+    <div class="iobox" id="rulesIo"></div>
     <div class="ruledesk" id="ruleDesk">
       <div class="panel rulelist">
-        <div id="rulesTools"></div>
-        <div id="rules"></div>
+        <div class="listtools" id="rulesTools"></div>
+        <div class="rules" id="rules"></div>
         <a class="rest" id="rulesRest" href="#monitoring"><strong data-i18n="rules_rest">Everything else</strong>
           <span class="hint" data-i18n="rules_rest_hint">The integration decides: hold for approval, publish or ignore.</span></a>
       </div>
@@ -519,7 +527,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
             </div>
             <div class="flowstep" role="group" aria-labelledby="rStep3">
               <h3 id="rStep3"><span class="num">3</span><span data-i18n="rule_step_to">To these people</span></h3>
-              <div id="rTargets"></div>
+              <div class="who" id="rTargets"></div>
               <p class="hint" data-i18n="rule_step_to_hint">Appears without approval after the waiting time of the integration, and ends once the monitoring reports it resolved.</p>
             </div>
           </div>
@@ -557,79 +565,122 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       </div>
     </div>
   </div>
-  <div class="subpage" data-sub="alarm" hidden>
-    <form class="panel" id="alarmStandardForm">
-      <h2 data-i18n="alarm_standard">Standard settings</h2>
-      <p class="hint" data-i18n="alarm_standard_hint">For every silent alarm that no rule below fits.</p>
-      <label data-i18n="recipients">Recipients</label>
-      <div id="sAlarmTargets"></div>
-      <label for="sAlarmFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
-      <select id="sAlarmFallback">
-        <option value="all" data-i18n="alarm_fallback_all">Send it to every computer</option>
-        <option value="targets" data-i18n="alarm_fallback_targets">Also send it to these fallback recipients</option>
-        <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
-      </select>
-      <div id="sAlarmFallbackBox" hidden><div id="sAlarmFallbackTargets"></div></div>
-      <p class="hint" data-i18n="alarm_fallback_hint" data-i18n-hub="alarm_fallback_hint_hub">Checked when the alarm is raised and every few seconds while it is open: a computer counts as online when its client contacted the server in the last 90 seconds. If nobody at all would see the alarm, it is marked here.</p>
-      <label data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
-      <div id="sAlarmSteps"></div>
-      <button type="button" class="btn ghost small" id="sAlarmStepAdd" data-i18n="alarm_step_add">+ Add step</button>
-      <p class="hint" data-i18n="alarm_escalation_hint">Each step widens the alarm after the given minutes – counted from when it was raised – and the recipients get it in addition. Escalation stops as soon as someone clicks “I'll take care of it”.</p>
-      <button class="btn" data-i18n="save">Save</button>
-      <div class="msg" id="alarmStandardMsg" role="status"></div>
-    </form>
-    <div class="panel">
-      <h2 data-i18n="alarm_rules">Rules for the silent alarm</h2>
-      <p class="hint" data-i18n="alarm_rules_hint">With a rule, an alarm goes to other recipients depending on who raises it. The first rule that fits applies, from top to bottom; without one, the settings above apply. Changes here take effect at once, but never for alarms that are already open.</p>
-      <p class="msg bad" id="alarmRulesOff" hidden><span data-i18n="alarm_rules_off">The silent alarm is switched off: rules only take effect once it is switched on.</span> <a href="#settings/alarm" data-i18n="alarm_rules_off_link">Go to the setting</a></p>
-      <div id="alarmRulesTools"></div>
-      <div id="alarmRules"></div>
-      <h2 data-i18n="alarm_which">Which rule applies?</h2>
-      <p class="hint" data-i18n="alarm_which_hint">Nothing is sent. Without a user, the one seen last at the computer counts.</p>
-      <div class="row">
-        <div><label for="arComputer" data-i18n="kind_computer">Computer</label><input id="arComputer" maxlength="64" list="sTestComputerList" autocomplete="off"></div>
-        <div><label for="arUser" data-i18n="kind_user">User</label><input id="arUser" maxlength="64" autocomplete="off"></div>
+  <div data-sub="alarm" hidden>
+    <p class="msg bad" id="alarmRulesOff" hidden><span data-i18n="alarm_rules_off">The silent alarm is switched off: rules only take effect once it is switched on.</span> <a href="#settings/alarm" data-i18n="alarm_rules_off_link">Go to the setting</a></p>
+    <div class="iobox" id="alarmIo"></div>
+    <div class="ruledesk" id="alarmDesk">
+      <div class="panel rulelist">
+        <div class="listtools" id="alarmRulesTools"></div>
+        <div class="rules" id="alarmRules"></div>
+        <button type="button" class="rest" id="alarmRest" aria-pressed="false"><strong data-i18n="alarm_rest">For everyone else</strong>
+          <span class="hint" data-i18n="alarm_rest_hint">Applies when no rule fits.</span></button>
       </div>
-      <button type="button" class="btn ghost small" id="arCheck" data-i18n="alarm_which_check" style="margin-top:10px">Check</button>
-      <div id="arWhich" role="status" style="margin-top:8px"></div>
-      <div class="msg" id="arWhichMsg" role="status"></div>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="alarm_rule_edit">Create or change a rule</h2>
-      <form id="alarmRuleForm">
-        <label for="arName" data-i18n="name">Name</label><input id="arName" maxlength="60" required>
-        <label for="arTags" data-i18n="rule_tags">Keywords</label><input id="arTags" maxlength="440" autocomplete="off" placeholder="standort-nord kritis">
-        <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
-        <label for="arFolder" data-i18n="rule_folder">Folder</label><input id="arFolder" maxlength="185" autocomplete="off" list="arFolders" placeholder="Rathaus/Erdgeschoss"><datalist id="arFolders"></datalist>
-        <p class="hint" data-i18n="rule_folder_hint">Optional. Levels separated by /, at most 3, e.g. Site North/IT. The rules of a folder stand together; a rule put into a folder goes to its end.</p>
-        <label data-i18n="alarm_rule_sources">Who raises the alarm</label>
-        <div id="arSources"></div>
-        <p class="hint" data-i18n="alarm_rule_sources_hint">Recommended: user groups. Computer names do not help on terminal servers, because the client reports the name of the server there.</p>
-        <label data-i18n="recipients">Recipients</label>
-        <div id="arTargets"></div>
-        <p class="hint" data-i18n="alarm_rule_everyone_hint">For confidential alarms: when someone takes care of an alarm but sends no all-clear within 5 minutes, it goes to every computer, with a rule too. The same happens with the setting “Send it to every computer”.</p>
-        <label for="arEscalation" data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
-        <select id="arEscalation">
-          <option value="" data-i18n="alarm_rule_use_standard">As in the standard settings</option>
-          <option value="own" data-i18n="alarm_rule_own_steps">Own steps</option>
-        </select>
-        <div id="arStepsBox" hidden><div id="arSteps"></div>
-          <button type="button" class="btn ghost small" id="arStepAdd" data-i18n="alarm_step_add" style="margin-top:8px">+ Add step</button></div>
-        <label for="arFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
-        <select id="arFallback">
-          <option value="" data-i18n="alarm_rule_use_standard">As in the standard settings</option>
-          <option value="all" data-i18n="alarm_fallback_all">Send it to every computer</option>
-          <option value="targets" data-i18n="alarm_fallback_targets">Also send it to these fallback recipients</option>
-          <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
-        </select>
-        <div id="arFallbackBox" hidden><div id="arFallbackTargets"></div></div>
-        <label for="arTitle" data-i18n="alarm_title">Title</label><input id="arTitle" maxlength="120">
-        <label for="arMessage" data-i18n="alarm_message">Message</label><textarea id="arMessage" maxlength="1500"></textarea>
-        <p class="hint" data-i18n="alarm_rule_texts_hint">Leave empty for the texts of the standard settings.</p>
-        <button class="btn" id="arSave" data-i18n="create">Create</button>
-        <button type="button" class="btn ghost" id="arCancel" data-i18n="cancel" hidden>Cancel</button>
-        <div class="msg" id="arMsg" role="status"></div>
-      </form>
+      <div class="panel ruleedit">
+        <button type="button" class="btn small ghost tolist" id="alarmToList">‹ <span data-i18n="rules_to_list">Back to the list</span></button>
+        <h2 id="arHeading" data-i18n="rule_new">New rule</h2>
+        <form id="alarmRuleForm">
+          <div class="row ruletop">
+            <div><label for="arName" data-i18n="name">Name</label><input id="arName" maxlength="60" required></div>
+            <div><label for="arFolder" data-i18n="rule_folder">Folder</label><input id="arFolder" maxlength="185" autocomplete="off" list="arFolders" placeholder="Rathaus/Erdgeschoss" aria-describedby="arFolderHint"><datalist id="arFolders"></datalist>
+              <p class="hint" id="arFolderHint" data-i18n="rule_folder_short">Levels separated by /, at most 3.</p></div>
+            <div><label for="arTags" data-i18n="rule_tags">Keywords</label><input id="arTags" maxlength="440" autocomplete="off" placeholder="standort-nord kritis" aria-describedby="arTagsHint">
+              <p class="hint" id="arTagsHint" data-i18n="rule_tags_short">Separated by spaces, at most 10.</p></div>
+            <label class="check active"><input id="arEnabled" type="checkbox" checked><span data-i18n="rule_active">Active</span></label>
+          </div>
+          <div class="flow">
+            <div class="flowstep" role="group" aria-labelledby="arStep1">
+              <h3 id="arStep1"><span class="num">1</span><span data-i18n="alarm_step_who">Who raises it?</span></h3>
+              <div class="who" id="arSources"></div>
+              <p class="hint" data-i18n="alarm_rule_sources_hint">Best use user groups: on terminal servers the client reports the name of the server.</p>
+              <p class="hint" data-i18n="alarm_origin_hint">Nothing appears on the computer where it is raised.</p>
+            </div>
+            <div class="flowstep" role="group" aria-labelledby="arStep2">
+              <h3 id="arStep2"><span class="num">2</span><span data-i18n="alarm_step_get">Who gets it at once?</span></h3>
+              <div class="who" id="arTargets"></div>
+              <label for="arFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
+              <select id="arFallback">
+                <option value="" data-i18n="alarm_rule_use_standard">As for everyone else</option>
+                <option value="all" data-i18n="alarm_fallback_all">Every computer</option>
+                <option value="targets" data-i18n="alarm_fallback_targets">Fallback recipients</option>
+                <option value="off" data-i18n="alarm_fallback_off">Only flag it</option>
+              </select>
+              <div id="arFallbackBox" hidden><div class="who fold" id="arFallbackTargets"></div></div>
+            </div>
+            <div class="flowstep" role="group" aria-labelledby="arStep3">
+              <h3 id="arStep3"><span class="num">3</span><span data-i18n="alarm_step_then">If nobody responds</span></h3>
+              <select id="arEscalation" aria-labelledby="arStep3" style="margin-top:12px">
+                <option value="" data-i18n="alarm_rule_use_standard">As for everyone else</option>
+                <option value="own" data-i18n="alarm_rule_own_steps">Own steps</option>
+              </select>
+              <div id="arStepsBox" hidden><div id="arSteps"></div>
+                <button type="button" class="btn ghost small" id="arStepAdd" data-i18n="alarm_step_add" style="margin-top:10px">+ Add step</button></div>
+              <p class="hint" data-i18n="alarm_escalation_hint">Counted from when it was raised; it ends as soon as someone clicks “I'll take care of it”.</p>
+            </div>
+          </div>
+          <details id="arTexts">
+            <summary data-i18n="alarm_texts">Text of the message</summary>
+            <label for="arTitle" data-i18n="alarm_title">Title</label><input id="arTitle" maxlength="120">
+            <label for="arMessage" data-i18n="alarm_message">Message</label><textarea id="arMessage" maxlength="1500"></textarea>
+            <p class="hint" data-i18n="alarm_rule_texts_hint">Left empty, the texts of “For everyone else” apply.</p>
+          </details>
+        </form>
+        <form id="alarmStandardForm" hidden>
+          <div class="flow">
+            <div class="flowstep" role="group" aria-labelledby="sAlarmFlow1">
+              <h3 id="sAlarmFlow1"><span class="num">1</span><span data-i18n="alarm_step_who">Who raises it?</span></h3>
+              <p data-i18n="alarm_rest_who">Everyone no rule fits.</p>
+              <p class="hint" data-i18n="alarm_origin_hint">Nothing appears on the computer where it is raised.</p>
+            </div>
+            <div class="flowstep" role="group" aria-labelledby="sAlarmFlow2">
+              <h3 id="sAlarmFlow2"><span class="num">2</span><span data-i18n="alarm_step_get">Who gets it at once?</span></h3>
+              <div class="who" id="sAlarmTargets"></div>
+              <label for="sAlarmFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
+              <select id="sAlarmFallback">
+                <option value="all" data-i18n="alarm_fallback_all">Every computer</option>
+                <option value="targets" data-i18n="alarm_fallback_targets">Fallback recipients</option>
+                <option value="off" data-i18n="alarm_fallback_off">Only flag it</option>
+              </select>
+              <div id="sAlarmFallbackBox" hidden><div class="who fold" id="sAlarmFallbackTargets"></div></div>
+            </div>
+            <div class="flowstep" role="group" aria-labelledby="sAlarmFlow3">
+              <h3 id="sAlarmFlow3"><span class="num">3</span><span data-i18n="alarm_step_then">If nobody responds</span></h3>
+              <div id="sAlarmSteps"></div>
+              <button type="button" class="btn ghost small" id="sAlarmStepAdd" data-i18n="alarm_step_add">+ Add step</button>
+              <p class="hint" data-i18n="alarm_escalation_hint">Counted from when it was raised; it ends as soon as someone clicks “I'll take care of it”.</p>
+            </div>
+          </div>
+          <details id="sAlarmTexts">
+            <summary data-i18n="alarm_texts">Text of the message</summary>
+            <label for="sAlarmTitle" data-i18n="alarm_title">Title</label>
+            <input id="sAlarmTitle" maxlength="120" data-i18n-placeholder="alarm_title_default" placeholder="Silent alarm from {user} at {computer}">
+            <label for="sAlarmMessage" data-i18n="alarm_message">Message</label>
+            <textarea id="sAlarmMessage" maxlength="1500" data-i18n-placeholder="alarm_message_default" placeholder="Please check on them now."></textarea>
+            <p class="hint" data-i18n="alarm_placeholders">{user} and {computer} are replaced by who pressed the keys and where.</p>
+          </details>
+        </form>
+        <div class="course" role="group" aria-labelledby="arCourseHeading">
+          <h3 id="arCourseHeading" data-i18n="alarm_course">How this alarm runs</h3>
+          <ol id="arCourse"></ol>
+          <p class="secret" id="arSecret"></p>
+          <p class="hint" data-i18n="alarm_fallback_hint" data-i18n-hub="alarm_fallback_hint_hub">If no computer that contacted the server in the last 90 seconds sees the alarm, it is flagged under “Messages”.</p>
+        </div>
+        <h3 id="arWhichHeading" data-i18n="alarm_which">Which rule applies?</h3>
+        <p class="hint" data-i18n="alarm_which_hint">Checking sends nothing and uses what is saved; without a user, the one seen last at the computer counts.</p>
+        <div class="row whichrow">
+          <div><label for="arComputer" data-i18n="kind_computer">Computer</label><input id="arComputer" maxlength="64" list="sTestComputerList" autocomplete="off"></div>
+          <div><label for="arUser" data-i18n="kind_user">User</label><input id="arUser" maxlength="64" autocomplete="off"></div>
+          <button type="button" class="btn ghost" id="arCheck" data-i18n="alarm_which_check">Check</button>
+          <button type="button" class="btn ghost" id="arProbe" data-i18n="alarm_test_raise">Raise test alarm</button>
+        </div>
+        <div id="arWhich" class="mcresult" role="status"></div>
+        <div class="msg" id="arWhichMsg" role="status"></div>
+        <div class="savebar">
+          <button class="btn" id="arSave" form="alarmRuleForm" data-i18n="create">Create</button>
+          <button type="button" class="btn ghost" id="arCancel" data-i18n="cancel" hidden>Cancel</button>
+          <div class="msg" id="arMsg" role="status"></div>
+          <button type="button" class="btn danger" id="arDelete" data-i18n="delete" hidden>Delete</button>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -916,11 +967,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <input id="sAlarmHotkey" maxlength="40" placeholder="Ctrl+Alt+Shift+H">
       <p class="hint" data-i18n="alarm_hotkey_hint">Ctrl, Alt, Shift or Win plus a function key (Ctrl+Shift+F12), or two or three of them plus a character (Ctrl+Alt+Shift+H, the same as AltGr+Shift+H). Not Ctrl+Alt plus a character alone: that is AltGr and types @ or €. Choose one nobody presses by accident and that no other program uses.</p>
       <label class="check"><input id="sAlarmDouble" type="checkbox"><span data-i18n="alarm_double">Press twice: the key combination has to be pressed twice within 3 seconds (against false alarms)</span></label>
-      <label for="sAlarmTitle" data-i18n="alarm_title">Title</label>
-      <input id="sAlarmTitle" maxlength="120" data-i18n-placeholder="alarm_title_default" placeholder="Silent alarm from {user} at {computer}">
-      <label for="sAlarmMessage" data-i18n="alarm_message">Message</label>
-      <textarea id="sAlarmMessage" maxlength="1500" data-i18n-placeholder="alarm_message_default" placeholder="Please check on them now."></textarea>
-      <p class="hint" data-i18n="alarm_placeholders">{user} and {computer} are replaced by who pressed the keys and where.</p>
       <label data-i18n="alarm_bar_texts">Texts on the recipients' bars</label>
       <p class="hint" data-i18n="alarm_bar_texts_hint">Leave empty for the standard text in the server language. In “Taken care of” {user} is replaced by who took it.</p>
       <div class="row">

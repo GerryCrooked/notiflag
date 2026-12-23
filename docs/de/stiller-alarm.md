@@ -29,16 +29,20 @@ Gedacht für Empfang, Schalter, Praxen, Kanzleien und alle, die unauffällig Hil
 | *Stillen Alarm auf allen Computern erlauben* | aus | Schaltet die Tastenkombination auf allen Clients ein; aus = sie wird innerhalb von Sekunden wieder entfernt |
 | *Tastenkombination* | `Ctrl+Alt+Shift+H` | Strg, Alt, Umschalt oder Win plus eine Funktionstaste, oder zwei bis drei davon plus ein Zeichen. `AltGr` wird als `Ctrl+Alt` verstanden. Strg+Alt plus Zeichen allein wird abgelehnt (das ist AltGr und tippt `@`, `€` …). Bis 0.6 war `Ctrl+Shift+F12` Standard; gespeicherte Einstellungen behalten ihre Kombination |
 | *Zweimal drücken* | aus | Die Kombination muss innerhalb von 3 Sekunden zweimal gedrückt werden; gegen versehentliches Auslösen. Clients vor 0.7 lösen weiter beim ersten Drücken aus |
-| *Titel* | Standardtext der Sprache, auf Deutsch „Stiller Alarm von {user} an {computer}“ | `{user}` und `{computer}` werden ersetzt. Leer folgt der eingestellten Sprache |
-| *Meldung* | Standardtext der Sprache, auf Deutsch „Bitte sofort nachsehen.“ | Was die Empfänger tun sollen. Leer folgt der eingestellten Sprache |
 | *Wiederholungen ignorieren für (s)* | 300 | Nach dem Ende eines Alarms ignoriert Notiflag weitere Auslösungen derselben Sitzung so lange |
 | *Beenden nach (min, 0 = bei Erledigt)* | 0 | 0 = der Alarm bleibt, bis jemand ihn entwarnt |
 
 ## Wer den Alarm bekommt
 
-**Regeln → Stiller Alarm → Standard-Einstellungen**: Empfänger, Ersatz und Eskalation für jeden Alarm, auf den keine
-[Regel](#regeln-andere-empfänger-je-nach-auslöser) passt. Sind keine *Empfänger* gewählt, geht er an alle; am besten wählst du eine
-[Benachrichtigungsgruppe](empfaenger.md#benachrichtigungsgruppen) wie *Empfang und Haustechnik*.
+**Regeln → Stiller Alarm → Für alle anderen** (letzte Zeile der Liste): Empfänger, Ersatz, Stufen und Meldungstext für
+jeden Alarm, auf den keine [Regel](#regeln-andere-empfänger-je-nach-auslöser) passt. Voreingestellt sind *Alle*; am besten
+wählst du eine [Benachrichtigungsgruppe](empfaenger.md#benachrichtigungsgruppen) wie *Empfang und Haustechnik*.
+
+Unter **Meldungstext** stehen *Titel* und *Nachricht*. `{user}` und `{computer}` werden ersetzt. Leer gilt der Standardtext
+der eingestellten Sprache, auf Deutsch „Stiller Alarm von {user} an {computer}“ und „Bitte sofort nachsehen.“
+
+**So läuft dieser Alarm ab** beschreibt in Worten, was mit den gewählten Werten passiert: wer ihn sofort bekommt, wer wann
+dazukommt und wann er an alle geht.
 
 ### Wenn keiner der Empfänger online ist
 
@@ -48,9 +52,9 @@ gemeldet):
 
 | Auswahl | Wirkung |
 |---|---|
-| *An alle Computer senden* (Standard) | Der Alarm geht zusätzlich an alle Computer |
-| *Zusätzlich an diese Ersatzempfänger senden* | Der Alarm geht zusätzlich an die gewählten Ersatzempfänger, z. B. eine Gruppe *Haustechnik* |
-| *Nirgends sonst hin senden* | Der Alarm wird nur markiert |
+| *An alle Computer* (Standard) | Der Alarm geht zusätzlich an alle Computer |
+| *An Ersatzempfänger* | Der Alarm geht zusätzlich an die gewählten Ersatzempfänger, z. B. eine Gruppe *Haustechnik* |
+| *Nur markieren* | Der Alarm wird nur markiert |
 
 Sieht den Alarm danach immer noch niemand, steht unter **Meldungen → Aktiv** in Rot „Niemand, der online ist, sieht
 diesen Alarm!“, das Server-Log enthält `NOBODY online would see it`, und ein verbundener Dienstleister sieht es im
@@ -58,9 +62,9 @@ Hub.
 
 ### Eskalation
 
-Solange sich niemand kümmert, kann der Alarm stufenweise weitere Empfänger erreichen. Unter *Eskalation, solange
-sich niemand kümmert* fügst du mit **+ Stufe hinzufügen** bis zu zehn Stufen hinzu, je mit Minuten (ab dem
-Auslösen) und Empfängern – *zusätzlich an diese Empfänger* oder *an alle Computer*. Beispiel:
+Solange sich niemand kümmert, kann der Alarm stufenweise weitere Empfänger erreichen. Unter *Wenn niemand
+reagiert* fügst du mit **+ Stufe hinzufügen** bis zu zehn Stufen hinzu, je mit Minuten (ab dem
+Auslösen) und Empfängern oder *an alle Computer*. Beispiel:
 
 | Stufe | Nach | An |
 |---|---|---|
@@ -73,19 +77,20 @@ Sobald jemand **Ich kümmere mich** bestätigt, endet die Eskalation. Erreichte 
 
 ### Regeln: andere Empfänger je nach Auslöser
 
-Ab Version 0.10.0. Unter **Regeln → Stiller Alarm → Regeln für den stillen Alarm** legst du fest, dass ein Alarm
+Ab Version 0.10.0. Unter **Regeln → Stiller Alarm → Neue Regel** legst du fest, dass ein Alarm
 je nach auslösender Person an andere Empfänger geht – zum Beispiel aus der Personalabteilung nur an die
 Geschäftsleitung.
 
 | Feld | Bedeutung |
 |---|---|
-| *Wer den Alarm auslöst* | Entra-Gruppen und -Benutzer, AD-Gruppen, OUs, Benutzer, Benachrichtigungsgruppen, Computer oder Computer-Muster. Es reicht, wenn **eines** davon passt |
-| *Empfänger* | Wer den Alarm sieht. Leer = alle |
-| *Eskalation*, *Wenn keiner der Empfänger online ist* | *Wie in den Standard-Einstellungen* oder eigene Werte für diese Regel |
-| *Titel*, *Meldung* | Leer = Texte der Standard-Einstellungen |
+| *Wer löst aus?* | Entra-Gruppen und -Benutzer, AD-Gruppen, OUs, Benutzer, Benachrichtigungsgruppen, Computer oder Computer-Muster. Es reicht, wenn **eines** davon passt |
+| *Wer bekommt ihn sofort?* | Wer den Alarm sieht. Eine neue Regel hat noch keine Empfänger: Wähle welche oder bewusst *Alle* |
+| *Wenn keiner der Empfänger online ist*, *Wenn niemand reagiert* | *Wie „Für alle anderen“* oder eigene Werte für diese Regel |
+| *Meldungstext* | Leer = Texte von *Für alle anderen* |
+| *Aktiv* | Ausgeschaltet bleibt die Regel stehen, greift aber nicht |
 
-- Es gilt die **erste passende** eingeschaltete Regel von oben nach unten; die Reihenfolge änderst du mit ↑ und ↓. Passt
-  keine, gelten die Standard-Einstellungen. Höchstens 5000 Regeln; Schlagwörter und ein Filter halten große Listen
+- Es gilt die **erste passende** eingeschaltete Regel von oben nach unten; die Reihenfolge änderst du mit **↑ Hoch** und **↓ Runter** an der
+  gewählten Regel. Passt keine, gilt *Für alle anderen*. Höchstens 5000 Regeln; Schlagwörter und ein Filter halten große Listen
   übersichtlich, und Regeln lassen sich [als JSON exportieren und importieren](regeln-import-export.md) (ab 0.11.0). Eine Regel hinter einer weiter gefassten ist
   mit [*Greift nie*](regeln-import-export.md#regeln-die-nie-greifen) markiert.
 - **Empfohlen: Benutzergruppen.** Computernamen helfen auf Terminalservern nicht, dort meldet der Client den Namen des
@@ -98,14 +103,16 @@ Geschäftsleitung.
   sich nicht löschen. Beim Umbenennen ziehen die Regeln mit.
 - **Entra-Gruppen als Auslöser** brauchen ein geprüftes Entra-Konto. Clients ab 0.10.0 schicken es beim Auslösen mit; bei
   älteren zählt das zuletzt geprüfte Konto desselben Benutzers an diesem Computer. Lässt es sich nicht prüfen, passt die
-  Regel nicht und die nächste passende oder der Standard gilt: Der Alarm geht **immer** raus.
+  Regel nicht und die nächste passende oder *Für alle anderen* gilt: Der Alarm geht **immer** raus.
 
 > **Vertrauliche Alarme:** Auch mit Regel kann ein Alarm an **alle** Computer gehen – wenn nach „Ich kümmere mich“ fünf
-> Minuten lang keine Entwarnung kommt, und bei der Einstellung *An alle Computer senden*, wenn keiner der Empfänger
-> online ist. Letzteres ist der Standard; wähle für solche Regeln eigene Ersatzempfänger oder *Nirgends sonst hin senden*.
+> Minuten lang keine Entwarnung kommt, und bei der Einstellung *An alle Computer*, wenn keiner der Empfänger
+> online ist. Letzteres ist der Standard; wähle für solche Regeln eigene Ersatzempfänger oder *Nur markieren*.
+> Unter *So läuft dieser Alarm ab* steht, ob der Alarm im gewählten Kreis bleibt.
 
 **Welche Regel greift?** Computer und Benutzer eintragen und **Prüfen**: Notiflag zeigt Regel, Empfänger, Eskalation und
-Ersatzempfänger, ohne etwas zu senden. Ohne Benutzer zählt, wer zuletzt an dem Computer angemeldet war.
+Ersatzempfänger, ohne etwas zu senden. Ohne Benutzer zählt, wer zuletzt an dem Computer angemeldet war. Geprüft wird der
+gespeicherte Stand. **Probealarm auslösen** daneben schickt einen [Probealarm](#testen) von dort.
 
 Zusätzlich lassen sich unter *Töne* ein eigener Ton und unter *Bezeichnungen vor dem Titel* ein eigenes Etikett für
 den stillen Alarm festlegen.
@@ -151,7 +158,8 @@ Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der 
 Probealarm vom selben Computer wird bei einem echten Alarm beendet; Sperrzeit und Grenze zählen Probealarme nicht).
 Unter **Einstellungen → Stiller Alarm → Probealarme**:
 
-- **Probealarm auslösen**: als käme er von einem gewählten Computer (der Client muss dort laufen). Für die
+- **Probealarm auslösen** (auch unter **Regeln → Stiller Alarm**): Notiflag fragt vorher nach und nennt die Empfänger, denn der
+  Probealarm geht an echte Leute. Er läuft, als käme er von einem gewählten Computer (der Client muss dort laufen). Für die
   [Regeln](#regeln-andere-empfänger-je-nach-auslöser) zählt, wer dort zuletzt angemeldet war – nicht du; unter **Meldungen** steht „geprüft als …“.
 - **Übung: Probemodus für 60 Minuten**: Jeder Alarm über die Tastenkombination ist in dieser Zeit ein Probealarm –
   zum Üben mit der echten Tastenkombination. **Probemodus beenden** schaltet vorher zurück.

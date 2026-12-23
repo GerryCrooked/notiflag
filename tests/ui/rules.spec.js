@@ -6,16 +6,16 @@ const { test, expect, signIn, checkPage } = require('./fixtures');
 const FILES = path.join(__dirname, 'files');
 const today = () => new Date().toISOString().slice(0, 10);
 
-// One rule list on its page: the toolbar (filter, export, import) and the list. Monitoring has export,
-// import and earlier states in a box of its own above the page (io), opened with a button.
+// One rule list on its page: the filter and the list; export, import and earlier states are in a box of
+// their own above the page (io), opened with a button.
 function rules(page, kind) {
   const tools = page.locator(kind === 'alarm' ? '#alarmRulesTools' : '#rulesTools');
   const list = page.locator(kind === 'alarm' ? '#alarmRules' : '#rules');
   const items = list.locator('.item');
-  const io = kind === 'alarm' ? tools : page.locator('#rulesIo');
+  const io = page.locator(kind === 'alarm' ? '#alarmIo' : '#rulesIo');
   const openIo = async () => {
-    const button = page.locator('#rulesIoOpen');
-    if (kind === 'monitoring' && await button.getAttribute('aria-expanded') === 'false') await button.click();
+    const button = page.locator(kind === 'alarm' ? '#alarmIoOpen' : '#rulesIoOpen');
+    if (await button.getAttribute('aria-expanded') === 'false') await button.click();
   };
   return {
     tools, list, items,
@@ -48,12 +48,14 @@ async function openPage(page, tab, sub) {
 }
 
 async function addAlarmRule(page, { name, tags, source }) {
+  await page.locator('#alarmRuleNew').click();
   await page.locator('#arName').fill(name);
   await page.locator('#arTags').fill(tags);
   const sources = page.locator('#arSources');
   await sources.locator('select').selectOption('host');
   await sources.locator('input[list]').fill(source);
   await sources.locator('input[list]').press('Enter');
+  await page.locator('#arTargets [data-all]').click(); // everyone has to be chosen on purpose
   await page.locator('#arSave').click();
   await expect(rules(page, 'alarm').item(name)).toHaveCount(1);
 }
@@ -84,17 +86,19 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await checkPage(page, request, 'three alarm rules');
 
   // An invalid keyword: a German message, nothing stored.
+  await page.locator('#alarmRuleNew').click();
   await page.locator('#arName').fill('Klicktest X');
   await page.locator('#arTags').fill('ä!');
   await page.locator('#arSources select').selectOption('host');
   await page.locator('#arSources input[list]').fill('PC-X');
+  await page.locator('#arTargets [data-all]').click();
   page.expectRefused();
   await page.locator('#arSave').click();
   await expect(page.locator('#arMsg')).toHaveText('Schlagwörter dürfen nur Kleinbuchstaben, Ziffern, - _ und Punkte enthalten (höchstens 40 Zeichen)');
   await expect(r.items).toHaveCount(3);
   await checkPage(page, request, 'invalid keyword');
-  await page.locator('#arName').fill('');
-  await page.locator('#arTags').fill('');
+  await page.locator('#arCancel').click();
+  await expect(page.locator('#arName')).toHaveValue('Klicktest A');
 
   // Filter: keywords and words together, an empty filter shows all again.
   await r.filter('tag:kritis');
@@ -106,7 +110,9 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await expect(r.items).toHaveCount(3);
 
   // Order: C to the top; it stays there after a reload.
+  await r.item('Klicktest C').locator('.choose').click();
   await r.item('Klicktest C').locator('button', { hasText: '↑' }).click();
+  await expect.poll(() => r.names()).toEqual(['Klicktest A', 'Klicktest C', 'Klicktest B']);
   await r.item('Klicktest C').locator('button', { hasText: '↑' }).click();
   await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B']);
   await page.reload();
@@ -114,12 +120,13 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await expect.poll(() => r.names()).toEqual(['Klicktest C', 'Klicktest A', 'Klicktest B']);
 
   // Edit, with the kind of the first source shown; cancel leaves the rule as it was.
-  await r.item('Klicktest B').getByRole('button', { name: 'Bearbeiten' }).click();
+  await r.item('Klicktest B').locator('.choose').click();
+  await expect(page.locator('#arHeading')).toHaveText('Regel ändern');
   await expect(page.locator('#arName')).toHaveValue('Klicktest B');
   await expect(page.locator('#arSources select')).toHaveValue('computer');
+  await page.locator('#arName').fill('Anders');
   await page.locator('#arCancel').click();
-  await expect(page.locator('#arName')).toHaveValue('');
-  await r.item('Klicktest B').getByRole('button', { name: 'Bearbeiten' }).click();
+  await expect(page.locator('#arName')).toHaveValue('Klicktest B');
   await page.locator('#arName').fill('Klicktest B2');
   await page.locator('#arSave').click();
   await expect(r.item('Klicktest B2')).toHaveCount(1);
@@ -218,7 +225,8 @@ test('silent alarm rules: create, keywords, filter, order, edit, export, import,
   await expect.poll(async () => (await (await api.get('/api/admin/alarm/rules')).json()).rules).toEqual(replaced);
 
   // A single rule: the confirm question, then it is gone, and comes back from the earlier states.
-  await r.item('Klicktest A').getByRole('button', { name: 'Löschen' }).click();
+  await r.item('Klicktest A').locator('.choose').click();
+  await page.locator('#arDelete').click();
   await expect(r.items).toHaveCount(2);
   await expect(r.msg).toHaveText('Regel gelöscht. Rückgängig');
   await r.openHistory();
@@ -243,7 +251,8 @@ test('undo: a state that names a deleted group says so and changes nothing', asy
   await signIn(page);
   await openPage(page, 'rules', 'alarm');
   const r = rules(page, 'alarm');
-  await r.item('Nacht').getByRole('button', { name: 'Löschen' }).click();
+  await r.item('Nacht').locator('.choose').click();
+  await page.locator('#arDelete').click();
   await expect(r.items).toHaveCount(1);
   expect((await api.delete('/api/admin/teams/' + team.id)).ok()).toBe(true);
   await r.undo.click();
@@ -372,16 +381,20 @@ test('rules that never apply: warning at the rule, jump, after saving, in the im
   await expect(r.items.first()).toHaveClass(/flash/);
 
   // Saving such a rule works, and says so.
+  await page.locator('#alarmRuleNew').click();
   await page.locator('#arName').fill('Empfang 2');
   const sources = page.locator('#arSources');
   await sources.locator('select').selectOption('host');
   await sources.locator('input[list]').fill('PC-EMPFANG-02');
   await sources.locator('input[list]').press('Enter');
+  await page.locator('#arTargets [data-all]').click();
   await page.locator('#arSave').click();
   await expect(page.locator('#arMsg')).toHaveText('Gespeichert. Greift nie: Regel 1 „Empfang“ kommt vorher.');
   await expect(r.items.locator('.never')).toHaveCount(2);
   // Switched off, the first rule hides nothing.
-  await r.items.first().getByRole('button', { name: 'Ausschalten' }).click();
+  await r.items.first().locator('.choose').click();
+  await page.locator('#arEnabled').uncheck();
+  await page.locator('#arSave').click();
   await expect(r.items.locator('.never')).toHaveCount(0);
 
   // Monitoring: the import preview names the rules that would never apply, and still allows Apply.
@@ -406,7 +419,8 @@ test('click test rc.2: undo ends with the next change, stale preview reloads the
   const r = rules(page, 'alarm');
 
   // The question names the rule; Undo is gone once another rule is added (B1).
-  await r.item('Klicktest B').getByRole('button', { name: 'Löschen' }).click();
+  await r.item('Klicktest B').locator('.choose').click();
+  await page.locator('#arDelete').click();
   expect(page.dialogs.at(-1)).toBe('Regel 2 „Klicktest B“ löschen?');
   await expect(r.undo).toBeVisible();
   await addAlarmRule(page, { name: 'Klicktest D', tags: '', source: 'PC-D' });
@@ -436,6 +450,8 @@ test('click test rc.2: undo ends with the next change, stale preview reloads the
 
   // The answer of a restore stands right above the earlier states, not below them (B3).
   await r.openHistory();
+  await r.history.locator('.snapshots li').first().getByRole('button', { name: 'Wiederherstellen' }).click();
+  await expect(r.msg).toContainText('Früherer Stand wiederhergestellt');
   const msgBox = await r.msg.boundingBox(), historyBox = await r.history.boundingBox();
   expect(msgBox.y).toBeLessThan(historyBox.y);
   await checkPage(page, request, 'click test rc.2');

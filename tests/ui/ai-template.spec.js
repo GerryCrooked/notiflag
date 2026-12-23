@@ -4,14 +4,14 @@ const fs = require('fs');
 const { test, expect, signIn, checkPage } = require('./fixtures');
 
 for (const [kind, hash, tools, file] of [
-  ['alarm', '#rules/alarm', '#alarmRulesTools', 'notiflag-alarm-rules-ki-vorlage.zip'],
+  ['alarm', '#rules/alarm', '#alarmIo', 'notiflag-alarm-rules-ki-vorlage.zip'],
   ['monitoring', '#rules/monitoring', '#rulesIo', 'notiflag-monitoring-rules-ki-vorlage.zip'],
 ]) {
   test(`AI template for ${kind} rules`, async ({ page, request }, testInfo) => {
     await signIn(page);
     await page.goto('/' + hash);
     await page.reload();
-    if (kind === 'monitoring') await page.locator('#rulesIoOpen').click();
+    await page.locator(kind === 'monitoring' ? '#rulesIoOpen' : '#alarmIoOpen').click();
     const bar = page.locator(tools + ' .rtools').first();
     const button = bar.getByRole('button', { name: 'KI-Vorlage' });
     await expect(button).toBeVisible();

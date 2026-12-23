@@ -24,7 +24,7 @@ test('the menu, every page with its address, and Back', async ({ page, request }
   await expect(page.locator('#integrationForm')).toBeHidden();
   await sub(page, 'rules', 'alarm').click();
   await expect(page).toHaveURL(/#rules\/alarm$/);
-  for (const id of ['#alarmStandardForm', '#alarmRules', '#alarmRuleForm']) await expect(page.locator(id)).toBeVisible();
+  for (const id of ['#alarmRest', '#alarmDesk .ruleedit']) await expect(page.locator(id)).toBeVisible();
   await nav(page, 'monitoring').click();
   await expect(page).toHaveURL(/#monitoring$/);
   for (const id of ['#integrationForm', '#inbound']) await expect(page.locator(id)).toBeVisible();
@@ -196,8 +196,8 @@ test('changing the page never drops changes without asking', async ({ page, api 
     expect(page.dialogs.length).toBe(4);
     await expect(page.locator('#alarmStandardForm')).toBeVisible();
     // Saved: no question any more.
-    await page.locator('#alarmStandardForm').getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.locator('#alarmStandardMsg')).toHaveText('Gespeichert.');
+    await page.locator('#arSave').click();
+    await expect(page.locator('#arMsg')).toHaveText('Gespeichert.');
     await sub(page, 'rules', 'monitoring').click();
     await expect(page.locator('#ruleForm')).toBeVisible();
     expect(page.dialogs.length).toBe(4);
@@ -257,8 +257,8 @@ test('standard settings of the silent alarm stand with its rules', async ({ page
     await form.locator('#sAlarmFallback').selectOption('off');
     await form.locator('#sAlarmStepAdd').click();
     await form.locator('.step select').first().selectOption('all');
-    await form.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.locator('#alarmStandardMsg')).toHaveText('Gespeichert.');
+    await page.locator('#arSave').click();
+    await expect(page.locator('#arMsg')).toHaveText('Gespeichert.');
     expect(await settingsOf(api)).toMatchObject({ subtitle: 'Von nebenan', alarm_minutes: 7, alarm_targets: ['team:EDV'], alarm_fallback: 'off',
       alarm_escalation: [{ minutes: 5, all: true, targets: [] }] });
     // The other half, by its link; saving there leaves the recipients alone.
@@ -280,8 +280,8 @@ test('standard settings of the silent alarm stand with its rules', async ({ page
     await page.locator('#sAlarmFallback').selectOption('targets');
     await page.route('**/api/admin/settings', (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 400, body: 'nope' }) : route.continue()));
     page.expectRefused();
-    await form.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.locator('#alarmStandardMsg')).toHaveText('nope');
+    await page.locator('#arSave').click();
+    await expect(page.locator('#arMsg')).toHaveText('nope');
     await expect(page.locator('#sAlarmFallback')).toHaveValue('targets');
     await page.unroute('**/api/admin/settings');
   } finally {
@@ -303,16 +303,16 @@ test('the server is gone: a note on top, entries and data stay', async ({ page, 
     let gone = true;
     await page.route('**/api/**', (route) => (gone ? route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }) : route.continue()));
     page.removeAllListeners('console'); // the browser logs every one of these answers
-    await page.locator('#alarmStandardForm').getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.locator('#alarmStandardMsg')).toHaveText('Der Server antwortet nicht.');
+    await page.locator('#arSave').click();
+    await expect(page.locator('#arMsg')).toHaveText('Der Server antwortet nicht.');
     await expect(note).toContainText(/^Der Server antwortet nicht\. Du siehst den Stand von \d\d\.\d\d\.\d\d, \d\d:\d\d\.$/);
     await expect(page.locator('#sAlarmFallback')).toHaveValue('off');
     // Back again: the note goes on its own, the entry is still there and can be saved.
     gone = false;
     await expect(note).toBeHidden({ timeout: 15_000 });
     await expect(page.locator('#sAlarmFallback')).toHaveValue('off');
-    await page.locator('#alarmStandardForm').getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.locator('#alarmStandardMsg')).toHaveText('Gespeichert.');
+    await page.locator('#arSave').click();
+    await expect(page.locator('#arMsg')).toHaveText('Gespeichert.');
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   } finally {
     await put(api, before);

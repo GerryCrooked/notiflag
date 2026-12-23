@@ -29,16 +29,20 @@ Meant for reception desks, counters, practices, law firms and anyone who may nee
 | *Allow the silent alarm on all computers* | off | Enables the key combination on all clients; off = it is removed again within seconds |
 | *Key combination* | `Ctrl+Alt+Shift+H` | Ctrl, Alt, Shift or Win plus a function key, or two or three of them plus a character. `AltGr` is read as `Ctrl+Alt`. Ctrl+Alt plus a character alone is refused (that is AltGr and types `@`, `€` …). Up to 0.6 the default was `Ctrl+Shift+F12`; saved settings keep their combination |
 | *Press twice* | off | The combination has to be pressed twice within 3 seconds, against accidental alarms. Clients before 0.7 still raise on the first press |
-| *Title* | standard text of the language, in English "Silent alarm from {user} at {computer}" | `{user}` and `{computer}` are replaced. Empty follows the server language |
-| *Message* | standard text of the language, in English "Please check on them now." | What recipients should do. Empty follows the server language |
 | *Ignore repeats for (s)* | 300 | After an alarm ends, further presses from the same session are ignored this long |
 | *End after (min, 0 = when resolved)* | 0 | 0 = the alarm stays until someone resolves it |
 
 ## Who gets the alarm
 
-**Rules → Silent alarm → Standard settings**: recipients, fallback and escalation for every alarm that no
-[rule](#rules-other-recipients-depending-on-who-raises-it) fits. Without chosen *recipients* it goes to everyone; best choose a
+**Rules → Silent alarm → For everyone else** (last row of the list): recipients, fallback, steps and text for every alarm
+that no [rule](#rules-other-recipients-depending-on-who-raises-it) fits. The default is *Everyone*; best choose a
 [notification group](recipients.md#notification-groups) such as *Reception and facilities*.
+
+*Title* and *Message* are under **Text of the message**. `{user}` and `{computer}` are replaced. Left empty, the standard
+text of the server language applies, in English "Silent alarm from {user} at {computer}" and "Please check on them now."
+
+**How this alarm runs** says in words what happens with the chosen values: who gets it at once, who is added when, and when
+it goes to everyone.
 
 ### If none of the recipients is online
 
@@ -48,18 +52,18 @@ seconds):
 
 | Choice | Effect |
 |---|---|
-| *Send it to every computer* (default) | The alarm also goes to every computer |
-| *Also send it to these fallback recipients* | The alarm also goes to the chosen fallback recipients, e.g. a group *Facilities* |
-| *Send it nowhere else* | The alarm is only flagged |
+| *To every computer* (default) | The alarm also goes to every computer |
+| *To fallback recipients* | The alarm also goes to the chosen fallback recipients, e.g. a group *Facilities* |
+| *Only flag it* | The alarm is only flagged |
 
 If still nobody sees it, **Messages → Active** shows "Nobody online sees this alarm!" in red, the server log has
 `NOBODY online would see it`, and a connected service provider sees it in the hub.
 
 ### Escalation
 
-While nobody takes care of it, the alarm can reach more people step by step. Under *Escalation while nobody takes
-care of it*, **+ Add step** adds up to ten steps, each with minutes (from when it was raised) and recipients –
-*also to these recipients* or *to every computer*. Example:
+While nobody takes care of it, the alarm can reach more people step by step. Under *If nobody responds*,
+**+ Add step** adds up to ten steps, each with minutes (from when it was raised) and recipients
+or *to every computer*. Example:
 
 | Step | After | To |
 |---|---|---|
@@ -72,18 +76,19 @@ under **Messages → Active**.
 
 ### Rules: other recipients depending on who raises it
 
-From version 0.10.0. Under **Rules → Silent alarm → Rules for the silent alarm** you decide that an alarm goes to other
+From version 0.10.0. Under **Rules → Silent alarm → New rule** you decide that an alarm goes to other
 recipients depending on who raises it – for example from the HR department only to management.
 
 | Field | Meaning |
 |---|---|
-| *Who raises the alarm* | Entra groups and users, AD groups, OUs, users, notification groups, computers or computer patterns. **One** match is enough |
-| *Recipients* | Who sees the alarm. Empty = everyone |
-| *Escalation*, *If none of the recipients is online* | *As in the standard settings* or own values for this rule |
-| *Title*, *Message* | Empty = texts of the standard settings |
+| *Who raises it?* | Entra groups and users, AD groups, OUs, users, notification groups, computers or computer patterns. **One** match is enough |
+| *Who gets it at once?* | Who sees the alarm. A new rule has no recipients yet: choose some, or *Everyone* on purpose |
+| *If none of the recipients is online*, *If nobody responds* | *As “For everyone else”* or own values for this rule |
+| *Text of the message* | Empty = texts of *For everyone else* |
+| *Active* | Switched off, the rule stays in the list but does not apply |
 
-- The **first** switched-on rule that fits applies, from top to bottom; change the order with ↑ and ↓. Without a match, the
-  standard settings apply. At most 5000 rules; keywords and a filter keep large lists manageable, and rules can be
+- The **first** switched-on rule that fits applies, from top to bottom; change the order with **↑ Up** and
+  **↓ Down** at the chosen rule. Without a match, *For everyone else* applies. At most 5000 rules; keywords and a filter keep large lists manageable, and rules can be
   [exported and imported as JSON](rules-import-export.md) (from 0.11.0). A rule behind a wider one is marked
   [*Never applies*](rules-import-export.md#rules-that-never-apply).
 - **Recommended: user groups.** Computer names do not help on terminal servers, because the client reports the name of the
@@ -96,14 +101,16 @@ recipients depending on who raises it – for example from the HR department onl
   when it is renamed.
 - **Entra groups as source** need a verified Entra account. Clients from 0.10.0 send it when raising the alarm; for older
   ones the account last verified for the same user at that computer counts. If it cannot be verified, the rule does not fit
-  and the next one that does, or the standard, applies: the alarm **always** goes out.
+  and the next one that does, or *For everyone else*, applies: the alarm **always** goes out.
 
 > **Confidential alarms:** with a rule, too, an alarm can go to **every** computer – when no all-clear follows within five
-> minutes of "I'll take care of it", and with the setting *Send it to every computer* when none of the recipients is
-> online. The latter is the default; for such rules choose own fallback recipients or *Send it nowhere else*.
+> minutes of "I'll take care of it", and with the setting *To every computer* when none of the recipients is
+> online. The latter is the default; for such rules choose own fallback recipients or *Only flag it*.
+> *How this alarm runs* says whether the alarm stays with the chosen recipients.
 
 **Which rule applies?** Enter computer and user and press **Check**: Notiflag shows the rule, recipients, escalation and
-fallback without sending anything. Without a user, the one seen last at the computer counts.
+fallback without sending anything. Without a user, the one seen last at the computer counts. It uses what is saved.
+**Raise test alarm** beside it sends a [test alarm](#test) from there.
 
 Under *Sounds* you can also choose a sound, and under *Labels in front of the title* a label, for the silent alarm.
 
@@ -148,7 +155,8 @@ hub who took it. Clients before 0.7 keep showing the alarm without claiming.
 from the same computer ends when a real one comes; cooldown and limit leave tests out). Under
 **Settings → Silent alarm → Test alarms**:
 
-- **Raise test alarm**: as if from a chosen computer (its client has to be running). For the
+- **Raise test alarm** (also under **Rules → Silent alarm**): Notiflag asks first and names the recipients, because the test
+  alarm goes to real people. It runs as if from a chosen computer (its client has to be running). For the
   [rules](#rules-other-recipients-depending-on-who-raises-it), the user last signed in there counts – not you; **Messages** says "checked as …".
 - **Drill: test mode for 60 minutes**: every alarm raised with the key combination is a test alarm in that time –
   for practising with the real key combination. **End test mode** switches back earlier.
