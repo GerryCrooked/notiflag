@@ -46,20 +46,20 @@ A notification group bundles any recipients under one name – for example *Acco
 `PC-ACC-*` + user `boss`.
 
 **Computers → Groups → Create or change a group**: name, members (the same kinds as above), **Save**.
-The group can then be chosen as recipient for every message, rule and integration.
+The group can then be chosen as recipient for every message, rule and source.
 
 Why groups?
 
-- Membership is maintained in one place; rules and integrations stay unchanged.
-- A new name applies everywhere at once: in settings, rules, integrations and all messages that are running, planned
+- Membership is maintained in one place; rules and sources stay unchanged.
+- A new name applies everywhere at once: in settings, rules, sources and all messages that are running, planned
   or waiting for approval. Messages in the history that are over keep the old name.
 - With a [hub](service-provider-hub.md) your service provider sees only the **names** of the groups you
   [share](service-provider-hub.md#share-groups-with-the-provider) and can address them – who is in them is your decision.
 - The [silent alarm](silent-alarm.md) typically goes to a group such as *Reception and facilities*.
 
-A group can only be deleted once it is not used anywhere: not in the settings, in no rule, no integration and no open
-message. Otherwise the error names the place. If an integration from an older version still names a group that no
-longer exists, the list of integrations shows a warning there; choose its recipients again.
+A group can only be deleted once it is not used anywhere: not in the settings, in no rule, no source and no open
+message. Otherwise the error names the place. If a source from an older version still names a group that no
+longer exists, the list of sources shows a warning there; choose its recipients again.
 
 ## Where recipients are set
 
@@ -67,7 +67,7 @@ longer exists, the list of integrations shows a warning there; choose its recipi
 |---|---|
 | New message | Recipients of this message |
 | Rule (monitoring) | Recipients of every message the rule matches |
-| Integration → *Default recipients* | Recipients of this integration's messages without a matching rule |
+| Source → *Recipients* | Recipients of this source's messages without a matching rule |
 | Silent alarm | Who sees the alarm |
 | Service provider's hub | Everyone at your organisation or a notification group you have shared |
 

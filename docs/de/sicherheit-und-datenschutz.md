@@ -18,7 +18,7 @@ Telemetrie.
 |---|---|
 | **Transport** | Der Server spricht HTTP hinter einem TLS-Reverse-Proxy und lauscht standardmäßig nur auf `127.0.0.1`. Der Client verweigert Server ohne HTTPS (außer `localhost`). |
 | **Anmeldung an der Weboberfläche** | Mit `ADMIN_TOKEN` oder einem Verzeichniskonto aus `AD_ADMIN_GROUP`. Sitzungs-Cookie `Secure`, `HttpOnly`, `SameSite=Strict`, gültig `ADMIN_SESSION_HOURS`. Wegen `Secure` bleibt man nur über HTTPS angemeldet (Ausnahme in den meisten Browsern: `http://127.0.0.1` und `http://localhost`). Fehlgeschlagene Anmeldungen werden verzögert; es gibt keine Kontosperre. |
-| **Tokens** | `ADMIN_TOKEN` (alles) und `CLIENT_TOKEN` (Meldungen lesen, stillen Alarm auslösen) liegen in `.env`: zufällig, mindestens 32 Zeichen, verschieden. Integrations-Tokens werden einmal angezeigt und nur als SHA-256-Hash gespeichert; ein Integrations-Token kann nur seine eigenen Meldungen öffnen und beenden. |
+| **Tokens** | `ADMIN_TOKEN` (alles) und `CLIENT_TOKEN` (Meldungen lesen, stillen Alarm auslösen) liegen in `.env`: zufällig, mindestens 32 Zeichen, verschieden. Tokens der Quellen werden einmal angezeigt und nur als SHA-256-Hash gespeichert; der Token einer Quelle kann nur seine eigenen Meldungen öffnen und beenden. |
 | **Gemeinsamer Client-Token** | Alle Arbeitsplätze nutzen denselben `CLIENT_TOKEN`, lesbar für lokale Benutzer. Der Client meldet Benutzer- und Computernamen selbst. Empfänger steuern daher, **wem eine Meldung angezeigt wird**, nicht wer sie lesen **könnte**. Keine vertraulichen Inhalte in Meldungen. |
 | **Verzeichnis** | LDAP mit StartTLS oder LDAPS und Zertifikatsprüfung, nur lesendes Konto. Verschachtelte Gruppen zählen für Empfänger, nicht für die Admin-Anmeldung. |
 | **Entra ID** | Eigene App-Registrierung in deinem Tenant, nur lesende Rechte, Anmeldung mit Zertifikat statt Kennwort; der private Schlüssel bleibt auf dem Server. Welches Konto an einem PC sitzt, übernimmt der Server nicht vom Client, sondern prüft ein von Microsoft signiertes Token. Siehe [Entra ID](entra-id.md). |
@@ -41,10 +41,10 @@ Alles liegt in einer SQLite-Datei auf deinem Server:
 
 | Daten | Inhalt | Aufbewahrung |
 |---|---|---|
-| Meldungen | Titel, Text, Dringlichkeit, Empfänger, Zeiten, wer angelegt/freigegeben/beendet hat (Benutzername, `api`, Integration, Dienstleister, `alarm:<benutzer>@<computer>`) | beendet: `RETENTION_DAYS` (Standard 90) Tage |
+| Meldungen | Titel, Text, Dringlichkeit, Empfänger, Zeiten, wer angelegt/freigegeben/beendet hat (Benutzername, `api`, Quelle, Dienstleister, `alarm:<benutzer>@<computer>`) | beendet: `RETENTION_DAYS` (Standard 90) Tage |
 | Computer | Computername, zuletzt angemeldeter Benutzer, Client-Version, letzter Kontakt, Zeitpunkt der letzten Abmeldung (ab 0.13, für die Übersicht „Computer, die sich nicht mehr melden“) | angezeigt und gezählt 30 Tage; ein Eintrag je Computer bleibt gespeichert (derzeit ohne automatische Löschung) |
 | Sitzungen | Computername, Benutzer, letzter Kontakt, mit Entra ID auch die Objekt-ID des geprüften Kontos; nötig für den stillen Alarm auf Terminalservern | etwa 10 Minuten nach dem letzten Kontakt |
-| Einstellungen | Branding, Leiste, Töne, stiller Alarm, Benachrichtigungsgruppen, Integrationen (Token als Hash), Regeln | bis zur Änderung |
+| Einstellungen | Branding, Leiste, Töne, stiller Alarm, Benachrichtigungsgruppen, Quellen (Token als Hash), Regeln | bis zur Änderung |
 | Sicherungen auf dem Server | alles aus dieser Tabelle, was in der Datenbank steht, als Kopie in `/data/backups` | automatische: die letzten 7 (einstellbar, `0` = keine); vor einer Wiederherstellung: die letzten 5; von Hand angelegte: bis zum Löschen |
 | Verzeichnis | Benutzernamen, Gruppen, OUs aus dem AD | nur im Arbeitsspeicher, regelmäßig neu gelesen |
 | Entra-Empfänger (nur mit `ENTRA_ENABLED=yes`) | Name und Objekt-ID der als Empfänger verwendeten Gruppen und Benutzer (bei Benutzern auch der Anmeldename), dazu die Objekt-IDs der Gruppenmitglieder ohne Namen | solange verwendet, danach 24 Stunden |
@@ -87,7 +87,7 @@ Sonst nichts: keine Telemetrie, keine Nutzungsstatistik, keine externen Schrifte
 
 ## Protokolle
 
-- **Server-Log** (`docker compose logs`): Starts, Monitoring-Ereignisse (Integration, Schlüssel, Ergebnis),
+- **Server-Log** (`docker compose logs`): Starts, Monitoring-Ereignisse (Quelle, Schlüssel, Ergebnis),
   Verzeichnisabgleich, stille Alarme mit Benutzer, Computer und Absenderadresse. Rotation über die Log-Einstellungen
   von Docker.
 - **Client-Log** `%LOCALAPPDATA%\Notiflag\client.log`: Start, Verbindung, Entscheidungen zur Anzeige, Namen der

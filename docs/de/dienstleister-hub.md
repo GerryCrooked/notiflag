@@ -41,9 +41,9 @@ Jeder Kunde behält einen vollständigen eigenen Server; er arbeitet weiter, wen
   oder verworfen wurde – und von wem – oder ob die Gruppe nicht freigegeben ist.
 - **Muster** lassen sich ins Kundenfeld tippen und über die API verwenden: `Praxis*` für alle Kunden, deren Name so
   beginnt, `*/Buchhaltung` für diese Gruppe bei jedem Kunden, `Name/Gruppe` für eine Gruppe eines Kunden.
-- **Kein versehentliches Senden**: Im Hub braucht jede Meldung, Regel und Integration einen gewählten Empfänger. *Nur
+- **Kein versehentliches Senden**: Im Hub braucht jede Meldung, Regel und Quelle einen gewählten Empfänger. *Nur
   Rechner direkt an diesem Hub* meint die eigenen Arbeitsplätze des Dienstleisters, nicht die der Kunden.
-- **Zentrales Monitoring**: Integrationen und Regeln funktionieren im Hub wie in jedem Server; mit Empfänger *Kunde*
+- **Zentrales Monitoring**: Quellen und Regeln funktionieren im Hub wie in jedem Server; mit Empfänger *Kunde*
   speist ein zentrales Monitoring die Leisten der Kunden.
 - **Stille Alarme** der Kunden sieht der Dienstleister mit Titel und Uhrzeit und kann sie beenden.
 
@@ -108,7 +108,7 @@ Wer in einer Gruppe ist, entscheidet der Kunde; der Hub kennt nur den Namen. Die
 Kunde legt sie einmal an, der Dienstleister spricht sie als `Kunde/Gruppe` an, ohne Zugriff auf den Tenant des Kunden.
 
 Für seine eigenen Arbeitsplätze verbindet der Dienstleister den Hub wie jeden Server mit [Entra ID](entra-id.md), mit
-seinem eigenen Tenant. Dann stehen auch im Hub Entra-Gruppen und -Benutzer für Meldungen, Regeln und Integrationen zur
+seinem eigenen Tenant. Dann stehen auch im Hub Entra-Gruppen und -Benutzer für Meldungen, Regeln und Quellen zur
 Wahl.
 
 ## Was an den Hub geht

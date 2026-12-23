@@ -87,7 +87,7 @@
         "order": 11,
         "slug": "monitoring",
         "title": "Monitoring anbinden",
-        "description": "Monitoring, RMM, Ticketsysteme und Microsoft 365 an Notiflag anbinden – Integrationen, Regeln, Wartezeit, Schlüssel und Fehlersuche.",
+        "description": "Monitoring, RMM, Ticketsysteme und Microsoft 365 an Notiflag anbinden – Quellen, Regeln, Wartezeit, Schlüssel und Fehlersuche.",
         "path": "de/monitoring.md"
       },
       {
@@ -249,7 +249,7 @@
         "order": 11,
         "slug": "monitoring",
         "title": "Connect your monitoring",
-        "description": "Connect monitoring, RMM, ticket systems and Microsoft 365 to Notiflag – integrations, rules, delay, keys and troubleshooting.",
+        "description": "Connect monitoring, RMM, ticket systems and Microsoft 365 to Notiflag – sources, rules, delay, keys and troubleshooting.",
         "path": "en/monitoring.md"
       },
       {

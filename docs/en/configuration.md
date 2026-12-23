@@ -14,7 +14,7 @@ Notiflag has two places for settings:
 
 - **`.env`** next to `compose.yaml`: secrets, network, directory, Entra ID, license, hub, Microsoft 365. Changes apply after
   `docker compose up -d`.
-- **Web UI → Settings**: everything users see and hear. Changes apply to all clients immediately. Integrations, rules
+- **Web UI → Settings**: everything users see and hear. Changes apply to all clients immediately. Sources, rules
   and groups have their own pages: **Monitoring**, **Rules** and **Computers → Groups**.
 
 ## Settings in `.env`

@@ -18,7 +18,7 @@ telemetry.
 |---|---|
 | **Transport** | The server speaks HTTP behind a TLS reverse proxy and by default listens on `127.0.0.1` only. The client refuses servers without HTTPS (except `localhost`). |
 | **Web UI sign-in** | With `ADMIN_TOKEN` or a directory account from `AD_ADMIN_GROUP`. Session cookie `Secure`, `HttpOnly`, `SameSite=Strict`, valid for `ADMIN_SESSION_HOURS`. Because of `Secure`, a sign-in only lasts over HTTPS (exception in most browsers: `http://127.0.0.1` and `http://localhost`). Failed sign-ins are delayed; there is no account lockout. |
-| **Tokens** | `ADMIN_TOKEN` (everything) and `CLIENT_TOKEN` (read messages, raise the silent alarm) live in `.env`: random, at least 32 characters, different. Integration tokens are shown once and stored as SHA-256 hashes only; an integration token can only open and resolve its own messages. |
+| **Tokens** | `ADMIN_TOKEN` (everything) and `CLIENT_TOKEN` (read messages, raise the silent alarm) live in `.env`: random, at least 32 characters, different. Tokens of sources are shown once and stored as SHA-256 hashes only; the token of a source can only open and resolve its own messages. |
 | **Shared client token** | All desktops use the same `CLIENT_TOKEN`, readable by local users. The client states its own user and computer name. Recipients therefore control **who is shown** a message, not who **could** read it. No confidential content in messages. |
 | **Directory** | LDAP with StartTLS or LDAPS and certificate verification, read-only account. Nested groups count for recipients, not for admin sign-in. |
 | **Entra ID** | Your own app registration in your tenant, read-only permissions, sign-in with a certificate instead of a password; the private key stays on the server. The server does not take the client's word for who sits at a PC but checks a token signed by Microsoft. See [Entra ID](entra-id.md). |
@@ -41,10 +41,10 @@ Everything is in one SQLite file on your server:
 
 | Data | Content | Retention |
 |---|---|---|
-| Messages | Title, text, severity, recipients, times, who created/approved/resolved (user name, `api`, integration, service provider, `alarm:<user>@<computer>`) | resolved: `RETENTION_DAYS` (default 90) days |
+| Messages | Title, text, severity, recipients, times, who created/approved/resolved (user name, `api`, source, service provider, `alarm:<user>@<computer>`) | resolved: `RETENTION_DAYS` (default 90) days |
 | Computers | Computer name, last signed-in user, client version, last contact, time of the last goodbye (from 0.13, for the overview "Computers that stopped reporting") | shown and counted for 30 days; one record per computer is kept (currently without automatic deletion) |
 | Sessions | Computer name, user, last contact, with Entra ID also the object ID of the verified account; needed for the silent alarm on terminal servers | about 10 minutes after the last contact |
-| Settings | Branding, bar, sounds, silent alarm, notification groups, integrations (token as hash), rules | until changed |
+| Settings | Branding, bar, sounds, silent alarm, notification groups, sources (token as hash), rules | until changed |
 | Backups on the server | everything of this table that is in the database, as a copy in `/data/backups` | automatic ones: the newest 7 (adjustable, `0` = none); before a restore: the newest 5; saved by hand: until deleted |
 | Directory | User names, groups, OUs from AD | in memory only, re-read regularly |
 | Entra recipients (only with `ENTRA_ENABLED=yes`) | Name and object ID of the groups and users used as recipients (for users also the sign-in name), plus the object IDs of group members without names | while in use, then 24 hours |
@@ -85,7 +85,7 @@ Nothing else: no telemetry, no usage statistics, no external fonts or scripts in
 
 ## Logs
 
-- **Server log** (`docker compose logs`): starts, monitoring events (integration, key, outcome), directory sync,
+- **Server log** (`docker compose logs`): starts, monitoring events (source, key, outcome), directory sync,
   silent alarms with user, computer and sender address. Rotation through Docker's log settings.
 - **Client log** `%LOCALAPPDATA%\Notiflag\client.log`: start, connection, display decisions, names of targets with
   reachable/not reachable, the cause found while the server is away. Never the token, never the title or text of a

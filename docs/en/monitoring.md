@@ -2,7 +2,7 @@
 id: monitoring
 title: Connect your monitoring
 seo_title: Connect monitoring: Zabbix, Checkmk, PRTG & webhooks
-description: Connect monitoring, RMM, ticket systems and Microsoft 365 to Notiflag – integrations, rules, delay, keys and troubleshooting.
+description: Connect monitoring, RMM, ticket systems and Microsoft 365 to Notiflag – sources, rules, delay, keys and troubleshooting.
 lang: en
 slug: monitoring
 order: 11
@@ -92,7 +92,7 @@ see the Atera guide.
         problem ──► already open for this key? ── yes ──► "duplicate" (nothing changes)
            │ no
            ├─ a rule matches ─────────────► message in the rule's words        "created"
-           └─ no rule: integration policy ─► Hold for approval                 "draft"
+           └─ no rule: source's setting ──► Hold for approval                 "draft"
                                              Publish as received               "created"
                                              Ignore                            "ignored"
         recovery ─► open message for this key? ─► published: green "Resolved" "resolved"
@@ -100,31 +100,39 @@ see the Atera guide.
                                                    none: nothing                "ignored"
 ```
 
-- **One integration per monitoring system** (or per instance). Keys are only compared within one integration.
-- **Rules apply to all integrations**, in the order they were created; the first match wins.
+- **One source per monitoring system** (or per instance). Keys are only compared within one source.
+- **Rules apply to all sources**, in the order they were created; the first match wins.
 - **Delay**: a published message only appears after this time. If the recovery comes first, it is deleted and nobody
   saw it.
-- **Recipients**: a rule's recipients win; without a rule the integration's *Default recipients* apply. Empty =
+- **Recipients**: a rule's recipients win; without a rule those of the source apply. Empty =
   everyone.
 
-## Create an integration
+## Connect a source
 
-1. **Monitoring → Add integration**:
-   - **Name**, e.g. `Zabbix`. It appears as the origin in the history.
-   - **Alerts without a matching rule**: start with **Hold for approval**. Such alerts wait under *Messages → Waiting
-     for approval* until someone clicks *Publish* or *Discard*.
-   - **Wait before showing (seconds)**: `60` is a good value against short blips, `0` while testing.
-   - **Default recipients**: empty for everyone.
-2. **Create**. Notiflag shows the **webhook URL** and a ready `curl` test:
-   `https://status.example.com/api/hooks/sb_0123456789abcdef…`
-3. **Copy it now** – only a hash of the token is stored. Lost it? Delete the integration and create a new one.
+**Monitoring** lists every source with its last event and what happens without a matching rule. **Connect a source** takes
+you through three steps:
 
-Name, handling of alerts, delay and recipients can be changed later with **Edit**; the webhook URL stays the same.
-The change applies to new alerts. The Microsoft 365 integration is found by its name: when renaming it, change
-`M365_INTEGRATION` too.
+1. **What do you connect?** The **system** helps with the name and leads to its guide; it is not stored. The **name**, e.g.
+   `Zabbix`, appears as the origin in the history.
+2. **Enter the address**: after **Create**, Notiflag shows the webhook URL and a ready `curl` test command:
+   `https://status.example.com/api/hooks/sb_0123456789abcdef…`. **Copy it now** – only a hash of the token is stored. Lost
+   it? Delete the source and connect it anew. Once the first event has arrived, it says so here.
+3. **What if no rule fits?**
+   - **Alerts without a matching rule**: start with **Hold for approval**. Such alerts wait under *Messages → Waiting for
+     approval* until someone clicks *Publish* or *Discard*.
+   - **Recipients**: who gets alerts without a matching rule; empty for everyone.
+   - **Wait before showing (seconds)**: applies with a rule, too. `60` is a good value against short blips, `0` while
+     testing.
 
-Treat the URL like a password: whoever has it can put messages on every screen. The integration list shows *last
-event* and a counter – the quickest way to see whether anything arrives at all.
+Everything but the webhook URL can be changed later with **Connection** at the source. The change applies to new alerts.
+The Microsoft 365 source is found by its name: when renaming it, change `M365_INTEGRATION` too. **Delete** is there as
+well: alerts of the source are refused from then on, and you end its open messages by hand.
+
+**Rules** at the source opens the [rules](#rules). If there is a folder with the name of the source, only that one is
+shown, and **New rule** suggests this folder. The folder only sorts the list: rules apply to all sources.
+
+Treat the URL like a password: whoever has it can put messages on every screen. *Last event* is the quickest way to see
+whether anything arrives at all.
 
 ## Problem and recovery
 
@@ -173,9 +181,9 @@ read from left to right: *When this comes in* → *Show this* → *To these peop
 | **Keywords** | Optional, to find rules again: filter the list with `tag:keyword` |
 | **Active** | Switched off, the rule stays in the list but does not apply |
 
-Rules apply to every integration and are tried from top to bottom: the first that fits wins. Change the order with **↑ Up**
+Rules apply to all sources and are tried from top to bottom: the first that fits wins. Change the order with **↑ Up**
 and **↓ Down** at the chosen rule. To change a rule, click it and save at the bottom; with changes not saved yet,
-Notiflag asks before it opens the next one. For whatever fits no rule, the setting of the integration applies (last row
+Notiflag asks before it opens the next one. For whatever fits no rule, the setting of the source applies (last row
 of the list, **Everything else**). From 0.11.0 there can be up to 5000 rules, and they can be
 [exported and imported as JSON](rules-import-export.md), for example prepared with an AI assistant. A rule behind a
 wider pattern is marked [*Never applies*](rules-import-export.md#rules-that-never-apply).
@@ -207,11 +215,11 @@ becomes the pattern.
 
 ### Which rule applies?
 
-From 0.12. Below the chosen rule, enter integration, host and service, if needed title, message and severity as well,
+From 0.12. Below the chosen rule, enter source, host and service, if needed title, message and severity as well,
 and click **Check**.
-Notiflag shows which rule would apply (or what the integration does without a fitting rule), who would get the message,
+Notiflag shows which rule would apply (or what the source does without a fitting rule), who would get the message,
 how the bar would read with the placeholders filled in, the waiting time and the steps of the decision. **Which rule
-applies?** on an entry of the [inbound log](#inbound-log) takes an event as it came in, with its integration.
+applies?** on an entry of the [inbound log](#inbound-log) takes an event as it came in, with its source.
 
 Nothing is stored or sent. The trial uses the same evaluation as a real alert. If a message for the alert is open right
 now, that comes first: a real alert would then only count as a repeat. What the rules decide applies only once that
@@ -280,12 +288,13 @@ Answer: `{"ok": true, "events": ["created"]}` – per recognised event one of `c
 
 ## Inbound log
 
-From 0.12. Under **Monitoring → Inbound log** you see what the integrations sent and what became of it. New
+From 0.12. Under **Monitoring → Inbound log** you see what the sources sent and what became of it. New
 entries appear within a few seconds, without reloading the page. This helps most when an alert was dropped because no
 rule fitted: such entries are marked red.
 
-Each entry shows time, integration, host/service, title, severity and result. Opened, it shows how it was decided
-(which rule fitted, or that none did, which setting of the integration applied, the waiting time) and the received
+The table shows time, source, alert, what Notiflag did, and the rule. A click on the rule opens it, **Create a rule** makes
+one from the alert. Click the alert to see how it was decided
+(which rule fitted, or that none did, which setting of the source applied, the waiting time) and the received
 data. **Show rule …** takes you to the rule, [**Make a rule from it**](#make-a-rule-from-it) creates one, [**Which rule applies?**](#which-rule-applies) tries the
 event against the current rules.
 
@@ -302,14 +311,14 @@ event against the current rules.
 | Refused | Invalid token or data not readable |
 | Nothing recognised | Readable data without a problem or recovery, e.g. an acknowledgement |
 
-Filter by integration, result and text; **Only dropped** shows the dropped alerts. **Pause** freezes the list, for
+Filter by source, result and text; **Only dropped** shows the dropped alerts. **Pause** freezes the list, for
 example while you read an entry. The same thing again within a minute is counted on its entry ("3 times") instead of
 adding a line, so many invalid requests from outside stay one line as well.
 
 **Privacy:** received data can contain names and other personal data. Therefore:
 
 - Entries are deleted after 7 days, and there are at most 5000. Set both under **Keeping entries**; with 0 days
-  Notiflag logs nothing. **Empty the log** deletes all entries at once.
+  Notiflag logs nothing any more and, after asking, deletes all entries. **Empty the log** deletes all entries at once.
 - Tokens, passwords, `Authorization` values and similar fields are removed before anything is stored; request headers
   are never stored.
 - Only admins see the log. It is not transferred to a service provider's hub.
@@ -330,18 +339,18 @@ curl -sS -X POST 'https://status.example.com/api/hooks/<token>' -H 'Content-Type
 
 | Symptom | Cause and fix |
 |---|---|
-| `401 Unknown integration token` | Token copied incompletely or integration deleted |
+| `401 Unknown integration token` | Token copied incompletely or source deleted |
 | `400 JSON body required` | The tool sends form data, or inserts text with quotes unescaped into a JSON template |
 | `SSL certificate problem` | The monitoring server does not trust your certificate – install the root CA there, do not switch verification off |
 | `{"ok":true,"events":[]}` | Neither problem nor recovery – a test button, an acknowledgement, `pending` or an unknown state word |
 | `draft`, but nothing on screen | As designed: *Hold for approval*. Approve it or add a rule |
 | `created`, but nothing on screen yet | The delay is running |
 | Message does not go away | The recovery never arrived (switched off in the monitoring) or arrived with a different key |
-| `ignored` for a recovery | No open message for that key: already resolved, discarded, or sent to another integration |
+| `ignored` for a recovery | No open message for that key: already resolved, discarded, or sent to another source |
 | A discarded alert comes back | The monitoring repeats notifications; after *Discard* the key is free. Stop it at the source |
 | Rule does not match | Patterns must match the whole text: `mail01/*` instead of `mail01`, `*/SMTP` instead of `SMTP` |
 
-The server log has one line per event with integration, key, problem/recovery and outcome:
+The server log has one line per event with source, key, problem/recovery and outcome:
 
 ```bash
 docker compose logs --since 1h notiflag | grep "monitoring event"

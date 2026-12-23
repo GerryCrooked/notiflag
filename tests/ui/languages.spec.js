@@ -112,18 +112,27 @@ test.describe('rule pages in every language', () => {
         if (sub === 'monitoring') {
           // The inbound log has its own page: every entry opened, steps of the decision and received data.
           await page.goto('/#monitoring');
-          const entries = page.locator('#inbound .iblist details');
+          // The form with an address just made, and the connection of a source.
+          await page.locator('#sourceNew').click();
+          await page.locator('#gName').fill('Klicktest Sprachen');
+          await page.locator('#gSave').click();
+          await expect(page.locator('#tokenBox')).toBeVisible();
+          await checkPage(page, request, `${lang} source`, { english: lang === 'de' });
+          problems.push(...(await layoutProblems(page)).map((p) => `source: ${p}`));
+          await page.locator('#gDelete').click();
+          await expect(page.locator('#sourceBox')).toBeHidden();
+          const entries = page.locator('#inbound .iblist .entry');
           await expect(entries).toHaveCount(3);
-          for (const d of await entries.all()) await d.locator('summary').click();
+          for (const d of await entries.all()) await d.locator('.toggle').click();
           await expect(page.locator('#inbound .iblist pre')).toHaveCount(3);
           await checkPage(page, request, `${lang} inbound log`, { english: lang === 'de' });
           problems.push(...(await layoutProblems(page)).map((p) => `inbound log: ${p}`));
           // "Which rule applies?" (B3) with the longest result: a rule, recipients, bar, waiting time, steps.
-          await page.locator('#inbound details.rule [data-act=check]').click();
+          await page.locator('#inbound .entry.rule + .detail [data-act=check]').click();
           await expect(page.locator('#mcResult ol li')).not.toHaveCount(0);
           // "Make a rule from it" (B2): the proposal with its four ways and the trial.
           await page.goto('/#monitoring');
-          await page.locator('#inbound details.rule [data-act=rule-from]').click();
+          await page.locator('#inbound .entry.rule + .detail [data-act=rule-from]').click();
           await expect(page.locator('#rChoices input')).toHaveCount(4);
           await expect(page.locator('#rTrial')).not.toBeEmpty();
         }

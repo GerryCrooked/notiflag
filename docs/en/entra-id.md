@@ -121,7 +121,7 @@ Microsoft's complete text including the `AADSTS` code. The most common ones:
 
 ## Choose recipients
 
-Wherever recipients are set – message, rule, integration, notification group, silent alarm – there are the kinds **Entra
+Wherever recipients are set – message, rule, source, notification group, silent alarm – there are the kinds **Entra
 group** and **Entra user**: type at least two characters of the name and tick the results.
 
 - The server reads the members of groups in use right away and then every `ENTRA_SYNC_MINUTES`, through nested groups as

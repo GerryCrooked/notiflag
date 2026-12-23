@@ -76,7 +76,7 @@ replays all sample payloads from `integrations/` against your own server.
 ## Create the integration
 
 1. Sign in to the Notiflag web UI as an administrator and open **Monitoring**.
-2. Under **Add integration** enter:
+2. Click **Connect a source** and enter:
    * **Name** – e.g. `Zabbix`. It appears in the history as `monitoring:Zabbix`.
    * **Alerts without a matching rule** – start with **Hold for approval**. Alerts then wait under
      *Messages → Waiting for approval* until someone clicks *Publish* or *Discard*.

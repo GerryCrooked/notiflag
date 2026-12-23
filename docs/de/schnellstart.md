@@ -60,7 +60,7 @@ erscheint auf dem Test-PC. **Als behoben markieren** färbt sie grün, nach 90 S
 
 ## 4. Eine Meldung aus dem Monitoring
 
-Unter **Monitoring → Integration hinzufügen**: Name `Test`, *Alarme ohne passende Regel* = **Unverändert
+Unter **Monitoring → Quelle verbinden**: Name `Test`, *Alarme ohne passende Regel* = **Unverändert
 veröffentlichen**, Wartezeit `0`, **Anlegen**. Notiflag zeigt die Webhook-URL einmalig an – kopieren.
 
 ```bash

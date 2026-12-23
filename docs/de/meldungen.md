@@ -68,7 +68,7 @@ Beispiel Wartungsfenster: Titel „ERP heute 20–21 Uhr nicht verfügbar“, Hi
 
 ## Freigeben und verwerfen
 
-Meldungen aus dem Monitoring ohne passende Regel – je nach Einstellung der Integration – und Meldungen vom
+Meldungen aus dem Monitoring ohne passende Regel – je nach Einstellung der Quelle – und Meldungen vom
 Dienstleister – je nach *Meldungen deines Dienstleisters* – landen unter **Wartet auf Freigabe**. Dort sieht sie
 noch niemand.
 
@@ -93,7 +93,7 @@ Jede Meldung hält fest, wer sie angelegt hat, und – falls zutreffend – wer 
 | Angezeigt als | Herkunft |
 |---|---|
 | Benutzername oder `admin` | Ein Admin in der Weboberfläche |
-| *Monitoring* + Name der Integration | Ein Monitoring-System |
+| *Monitoring* + Name der Quelle | Ein Monitoring-System |
 | *API* | Ein Skript mit dem `ADMIN_TOKEN` |
 | *Dienstleister* | Der Hub des Dienstleisters |
 | *stiller Alarm* | Ein Anwender per Tastenkombination |

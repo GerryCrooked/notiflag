@@ -53,9 +53,9 @@ test('which rule applies: typed in and from the inbound log, nothing stored', as
     // From the inbound log: the fields filled as received, with the integration it came from.
     expect((await request.post('/api/hooks/' + held.token, { data: { status: 'DOWN', host: 'klicktest-nas1', service: 'RAID', title: 'RAID beeinträchtigt', message: 'Platte 3 fehlt', severity: 'info' } })).ok()).toBeTruthy();
     await page.locator('#nav [data-tab="monitoring"]').click();
-    const entry = page.locator('#inbound details.draft');
-    await entry.locator('summary').click();
-    await entry.getByRole('button', { name: 'Welche Regel greift?' }).click();
+    const entry = page.locator('#inbound .entry.draft');
+    await entry.locator('.toggle').click();
+    await page.locator('#inbound .entry.draft + .detail').getByRole('button', { name: 'Welche Regel greift?' }).click();
     await expect(page).toHaveURL(/#rules\/monitoring$/);
     await expect(page.locator('#mcIntegration')).toHaveValue(held.integration.id);
     await expect(page.locator('#mcHost')).toHaveValue('klicktest-nas1');

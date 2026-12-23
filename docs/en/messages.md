@@ -66,7 +66,7 @@ automatically at* 9:00 pm.
 
 ## Approve and discard
 
-Messages from monitoring without a matching rule – depending on the integration's setting – and messages from the
+Messages from monitoring without a matching rule – depending on the source's setting – and messages from the
 service provider – depending on *Messages from your service provider* – land under **Waiting for approval**. Nobody
 sees them there yet.
 
@@ -90,7 +90,7 @@ Every message records who created it and – where applicable – who approved a
 | Shown as | Origin |
 |---|---|
 | user name or `admin` | An admin in the web UI |
-| *monitoring* + name of the integration | A monitoring system |
+| *monitoring* + name of the source | A monitoring system |
 | *API* | A script with the `ADMIN_TOKEN` |
 | *service provider* | The service provider's hub |
 | *silent alarm* | A user with the key combination |

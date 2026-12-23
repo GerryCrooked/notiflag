@@ -46,12 +46,12 @@ Eine Benachrichtigungsgruppe fasst beliebige Empfänger unter einem Namen zusamm
 OU Buchhaltung + Computer `PC-BUCH-*` + Benutzer `chefin`.
 
 **Computer → Gruppen → Gruppe anlegen oder ändern**: Name, Mitglieder (dieselben Arten wie
-oben), **Speichern**. Danach steht die Gruppe bei jeder Meldung, Regel und Integration als Empfänger zur Wahl.
+oben), **Speichern**. Danach steht die Gruppe bei jeder Meldung, Regel und Quelle als Empfänger zur Wahl.
 
 Warum Gruppen?
 
-- Wer dazugehört, pflegst du an einer Stelle; Regeln und Integrationen bleiben unverändert.
-- Ein neuer Name wirkt überall sofort: in Einstellungen, Regeln, Integrationen und allen Meldungen, die noch laufen,
+- Wer dazugehört, pflegst du an einer Stelle; Regeln und Quellen bleiben unverändert.
+- Ein neuer Name wirkt überall sofort: in Einstellungen, Regeln, Quellen und allen Meldungen, die noch laufen,
   geplant sind oder auf Freigabe warten. Beendete Meldungen im Verlauf behalten den alten Namen.
 - Mit einem [Hub](dienstleister-hub.md) sieht dein Dienstleister nur die **Namen** der Gruppen, die du für ihn
   [freigibst](dienstleister-hub.md#gruppen-für-den-dienstleister-freigeben), und kann sie ansprechen – wer drin ist,
@@ -59,8 +59,8 @@ Warum Gruppen?
 - Der [stille Alarm](stiller-alarm.md) geht typischerweise an eine Gruppe wie *Empfang und Haustechnik*.
 
 Löschen lässt sich eine Gruppe erst, wenn sie nirgends mehr verwendet wird: nicht in den Einstellungen, in keiner
-Regel, keiner Integration und keiner offenen Meldung. Sonst nennt die Fehlermeldung die Stelle. Steht bei einer
-Integration aus einer älteren Version noch eine Gruppe, die es nicht mehr gibt, zeigt die Liste der Integrationen
+Regel, keiner Quelle und keiner offenen Meldung. Sonst nennt die Fehlermeldung die Stelle. Steht bei einer
+Quelle aus einer älteren Version noch eine Gruppe, die es nicht mehr gibt, zeigt die Liste der Quellen
 dort eine Warnung; wähle dann die Empfänger neu.
 
 ## Wo Empfänger gesetzt werden
@@ -69,7 +69,7 @@ dort eine Warnung; wähle dann die Empfänger neu.
 |---|---|
 | Neue Meldung | Empfänger dieser Meldung |
 | Regel (Monitoring) | Empfänger aller Meldungen, auf die die Regel passt |
-| Integration → *Standard-Empfänger* | Empfänger von Meldungen dieser Integration ohne passende Regel |
+| Quelle → *Empfänger* | Empfänger von Meldungen dieser Quelle ohne passende Regel |
 | Stiller Alarm | Wer den Alarm sieht |
 | Hub des Dienstleisters | Alle bei dir oder eine Benachrichtigungsgruppe, die du freigegeben hast |
 

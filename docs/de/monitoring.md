@@ -2,7 +2,7 @@
 id: monitoring
 title: Monitoring anbinden
 seo_title: Monitoring anbinden: Zabbix, Checkmk, PRTG & Webhooks
-description: Monitoring, RMM, Ticketsysteme und Microsoft 365 an Notiflag anbinden – Integrationen, Regeln, Wartezeit, Schlüssel und Fehlersuche.
+description: Monitoring, RMM, Ticketsysteme und Microsoft 365 an Notiflag anbinden – Quellen, Regeln, Wartezeit, Schlüssel und Fehlersuche.
 lang: de
 slug: monitoring
 order: 11
@@ -93,7 +93,7 @@ Die Doku von ConnectWise und die API-Referenz von Atera liegen hinter einem Logi
         Problem ──► für diesen Schlüssel schon offen? ── ja ──► „duplicate“ (nichts ändert sich)
            │ nein
            ├─ eine Regel passt ──────────► Meldung mit den Worten der Regel        „created“
-           └─ keine Regel: Integration ─► Zur Freigabe vorhalten                  „draft“
+           └─ keine Regel: die Quelle ──► Zur Freigabe vorhalten                  „draft“
                                           Unverändert veröffentlichen             „created“
                                           Ignorieren                              „ignored“
         Erholung ─► offene Meldung zu diesem Schlüssel? ─► veröffentlicht: Behoben       „resolved“
@@ -101,32 +101,40 @@ Die Doku von ConnectWise und die API-Referenz von Atera liegen hinter einem Logi
                                                             keine: nichts             „ignored“
 ```
 
-- **Eine Integration pro Monitoring-System** (oder pro Instanz). Schlüssel werden nur innerhalb einer Integration
+- **Eine Quelle pro Monitoring-System** (oder pro Instanz). Schlüssel werden nur innerhalb einer Quelle
   verglichen.
-- **Regeln gelten für alle Integrationen**, in der Reihenfolge, in der sie angelegt wurden; die erste passende gewinnt.
+- **Regeln gelten für alle Quellen**, in der Reihenfolge, in der sie angelegt wurden; die erste passende gewinnt.
 - **Wartezeit**: Eine veröffentlichte Meldung erscheint erst nach dieser Zeit. Kommt die Erholung vorher, wird sie
   gelöscht und niemand hat sie gesehen.
-- **Empfänger**: Die Empfänger der Regel gewinnen; ohne Regel gelten die *Standard-Empfänger* der Integration. Leer
+- **Empfänger**: Die Empfänger der Regel gewinnen; ohne Regel gelten die Empfänger der Quelle. Leer
   = alle.
 
-## Integration anlegen
+## Quelle verbinden
 
-1. **Monitoring → Integration hinzufügen**:
-   - **Name**, z. B. `Zabbix`. Er erscheint in der Historie als Herkunft.
+Unter **Monitoring** steht jede Quelle mit ihrem letzten Eingang und dem, was ohne passende Regel passiert. **Quelle
+verbinden** führt durch drei Schritte:
+
+1. **Was verbindest du?** Das **System** hilft beim Namen und führt zur Anleitung; gespeichert wird es nicht. Der **Name**,
+   z. B. `Zabbix`, erscheint in der Historie als Herkunft.
+2. **Adresse eintragen**: Nach **Anlegen** zeigt Notiflag die Webhook-URL und einen fertigen `curl`-Testbefehl:
+   `https://status.example.com/api/hooks/sb_0123456789abcdef…`. **Jetzt kopieren** – gespeichert wird nur ein Hash des
+   Tokens. Verloren? Quelle löschen und neu verbinden. Sobald der erste Eingang da ist, steht das hier.
+3. **Was, wenn keine Regel passt?**
    - **Alarme ohne passende Regel**: am Anfang **Zur Freigabe vorhalten**. Solche Alarme warten unter
      *Meldungen → Wartet auf Freigabe*, bis jemand *Veröffentlichen* oder *Verwerfen* klickt.
-   - **Wartezeit vor der Anzeige (Sekunden)**: `60` ist ein guter Wert gegen kurze Aussetzer, `0` zum Testen.
-   - **Standard-Empfänger**: leer für alle.
-2. **Anlegen**. Notiflag zeigt die **Webhook-URL** und einen fertigen `curl`-Test:
-   `https://status.example.com/api/hooks/sb_0123456789abcdef…`
-3. **Jetzt kopieren** – gespeichert wird nur ein Hash des Tokens. Verloren? Integration löschen und neu anlegen.
+   - **Empfänger**: wer Alarme ohne passende Regel bekommt; leer für alle.
+   - **Wartezeit vor der Anzeige (Sekunden)**: gilt auch mit Regel. `60` ist ein guter Wert gegen kurze Aussetzer, `0` zum
+     Testen.
 
-Name, Umgang mit Alarmen, Wartezeit und Empfänger änderst du später mit **Bearbeiten**; die Webhook-URL bleibt
-gleich. Die Änderung gilt für neue Alarme. Die Integration für Microsoft 365 wird über ihren Namen gefunden: Beim
-Umbenennen auch `M365_INTEGRATION` anpassen.
+Alles bis auf die Webhook-URL änderst du später mit **Verbindung** an der Quelle. Die Änderung gilt für neue Alarme. Die
+Quelle für Microsoft 365 wird über ihren Namen gefunden: Beim Umbenennen auch `M365_INTEGRATION` anpassen. **Löschen**
+steht ebenfalls dort: Alarme der Quelle werden dann abgelehnt, ihre offenen Meldungen beendest du von Hand.
 
-Behandle die URL wie ein Passwort: Wer sie hat, kann Meldungen auf alle Bildschirme bringen. Die Liste der
-Integrationen zeigt *letztes Ereignis* und einen Zähler – der schnellste Weg zu sehen, ob überhaupt etwas ankommt.
+**Regeln** an der Quelle öffnet die [Regeln](#regeln). Gibt es dort einen Ordner mit dem Namen der Quelle, siehst du nur
+ihn, und **Neue Regel** schlägt diesen Ordner vor. Der Ordner ordnet nur die Liste: Regeln gelten für alle Quellen.
+
+Behandle die URL wie ein Passwort: Wer sie hat, kann Meldungen auf alle Bildschirme bringen. *Letzter Eingang* ist der
+schnellste Weg zu sehen, ob überhaupt etwas ankommt.
 
 ## Problem und Erholung
 
@@ -176,10 +184,10 @@ gewählte Regel, von links nach rechts zu lesen: *Wenn das hereinkommt* → *Zei
 | **Schlagwörter** | Optional, um Regeln wiederzufinden: Liste mit `tag:schlagwort` filtern |
 | **Aktiv** | Ausgeschaltet bleibt die Regel stehen, greift aber nicht |
 
-Regeln gelten für alle Integrationen und werden von oben nach unten probiert: Die erste passende gewinnt. Die Reihenfolge
+Regeln gelten für alle Quellen und werden von oben nach unten probiert: Die erste passende gewinnt. Die Reihenfolge
 änderst du mit **↑ Hoch** und **↓ Runter** an der gewählten Regel. Zum Ändern klickst du eine Regel an und speicherst
 unten; mit ungespeicherten Änderungen fragt Notiflag nach, bevor es zur nächsten Regel geht. Für alles, was auf keine
-Regel passt, gilt die Einstellung der Integration (letzte Zeile der Liste, **Alles andere**). Ab 0.11.0 sind bis zu 5000 Regeln möglich, und sie lassen sich
+Regel passt, gilt die Einstellung der Quelle (letzte Zeile der Liste, **Alles andere**). Ab 0.11.0 sind bis zu 5000 Regeln möglich, und sie lassen sich
 [als JSON exportieren und importieren](regeln-import-export.md), etwa mit einem KI-Assistenten vorbereitet. Eine Regel
 hinter einem weiter gefassten Muster ist mit [*Greift nie*](regeln-import-export.md#regeln-die-nie-greifen) markiert.
 
@@ -210,11 +218,11 @@ Auswahl nach dem Titel; fehlt auch der Titel, wird der Schlüssel zum Muster.
 
 ### Welche Regel greift?
 
-Ab 0.12. Unter der gewählten Regel gibst du Integration, Host und Dienst ein, bei Bedarf auch Titel, Nachricht und
-Dringlichkeit, und klickst **Prüfen**. Notiflag zeigt, welche Regel greifen würde (oder was die Integration ohne passende Regel tut), wer die
+Ab 0.12. Unter der gewählten Regel gibst du Quelle, Host und Dienst ein, bei Bedarf auch Titel, Nachricht und
+Dringlichkeit, und klickst **Prüfen**. Notiflag zeigt, welche Regel greifen würde (oder was die Quelle ohne passende Regel tut), wer die
 Meldung bekäme, wie die Leiste mit ersetzten Platzhaltern aussähe, die Wartezeit und die Schritte der Entscheidung.
 Mit **Welche Regel greift?** an einem Eintrag im [Eingangsprotokoll](#eingangsprotokoll) übernimmst du ein Ereignis so,
-wie es angekommen ist, samt seiner Integration.
+wie es angekommen ist, samt seiner Quelle.
 
 Es wird nichts gespeichert und nichts gesendet. Der Probelauf nutzt dieselbe Auswertung wie ein echter Alarm. Ist zu dem
 Alarm gerade eine Meldung offen, steht das zuerst da: Ein echter Alarm zählte dann nur als Wiederholung. Was die
@@ -285,12 +293,13 @@ Antwort: `{"ok": true, "events": ["created"]}` – pro erkanntem Ereignis eines 
 
 ## Eingangsprotokoll
 
-Ab 0.12. Unter **Monitoring → Eingangsprotokoll** siehst du, was die Integrationen gesendet haben und
+Ab 0.12. Unter **Monitoring → Eingangsprotokoll** siehst du, was die Quellen gesendet haben und
 was daraus wurde. Neue Einträge erscheinen nach wenigen Sekunden, ohne dass du die Seite neu lädst. Das ist vor allem
 nützlich, wenn ein Alarm ohne passende Regel verworfen wurde: Solche Einträge sind rot markiert.
 
-Jeder Eintrag zeigt Zeitpunkt, Integration, Host/Dienst, Titel, Dringlichkeit und Ergebnis. Aufgeklappt siehst du,
-wie entschieden wurde (welche Regel passte oder dass keine passte, welche Einstellung der Integration galt, die
+Die Tabelle zeigt Zeit, Quelle, Alarm, was Notiflag getan hat, und die Regel. Ein Klick auf die Regel öffnet sie, **Regel
+anlegen** macht aus dem Alarm eine. Klickst du den Alarm an, siehst du,
+wie entschieden wurde (welche Regel passte oder dass keine passte, welche Einstellung der Quelle galt, die
 Wartezeit) und die empfangenen Daten. Mit **Regel … zeigen** springst du zur Regel, mit
 [**Regel daraus machen**](#regel-daraus-machen) legst du eine an, mit
 [**Welche Regel greift?**](#welche-regel-greift) probierst du das Ereignis gegen die aktuellen Regeln aus.
@@ -308,7 +317,7 @@ Wartezeit) und die empfangenen Daten. Mit **Regel … zeigen** springst du zur R
 | Abgelehnt | Token ungültig oder Daten nicht lesbar |
 | Nichts erkannt | Lesbare Daten ohne Problem oder Erholung, z. B. eine Bestätigung |
 
-Filtern kannst du nach Integration, Ergebnis und Text; **Nur verworfene** zeigt die verworfenen Alarme.
+Filtern kannst du nach Quelle, Ergebnis und Text; **Nur verworfene** zeigt die verworfenen Alarme.
 **Anhalten** friert die Liste ein, zum Beispiel, während du einen Eintrag liest. Kommt dasselbe innerhalb einer
 Minute noch einmal, zählt der Eintrag mit („3-mal“), statt eine neue Zeile anzulegen. So bleiben auch viele ungültige
 Anfragen von außen eine Zeile.
@@ -316,7 +325,7 @@ Anfragen von außen eine Zeile.
 **Datenschutz:** Empfangene Daten können Namen und andere personenbezogene Angaben enthalten. Deshalb:
 
 - Einträge werden nach 7 Tagen gelöscht, und es gibt höchstens 5000. Beides stellst du unter **Aufbewahrung** ein;
-  mit 0 Tagen protokolliert Notiflag nichts. **Protokoll leeren** löscht alle Einträge sofort.
+  mit 0 Tagen protokolliert Notiflag nichts mehr und löscht nach einer Rückfrage alle Einträge. **Protokoll leeren** löscht alle Einträge sofort.
 - Tokens, Passwörter, `Authorization`-Angaben und ähnliche Felder werden vor dem Speichern entfernt; Kopfzeilen der
   Anfrage werden nie gespeichert.
 - Nur Administratoren sehen das Protokoll. Es wird nicht an den Hub eines Dienstleisters übertragen.
@@ -338,18 +347,18 @@ curl -sS -X POST 'https://status.example.com/api/hooks/<token>' -H 'Content-Type
 
 | Symptom | Ursache und Lösung |
 |---|---|
-| `401 Unknown integration token` | Token unvollständig kopiert oder Integration gelöscht |
+| `401 Unknown integration token` | Token unvollständig kopiert oder Quelle gelöscht |
 | `400 JSON body required` | Das Werkzeug sendet Formulardaten oder setzt Text mit Anführungszeichen ungeschützt in eine JSON-Vorlage |
 | `SSL certificate problem` | Der Monitoring-Server vertraut deinem Zertifikat nicht – Root-CA dort installieren, Prüfung nicht abschalten |
 | `{"ok":true,"events":[]}` | Weder Problem noch Erholung – Test-Knopf, Bestätigung, `pending` oder ein unbekanntes Zustandswort |
 | `draft`, aber nichts zu sehen | So gewollt: *Zur Freigabe vorhalten*. Freigeben oder eine Regel anlegen |
 | `created`, aber noch nichts zu sehen | Die Wartezeit läuft |
 | Meldung verschwindet nicht | Die Erholung kam nie an (im Monitoring abgeschaltet) oder mit anderem Schlüssel |
-| `ignored` bei einer Erholung | Keine offene Meldung zu diesem Schlüssel: schon behoben, verworfen oder an eine andere Integration geschickt |
+| `ignored` bei einer Erholung | Keine offene Meldung zu diesem Schlüssel: schon behoben, verworfen oder an eine andere Quelle geschickt |
 | Verworfener Alarm kommt wieder | Das Monitoring wiederholt Benachrichtigungen; nach *Verwerfen* ist der Schlüssel frei. An der Quelle stoppen |
 | Regel passt nicht | Muster müssen den ganzen Text treffen: `mail01/*` statt `mail01`, `*/SMTP` statt `SMTP` |
 
-Das Server-Log hat pro Ereignis eine Zeile mit Integration, Schlüssel, Problem/Erholung und Ergebnis:
+Das Server-Log hat pro Ereignis eine Zeile mit Quelle, Schlüssel, Problem/Erholung und Ergebnis:
 
 ```bash
 docker compose logs --since 1h notiflag | grep "monitoring event"

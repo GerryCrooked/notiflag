@@ -12,7 +12,7 @@ test('integrations and their notification groups', async ({ page, request, api }
     const group = page.locator('#teams .item', { hasText: 'Klicktest Lager' });
     page.expectRefused();
     await group.getByRole('button', { name: 'Löschen' }).click();
-    await expect(page.locator('#teamsMsg')).toHaveText('Klicktest Lager: Diese Gruppe wird in einer Integration verwendet: Klicktest Zabbix');
+    await expect(page.locator('#teamsMsg')).toHaveText('Klicktest Lager: Diese Gruppe wird in einer Quelle verwendet: Klicktest Zabbix');
     // The answer belongs to that click: another page and back, or editing the group, takes it away.
     await page.locator('#nav [data-tab="incidents"]').click();
     await page.locator('#nav [data-tab="deploy"]').click();
@@ -39,7 +39,7 @@ test('integrations and their notification groups', async ({ page, request, api }
     await page.locator('#teamCancel').click();
 
     await page.locator('#nav [data-tab="monitoring"]').click();
-    const row = page.locator('#integrations .item', { hasText: 'Klicktest Zabbix' });
+    const row = page.locator('#integrations .source', { hasText: 'Klicktest Zabbix' });
     await expect(row).toContainText('Klicktest Versand');
     await expect(row.locator('.warn')).toHaveCount(0);
     // A name left over from an older version: such a state cannot be made any more, so the answer is put in place.
