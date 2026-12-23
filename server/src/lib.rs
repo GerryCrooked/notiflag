@@ -558,8 +558,31 @@ fn visible(i: &Incident, user: &str, computer: &str, person: Option<&ad::Person>
     visible_with(i, &Desk { user, computer, person, ..Desk::default() }, &[])
 }
 
-/// A client says goodbye (sign-out, shutdown, sleep), so the overview of computers that stopped
-/// contacting the server leaves it out. Its next request makes it count again.
+/// Takes the contacts waiting to be stored, of one computer or of all, oldest first. Only with the
+/// database locked, until they are stored: a goodbye in between would otherwise be undone by them.
+fn take_seen(
+    _db: &Connection,
+    seen: &Mutex<HashMap<(String, String), Seen>>,
+    of: Option<&str>,
+) -> Vec<store::SeenClient> {
+    let mut taken = Vec::new();
+    seen.lock().unwrap().retain(|(computer, _), contact| {
+        if of.is_some_and(|of| of != computer) {
+            return true;
+        }
+        let (user, version, seen, who) = std::mem::take(contact);
+        let entra_oid = who.map(|w| w.oid).unwrap_or_default();
+        taken.push(store::SeenClient { computer: computer.clone(), user, version, seen, entra_oid });
+        false
+    });
+    // The computer list shows who was there last.
+    taken.sort_by_key(|c| c.seen);
+    taken
+}
+
+/// A client says goodbye (sign-out, shutdown, sleep): its session ends at once, also for the silent
+/// alarm. With the last session the overview of computers that stopped contacting the server leaves
+/// the computer out. The client's next request makes it count again.
 async fn client_bye(State(app): State<App>, headers: HeaderMap, Query(q): Query<ClientQuery>) -> Api {
     if !same(bearer(&headers), &app.cfg.client_token) {
         return Err((StatusCode::UNAUTHORIZED, "Client token required".into()));
@@ -568,9 +591,9 @@ async fn client_bye(State(app): State<App>, headers: HeaderMap, Query(q): Query<
     let computer = clean(q.computer.as_deref().unwrap_or(""), 200).to_lowercase();
     let key = if computer.is_empty() { user.to_lowercase() } else { computer };
     if !key.is_empty() {
-        // Contacts still waiting to be written are older than this, so they do not undo it.
         let db = app.db.lock().unwrap();
-        store::sign_off(&db, &key, now()).map_err(internal)?;
+        let waiting = take_seen(&db, &app.seen, Some(&key));
+        store::sign_off(&db, &waiting, &key, &user, now()).map_err(internal)?;
     }
     ok()
 }
@@ -1752,23 +1775,9 @@ async fn directory_loop(app: App, adc: ad::AdConfig) {
 async fn housekeeping_loop(app: App) {
     loop {
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let mut seen: Vec<store::SeenClient> = app
-            .seen
-            .lock()
-            .unwrap()
-            .drain()
-            .map(|((computer, _), (user, version, at, who))| store::SeenClient {
-                computer,
-                user,
-                version,
-                seen: at,
-                entra_oid: who.map(|w| w.oid).unwrap_or_default(),
-            })
-            .collect();
-        // The computer list shows who was there last.
-        seen.sort_by_key(|c| c.seen);
         let result = {
             let db = app.db.lock().unwrap();
+            let seen = take_seen(&db, &app.seen, None);
             store::record_clients(&db, &seen).and_then(|_| store::housekeeping(&db, app.cfg.retention_days)).and_then(
                 |_| {
                     // The inbound log once a minute: after a change of the settings, at the latest then.

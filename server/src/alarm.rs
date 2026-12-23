@@ -940,10 +940,11 @@ pub async fn trigger(State(app): State<App>, headers: HeaderMap, Json(form): Jso
     // Only desktops that have connected before: the client token alone, used from a script,
     // cannot raise alarms for invented computers.
     let lower = computer.to_lowercase();
-    let known = app.seen.lock().unwrap().keys().any(|(c, _)| *c == lower) || {
-        store::client_seen_since(&app.db.lock().unwrap(), &lower, now() - crate::uplink::ACTIVE_WINDOW)
-    }
-    .map_err(internal)?;
+    // One lock after the other: elsewhere `seen` is taken while the database is locked.
+    let waiting = { app.seen.lock().unwrap().keys().any(|(c, _)| *c == lower) };
+    let known =
+        waiting || { store::client_seen_since(&app.db.lock().unwrap(), &lower, now() - crate::uplink::ACTIVE_WINDOW) }
+            .map_err(internal)?;
     if !known {
         warn!(user = %user, computer = %computer, via = %via, "silent alarm from an unknown computer refused");
         return Err((StatusCode::FORBIDDEN, "Unknown computer".into()));

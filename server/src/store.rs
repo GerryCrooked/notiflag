@@ -896,10 +896,17 @@ pub struct Computer {
     pub signed_off_at: i64,
 }
 
-/// A client says goodbye: the user signs out, Windows shuts down or goes to sleep.
-pub fn sign_off(conn: &Connection, computer: &str, at: i64) -> DbResult<()> {
-    conn.execute("UPDATE clients SET signed_off_at=?2 WHERE computer=?1", params![computer, at])?;
-    Ok(())
+/// A client says goodbye: the user signs out, Windows shuts down or goes to sleep. That ends the
+/// session of this user only; the computer (lower case) is signed off once nobody else is there.
+/// `waiting` are the contacts of this computer not stored yet: they count as well.
+pub fn sign_off(conn: &Connection, waiting: &[SeenClient], computer: &str, user: &str, at: i64) -> DbResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    record_clients(&tx, waiting)?;
+    tx.execute("DELETE FROM sessions WHERE computer=?1 AND user=?2", [computer, &short_user(user)])?;
+    if !others_signed_in(&tx, computer, user, at - alarm::ONLINE_SECONDS)? {
+        tx.execute("UPDATE clients SET signed_off_at=?2 WHERE computer=?1", params![computer, at])?;
+    }
+    tx.commit()
 }
 
 /// Whether this computer (lower case) has contacted the server since `since`.
@@ -1275,7 +1282,7 @@ mod tests {
         };
         record_clients(&conn, &[seen(100)]).unwrap();
         assert_eq!(computers(&conn, 0).unwrap()[0].signed_off_at, 0);
-        sign_off(&conn, "pc-1", 130).unwrap();
+        sign_off(&conn, &[], "pc-1", "anna", 130).unwrap();
         let c = &computers(&conn, 0).unwrap()[0];
         assert!(crate::overdue::signed_off(c) && !crate::overdue::overdue(c, 1000, 5, 0));
         record_clients(&conn, &[seen(200)]).unwrap();
@@ -1284,6 +1291,57 @@ mod tests {
         assert!(!crate::overdue::signed_off(c) && crate::overdue::overdue(c, 1000, 5, 0));
         drop(conn);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn contact(computer: &str, user: &str, seen: i64) -> SeenClient {
+        SeenClient {
+            computer: computer.into(),
+            user: user.into(),
+            version: String::new(),
+            seen,
+            entra_oid: String::new(),
+        }
+    }
+
+    /// On a terminal server every user has a client of their own: one goodbye ends one session.
+    #[test]
+    fn a_terminal_server_is_signed_off_with_its_last_user() {
+        let conn = open(":memory:").unwrap();
+        let t = now();
+        let users = || -> Vec<String> { sessions(&conn, 0).unwrap().into_iter().map(|s| s.user).collect() };
+        let ts = || computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "ts01").unwrap();
+        record_clients(&conn, &[contact("ts01", "CORP\\Anna", t - 20), contact("ts01", "CORP\\Ben", t - 10)]).unwrap();
+        sign_off(&conn, &[], "ts01", "CORP\\anna", t).unwrap();
+        assert_eq!(users(), ["ben"]);
+        assert!(crate::overdue::active(&ts(), t));
+        // It fails now: listed once the time set is over.
+        assert!(!crate::overdue::overdue(&ts(), t + 60, 5, 0));
+        assert!(crate::overdue::overdue(&ts(), t + 300, 5, 0));
+        // Without a user no session of somebody else ends.
+        sign_off(&conn, &[], "ts01", "", t).unwrap();
+        assert_eq!(users(), ["ben"]);
+        assert!(crate::overdue::active(&ts(), t));
+        sign_off(&conn, &[], "ts01", "ben", t).unwrap();
+        assert!(users().is_empty() && !crate::overdue::active(&ts(), t));
+    }
+
+    #[test]
+    fn contacts_still_waiting_count_at_a_goodbye() {
+        let conn = open(":memory:").unwrap();
+        let t = now();
+        // First contact and goodbye before anything was stored: known, signed off, no session left.
+        sign_off(&conn, &[contact("pc-1", "anna", t)], "pc-1", "anna", t).unwrap();
+        assert!(crate::overdue::signed_off(&computers(&conn, 0).unwrap()[0]));
+        assert!(sessions(&conn, 0).unwrap().is_empty());
+        // A colleague whose first contact is still waiting is there.
+        sign_off(&conn, &[contact("ts01", "anna", t), contact("ts01", "ben", t)], "ts01", "anna", t).unwrap();
+        let ts = computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "ts01").unwrap();
+        assert!(!crate::overdue::signed_off(&ts));
+        // Somebody silent for longer than a running client ever is does not keep it signed in.
+        record_clients(&conn, &[contact("ts02", "ben", t - alarm::ONLINE_SECONDS - 1)]).unwrap();
+        sign_off(&conn, &[contact("ts02", "anna", t)], "ts02", "anna", t).unwrap();
+        let ts = computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "ts02").unwrap();
+        assert!(crate::overdue::signed_off(&ts));
     }
 
     fn temp_db() -> (std::path::PathBuf, String) {

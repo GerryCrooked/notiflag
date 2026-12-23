@@ -174,7 +174,8 @@ Ein Computer zählt, wenn er
   etwa alle 25 Sekunden; 5 Minuten sind also gut zehn verpasste Runden,
 - und sich **nicht verabschiedet** hat (Abmelden, Herunterfahren, Ruhezustand, ab Client 0.13). Ältere Clients
   verabschieden sich nicht; ein ausgeschalteter Computer mit einem älteren Client steht deshalb bis zu 24 Stunden
-  in der Liste.
+  in der Liste. Auf einem Terminalserver beendet das Abmelden nur die eigene Sitzung: Er gilt erst als abgemeldet,
+  wenn sich die letzte Sitzung verabschiedet hat.
 
 Nach einem Neustart des Servers zählt die stille Zeit erst ab dem Start, damit ein Update keinen Fehlalarm auslöst.
 Die Uhrzeit „seit 10:31“ steht nur da, wenn die Computer innerhalb einer Viertelstunde verstummt sind, sonst nur die

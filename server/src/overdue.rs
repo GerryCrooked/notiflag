@@ -4,7 +4,8 @@
 //! it was there in the last 24 hours, has been quiet for longer than the time set
 //! (`overdue_minutes`, 5 by default) and did not sign off: clients from 0.13 on say goodbye when
 //! the user signs out, Windows shuts down or the computer goes to sleep, so the end of the working
-//! day does not show up here. Computers switched off for longer are not an outage and do not count.
+//! day does not show up here. A terminal server is signed off with its last session. Computers
+//! switched off for longer are not an outage and do not count.
 
 use crate::store::Computer;
 use std::sync::atomic::{AtomicI64, Ordering};

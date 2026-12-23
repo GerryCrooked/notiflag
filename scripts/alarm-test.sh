@@ -201,6 +201,34 @@ sleep 3
 expect "a recipient is online there, so no fallback" "$(alarm bob@TS-01 | jq -c '[.targets,.alarm.fallback,.alarm.unseen]')" '\[\["host:TS-\*"\],false,false\]'
 expect "the license counts one computer" "$(inst "$INST/api/admin/computers" | jq '[.computers[]|select(.computer=="ts-01")]|length')" '^1$'
 
+# ---- signing out ends one session, not the whole terminal server ----
+bye() { curl -sS --max-time 40 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $IC" -X POST "$INST/api/client/bye?user=$1&computer=$2"; }
+active() { inst "$INST/api/admin/overdue" | jq .active; }
+off() { inst "$INST/api/admin/computers" | jq -r --arg c "$1" '.computers[]|select(.computer==$c)|if .signed_off_at >= .last_seen then "off" else "on" end'; }
+desktop kim TS-02 >/dev/null; desktop lee TS-02 >/dev/null; desktop mia PC-SOLO >/dev/null
+sleep 3
+before=$(active)
+expect "one of two users signs out" "$(bye 'CORP%5CKim' TS-02)" '^200$'
+expect "the terminal server stays active" "$(active) $(off ts-02)" "^$before on\$"
+bye lee TS-02 >/dev/null
+expect "after the last one it is signed off" "$(active) $(off ts-02)" "^$((before - 1)) off\$"
+bye mia PC-SOLO >/dev/null
+expect "a PC with one user is signed off at once" "$(active) $(off pc-solo)" "^$((before - 2)) off\$"
+# A contact not written to the database yet must not bring the session back; one of a colleague counts.
+desktop kim TS-03 >/dev/null; bye kim TS-03 >/dev/null
+sleep 3
+expect "a goodbye right after a contact holds" "$(off ts-03)" '^off$'
+desktop kim TS-03 >/dev/null; desktop lee TS-03 >/dev/null; bye kim TS-03 >/dev/null
+expect "a colleague who just arrived counts as there" "$(off ts-03)" '^on$'
+expect "without a user or a computer nothing breaks" "$(bye '' TS-03) $(bye lee '') $(bye '' '')" '^200 200 200$'
+expect "and nobody else's session ends" "$(off ts-03)" '^on$'
+# The only recipient signed out: the alarm knows at once that nobody is there.
+inst -X PUT "$INST/api/admin/settings" -d "$(printf '%s' "$base" | jq -c '.alarm_targets=["host:PC-DUTY"] | .alarm_fallback="all"')" >/dev/null
+desktop nia PC-DUTY >/dev/null; desktop ole PC-CALL >/dev/null; sleep 3
+bye nia PC-DUTY >/dev/null
+press ole PC-CALL >/dev/null
+expect "the only recipient signed out: sent on right away" "$(alarm ole@PC-CALL | jq -c '[.targets,.alarm.fallback]')" '^\[\[\],true\]$'
+
 # ---- notification groups in use ----
 inst -X PUT "$INST/api/admin/settings" -d "$base" >/dev/null
 expect "a group the alarm uses cannot be deleted" "$(try -X DELETE "$INST/api/admin/teams/$team")" 'settings of the silent alarm \[409\]'

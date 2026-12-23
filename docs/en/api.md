@@ -182,5 +182,5 @@ The Windows client uses these calls; they are listed for completeness.
 |---|---|
 | `GET /api/client/state?user=&computer=&version=&rev=&wait=` | What a desktop should show; long-poll up to `wait` seconds (at most 55) |
 | `POST /api/client/alarm` `{"user","computer"}` | Silent alarm (only when switched on) |
-| `POST /api/client/bye?user=&computer=&version=` | The computer goes away on purpose (sign-out, shutdown, sleep); from 0.13 |
+| `POST /api/client/bye?user=&computer=&version=` | The session ends on purpose (sign-out, shutdown, sleep); from 0.13. The computer counts as signed off once no other session is left there |
 | `GET /api/sounds/{kind}` | An uploaded sound |
