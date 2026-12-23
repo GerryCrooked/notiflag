@@ -23,32 +23,39 @@ body{margin:0;font:1rem/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple
 [hidden]{display:none!important}
 
 /* side rail: carries the customer's brand colour */
-#side{flex:0 0 232px;background:var(--brand);color:#fff;display:flex;flex-direction:column;padding:22px 14px;position:sticky;top:0;height:100vh}
+/* --on-brand and --brand-mark are set with the brand colour (applyBrand): white on dark colours, dark on
+   light ones. The mark behind the chosen entry always goes away from the text colour, so it stays readable. */
+#side{flex:0 0 232px;background:var(--brand);color:var(--on-brand,#fff);display:flex;flex-direction:column;padding:22px 14px;position:sticky;top:0;height:100vh}
 .brand{padding:0 8px 22px}
 .brand img{display:block;height:36px;max-width:150px;object-fit:contain;background:#fff;border-radius:6px;padding:4px;margin-bottom:12px}
 .brand h1{font-size:1.2rem;line-height:1.25;margin:0;font-weight:650;letter-spacing:-.01em}
-.brand p{margin:3px 0 0;font-size:.85rem;opacity:.75}
+.brand p{margin:3px 0 0;font-size:.85rem}
 nav{display:flex;flex-direction:column;gap:2px}
-nav button{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 12px;border-radius:8px;font-weight:550;opacity:.78}
-nav button:hover{opacity:1;background:rgb(255 255 255/.08)}
-nav button.on{opacity:1;background:rgb(255 255 255/.16)}
-nav button.alarm::after{content:attr(data-alarms);display:inline-block;margin-left:6px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--violet);color:#fff;font-size:12px;line-height:18px;text-align:center;box-sizing:border-box;animation:alarmPulse 1.6s ease-in-out infinite}
+nav button{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 12px;border-radius:8px;font-weight:500;display:flex;align-items:center;gap:8px}
+nav button:hover{background:var(--brand-mark,rgb(0 0 0/.22))}
+nav button.on{font-weight:700;background:var(--brand-mark,rgb(0 0 0/.22));box-shadow:inset 3px 0 0 currentColor}
+nav button.alarm{background:var(--violet);color:#fff}
+/* waiting approvals: a quiet outlined number. An open silent alarm: violet with a warning sign, pulsing. */
+nav .count{min-width:24px;padding:0 7px;border:1px solid currentColor;border-radius:99px;font-size:.8rem;font-weight:600;line-height:20px;text-align:center}
+nav button.alarm::after{content:"\26A0\FE0E  " attr(data-alarms);padding:0 7px;border-radius:5px;background:var(--violet);color:#fff;box-shadow:0 0 0 1px #fff;font-size:.8rem;font-weight:700;line-height:20px;white-space:nowrap;animation:alarmPulse 1.6s ease-in-out infinite}
 @keyframes alarmPulse{50%{opacity:.45}}
 @media (prefers-reduced-motion:reduce){nav button.alarm::after{animation:none}}
-nav button:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+nav button:focus-visible,.btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .foot{margin-top:auto;padding:0 8px;display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:space-between;align-items:center;font-size:.85rem}
-.foot small{opacity:.6;display:inline-flex;align-items:center;gap:6px}
+.foot small{display:inline-flex;align-items:center;gap:6px}
 .foot small::before,.login-brand::before{content:"";width:22px;height:18px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2020%22%3E%3Cline%20x1%3D%222%22%20y1%3D%221%22%20x2%3D%222%22%20y2%3D%2219%22%20stroke%3D%22%230b2545%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22/%3E%3Crect%20x%3D%223%22%20y%3D%222.0%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%231d4e89%22/%3E%3Crect%20x%3D%228%22%20y%3D%222.0%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%2213%22%20y%3D%222.0%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%231d4e89%22/%3E%3Crect%20x%3D%2218%22%20y%3D%222.0%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%223%22%20y%3D%225.5%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%228%22%20y%3D%225.5%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%231d4e89%22/%3E%3Crect%20x%3D%2213%22%20y%3D%225.5%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%2218%22%20y%3D%225.5%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%231d4e89%22/%3E%3Crect%20x%3D%223%22%20y%3D%229.0%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%231d4e89%22/%3E%3Crect%20x%3D%228%22%20y%3D%229.0%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%2213%22%20y%3D%229.0%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%231d4e89%22/%3E%3Crect%20x%3D%2218%22%20y%3D%229.0%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%223%22%20y%3D%2212.5%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%228%22%20y%3D%2212.5%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%231d4e89%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2212.5%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%23fff%22/%3E%3Crect%20x%3D%2218%22%20y%3D%2212.5%22%20width%3D%225%22%20height%3D%223.5%22%20fill%3D%22%231d4e89%22/%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%2220%22%20height%3D%2214%22%20fill%3D%22none%22%20stroke%3D%22%231d4e89%22%20stroke-width%3D%22.6%22/%3E%3C/svg%3E") no-repeat center/contain}
 .login-brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.15rem;margin-bottom:18px}
 .login-brand::before{width:30px;height:25px}
-.foot button{all:unset;cursor:pointer;opacity:.8;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
-.foot button:hover{opacity:1}
+.foot #who{flex:1 1 100%;overflow-wrap:anywhere;font-weight:600}
+.foot button{all:unset;cursor:pointer;display:inline-flex;align-items:center;min-height:40px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.foot button:hover{text-decoration-thickness:2px}
+.foot button:focus-visible,.update a:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
+#side.light .foot small::before{filter:invert(1)}
 /* newer release available: quiet, just above the version */
-.update{margin-top:auto;padding:8px;border-radius:8px;background:rgb(255 255 255/.1);font-size:.82rem;line-height:1.4}
+.update{margin-top:auto;padding:8px;border-radius:8px;background:var(--brand-mark,rgb(0 0 0/.22));font-size:.82rem;line-height:1.4}
 .update:not([hidden])+.foot{margin-top:8px}
 .update a{color:inherit;text-underline-offset:3px}
 .update a:first-child{display:block;font-weight:600}
-.update a+a{opacity:.8}
 
 main{flex:1;min-width:0;padding:28px clamp(16px,3vw,40px) 64px;max-width:1240px}
 h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
@@ -81,6 +88,8 @@ fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{o
 .subpage{max-width:780px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:20px}
 .login{max-width:400px;margin:12vh auto 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.note.test{border-left-color:var(--violet)}.note.test{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.note.test>span{flex:1 1 300px}.note.test .btn{margin:0}.note.test .msg{flex:1 1 100%;margin:0}.note.test .msg:empty{display:none}
 .note{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:10px;padding:10px 16px;margin-bottom:20px;font-size:.92rem;max-width:90ch}
 .table tr.group th{background:var(--sunk);text-align:left;font-size:.85rem;padding-top:10px}.note.quiet{border-left-color:var(--field);color:var(--soft)}.note.quiet button{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 
@@ -104,7 +113,7 @@ textarea{min-height:76px;resize:vertical}
 .btn{display:inline-block;border:0;background:var(--btn);color:var(--btn-ink);font:inherit;font-weight:600;border-radius:8px;padding:9px 18px;cursor:pointer;margin-top:18px;text-decoration:none}
 .btn:focus-visible{outline-color:var(--blue)}
 .btn.ghost{background:var(--sunk);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
-.btn.small{padding:5px 12px;font-size:.87rem;margin:0}
+.btn.small{padding:6.5px 12px;font-size:.87rem;margin:0}
 .btn.danger{background:none;color:var(--red);box-shadow:inset 0 0 0 1px var(--line)}
 pre+.btn.small{margin-top:8px}
 button:disabled{opacity:.5;cursor:default}
@@ -141,7 +150,7 @@ button:disabled{opacity:.5;cursor:default}
 .item.draft::before{background:repeating-linear-gradient(var(--field) 0 4px,transparent 4px 8px)}
 h2+.item,.hint+div>.item:first-child,h2+div>.item:first-child{border-top:0}
 h2+div,.hint+div{margin-top:8px}
-.item .body{flex:1;min-width:0}
+.item{flex-wrap:wrap}.item .body{flex:1 1 220px;min-width:0} /* narrow: the buttons go below, words stay whole */
 .item strong{display:block;overflow-wrap:anywhere}
 .item p{margin:2px 0 0;color:var(--soft);overflow-wrap:anywhere;white-space:pre-wrap}
 .meta{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.8rem;color:var(--soft);margin-top:6px}
@@ -236,13 +245,14 @@ details{margin-top:14px}
 .problems{margin:6px 0 0;padding-left:20px;max-height:260px;overflow:auto;font-size:.87rem}
 summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 
+/* half a window (960 px): what stands side by side goes below each other */
+@media(max-width:1100px){.grid,.grid.even{grid-template-columns:minmax(0,1fr);row-gap:0}}
 @media(max-width:900px){
   body{flex-direction:column}
   #side{flex:none;height:auto;position:static;padding:14px}
   .brand{padding-bottom:12px}
   nav{flex-direction:row;flex-wrap:wrap}
   .foot{margin-top:12px}
-  .grid,.grid.even{grid-template-columns:1fr}
   .stage{flex-direction:column;align-items:flex-start}
   .screen{flex:none;width:100%}
   #alarmRules .item{flex-wrap:wrap}#alarmRules .body{flex-basis:100%}
@@ -257,15 +267,19 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     <p id="brandSub"></p>
   </div>
   <nav id="nav">
-    <button data-tab="incidents" class="on" data-i18n="tab_incidents">Messages</button>
-    <button data-tab="deploy" data-i18n="tab_deploy">Computers</button>
-    <button data-tab="settings" data-i18n="tab_settings">Settings</button>
+    <button type="button" data-tab="incidents" class="on"><span data-i18n="tab_incidents">Messages</span><span class="count" id="draftCount" hidden></span></button>
+    <button type="button" data-tab="monitoring" data-i18n="tab_monitoring">Monitoring</button>
+    <button type="button" data-tab="rules" data-i18n="rules">Rules</button>
+    <button type="button" data-tab="deploy" data-i18n="tab_deploy">Computers</button>
+    <button type="button" data-tab="settings" data-i18n="tab_settings">Settings</button>
   </nav>
   <div class="update" id="update" role="status" hidden><a id="updateGuide" target="_blank" rel="noopener noreferrer"></a><a id="updateNotes" target="_blank" rel="noopener noreferrer" data-i18n="update_notes">Release notes</a></div>
-  <div class="foot"><button id="logout" data-i18n="sign_out">Sign out</button><small id="version"></small></div>
+  <div class="foot"><span id="who"></span><button type="button" id="logout" data-i18n="sign_out">Sign out</button><small id="version"></small></div>
 </aside>
 <main>
 <div class="note" id="newPage" role="status" hidden><span data-i18n="page_outdated">Notiflag was updated. Please reload this page; entries not saved yet will be lost.</span> <button type="button" class="btn small ghost" id="newPageReload" data-i18n="page_reload">Reload</button></div>
+<div class="note" id="serverGone" role="status" hidden></div>
+<div class="note test" id="testBanner" hidden><span id="testBannerText" role="status"></span> <button type="button" class="btn ghost" id="testBannerEnd" data-i18n="alarm_test_banner_end">End</button><div class="msg bad" id="testBannerMsg" role="alert"></div></div>
 <div class="note" id="licenseNote" role="status" hidden></div>
 
 <section id="login" class="panel login" hidden>
@@ -332,6 +346,296 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
   </div>
 </section>
 
+<section id="tab-monitoring" hidden>
+  <div class="grid even">
+    <div class="panel">
+      <h2 data-i18n="integrations">Integrations</h2>
+      <p class="hint" data-i18n="integrations_hint">One webhook per monitoring system. Problems open a message, recoveries resolve it.</p>
+      <div id="integrations"></div>
+      <div class="token" id="tokenBox" hidden>
+        <strong data-i18n="token_once">Copy this now – the token is shown only once.</strong>
+        <pre id="tokenUrl"></pre>
+        <p class="hint" data-i18n="token_test">Test it:</p>
+        <pre id="tokenCurl"></pre>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 id="gHeading" data-i18n="add_integration">Add integration</h2>
+      <form id="integrationForm">
+        <label for="gName" data-i18n="name">Name</label><input id="gName" maxlength="60" placeholder="Zabbix" required>
+        <label for="gUnmatched" data-i18n="unmatched">Alerts without a matching rule</label>
+        <select id="gUnmatched">
+          <option value="draft" data-i18n="unmatched_draft">Hold for approval</option>
+          <option value="publish" data-i18n="unmatched_publish">Publish as received</option>
+          <option value="ignore" data-i18n="unmatched_ignore">Ignore</option>
+        </select>
+        <label for="gDelay" data-i18n="delay">Wait before showing (seconds)</label><input id="gDelay" type="number" min="0" max="3600" value="60">
+        <p class="hint" data-i18n="delay_hint">Short blips that recover within this time never reach a screen.</p>
+        <label data-i18n="default_recipients">Default recipients</label>
+        <div id="gTargets"></div>
+        <button class="btn" id="gSave" data-i18n="create">Create</button>
+        <button type="button" class="btn ghost" id="gCancel" data-i18n="cancel" hidden>Cancel</button>
+        <div class="msg" id="integrationMsg" role="status"></div>
+      </form>
+    </div>
+  </div>
+  <div class="panel" id="inbound">
+    <h2 data-i18n="inbound_title">Inbound log</h2>
+    <p class="hint" id="ibHint"></p>
+    <div class="ibtools">
+      <select id="ibIntegration" data-i18n-aria="inbound_integration" aria-label="Integration"></select>
+      <select id="ibResult" data-i18n-aria="inbound_result" aria-label="Result"></select>
+      <input id="ibText" type="search" data-i18n-placeholder="filter" placeholder="Filter" aria-label="Filter">
+      <label class="check"><input id="ibDropped" type="checkbox"><span data-i18n="inbound_only_dropped">Only dropped</span></label>
+      <button type="button" class="btn small ghost" id="ibPause" data-i18n="inbound_pause">Pause</button>
+      <span class="hint" id="ibState" role="status"></span>
+    </div>
+    <div id="ibList" class="iblist"></div>
+    <details class="ibkeep">
+      <summary data-i18n="inbound_keep">Keeping entries</summary>
+      <div class="row">
+        <div><label for="ibDays" data-i18n="inbound_keep_days">Days</label><input id="ibDays" type="number" min="0" max="90"></div>
+        <div><label for="ibMax" data-i18n="inbound_keep_max">At most entries</label><input id="ibMax" type="number" min="100" max="50000" step="100"></div>
+      </div>
+      <p class="hint" data-i18n="inbound_keep_hint">With 0 days nothing is logged. Entries can contain names and other personal data from the monitoring.</p>
+      <button type="button" class="btn small" id="ibSave" data-i18n="save">Save</button>
+      <button type="button" class="btn small danger" id="ibClear" data-i18n="inbound_clear">Empty the log</button>
+      <div class="msg" id="ibMsg" role="status"></div>
+    </details>
+  </div>
+</section>
+
+<section id="tab-rules" hidden>
+  <div class="subtabs" id="rulesNav" role="tablist">
+    <button type="button" role="tab" data-sub="monitoring" data-i18n="tab_monitoring">Monitoring</button>
+    <button type="button" role="tab" data-sub="alarm" data-i18n="alarm">Silent alarm</button>
+  </div>
+  <div class="grid even" data-sub="monitoring" hidden>
+    <div class="panel">
+      <h2 data-i18n="rules">Rules</h2>
+      <p class="hint" data-i18n="rules_hint">Translate technical alerts into words your users understand. The first matching rule wins and is published without approval.</p>
+      <div id="rulesTools"></div>
+      <div id="rules"></div>
+      <h2 id="mcHeading" data-i18n="alarm_which">Which rule applies?</h2>
+      <p class="hint" data-i18n="monitoring_which_hint">Nothing is stored or sent. The event is evaluated exactly like a real alert to the chosen integration.</p>
+      <div class="row">
+        <div><label for="mcIntegration" data-i18n="inbound_integration">Integration</label><select id="mcIntegration"></select></div>
+        <div><label for="mcSeverity" data-i18n="severity">Severity</label>
+          <select id="mcSeverity">
+            <option value="error" data-i18n="sev_error">Outage</option>
+            <option value="warning" data-i18n="sev_warning">Degraded</option>
+            <option value="info" data-i18n="sev_info">Notice</option>
+          </select></div>
+      </div>
+      <div class="row">
+        <div><label for="mcHost" data-i18n="check_host">Host</label><input id="mcHost" maxlength="200" autocomplete="off" placeholder="mail01"></div>
+        <div><label for="mcService" data-i18n="check_service">Service</label><input id="mcService" maxlength="200" autocomplete="off" placeholder="SMTP"></div>
+      </div>
+      <label for="mcTitle" data-i18n="title">Title</label><input id="mcTitle" maxlength="120" autocomplete="off">
+      <label for="mcMessage" data-i18n="message">Message</label><textarea id="mcMessage" maxlength="1500"></textarea>
+      <button type="button" class="btn ghost small" id="mcCheck" data-i18n="alarm_which_check" style="margin-top:10px">Check</button>
+      <div id="mcResult" class="mcresult" role="status"></div>
+      <div class="msg" id="mcMsg" role="status"></div>
+    </div>
+    <div class="panel">
+      <h2 id="ruleHeading" data-i18n="add_rule">Add rule</h2>
+      <form id="ruleForm">
+        <div class="fromevent" id="rFrom" hidden>
+          <p class="hint" id="rFromWhat"></p>
+          <fieldset id="rChoices"><legend data-i18n="rule_from_scope">The rule applies to</legend></fieldset>
+        </div>
+        <label for="rPattern" data-i18n="pattern">When host/service matches</label><input id="rPattern" maxlength="200" placeholder="mail*/*" required aria-describedby="rTrial">
+        <p class="hint" data-i18n="pattern_hint">Wildcards: * and ?. Compared with "host/service", the alert key and its title.</p>
+        <p class="hint trial" id="rTrial" role="status" aria-live="polite"></p>
+        <label for="rTitle" data-i18n="rule_title">Show this title</label><input id="rTitle" maxlength="120" required>
+        <label for="rMessage" data-i18n="rule_message">And this message</label><textarea id="rMessage" maxlength="1500"></textarea>
+        <p class="hint" data-i18n="placeholders_hint">Placeholders: {host} {service} {title} {message}</p>
+        <label for="rSeverity" data-i18n="severity">Severity</label>
+        <select id="rSeverity">
+          <option value="" data-i18n="sev_keep">As reported</option>
+          <option value="error" data-i18n="sev_error">Outage</option>
+          <option value="warning" data-i18n="sev_warning">Degraded</option>
+          <option value="info" data-i18n="sev_info">Notice</option>
+        </select>
+        <label data-i18n="recipients">Recipients</label>
+        <div id="rTargets"></div>
+        <label for="rTags" data-i18n="rule_tags">Keywords</label><input id="rTags" maxlength="440" autocomplete="off" placeholder="mail exchange">
+        <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
+        <label for="rFolder" data-i18n="rule_folder">Folder</label><input id="rFolder" maxlength="185" autocomplete="off" list="rFolders" placeholder="Server/Mail"><datalist id="rFolders"></datalist>
+        <p class="hint" data-i18n="rule_folder_hint">Optional. Levels separated by /, at most 3, e.g. Site North/IT. The rules of a folder stand together; a rule put into a folder goes to its end.</p>
+        <button class="btn" id="rSave" data-i18n="create">Create</button>
+        <button type="button" class="btn ghost" id="rCancel" data-i18n="cancel" hidden>Cancel</button>
+        <div class="msg" id="ruleMsg" role="status"></div>
+      </form>
+    </div>
+  </div>
+  <div class="subpage" data-sub="alarm" hidden>
+    <form class="panel" id="alarmStandardForm">
+      <h2 data-i18n="alarm_standard">Standard settings</h2>
+      <p class="hint" data-i18n="alarm_standard_hint">For every silent alarm that no rule below fits.</p>
+      <label data-i18n="recipients">Recipients</label>
+      <div id="sAlarmTargets"></div>
+      <label for="sAlarmFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
+      <select id="sAlarmFallback">
+        <option value="all" data-i18n="alarm_fallback_all">Send it to every computer</option>
+        <option value="targets" data-i18n="alarm_fallback_targets">Also send it to these fallback recipients</option>
+        <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
+      </select>
+      <div id="sAlarmFallbackBox" hidden><div id="sAlarmFallbackTargets"></div></div>
+      <p class="hint" data-i18n="alarm_fallback_hint" data-i18n-hub="alarm_fallback_hint_hub">Checked when the alarm is raised and every few seconds while it is open: a computer counts as online when its client contacted the server in the last 90 seconds. If nobody at all would see the alarm, it is marked here.</p>
+      <label data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
+      <div id="sAlarmSteps"></div>
+      <button type="button" class="btn ghost small" id="sAlarmStepAdd" data-i18n="alarm_step_add">+ Add step</button>
+      <p class="hint" data-i18n="alarm_escalation_hint">Each step widens the alarm after the given minutes – counted from when it was raised – and the recipients get it in addition. Escalation stops as soon as someone clicks “I'll take care of it”.</p>
+      <button class="btn" data-i18n="save">Save</button>
+      <div class="msg" id="alarmStandardMsg" role="status"></div>
+    </form>
+    <div class="panel">
+      <h2 data-i18n="alarm_rules">Rules for the silent alarm</h2>
+      <p class="hint" data-i18n="alarm_rules_hint">With a rule, an alarm goes to other recipients depending on who raises it. The first rule that fits applies, from top to bottom; without one, the settings above apply. Changes here take effect at once, but never for alarms that are already open.</p>
+      <p class="msg bad" id="alarmRulesOff" hidden><span data-i18n="alarm_rules_off">The silent alarm is switched off: rules only take effect once it is switched on.</span> <a href="#settings/alarm" data-i18n="alarm_rules_off_link">Go to the setting</a></p>
+      <div id="alarmRulesTools"></div>
+      <div id="alarmRules"></div>
+      <h2 data-i18n="alarm_which">Which rule applies?</h2>
+      <p class="hint" data-i18n="alarm_which_hint">Nothing is sent. Without a user, the one seen last at the computer counts.</p>
+      <div class="row">
+        <div><label for="arComputer" data-i18n="kind_computer">Computer</label><input id="arComputer" maxlength="64" list="sTestComputerList" autocomplete="off"></div>
+        <div><label for="arUser" data-i18n="kind_user">User</label><input id="arUser" maxlength="64" autocomplete="off"></div>
+      </div>
+      <button type="button" class="btn ghost small" id="arCheck" data-i18n="alarm_which_check" style="margin-top:10px">Check</button>
+      <div id="arWhich" role="status" style="margin-top:8px"></div>
+      <div class="msg" id="arWhichMsg" role="status"></div>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="alarm_rule_edit">Create or change a rule</h2>
+      <form id="alarmRuleForm">
+        <label for="arName" data-i18n="name">Name</label><input id="arName" maxlength="60" required>
+        <label for="arTags" data-i18n="rule_tags">Keywords</label><input id="arTags" maxlength="440" autocomplete="off" placeholder="standort-nord kritis">
+        <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
+        <label for="arFolder" data-i18n="rule_folder">Folder</label><input id="arFolder" maxlength="185" autocomplete="off" list="arFolders" placeholder="Rathaus/Erdgeschoss"><datalist id="arFolders"></datalist>
+        <p class="hint" data-i18n="rule_folder_hint">Optional. Levels separated by /, at most 3, e.g. Site North/IT. The rules of a folder stand together; a rule put into a folder goes to its end.</p>
+        <label data-i18n="alarm_rule_sources">Who raises the alarm</label>
+        <div id="arSources"></div>
+        <p class="hint" data-i18n="alarm_rule_sources_hint">Recommended: user groups. Computer names do not help on terminal servers, because the client reports the name of the server there.</p>
+        <label data-i18n="recipients">Recipients</label>
+        <div id="arTargets"></div>
+        <p class="hint" data-i18n="alarm_rule_everyone_hint">For confidential alarms: when someone takes care of an alarm but sends no all-clear within 5 minutes, it goes to every computer, with a rule too. The same happens with the setting “Send it to every computer”.</p>
+        <label for="arEscalation" data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
+        <select id="arEscalation">
+          <option value="" data-i18n="alarm_rule_use_standard">As in the standard settings</option>
+          <option value="own" data-i18n="alarm_rule_own_steps">Own steps</option>
+        </select>
+        <div id="arStepsBox" hidden><div id="arSteps"></div>
+          <button type="button" class="btn ghost small" id="arStepAdd" data-i18n="alarm_step_add" style="margin-top:8px">+ Add step</button></div>
+        <label for="arFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
+        <select id="arFallback">
+          <option value="" data-i18n="alarm_rule_use_standard">As in the standard settings</option>
+          <option value="all" data-i18n="alarm_fallback_all">Send it to every computer</option>
+          <option value="targets" data-i18n="alarm_fallback_targets">Also send it to these fallback recipients</option>
+          <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
+        </select>
+        <div id="arFallbackBox" hidden><div id="arFallbackTargets"></div></div>
+        <label for="arTitle" data-i18n="alarm_title">Title</label><input id="arTitle" maxlength="120">
+        <label for="arMessage" data-i18n="alarm_message">Message</label><textarea id="arMessage" maxlength="1500"></textarea>
+        <p class="hint" data-i18n="alarm_rule_texts_hint">Leave empty for the texts of the standard settings.</p>
+        <button class="btn" id="arSave" data-i18n="create">Create</button>
+        <button type="button" class="btn ghost" id="arCancel" data-i18n="cancel" hidden>Cancel</button>
+        <div class="msg" id="arMsg" role="status"></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="tab-deploy" hidden>
+  <div class="subtabs" id="deployNav" role="tablist">
+    <button type="button" role="tab" data-sub="overview" data-i18n="sub_overview">Overview</button>
+    <button type="button" role="tab" data-sub="groups" data-i18n="sub_groups">Groups</button>
+    <button type="button" role="tab" data-sub="install" data-i18n="sub_install">Install</button>
+  </div>
+  <div data-sub="overview" hidden>
+    <div class="panel">
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:3"><h2 data-i18n="computers">Computers with the client</h2><p class="hint" id="cCount"></p></div>
+        <div style="flex:2"><input id="cFilter" type="search" data-i18n-placeholder="filter" placeholder="Filter" aria-label="Filter"></div>
+      </div>
+      <div class="table">
+        <table>
+          <thead><tr><th data-i18n="computer">Computer</th><th data-i18n="last_user">Last user</th><th data-i18n="client_version">Client version</th><th data-i18n="last_contact">Last contact</th></tr></thead>
+          <tbody id="computers"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel" id="overduePanel">
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:3"><h2 data-i18n="overdue_title">Computers that stopped reporting</h2><p class="hint" id="odCount"></p></div>
+        <div style="flex:1;min-width:300px"><label for="odGroup" data-i18n="overdue_group_by">Group by</label>
+          <select id="odGroup"><option value="" data-i18n="overdue_group_none">No grouping</option><option value="groups" data-i18n="overdue_group_groups">Groups used as recipients</option></select></div>
+      </div>
+      <p class="hint" data-i18n="overdue_hint">Computers that contacted the server within the last 24 hours and have been quiet for longer than the time below. Computers that signed off – shut down, signed out or asleep – do not count (clients from 0.13 on), nor computers switched off for longer. Often this is simply the end of the working day.</p>
+      <div class="table">
+        <table>
+          <thead><tr><th data-i18n="computer">Computer</th><th data-i18n="last_user">Last user</th><th data-i18n="client_version">Client version</th><th data-i18n="last_contact">Last contact</th></tr></thead>
+          <tbody id="odList"></tbody>
+        </table>
+      </div>
+      <div class="row" style="align-items:flex-end;margin-top:12px">
+        <div style="flex:0 0 220px"><label for="odMinutes" data-i18n="overdue_minutes">Quiet for longer than (minutes)</label><input id="odMinutes" type="number" min="2" max="60"></div>
+        <div style="flex:0 0 auto"><button type="button" class="btn small" id="odSave" data-i18n="save">Save</button></div>
+      </div>
+      <div class="msg" id="odMsg" role="status"></div>
+    </div>
+  </div>
+  <div class="grid even" data-sub="groups" hidden>
+    <div class="panel">
+      <h2 data-i18n="teams">Notification groups</h2>
+      <p class="hint" data-i18n="teams_hint" data-i18n-hub="teams_hint_hub">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages.</p>
+      <div id="teams"></div>
+      <div class="msg" id="teamsMsg" role="status"></div>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="team_edit">Create or change a group</h2>
+      <form id="teamForm">
+        <label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" required>
+        <label data-i18n="members">Members</label>
+        <div id="tTargets"></div>
+        <div id="tSharedBox" hidden style="margin:14px 0">
+          <label class="check"><input id="tShared" type="checkbox"><span data-i18n="team_share">Share with the service provider</span></label>
+          <p class="hint" data-i18n="team_share_hint">The service provider sees the name and can send messages to this group, but not who is in it.</p>
+        </div>
+        <button class="btn" id="teamSave" data-i18n="create">Create</button>
+        <button type="button" class="btn ghost" id="teamCancel" data-i18n="cancel" hidden>Cancel</button>
+        <div class="msg" id="teamMsg" role="status"></div>
+      </form>
+    </div>
+  </div>
+  <div class="grid even" data-sub="install" hidden>
+    <div class="panel">
+      <h2 data-i18n="deploy_msi">Install with the MSI</h2>
+      <p class="hint" data-i18n="deploy_msi_hint">One installer for every computer. Works with any software-deployment tool; updates and uninstalls cleanly.</p>
+      <div id="dMsi" hidden>
+        <a class="btn" id="dPackage" href="#" download data-i18n="download_package">Download the package for this server</a>
+        <p class="hint" data-i18n="package_hint">A ZIP with the installer and install.cmd / uninstall.cmd, already filled in with this server and its client token.</p>
+        <p class="hint"><a href="/api/admin/client.msi" download data-i18n="download_msi">Only the installer (Notiflag.msi)</a></p>
+        <p class="hint"><a id="dMst" href="#" download data-i18n="download_mst">Only the transform for this server (Notiflag.mst)</a><br>
+          <span data-i18n="mst_hint">For Group Policy and tools that cannot pass parameters to an MSI. Contains address and client token.</span></p>
+      </div>
+      <p class="hint" id="dNoMsi" data-i18n="no_msi" hidden>This server has no installer. Release images include it; for a self-built server, build Notiflag.msi (see docs/CLIENT.md) and place it at /data/Notiflag.msi.</p>
+      <label data-i18n="install_cmd">Command for deployment tools: install or update, silently</label>
+      <pre id="dInstall"></pre>
+      <button type="button" class="btn ghost small" data-copy="dInstall" data-i18n="copy">Copy</button>
+      <label data-i18n="uninstall_cmd">Uninstall</label>
+      <pre id="dUninstall"></pre>
+      <button type="button" class="btn ghost small" data-copy="dUninstall" data-i18n="copy">Copy</button>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="deploy_script">Or with the script</h2>
+      <p class="hint" data-i18n="deploy_script_hint">For a quick test on a single computer, with the plain executable.</p>
+      <pre id="dScript"></pre>
+      <button type="button" class="btn ghost small" data-copy="dScript" data-i18n="copy">Copy</button>
+      <p class="hint" data-i18n="deploy_token_hint">These commands contain the client token. It lets a computer read messages, nothing else.</p>
+    </div>
+  </div>
+</section>
 
 <section id="tab-settings" hidden>
   <div class="subtabs" id="settingsNav" role="tablist">
@@ -339,8 +643,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     <button type="button" role="tab" data-sub="bar" data-i18n="sub_bar">Bar</button>
     <button type="button" role="tab" data-sub="alarm" data-i18n="alarm">Silent alarm</button>
     <button type="button" role="tab" data-sub="sounds" data-i18n="sounds">Sounds</button>
-    <button type="button" role="tab" data-sub="groups" data-i18n="sub_groups">Groups</button>
-    <button type="button" role="tab" data-sub="monitoring" data-i18n="tab_monitoring">Monitoring</button>
     <button type="button" role="tab" data-sub="backup" data-i18n="sub_backup">Backup</button>
   </div>
   <form id="settingsForm" class="subpage">
@@ -520,6 +822,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
     <div class="panel" data-sub="alarm" hidden>
       <h2 data-i18n="alarm">Silent alarm</h2>
       <p class="hint" data-i18n="alarm_hint">A user presses a key combination on their computer and the chosen recipients get a message at once. Nothing appears on the computer where it was pressed. For reception desks, counters and anyone who may need help without drawing attention.</p>
+      <p class="hint"><span data-i18n="alarm_who">Who gets the alarm is set with the rules.</span> <a href="#rules/alarm" data-i18n="alarm_who_link">Go to the rules</a></p>
       <label class="check"><input id="sAlarmEnabled" type="checkbox"><span data-i18n="alarm_enabled">Allow the silent alarm on all computers</span></label>
       <label for="sAlarmHotkey" data-i18n="alarm_hotkey">Key combination</label>
       <input id="sAlarmHotkey" maxlength="40" placeholder="Ctrl+Alt+Shift+H">
@@ -546,20 +849,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <div><label for="sAlarmMinutes" data-i18n="alarm_minutes">End after (min, 0 = when resolved)</label><input id="sAlarmMinutes" type="number" min="0" max="10080"></div>
       </div>
       <p class="hint" data-i18n="alarm_limits_hint">While an alarm from a computer is open, pressing again there changes nothing. At most 5 alarms per 10 minutes are raised on this server; further ones are only logged.</p>
-      <label data-i18n="recipients">Recipients</label>
-      <div id="sAlarmTargets"></div>
-      <label for="sAlarmFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
-      <select id="sAlarmFallback">
-        <option value="all" data-i18n="alarm_fallback_all">Send it to every computer</option>
-        <option value="targets" data-i18n="alarm_fallback_targets">Also send it to these fallback recipients</option>
-        <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
-      </select>
-      <div id="sAlarmFallbackBox" hidden><div id="sAlarmFallbackTargets"></div></div>
-      <p class="hint" data-i18n="alarm_fallback_hint" data-i18n-hub="alarm_fallback_hint_hub">Checked when the alarm is raised and every few seconds while it is open: a computer counts as online when its client contacted the server in the last 90 seconds. If nobody at all would see the alarm, it is marked here.</p>
-      <label data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
-      <div id="sAlarmSteps"></div>
-      <button type="button" class="btn ghost small" id="sAlarmStepAdd" data-i18n="alarm_step_add">+ Add step</button>
-      <p class="hint" data-i18n="alarm_escalation_hint">Each step widens the alarm after the given minutes – counted from when it was raised – and the recipients get it in addition. Escalation stops as soon as someone clicks “I'll take care of it”.</p>
       <label data-i18n="alarm_test">Test alarms</label>
       <p class="hint" data-i18n="alarm_test_hint">Test alarms run through everything – recipients, “I'll take care of it”, fallback and escalation – but say TEST ALARM in the title and never hold up a real alarm.</p>
       <div class="row" style="align-items:flex-end">
@@ -587,201 +876,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
       <div class="msg" id="soundsMsg" role="status"></div>
     </div>
   </form>
-  <div class="subpage" data-sub="alarm" hidden>
-    <div class="panel">
-      <h2 data-i18n="alarm_rules">Rules for the silent alarm</h2>
-      <p class="hint" data-i18n="alarm_rules_hint">With a rule, an alarm goes to other recipients depending on who raises it. The first rule that fits applies, from top to bottom; without one, the settings above apply. Changes here take effect at once, but never for alarms that are already open.</p>
-      <p class="msg bad" id="alarmRulesOff" data-i18n="alarm_rules_off" hidden>The silent alarm is switched off: rules only take effect once it is switched on above and saved.</p>
-      <div id="alarmRulesTools"></div>
-      <div id="alarmRules"></div>
-      <h2 data-i18n="alarm_which">Which rule applies?</h2>
-      <p class="hint" data-i18n="alarm_which_hint">Nothing is sent. Without a user, the one seen last at the computer counts.</p>
-      <div class="row">
-        <div><label for="arComputer" data-i18n="kind_computer">Computer</label><input id="arComputer" maxlength="64" list="sTestComputerList" autocomplete="off"></div>
-        <div><label for="arUser" data-i18n="kind_user">User</label><input id="arUser" maxlength="64" autocomplete="off"></div>
-      </div>
-      <button type="button" class="btn ghost small" id="arCheck" data-i18n="alarm_which_check" style="margin-top:10px">Check</button>
-      <div id="arWhich" role="status" style="margin-top:8px"></div>
-      <div class="msg" id="arWhichMsg" role="status"></div>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="alarm_rule_edit">Create or change a rule</h2>
-      <form id="alarmRuleForm">
-        <label for="arName" data-i18n="name">Name</label><input id="arName" maxlength="60" required>
-        <label for="arTags" data-i18n="rule_tags">Keywords</label><input id="arTags" maxlength="440" autocomplete="off" placeholder="standort-nord kritis">
-        <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
-        <label for="arFolder" data-i18n="rule_folder">Folder</label><input id="arFolder" maxlength="185" autocomplete="off" list="arFolders" placeholder="Rathaus/Erdgeschoss"><datalist id="arFolders"></datalist>
-        <p class="hint" data-i18n="rule_folder_hint">Optional. Levels separated by /, at most 3, e.g. Site North/IT. The rules of a folder stand together; a rule put into a folder goes to its end.</p>
-        <label data-i18n="alarm_rule_sources">Who raises the alarm</label>
-        <div id="arSources"></div>
-        <p class="hint" data-i18n="alarm_rule_sources_hint">Recommended: user groups. Computer names do not help on terminal servers, because the client reports the name of the server there.</p>
-        <label data-i18n="recipients">Recipients</label>
-        <div id="arTargets"></div>
-        <p class="hint" data-i18n="alarm_rule_everyone_hint">For confidential alarms: when someone takes care of an alarm but sends no all-clear within 5 minutes, it goes to every computer, with a rule too. The same happens with the setting “Send it to every computer”.</p>
-        <label for="arEscalation" data-i18n="alarm_escalation">Escalation while nobody takes care of it</label>
-        <select id="arEscalation">
-          <option value="" data-i18n="alarm_rule_use_standard">As in the standard settings</option>
-          <option value="own" data-i18n="alarm_rule_own_steps">Own steps</option>
-        </select>
-        <div id="arStepsBox" hidden><div id="arSteps"></div>
-          <button type="button" class="btn ghost small" id="arStepAdd" data-i18n="alarm_step_add" style="margin-top:8px">+ Add step</button></div>
-        <label for="arFallback" data-i18n="alarm_fallback">If none of the recipients is online</label>
-        <select id="arFallback">
-          <option value="" data-i18n="alarm_rule_use_standard">As in the standard settings</option>
-          <option value="all" data-i18n="alarm_fallback_all">Send it to every computer</option>
-          <option value="targets" data-i18n="alarm_fallback_targets">Also send it to these fallback recipients</option>
-          <option value="off" data-i18n="alarm_fallback_off">Send it nowhere else (only flag it)</option>
-        </select>
-        <div id="arFallbackBox" hidden><div id="arFallbackTargets"></div></div>
-        <label for="arTitle" data-i18n="alarm_title">Title</label><input id="arTitle" maxlength="120">
-        <label for="arMessage" data-i18n="alarm_message">Message</label><textarea id="arMessage" maxlength="1500"></textarea>
-        <p class="hint" data-i18n="alarm_rule_texts_hint">Leave empty for the texts of the standard settings.</p>
-        <button class="btn" id="arSave" data-i18n="create">Create</button>
-        <button type="button" class="btn ghost" id="arCancel" data-i18n="cancel" hidden>Cancel</button>
-        <div class="msg" id="arMsg" role="status"></div>
-      </form>
-    </div>
-  </div>
-  <div class="grid even" data-sub="groups" hidden>
-    <div class="panel">
-      <h2 data-i18n="teams">Notification groups</h2>
-      <p class="hint" data-i18n="teams_hint" data-i18n-hub="teams_hint_hub">Combine computers, users, directory groups and OUs under one name, for example Finance team. Choose it as recipient under Messages.</p>
-      <div id="teams"></div>
-      <div class="msg" id="teamsMsg" role="status"></div>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="team_edit">Create or change a group</h2>
-      <form id="teamForm">
-        <label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" required>
-        <label data-i18n="members">Members</label>
-        <div id="tTargets"></div>
-        <div id="tSharedBox" hidden style="margin:14px 0">
-          <label class="check"><input id="tShared" type="checkbox"><span data-i18n="team_share">Share with the service provider</span></label>
-          <p class="hint" data-i18n="team_share_hint">The service provider sees the name and can send messages to this group, but not who is in it.</p>
-        </div>
-        <button class="btn" id="teamSave" data-i18n="create">Create</button>
-        <button type="button" class="btn ghost" id="teamCancel" data-i18n="cancel" hidden>Cancel</button>
-        <div class="msg" id="teamMsg" role="status"></div>
-      </form>
-    </div>
-  </div>
-  <div class="grid" data-sub="monitoring" hidden>
-    <div>
-      <div class="panel">
-        <h2 data-i18n="integrations">Integrations</h2>
-        <p class="hint" data-i18n="integrations_hint">One webhook per monitoring system. Problems open a message, recoveries resolve it.</p>
-        <div id="integrations"></div>
-        <div class="token" id="tokenBox" hidden>
-          <strong data-i18n="token_once">Copy this now – the token is shown only once.</strong>
-          <pre id="tokenUrl"></pre>
-          <p class="hint" data-i18n="token_test">Test it:</p>
-          <pre id="tokenCurl"></pre>
-        </div>
-      </div>
-      <div class="panel">
-        <h2 id="gHeading" data-i18n="add_integration">Add integration</h2>
-        <form id="integrationForm">
-          <label for="gName" data-i18n="name">Name</label><input id="gName" maxlength="60" placeholder="Zabbix" required>
-          <label for="gUnmatched" data-i18n="unmatched">Alerts without a matching rule</label>
-          <select id="gUnmatched">
-            <option value="draft" data-i18n="unmatched_draft">Hold for approval</option>
-            <option value="publish" data-i18n="unmatched_publish">Publish as received</option>
-            <option value="ignore" data-i18n="unmatched_ignore">Ignore</option>
-          </select>
-          <label for="gDelay" data-i18n="delay">Wait before showing (seconds)</label><input id="gDelay" type="number" min="0" max="3600" value="60">
-          <p class="hint" data-i18n="delay_hint">Short blips that recover within this time never reach a screen.</p>
-          <label data-i18n="default_recipients">Default recipients</label>
-          <div id="gTargets"></div>
-          <button class="btn" id="gSave" data-i18n="create">Create</button>
-          <button type="button" class="btn ghost" id="gCancel" data-i18n="cancel" hidden>Cancel</button>
-          <div class="msg" id="integrationMsg" role="status"></div>
-        </form>
-      </div>
-    </div>
-    <div>
-      <div class="panel">
-        <h2 data-i18n="rules">Rules</h2>
-        <p class="hint" data-i18n="rules_hint">Translate technical alerts into words your users understand. The first matching rule wins and is published without approval.</p>
-        <div id="rulesTools"></div>
-        <div id="rules"></div>
-        <h2 id="mcHeading" data-i18n="alarm_which">Which rule applies?</h2>
-        <p class="hint" data-i18n="monitoring_which_hint">Nothing is stored or sent. The event is evaluated exactly like a real alert to the chosen integration.</p>
-        <div class="row">
-          <div><label for="mcIntegration" data-i18n="inbound_integration">Integration</label><select id="mcIntegration"></select></div>
-          <div><label for="mcSeverity" data-i18n="severity">Severity</label>
-            <select id="mcSeverity">
-              <option value="error" data-i18n="sev_error">Outage</option>
-              <option value="warning" data-i18n="sev_warning">Degraded</option>
-              <option value="info" data-i18n="sev_info">Notice</option>
-            </select></div>
-        </div>
-        <div class="row">
-          <div><label for="mcHost" data-i18n="check_host">Host</label><input id="mcHost" maxlength="200" autocomplete="off" placeholder="mail01"></div>
-          <div><label for="mcService" data-i18n="check_service">Service</label><input id="mcService" maxlength="200" autocomplete="off" placeholder="SMTP"></div>
-        </div>
-        <label for="mcTitle" data-i18n="title">Title</label><input id="mcTitle" maxlength="120" autocomplete="off">
-        <label for="mcMessage" data-i18n="message">Message</label><textarea id="mcMessage" maxlength="1500"></textarea>
-        <button type="button" class="btn ghost small" id="mcCheck" data-i18n="alarm_which_check" style="margin-top:10px">Check</button>
-        <div id="mcResult" class="mcresult" role="status"></div>
-        <div class="msg" id="mcMsg" role="status"></div>
-      </div>
-      <div class="panel">
-        <h2 id="ruleHeading" data-i18n="add_rule">Add rule</h2>
-        <form id="ruleForm">
-          <div class="fromevent" id="rFrom" hidden>
-            <p class="hint" id="rFromWhat"></p>
-            <fieldset id="rChoices"><legend data-i18n="rule_from_scope">The rule applies to</legend></fieldset>
-          </div>
-          <label for="rPattern" data-i18n="pattern">When host/service matches</label><input id="rPattern" maxlength="200" placeholder="mail*/*" required aria-describedby="rTrial">
-          <p class="hint" data-i18n="pattern_hint">Wildcards: * and ?. Compared with "host/service", the alert key and its title.</p>
-          <p class="hint trial" id="rTrial" role="status" aria-live="polite"></p>
-          <label for="rTitle" data-i18n="rule_title">Show this title</label><input id="rTitle" maxlength="120" required>
-          <label for="rMessage" data-i18n="rule_message">And this message</label><textarea id="rMessage" maxlength="1500"></textarea>
-          <p class="hint" data-i18n="placeholders_hint">Placeholders: {host} {service} {title} {message}</p>
-          <label for="rSeverity" data-i18n="severity">Severity</label>
-          <select id="rSeverity">
-            <option value="" data-i18n="sev_keep">As reported</option>
-            <option value="error" data-i18n="sev_error">Outage</option>
-            <option value="warning" data-i18n="sev_warning">Degraded</option>
-            <option value="info" data-i18n="sev_info">Notice</option>
-          </select>
-          <label data-i18n="recipients">Recipients</label>
-          <div id="rTargets"></div>
-          <label for="rTags" data-i18n="rule_tags">Keywords</label><input id="rTags" maxlength="440" autocomplete="off" placeholder="mail exchange">
-          <p class="hint" data-i18n="rule_tags_hint">Optional, separated by spaces: up to 10, each with lower-case letters, digits, - _ and dots. Filter the list with tag:keyword.</p>
-          <label for="rFolder" data-i18n="rule_folder">Folder</label><input id="rFolder" maxlength="185" autocomplete="off" list="rFolders" placeholder="Server/Mail"><datalist id="rFolders"></datalist>
-          <p class="hint" data-i18n="rule_folder_hint">Optional. Levels separated by /, at most 3, e.g. Site North/IT. The rules of a folder stand together; a rule put into a folder goes to its end.</p>
-          <button class="btn" id="rSave" data-i18n="create">Create</button>
-          <button type="button" class="btn ghost" id="rCancel" data-i18n="cancel" hidden>Cancel</button>
-          <div class="msg" id="ruleMsg" role="status"></div>
-        </form>
-      </div>
-    </div>
-  </div>
-  <div class="panel" id="inbound" data-sub="monitoring" hidden>
-    <h2 data-i18n="inbound_title">Inbound log</h2>
-    <p class="hint" id="ibHint"></p>
-    <div class="ibtools">
-      <select id="ibIntegration" data-i18n-aria="inbound_integration" aria-label="Integration"></select>
-      <select id="ibResult" data-i18n-aria="inbound_result" aria-label="Result"></select>
-      <input id="ibText" type="search" data-i18n-placeholder="filter" placeholder="Filter" aria-label="Filter">
-      <label class="check"><input id="ibDropped" type="checkbox"><span data-i18n="inbound_only_dropped">Only dropped</span></label>
-      <button type="button" class="btn small ghost" id="ibPause" data-i18n="inbound_pause">Pause</button>
-      <span class="hint" id="ibState" role="status"></span>
-    </div>
-    <div id="ibList" class="iblist"></div>
-    <details class="ibkeep">
-      <summary data-i18n="inbound_keep">Keeping entries</summary>
-      <div class="row">
-        <div><label for="ibDays" data-i18n="inbound_keep_days">Days</label><input id="ibDays" type="number" min="0" max="90"></div>
-        <div><label for="ibMax" data-i18n="inbound_keep_max">At most entries</label><input id="ibMax" type="number" min="100" max="50000" step="100"></div>
-      </div>
-      <p class="hint" data-i18n="inbound_keep_hint">With 0 days nothing is logged. Entries can contain names and other personal data from the monitoring.</p>
-      <button type="button" class="btn small" id="ibSave" data-i18n="save">Save</button>
-      <button type="button" class="btn small danger" id="ibClear" data-i18n="inbound_clear">Empty the log</button>
-      <div class="msg" id="ibMsg" role="status"></div>
-    </details>
-  </div>
   <div class="grid even" data-sub="backup" hidden>
     <div>
       <div class="panel">
@@ -820,68 +914,6 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
         <tbody id="bkList"></tbody>
       </table></div>
       <div class="msg" id="bkListMsg" role="status"></div>
-    </div>
-  </div>
-</section>
-
-
-<section id="tab-deploy" hidden>
-  <div class="panel">
-    <div class="row" style="align-items:flex-end">
-      <div style="flex:3"><h2 data-i18n="computers">Computers with the client</h2><p class="hint" id="cCount"></p></div>
-      <div style="flex:2"><input id="cFilter" type="search" data-i18n-placeholder="filter" placeholder="Filter" aria-label="Filter"></div>
-    </div>
-    <div class="table">
-      <table>
-        <thead><tr><th data-i18n="computer">Computer</th><th data-i18n="last_user">Last user</th><th data-i18n="client_version">Client version</th><th data-i18n="last_contact">Last contact</th></tr></thead>
-        <tbody id="computers"></tbody>
-      </table>
-    </div>
-  </div>
-  <div class="panel" id="overduePanel">
-    <div class="row" style="align-items:flex-end">
-      <div style="flex:3"><h2 data-i18n="overdue_title">Computers that stopped reporting</h2><p class="hint" id="odCount"></p></div>
-      <div style="flex:1;min-width:300px"><label for="odGroup" data-i18n="overdue_group_by">Group by</label>
-        <select id="odGroup"><option value="" data-i18n="overdue_group_none">No grouping</option><option value="groups" data-i18n="overdue_group_groups">Groups used as recipients</option></select></div>
-    </div>
-    <p class="hint" data-i18n="overdue_hint">Computers that contacted the server within the last 24 hours and have been quiet for longer than the time below. Computers that signed off – shut down, signed out or asleep – do not count (clients from 0.13 on), nor computers switched off for longer. Often this is simply the end of the working day.</p>
-    <div class="table">
-      <table>
-        <thead><tr><th data-i18n="computer">Computer</th><th data-i18n="last_user">Last user</th><th data-i18n="client_version">Client version</th><th data-i18n="last_contact">Last contact</th></tr></thead>
-        <tbody id="odList"></tbody>
-      </table>
-    </div>
-    <div class="row" style="align-items:flex-end;margin-top:12px">
-      <div style="flex:0 0 220px"><label for="odMinutes" data-i18n="overdue_minutes">Quiet for longer than (minutes)</label><input id="odMinutes" type="number" min="2" max="60"></div>
-      <div style="flex:0 0 auto"><button type="button" class="btn small" id="odSave" data-i18n="save">Save</button></div>
-    </div>
-    <div class="msg" id="odMsg" role="status"></div>
-  </div>
-  <div class="grid even">
-    <div class="panel">
-      <h2 data-i18n="deploy_msi">Install with the MSI</h2>
-      <p class="hint" data-i18n="deploy_msi_hint">One installer for every computer. Works with any software-deployment tool; updates and uninstalls cleanly.</p>
-      <div id="dMsi" hidden>
-        <a class="btn" id="dPackage" href="#" download data-i18n="download_package">Download the package for this server</a>
-        <p class="hint" data-i18n="package_hint">A ZIP with the installer and install.cmd / uninstall.cmd, already filled in with this server and its client token.</p>
-        <p class="hint"><a href="/api/admin/client.msi" download data-i18n="download_msi">Only the installer (Notiflag.msi)</a></p>
-        <p class="hint"><a id="dMst" href="#" download data-i18n="download_mst">Only the transform for this server (Notiflag.mst)</a><br>
-          <span data-i18n="mst_hint">For Group Policy and tools that cannot pass parameters to an MSI. Contains address and client token.</span></p>
-      </div>
-      <p class="hint" id="dNoMsi" data-i18n="no_msi" hidden>This server has no installer. Release images include it; for a self-built server, build Notiflag.msi (see docs/CLIENT.md) and place it at /data/Notiflag.msi.</p>
-      <label data-i18n="install_cmd">Command for deployment tools: install or update, silently</label>
-      <pre id="dInstall"></pre>
-      <button type="button" class="btn ghost small" data-copy="dInstall" data-i18n="copy">Copy</button>
-      <label data-i18n="uninstall_cmd">Uninstall</label>
-      <pre id="dUninstall"></pre>
-      <button type="button" class="btn ghost small" data-copy="dUninstall" data-i18n="copy">Copy</button>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="deploy_script">Or with the script</h2>
-      <p class="hint" data-i18n="deploy_script_hint">For a quick test on a single computer, with the plain executable.</p>
-      <pre id="dScript"></pre>
-      <button type="button" class="btn ghost small" data-copy="dScript" data-i18n="copy">Copy</button>
-      <p class="hint" data-i18n="deploy_token_hint">These commands contain the client token. It lets a computer read messages, nothing else.</p>
     </div>
   </div>
 </section>

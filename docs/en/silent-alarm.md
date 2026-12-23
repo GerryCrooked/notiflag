@@ -31,9 +31,14 @@ Meant for reception desks, counters, practices, law firms and anyone who may nee
 | *Press twice* | off | The combination has to be pressed twice within 3 seconds, against accidental alarms. Clients before 0.7 still raise on the first press |
 | *Title* | standard text of the language, in English "Silent alarm from {user} at {computer}" | `{user}` and `{computer}` are replaced. Empty follows the server language |
 | *Message* | standard text of the language, in English "Please check on them now." | What recipients should do. Empty follows the server language |
-| *Recipients* | everyone | Best a [notification group](recipients.md#notification-groups) such as *Reception and facilities* |
 | *Ignore repeats for (s)* | 300 | After an alarm ends, further presses from the same session are ignored this long |
 | *End after (min, 0 = when resolved)* | 0 | 0 = the alarm stays until someone resolves it |
+
+## Who gets the alarm
+
+**Rules → Silent alarm → Standard settings**: recipients, fallback and escalation for every alarm that no
+[rule](#rules-other-recipients-depending-on-who-raises-it) fits. Without chosen *recipients* it goes to everyone; best choose a
+[notification group](recipients.md#notification-groups) such as *Reception and facilities*.
 
 ### If none of the recipients is online
 
@@ -67,7 +72,7 @@ under **Messages → Active**.
 
 ### Rules: other recipients depending on who raises it
 
-From version 0.10.0. Under **Settings → Silent alarm → Rules for the silent alarm** you decide that an alarm goes to other
+From version 0.10.0. Under **Rules → Silent alarm → Rules for the silent alarm** you decide that an alarm goes to other
 recipients depending on who raises it – for example from the HR department only to management.
 
 | Field | Meaning |

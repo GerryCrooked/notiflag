@@ -11,13 +11,13 @@ async function layoutProblems(page) {
     const out = [];
     const shown = (el) => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
     const name = (el) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${(el.innerText || el.value || '').trim().slice(0, 40)}"`;
-    for (const el of document.querySelectorAll('main button, main .chip, main label, main h2, main h3, main th, main select, #nav button, #settingsNav button')) {
+    for (const el of document.querySelectorAll('main button, main .chip, main label, main h2, main h3, main th, main select, #nav button, .subtabs button')) {
       if (!shown(el)) continue;
       const style = getComputedStyle(el);
       const clips = style.overflow !== 'visible' || style.textOverflow === 'ellipsis' || el.tagName === 'SELECT' || el.tagName === 'BUTTON';
       if (clips && el.scrollWidth > el.clientWidth + 2) out.push(`cut off: ${name(el)} (${el.scrollWidth} > ${el.clientWidth})`);
     }
-    for (const row of document.querySelectorAll('main .rtools, main .acts, main .row, main .ibtools, #nav, #settingsNav')) {
+    for (const row of document.querySelectorAll('main .rtools, main .acts, main .row, main .ibtools, #nav, .subtabs')) {
       if (!shown(row)) continue;
       const kids = [...row.children].filter(shown).map((el) => [el, el.getBoundingClientRect()]);
       for (let i = 0; i < kids.length; i++) {
@@ -77,7 +77,7 @@ test.describe('rule pages in every language', () => {
       await signIn(page);
       const problems = [];
       for (const sub of ['alarm', 'monitoring']) {
-        await page.goto(`/#settings/${sub}`);
+        await page.goto(`/#rules/${sub}`);
         await page.reload();
         const tools = page.locator(sub === 'alarm' ? '#alarmRulesTools' : '#rulesTools');
         await expect(page.locator(sub === 'alarm' ? '#alarmRules .item' : '#rules .item')).toHaveCount(3);
@@ -89,18 +89,22 @@ test.describe('rule pages in every language', () => {
         await tools.locator('button[aria-expanded]').click();
         await expect(tools.locator('.histbox .snapshots li').first()).toBeVisible();
         if (sub === 'monitoring') {
-          // Every entry of the inbound log opened: steps of the decision and received data.
+          // The inbound log has its own page: every entry opened, steps of the decision and received data.
+          await page.goto('/#monitoring');
           const entries = page.locator('#inbound .iblist details');
           await expect(entries).toHaveCount(3);
           for (const d of await entries.all()) await d.locator('summary').click();
           await expect(page.locator('#inbound .iblist pre')).toHaveCount(3);
-          // "Make a rule from it" (B2): the proposal with its four ways and the trial.
-          await page.locator('#inbound details.rule [data-act=rule-from]').click();
-          await expect(page.locator('#rChoices input')).toHaveCount(4);
-          await expect(page.locator('#rTrial')).not.toBeEmpty();
+          await checkPage(page, request, `${lang} inbound log`, { english: lang === 'de' });
+          problems.push(...(await layoutProblems(page)).map((p) => `inbound log: ${p}`));
           // "Which rule applies?" (B3) with the longest result: a rule, recipients, bar, waiting time, steps.
           await page.locator('#inbound details.rule [data-act=check]').click();
           await expect(page.locator('#mcResult ol li')).not.toHaveCount(0);
+          // "Make a rule from it" (B2): the proposal with its four ways and the trial.
+          await page.goto('/#monitoring');
+          await page.locator('#inbound details.rule [data-act=rule-from]').click();
+          await expect(page.locator('#rChoices input')).toHaveCount(4);
+          await expect(page.locator('#rTrial')).not.toBeEmpty();
         }
         await checkPage(page, request, `${lang} ${sub}`, { english: lang === 'de' });
         problems.push(...(await layoutProblems(page)).map((p) => `${sub}: ${p}`));
@@ -108,16 +112,23 @@ test.describe('rule pages in every language', () => {
         await page.screenshot({ path: shot, fullPage: true });
         await testInfo.attach(`${lang}-${sub}.png`, { path: shot, contentType: 'image/png' });
       }
+      // The other pages: menu, tabs, headings and buttons fit as well.
+      for (const at of ['deploy/overview', 'deploy/groups', 'deploy/install', 'settings/general', 'settings/alarm']) {
+        await page.goto('/#' + at);
+        await expect(page.locator('#tab-' + at.split('/')[0])).toBeVisible();
+        problems.push(...(await layoutProblems(page)).map((p) => `${at}: ${p}`));
+      }
       // "Sign out" on one line and inside the side bar (click test rc.2: Japanese broke it inside the word).
       const out = await page.locator('#logout').evaluate((el) => {
-        const r = el.getBoundingClientRect(), side = el.closest('#side').getBoundingClientRect();
+        const text = document.createRange(); text.selectNodeContents(el); // the button itself is 40 px high
+        const r = text.getBoundingClientRect(), side = el.closest('#side').getBoundingClientRect();
         return { oneLine: r.height < parseFloat(getComputedStyle(el).fontSize) * 1.8, inside: r.right <= side.right + 1 };
       });
       expect(out, `sign out in ${lang}`).toEqual({ oneLine: true, inside: true });
       // Nachtest B7: in a narrow window as well.
       const size = page.viewportSize();
       await page.setViewportSize({ width: 820, height: size.height });
-      const narrow = await page.locator('#logout').evaluate((el) => el.getBoundingClientRect().height < parseFloat(getComputedStyle(el).fontSize) * 1.8);
+      const narrow = await page.locator('#logout').evaluate((el) => { const text = document.createRange(); text.selectNodeContents(el); return text.getBoundingClientRect().height < parseFloat(getComputedStyle(el).fontSize) * 1.8; });
       await page.setViewportSize(size);
       expect(narrow, `sign out in a narrow window in ${lang}`).toBe(true);
       expect(problems, `layout in ${lang}`).toEqual([]);

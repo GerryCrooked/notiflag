@@ -250,10 +250,12 @@ test('no admin recipients: a warning at the field and in the heading', async ({ 
     await expect(page.locator('#offlineMsg')).toHaveText('Gespeichert.');
     await expect(warning).toBeVisible();
     // Everywhere else an empty choice keeps its meaning.
-    await page.locator('#settingsNav [data-sub="alarm"]').click();
+    await page.locator('#nav [data-tab="rules"]').click();
+    await page.locator('#rulesNav [data-sub="alarm"]').click();
     await expect(page.locator('#sAlarmTargets .chips')).toHaveText('Alle');
     await expect(page.locator('#arSources .chips')).toHaveText('Noch niemand gewählt');
-    await page.locator('#settingsNav [data-sub="groups"]').click();
+    await page.locator('#nav [data-tab="deploy"]').click();
+    await page.locator('#deployNav [data-sub="groups"]').click();
     await expect(page.locator('#tTargets .chips')).toHaveText('Noch keine Mitglieder');
     await page.locator('#nav [data-tab="incidents"]').click();
     await expect(page.locator('#iTargets .chips')).toHaveText('Alle');

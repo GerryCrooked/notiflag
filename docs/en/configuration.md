@@ -14,7 +14,8 @@ Notiflag has two places for settings:
 
 - **`.env`** next to `compose.yaml`: secrets, network, directory, Entra ID, license, hub, Microsoft 365. Changes apply after
   `docker compose up -d`.
-- **Web UI → Settings**: everything users see and hear. Changes apply to all clients immediately.
+- **Web UI → Settings**: everything users see and hear. Changes apply to all clients immediately. Integrations, rules
+  and groups have their own pages: **Monitoring**, **Rules** and **Computers → Groups**.
 
 ## Settings in `.env`
 
@@ -32,7 +33,7 @@ Notiflag has two places for settings:
 | `LOCALES_DIR` | `/data/locales` | Folder for uploaded or own language files (see [Appearance and sounds](appearance.md#language)) |
 | `BACKUP_DIR` | `backups` next to the database, so `/data/backups` | Folder of the backups on the server (see [Backup and restore](server-installation.md#backup-and-restore)) |
 | `BACKUP_MAX_MB` | `512` | Largest backup that can be uploaded and restored (1 to 4000) |
-| `CLIENT_MSI` | `/data/Notiflag.msi`, else the one in the image | Installer offered on the **Computers** page |
+| `CLIENT_MSI` | `/data/Notiflag.msi`, else the one in the image | Installer offered under **Computers → Install** |
 | `ADMIN_SESSION_HOURS` | `8` | How long a web UI sign-in lasts |
 | `UPDATE_CHECK` | `yes` | `no` = do not ask GitHub for new releases; the web UI then shows no update notice. See [Updating](server-installation.md#updating) |
 | `UPDATE_CHECK_HOURS` | `6` | Interval of that check (1 to 168) |

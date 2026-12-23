@@ -42,7 +42,7 @@ test('computers that stopped reporting', async ({ page, request, api }) => {
   await expect(note).toHaveText(/^3 Computer haben sich seit 10:31 nicht mehr gemeldet · Liste anzeigen$/);
   await expect(note).not.toHaveClass(/error|alarm/);
   await note.getByRole('button', { name: 'Liste anzeigen' }).click();
-  await expect(page).toHaveURL(/#deploy$/);
+  await expect(page).toHaveURL(/#deploy\/overview$/);
   const panel = page.locator('#overduePanel');
   await expect(panel.getByRole('heading', { name: 'Computer, die sich nicht mehr melden' })).toBeVisible();
   await expect(page.locator('#odCount')).toHaveText('3 von 40 Computern, die in den letzten 24 Stunden aktiv waren');

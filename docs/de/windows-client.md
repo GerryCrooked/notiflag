@@ -39,7 +39,7 @@ Minute. Ohne Parameter bleiben die gespeicherten Werte.
 
 ### Woher bekomme ich die MSI?
 
-In der Weboberfläche unter **Computer**:
+In der Weboberfläche unter **Computer → Installieren**:
 
 - **Paket für diesen Server herunterladen**: ZIP mit der unveränderten `Notiflag.msi` sowie `install.cmd` und
   `uninstall.cmd`, ausgefüllt mit Adresse und Client-Token dieses Servers.
@@ -163,7 +163,7 @@ reserviert dort Platz wie auf einem lokalen Desktop und zeigt die Meldungen des 
 
 ### Computer, die sich nicht mehr melden
 
-Auf der Seite **Computer** listet der Server die Computer auf, die sich nicht mehr melden; auf der Seite
+Unter **Computer → Übersicht** listet der Server die Computer auf, die sich nicht mehr melden; auf der Seite
 **Meldungen** steht dann oben eine ruhige Zeile wie „12 Computer haben sich seit 10:31 nicht mehr gemeldet ·
 Liste anzeigen“. Ohne Rot und ohne Ton, denn oft ist das einfach der Feierabend.
 

@@ -23,7 +23,7 @@ The two most important sources:
 | Container does not start: `M365_CLIENT_ID is missing` | `M365_TENANT_ID` is set, but not all three Microsoft 365 values |
 | Web UI not reachable from other machines | Default is `BIND_ADDRESS=127.0.0.1`. Put a reverse proxy in front (recommended) or change `BIND_ADDRESS` |
 | Sign-in fails | Without AD: enter exactly the `ADMIN_TOKEN` from `.env`. With AD: see below |
-| **Computers** page offers no installer | Self-built server without MSI: put `Notiflag.msi` at `/data/Notiflag.msi` or use the released image |
+| **Computers → Install** offers no installer | Self-built server without MSI: put `Notiflag.msi` at `/data/Notiflag.msi` or use the released image |
 
 ## Client
 

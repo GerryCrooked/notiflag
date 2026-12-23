@@ -106,7 +106,7 @@ Server environment (`.env`):
 | `HUB_URL`, `HUB_TOKEN` | Connect this server to a service provider's hub (always both) |
 | `LICENSE_KEY` | License key (`SBL-…`), needed beyond 10 computers without a hub, see [License key](#license-key) |
 | `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` and `M365_*` | Optional Microsoft 365 service health, see [integrations/microsoft-365](integrations/microsoft-365/README.md) |
-| `CLIENT_MSI` | Installer offered on the *Computers* page (default: `/data/Notiflag.msi`, else the one shipped in the image) |
+| `CLIENT_MSI` | Installer offered under *Computers → Install* (default: `/data/Notiflag.msi`, else the one shipped in the image) |
 
 Everything else – position and size of the bar, how long the all-clear stays, labels, branding, language, the
 silent alarm, sounds – is set under *Settings* in the web UI and applies to all clients immediately.

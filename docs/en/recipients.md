@@ -45,7 +45,7 @@ is stored, so renaming in Entra does no harm. At most 50 recipients per message.
 A notification group bundles any recipients under one name – for example *Accounting* = OU Accounting + computers
 `PC-ACC-*` + user `boss`.
 
-**Settings → Groups → Create or change a group**: name, members (the same kinds as above), **Save**.
+**Computers → Groups → Create or change a group**: name, members (the same kinds as above), **Save**.
 The group can then be chosen as recipient for every message, rule and integration.
 
 Why groups?

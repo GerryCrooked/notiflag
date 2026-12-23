@@ -43,14 +43,14 @@ for Caddy and nginx are in [Install and run the server](server-installation.md#h
 
 ## 2. Connect a Windows client
 
-In the web UI under **Computers**:
+In the web UI under **Computers → Install**:
 
 1. **Download the package for this server** – a ZIP with `Notiflag.msi`, `install.cmd` and `uninstall.cmd`, already
    filled in with the server address and client token.
 2. Unpack it on the test PC and run `install.cmd` as administrator.
 3. Sign out and in again (or start `C:\Program Files\Notiflag\notiflag-client.exe` once).
 
-After a few seconds the PC is listed under **Computers** with user and client version.
+After a few seconds the PC is listed under **Computers → Overview** with user and client version.
 
 ## 3. The first message
 
@@ -59,7 +59,7 @@ Under **Messages → New message**: title "Test", severity *Notice*, **Publish**
 
 ## 4. A message from monitoring
 
-Under **Settings → Monitoring → Add integration**: name `Test`, *Alerts without a matching rule* = **Publish as received**,
+Under **Monitoring → Add integration**: name `Test`, *Alerts without a matching rule* = **Publish as received**,
 delay `0`, **Create**. Notiflag shows the webhook URL once – copy it.
 
 ```bash

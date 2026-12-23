@@ -38,7 +38,7 @@ stored values stay.
 
 ### Where do I get the MSI?
 
-In the web UI under **Computers**:
+In the web UI under **Computers → Install**:
 
 - **Download the package for this server**: a ZIP with the unchanged `Notiflag.msi` plus `install.cmd` and
   `uninstall.cmd`, filled in with this server's address and client token.
@@ -153,7 +153,7 @@ there like on a local desktop and shows the messages of the signed-in user.
 
 ### Computers that stopped reporting
 
-On the **Computers** page the server lists the computers that stopped contacting it; the **Messages** page then shows
+Under **Computers → Overview** the server lists the computers that stopped contacting it; the **Messages** page then shows
 a quiet line at the top such as "12 computers have not reported since 10:31 · Show list". No red and no sound – often
 it is simply the end of the working day.
 
