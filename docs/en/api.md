@@ -197,7 +197,9 @@ jq -n --arg p "$BACKUP_PASSWORD" '{password: $p}' |
 
 | Call | Effect |
 |---|---|
-| `GET /api/admin/computers` | Computers with the client: name, last user, client version, last contact, `entra` = Entra account verified |
+| `GET /api/admin/computers` | Computers with the client: name, last user, client version, last contact, `entra` = Entra account verified. From 0.14 on also `signed_off_at`, `off_reason` (`signout`, `shutdown`, `sleep` or empty), `first_seen` (first contact, 0 = unknown), `terminal` and, where several users are possible, `users`. `?groups=1` adds `groups`: `[{"target","users"}]` with the number of users that belong to it |
+| `GET /api/admin/computers/{name}` | From 0.14: one computer with `connected` and `users`: per user `user`, `entra`, `groups` and `shows` (the messages on screen right now). With nobody connected it is the last user, without messages |
+| `GET /api/admin/deploy` | Client token, `has_msi`, `msi_version` and from 0.14 on `recent`: the five computers added last within 30 days |
 | `GET /api/admin/overdue` | [Computers that stopped reporting](windows-client.md#computers-that-stopped-reporting): `minutes` (setting `overdue_minutes`), `active` = computers active in the last 24 hours, `computers` with `computer`, `user`, `version`, `last_seen` and `groups` (recipient groups of the last user) |
 | `GET /api/admin/client.msi` | The installer |
 | `GET /api/admin/client.mst?server=https://…` | Transform with address and client token |
@@ -213,7 +215,7 @@ The Windows client uses these calls; they are listed for completeness.
 
 | Call | Effect |
 |---|---|
-| `GET /api/client/state?user=&computer=&version=&rev=&wait=` | What a desktop should show; long-poll up to `wait` seconds (at most 55) |
+| `GET /api/client/state?user=&computer=&version=&rev=&wait=&terminal=` | What a desktop should show; long-poll up to `wait` seconds (at most 55). `terminal` from 0.14: `1` on a terminal server, otherwise `0` |
 | `POST /api/client/alarm` `{"user","computer"}` | Silent alarm (only when switched on) |
-| `POST /api/client/bye?user=&computer=&version=` | The session ends on purpose (sign-out, shutdown, sleep); from 0.13. The computer counts as signed off once no other session is left there |
+| `POST /api/client/bye?user=&computer=&version=&reason=` | The session ends on purpose (sign-out, shutdown, sleep); from 0.13. The computer counts as signed off once no other session is left there. `reason` from 0.14: `signout`, `shutdown` or `sleep`; anything else counts as no reason |
 | `GET /api/sounds/{kind}` | An uploaded sound |

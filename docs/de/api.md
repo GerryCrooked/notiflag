@@ -197,7 +197,9 @@ jq -n --arg p "$BACKUP_PASSWORD" '{password: $p}' |
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /api/admin/computers` | Computer mit Client: Name, letzter Benutzer, Client-Version, letzter Kontakt, `entra` = Entra-Konto geprüft |
+| `GET /api/admin/computers` | Computer mit Client: Name, letzter Benutzer, Client-Version, letzter Kontakt, `entra` = Entra-Konto geprüft. Ab 0.14 auch `signed_off_at`, `off_reason` (`signout`, `shutdown`, `sleep` oder leer), `first_seen` (erster Kontakt, 0 = unbekannt), `terminal` und, wo mehrere Benutzer möglich sind, `users`. Mit `?groups=1` kommt `groups` dazu: `[{"target","users"}]` mit der Zahl der Benutzer, die dazugehören |
+| `GET /api/admin/computers/{name}` | Ab 0.14: ein Computer mit `connected` und `users`: je Benutzer `user`, `entra`, `groups` und `shows` (Meldungen, die er gerade sieht). Ist niemand verbunden, steht dort der letzte Benutzer ohne Meldungen |
+| `GET /api/admin/deploy` | Client-Token, `has_msi`, `msi_version` und ab 0.14 `recent`: die fünf zuletzt dazugekommenen Computer der letzten 30 Tage |
 | `GET /api/admin/overdue` | [Computer, die sich nicht mehr melden](windows-client.md#computer-die-sich-nicht-mehr-melden): `minutes` (Einstellung `overdue_minutes`), `active` = in den letzten 24 Stunden aktive Computer, `computers` mit `computer`, `user`, `version`, `last_seen` und `groups` (Empfänger-Gruppen des letzten Benutzers) |
 | `GET /api/admin/client.msi` | Der Installer |
 | `GET /api/admin/client.mst?server=https://…` | Transformationsdatei mit Adresse und Client-Token |
@@ -213,7 +215,7 @@ Diese Aufrufe nutzt der Windows-Client; sie sind hier zur Vollständigkeit aufge
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /api/client/state?user=&computer=&version=&rev=&wait=` | Was ein Arbeitsplatz zeigen soll; Long-Poll bis `wait` Sekunden (höchstens 55) |
+| `GET /api/client/state?user=&computer=&version=&rev=&wait=&terminal=` | Was ein Arbeitsplatz zeigen soll; Long-Poll bis `wait` Sekunden (höchstens 55). `terminal` ab 0.14: `1` auf einem Terminalserver, sonst `0` |
 | `POST /api/client/alarm` `{"user","computer"}` | Stiller Alarm (nur wenn eingeschaltet) |
-| `POST /api/client/bye?user=&computer=&version=` | Die Sitzung endet bewusst (Abmelden, Herunterfahren, Ruhezustand); ab 0.13. Der Computer gilt als abgemeldet, sobald dort keine andere Sitzung mehr da ist |
+| `POST /api/client/bye?user=&computer=&version=&reason=` | Die Sitzung endet bewusst (Abmelden, Herunterfahren, Ruhezustand); ab 0.13. Der Computer gilt als abgemeldet, sobald dort keine andere Sitzung mehr da ist. `reason` ab 0.14: `signout`, `shutdown` oder `sleep`; alles andere gilt als ohne Grund |
 | `GET /api/sounds/{art}` | Ein hochgeladener Ton |

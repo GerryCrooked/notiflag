@@ -314,7 +314,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 .iobox>.msg{margin:0 0 12px;min-height:0}.iobox>.msg:empty{display:none}
 /* The computers: one list, and beside it the computer chosen. */
 .pcdesk{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}.pcdesk.open{grid-template-columns:minmax(0,1fr) minmax(0,290px)}
-.pcdesk .panel{margin-bottom:0;padding:18px}#pcBox{position:sticky;top:16px}
+.pcdesk .panel{margin-bottom:0;padding:18px}#pcBox{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
 .states{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .states button{font:inherit;font-size:.93rem;font-weight:600;min-height:40px;padding:6px 14px;border:1px solid var(--field);border-radius:99px;background:var(--surface);color:inherit;cursor:pointer}
 .states button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
@@ -333,6 +333,11 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
 .empty .btn{margin-left:8px}
 #pcFacts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:14px 0 18px;font-size:.93rem}#pcFacts dt{color:var(--soft)}#pcFacts dd{margin:0;overflow-wrap:anywhere}#pcFacts .st{font-weight:600}
+.pctools{display:grid;grid-template-columns:minmax(0,2fr) minmax(150px,1fr);gap:10px;margin-bottom:12px}.pctools input,.pctools select{margin:0;min-height:42px}
+.pclist .ts{margin:2px 0}.pclist .pc{margin-right:8px}#pcTerminal{margin:6px 0 0}#pcHint{margin:6px 0 0}#pcHint:empty{display:none}
+#pcMore{margin-bottom:18px}#pcMore h3{margin:14px 0 8px;font-size:1rem}#pcMore .chips{display:flex;flex-wrap:wrap;gap:6px}#pcMore .chips .btn{margin:0;min-height:40px;overflow-wrap:anywhere}#pcMore .hint{margin:4px 0}
+#pcMore .sees{margin:8px 0 0;overflow-wrap:anywhere}#pcMore .usercard{padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:8px}#pcMore .usercard .chips{margin-top:6px}
+.recent{list-style:none;margin:8px 0 14px;padding:0;display:grid;gap:8px}.recent li:not(.hint){padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow-wrap:anywhere}.recent small{display:block;color:var(--soft)}
 #pcBox h2{overflow-wrap:anywhere}#pcBox h2:focus{outline:none}#pcBox .acts{display:flex;flex-wrap:wrap;gap:8px}
 /* Groups */
 .teamrow{display:flex;border-top:1px solid var(--line)}.teamrow:first-child{border-top:0}.teamrow.chosen{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
@@ -434,7 +439,7 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
   .rulelist{position:static}.rulelist .rules{max-height:none}
   .ruledesk:not(.open) .ruleedit,.ruledesk.open .rulelist{display:none}
   .btn.tolist{display:inline-block;margin-bottom:12px}
-  .pcdesk.open{grid-template-columns:minmax(0,1fr)}.pcdesk.open .pcpanel,.pcclose{display:none}#pcBox{position:static}
+  .pcdesk.open{grid-template-columns:minmax(0,1fr)}.pcdesk.open .pcpanel,.pcclose{display:none}#pcBox{position:static;max-height:none}
 }
 @media(max-width:1100px){.grid,.grid.even{grid-template-columns:minmax(0,1fr);row-gap:0}}
 @media(max-width:900px){
@@ -926,15 +931,17 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
           <button type="button" data-state="all" aria-pressed="true"><span data-i18n="pc_all">All</span> <b></b></button>
           <button type="button" data-state="on" aria-pressed="false"><span data-i18n="pc_on">Connected</span> <b></b></button>
           <button type="button" data-state="overdue" aria-pressed="false"><span data-i18n="pc_overdue">Not reporting</span> <b></b></button>
-          <button type="button" data-state="off" aria-pressed="false"><span data-i18n="pc_off">Signed off</span> <b></b></button>
+          <button type="button" data-state="off" aria-pressed="false"><span data-i18n="pc_away">Off or signed out</span> <b></b></button>
           <button type="button" data-state="old" aria-pressed="false"><span data-i18n="pc_old">Outdated</span> <b></b></button>
+          <button type="button" data-state="terminal" aria-pressed="false"><span data-i18n="pc_terminals">Terminal servers</span> <b></b></button>
         </div>
-        <input id="cFilter" type="search" data-i18n-placeholder="pc_filter" placeholder="Computer, user or version" data-i18n-aria="filter" aria-label="Filter">
+        <div class="pctools">
+          <input id="cFilter" type="search" data-i18n-placeholder="pc_filter" placeholder="Computer, user or version" data-i18n-aria="filter" aria-label="Filter">
+          <select id="odGroup" data-i18n-aria="overdue_group_by" aria-label="Group by"><option value="" data-i18n="overdue_group_none">No grouping</option><option value="groups" data-i18n="overdue_group_groups">By group</option></select>
+        </div>
         <div id="odTools" hidden>
           <p class="hint" data-i18n="overdue_hint">Quiet for longer than the time below without having signed off; often this is simply the end of the working day.</p>
           <div class="row odrow">
-            <div><label for="odGroup" data-i18n="overdue_group_by">Group by</label>
-              <select id="odGroup"><option value="" data-i18n="overdue_group_none">No grouping</option><option value="groups" data-i18n="overdue_group_groups">Groups used as recipients</option></select></div>
             <div><label for="odMinutes" data-i18n="overdue_minutes">Quiet for longer than (minutes)</label><input id="odMinutes" type="number" min="2" max="60"></div>
             <button type="button" class="btn ghost" id="odSave" data-i18n="save">Save</button>
           </div>
@@ -956,7 +963,10 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
       <aside class="panel" id="pcBox" aria-labelledby="pcName" hidden>
         <button type="button" class="btn small ghost tolist" data-close>‹ <span data-i18n="rules_to_list">Back to the list</span></button>
         <h2 id="pcName" tabindex="-1"></h2>
+        <p id="pcTerminal" hidden><span class="chip" data-i18n="pc_terminal">Terminal server</span></p>
+        <p class="hint" id="pcHint"></p>
         <dl id="pcFacts"></dl>
+        <div id="pcMore"></div>
         <div class="acts">
           <button type="button" class="btn small" id="pcSend" data-i18n="pc_send">Send a message</button>
           <button type="button" class="btn small ghost pcclose" data-close data-i18n="close">Close</button>
@@ -1052,6 +1062,8 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
         <div class="flowstep">
           <h3><span class="num">3</span><span data-i18n="install_step_check">Does it report?</span></h3>
           <p data-i18n="install_check_hint">The client starts at the next sign-in and is then listed in the overview.</p>
+          <h4 id="dRecentHead" data-i18n="install_recent">Added last</h4>
+          <ul class="recent" id="dRecent" aria-labelledby="dRecentHead"></ul>
           <a class="btn ghost" href="#deploy/overview" data-i18n="install_to_overview">To the overview</a>
         </div>
       </div>

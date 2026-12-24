@@ -149,7 +149,8 @@ there like on a local desktop and shows the messages of the signed-in user.
   choose – without a sound, and also after a restart while the server is away (`offline.json`).
 - The client only talks HTTPS (except to `localhost`). The certificate must be valid for Windows.
 - From 0.13 on it says goodbye to the server when the user signs out, Windows shuts down or goes to sleep (2 seconds
-  at most, without holding up the sign-out). It then does not ask again until the computer wakes up.
+  at most, without holding up the sign-out). It then does not ask again until the computer wakes up. From 0.14 on it says why:
+  signed out, shut down or asleep.
 
 ### What every computer is doing
 
@@ -160,11 +161,32 @@ click on a column sorts it; the buttons above filter and give the numbers:
 |---|---|
 | **Connected** | last contact at most 90 seconds ago |
 | **Not reporting** | [quiet unexpectedly](#computers-that-stopped-reporting) |
-| **Signed off** | said goodbye: signed out, shut down or asleep (from client 0.13 on) |
+| **Signed off** | the user signed out; clients before 0.14 give no reason and are always listed here |
+| **Switched off** | shut down properly (from client 0.14 on); also during a restart, which Windows does not tell apart |
+| **Asleep** | gone to sleep, reports again once it wakes up (from client 0.14 on) |
 | **Last seen …** | everything else, for example switched off for longer |
 
-A client is **outdated** when it is older than the installer on the server. A click on a computer shows its details; from
-there, **Send a message by hand** writes to it.
+A client is **outdated** when it is older than the installer on the server. A click on a computer shows its details, its
+groups and what it shows right now; from there, **Send a message by hand** writes to it.
+
+**Limit:** if somebody signs out and switches the computer off only after that, it stays **Signed off**, because no client
+runs any more after the sign-out. The next contact resets the status in any case.
+
+**Group by → By group** (for every status from 0.14 on) sorts the list by the AD groups, OUs, Entra ID groups and
+notification groups that are used as recipients somewhere. The users signed in right now count, otherwise the last one.
+The server only uses what it knows for recipients anyway; a computer can appear in several groups.
+
+### Terminal servers
+
+From 0.14 on the client finds out by itself that it runs on a terminal server; there is nothing to set at installation.
+Terminal servers are Windows Servers with the role *Remote Desktop Session Host* and Windows Enterprise multi-session
+(Azure Virtual Desktop). A server that only admins sign in to by Remote Desktop is not one.
+
+- In the overview it is **one line** with a mark and the number of users connected; the button **Terminal servers** shows
+  only these. The search finds it by each of its users as well.
+- A click shows the groups **per user** and what each one sees right now. Groups apply to each user, not to the server.
+- It counts as signed off once the last session has said goodbye; the reason of that one counts.
+- For the [license](license.md#how-pcs-are-counted) it is one computer.
 
 ### Computers that stopped reporting
 
@@ -184,10 +206,7 @@ A computer counts when it
 After a restart of the server, quiet time only counts from the start, so an update does not raise a false alarm. The
 time "since 10:31" is only shown when the computers went quiet within a quarter of an hour, otherwise only the number.
 
-The list shows computer, last user, client version and last contact. With *Group by → Groups used as recipients* it
-sorts the computers by the AD groups, OUs, Entra ID groups and notification groups that are used as recipients
-somewhere and that the last user belongs to. The server only uses what it knows for recipients anyway; a computer can
-appear in several groups.
+**By group** tells you whether only one department is affected.
 
 ## Log
 

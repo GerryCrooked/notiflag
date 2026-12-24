@@ -160,7 +160,7 @@ reserviert dort Platz wie auf einem lokalen Desktop und zeigt die Meldungen des 
 - Der Client spricht nur HTTPS (außer mit `localhost`). Das Zertifikat muss für Windows gültig sein.
 - Ab 0.13 verabschiedet er sich beim Server, wenn der Benutzer sich abmeldet, Windows herunterfährt oder in den
   Ruhezustand geht (höchstens 2 Sekunden, ohne die Anmeldung aufzuhalten). Bis zum Aufwachen fragt er dann nicht
-  mehr nach.
+  mehr nach. Ab 0.14 nennt er dabei den Grund: abgemeldet, heruntergefahren oder Ruhezustand.
 
 ### Was jeder Computer gerade tut
 
@@ -171,11 +171,33 @@ Client-Version. Ein Klick auf eine Spalte sortiert, die Knöpfe darüber filtern
 |---|---|
 | **Verbunden** | letzter Kontakt vor höchstens 90 Sekunden |
 | **Meldet sich nicht** | [unerwartet still](#computer-die-sich-nicht-mehr-melden) |
-| **Abgemeldet** | hat sich verabschiedet: abgemeldet, heruntergefahren oder im Ruhezustand (ab Client 0.13) |
+| **Abgemeldet** | der Benutzer hat sich abgemeldet; Clients vor 0.14 nennen keinen Grund und stehen immer hier |
+| **Ausgeschaltet** | ordentlich heruntergefahren (ab Client 0.14); auch während eines Neustarts, den Windows nicht unterscheidet |
+| **Ruhezustand** | eingeschlafen, meldet sich nach dem Aufwachen wieder (ab Client 0.14) |
 | **Zuletzt gesehen …** | alles andere, zum Beispiel länger ausgeschaltet |
 
 **Veraltet** ist ein Client, der älter ist als der Installer auf dem Server. Ein Klick auf einen Computer zeigt seine
-Angaben; von dort schreibst du ihm mit **Meldung von Hand senden** eine Meldung.
+Angaben, die Gruppen und was er gerade zeigt; von dort schreibst du ihm mit **Meldung von Hand senden** eine Meldung.
+
+**Grenze:** Meldet sich jemand ab und schaltet den Computer erst danach aus, bleibt **Abgemeldet** stehen, denn nach dem
+Abmelden läuft kein Client mehr. Der nächste Kontakt setzt den Zustand in jedem Fall zurück.
+
+**Gruppieren → Nach Gruppe** (ab 0.14 für alle Zustände) ordnet die Liste nach den AD-Gruppen, OUs, Entra-ID-Gruppen und
+Benachrichtigungsgruppen, die irgendwo als Empfänger eingetragen sind. Es zählen die gerade angemeldeten Benutzer, sonst
+der letzte. Der Server nutzt dafür nur, was er für die Empfänger ohnehin weiß; ein Computer kann in mehreren Gruppen
+stehen.
+
+### Terminalserver
+
+Ab 0.14 erkennt der Client selbst, dass er auf einem Terminalserver läuft; bei der Installation ist nichts einzustellen.
+Als Terminalserver gelten Windows-Server mit der Rolle *Remotedesktop-Sitzungshost* und Windows Enterprise mit mehreren
+Sitzungen (Azure Virtual Desktop). Ein Server, auf dem sich nur Admins per Remotedesktop anmelden, zählt nicht dazu.
+
+- In der Übersicht ist er **eine Zeile** mit Kennzeichen und der Zahl der verbundenen Benutzer; der Knopf
+  **Terminalserver** zeigt nur diese. Die Suche findet ihn auch über jeden seiner Benutzer.
+- Ein Klick zeigt **je Benutzer** die Gruppen und was er gerade sieht. Gruppen gelten je Benutzer, nicht für den Server.
+- Er gilt erst als abgemeldet, wenn sich die letzte Sitzung verabschiedet hat; deren Grund zählt.
+- Für die [Lizenz](lizenz.md#wie-gezählt-wird) ist er ein Computer.
 
 ### Computer, die sich nicht mehr melden
 
@@ -197,10 +219,7 @@ Nach einem Neustart des Servers zählt die stille Zeit erst ab dem Start, damit 
 Die Uhrzeit „seit 10:31“ steht nur da, wenn die Computer innerhalb einer Viertelstunde verstummt sind, sonst nur die
 Anzahl.
 
-Die Liste zeigt Computer, letzten Benutzer, Client-Version und letzten Kontakt. Mit *Gruppieren nach → Gruppen, die
-als Empfänger dienen* ordnet sie die Computer nach den AD-Gruppen, OUs, Entra-ID-Gruppen und
-Benachrichtigungsgruppen, die irgendwo als Empfänger eingetragen sind und zu denen der letzte Benutzer gehört. Der
-Server nutzt dafür nur, was er für die Empfänger ohnehin weiß; ein Computer kann in mehreren Gruppen stehen.
+Mit **Nach Gruppe** siehst du, ob nur eine Abteilung betroffen ist.
 
 ## Log
 
