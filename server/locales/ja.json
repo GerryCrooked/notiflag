@@ -284,7 +284,7 @@
  "rules_delete_shown_confirm": "{count} 件のルールを削除しますか？後から「以前の状態」で元に戻せます。",
  "rules_deleted": "{count} 件のルールを削除しました。",
  "rules_export": "エクスポート",
- "rules_filter": "フィルター：語句または tag:キーワード",
+ "rules_filter": "絞り込み、tag:語句",
  "rules_filter_tag": "キーワード {tag} のルールを表示",
  "rules_import": "インポート…",
  "rules_ai_template": "AI用テンプレート",
@@ -416,11 +416,7 @@
  "sounds_hint": "新しいメッセージが表示されたとき、最も緊急のものについて 1 回鳴ります。独自のサウンドは 1 MB までの WAV。",
  "stage_draft": "表示はこのようになります",
  "stage_draft_note": "送信するまで誰にも表示されません。",
- "stage_live_note": "現在、各コンピューターの画面にこのバーが表示されています。メッセージが複数ある場合は交互に表示されます。",
- "stage_many": "{count} 件のメッセージが表示中",
- "stage_one": "1 件のメッセージが表示中",
  "stage_quiet": "異常なし",
- "stage_quiet_note": "どのコンピューターにもバーは表示されていません。メッセージを公開するか、監視に任せてください。",
  "starts": "表示開始",
  "sub_groups": "グループ",
  "sub_overview": "概要",
@@ -535,7 +531,6 @@
  "err_team_in_message": "このグループは、まだ終了していないメッセージの宛先です",
  "alarm_rules_off": "サイレントアラームはオフです。オンにするまで、ルールは適用されません。",
  "alarm_rules_off_link": "設定を開く",
- "stage_unseen_note": "受信者の誰かがオンラインになると、このバーが表示されます。",
  "alarm_test_as": "{user} として確認済み",
  "rule_from": "この項目からルールを作成",
  "rule_from_scope": "ルールの適用範囲",
@@ -906,5 +901,7 @@
  "recipients_by_kind": "種類から選ぶ",
  "send": "送信",
  "title_missing": "先にタイトルを入力してください。",
- "send_all_confirm": "「{title}」をすべてのコンピューターに送信しますか？"
+ "send_all_confirm": "「{title}」をすべてのコンピューターに送信しますか？",
+ "send_planned": "予約する",
+ "new_incident_planned": "対象の画面に {when} から表示されます。"
 }

@@ -284,7 +284,7 @@
  "rules_delete_shown_confirm": {"one": "Eliminare {count} regola? Potrai annullare l’operazione in «Versioni precedenti».", "other": "Eliminare {count} regole? Potrai annullare l’operazione in «Versioni precedenti»."},
  "rules_deleted": {"one": "{count} regola eliminata.", "other": "{count} regole eliminate."},
  "rules_export": "Esporta",
- "rules_filter": "Filtro: parole o tag:parola",
+ "rules_filter": "Filtro o tag:parola",
  "rules_filter_tag": "Mostra le regole con la parola chiave {tag}",
  "rules_import": "Importa…",
  "rules_ai_template": "Modello per l’IA",
@@ -416,11 +416,7 @@
  "sounds_hint": "Suona una volta quando compare un nuovo messaggio, per il più urgente; suoni propri: WAV fino a 1 MB.",
  "stage_draft": "Ecco come apparirà",
  "stage_draft_note": "Nessuno lo vede prima dell’invio.",
- "stage_live_note": "Le postazioni mostrano questa barra in questo momento. Più messaggi si alternano.",
- "stage_many": "{count} messaggi sullo schermo",
- "stage_one": "Un messaggio sullo schermo",
  "stage_quiet": "Tutto tranquillo",
- "stage_quiet_note": "Nessuna barra su nessuna postazione. Pubblica un messaggio o lascia che lo faccia il monitoraggio.",
  "starts": "Mostra dal",
  "sub_groups": "Gruppi",
  "sub_overview": "Panoramica",
@@ -535,7 +531,6 @@
  "err_team_in_message": "Questo gruppo è destinatario di un messaggio ancora aperto",
  "alarm_rules_off": "L'allarme silenzioso è disattivato: le regole hanno effetto solo dopo averlo attivato.",
  "alarm_rules_off_link": "Vai all'impostazione",
- "stage_unseen_note": "I destinatari ricevono questa barra appena uno di loro è online.",
  "alarm_test_as": "controllato per l'utente {user}",
  "rule_from": "Crea una regola da questa voce",
  "rule_from_scope": "La regola vale per",
@@ -906,5 +901,7 @@
  "recipients_by_kind": "Scegli per tipo",
  "send": "Invia",
  "title_missing": "Inserisci prima un titolo.",
- "send_all_confirm": "Inviare «{title}» a tutti i computer?"
+ "send_all_confirm": "Inviare «{title}» a tutti i computer?",
+ "send_planned": "Pianifica",
+ "new_incident_planned": "Compare sugli schermi scelti dal {when}."
 }

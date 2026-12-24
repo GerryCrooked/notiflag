@@ -284,7 +284,7 @@
  "rules_delete_shown_confirm": {"one": "{count} Regel löschen? Rückgängig machen kannst du das danach unter „Frühere Stände“.", "other": "{count} Regeln löschen? Rückgängig machen kannst du das danach unter „Frühere Stände“."},
  "rules_deleted": {"one": "{count} Regel gelöscht.", "other": "{count} Regeln gelöscht."},
  "rules_export": "Exportieren",
- "rules_filter": "Filter: Wörter oder tag:schlagwort",
+ "rules_filter": "Filter oder tag:wort",
  "rules_filter_tag": "Regeln mit dem Schlagwort {tag} zeigen",
  "rules_import": "Importieren…",
  "rules_ai_template": "KI-Vorlage",
@@ -416,11 +416,7 @@
  "sounds_hint": "Erklingt einmal, wenn eine neue Meldung erscheint, für die dringendste neue; eigene Töne: WAV bis 1 MB.",
  "stage_draft": "So wird es aussehen",
  "stage_draft_note": "Niemand sieht es, bevor du sendest.",
- "stage_live_note": "Diese Leiste ist gerade an den Arbeitsplätzen zu sehen. Mehrere Meldungen wechseln sich ab.",
- "stage_many": "{count} Meldungen sind auf den Bildschirmen",
- "stage_one": "Eine Meldung ist auf den Bildschirmen",
  "stage_quiet": "Alles ruhig",
- "stage_quiet_note": "Auf keinem Arbeitsplatz ist eine Leiste. Veröffentliche eine Meldung oder überlass es dem Monitoring.",
  "starts": "Anzeigen ab",
  "sub_groups": "Gruppen",
  "sub_overview": "Übersicht",
@@ -535,7 +531,6 @@
  "err_team_in_message": "Diese Gruppe ist Empfänger einer Meldung, die noch offen ist",
  "alarm_rules_off": "Der stille Alarm ist ausgeschaltet: Regeln wirken erst, wenn er eingeschaltet ist.",
  "alarm_rules_off_link": "Zur Einstellung",
- "stage_unseen_note": "Die Empfänger bekommen diese Leiste, sobald einer von ihnen online ist.",
  "alarm_test_as": "geprüft als {user}",
  "rule_from": "Regel daraus machen",
  "rule_from_scope": "Die Regel gilt für",
@@ -906,5 +901,7 @@
  "recipients_by_kind": "Nach Art auswählen",
  "send": "Senden",
  "title_missing": "Gib zuerst einen Titel ein.",
- "send_all_confirm": "„{title}“ an alle Computer senden?"
+ "send_all_confirm": "„{title}“ an alle Computer senden?",
+ "send_planned": "Einplanen",
+ "new_incident_planned": "Erscheint ab {when} auf den ausgewählten Bildschirmen."
 }

@@ -284,7 +284,7 @@
  "rules_delete_shown_confirm": {"one": "¿Eliminar {count} regla? Después puedes deshacerlo en «Versiones anteriores».", "other": "¿Eliminar {count} reglas? Después puedes deshacerlo en «Versiones anteriores»."},
  "rules_deleted": {"one": "{count} regla eliminada.", "other": "{count} reglas eliminadas."},
  "rules_export": "Exportar",
- "rules_filter": "Filtro: palabras o tag:palabra",
+ "rules_filter": "Filtro o tag:palabra",
  "rules_filter_tag": "Mostrar reglas con la palabra clave {tag}",
  "rules_import": "Importar…",
  "rules_ai_template": "Plantilla para IA",
@@ -416,11 +416,7 @@
  "sounds_hint": "Suena una vez cuando aparece un mensaje nuevo, para el más urgente; sonidos propios: WAV de hasta 1 MB.",
  "stage_draft": "Así se verá",
  "stage_draft_note": "Nadie lo ve antes de que lo envíes.",
- "stage_live_note": "Los puestos muestran esta barra ahora mismo. Varios mensajes se alternan.",
- "stage_many": "{count} mensajes en pantalla",
- "stage_one": "Un mensaje en pantalla",
  "stage_quiet": "Todo tranquilo",
- "stage_quiet_note": "Ninguna barra en ningún puesto. Publica un mensaje o deja que lo haga tu monitorización.",
  "starts": "Mostrar desde",
  "sub_groups": "Grupos",
  "sub_overview": "Resumen",
@@ -535,7 +531,6 @@
  "err_team_in_message": "Este grupo es destinatario de un mensaje que sigue abierto",
  "alarm_rules_off": "La alarma silenciosa está desactivada: las reglas solo surten efecto cuando se activa.",
  "alarm_rules_off_link": "Ir al ajuste",
- "stage_unseen_note": "Los destinatarios reciben esta barra en cuanto uno de ellos se conecte.",
  "alarm_test_as": "comprobada como {user}",
  "rule_from": "Crear una regla a partir de esta entrada",
  "rule_from_scope": "La regla se aplica a",
@@ -906,5 +901,7 @@
  "recipients_by_kind": "Elegir por tipo",
  "send": "Enviar",
  "title_missing": "Escribe primero un título.",
- "send_all_confirm": "¿Enviar «{title}» a todos los equipos?"
+ "send_all_confirm": "¿Enviar «{title}» a todos los equipos?",
+ "send_planned": "Programar",
+ "new_incident_planned": "Aparece en las pantallas elegidas a partir del {when}."
 }

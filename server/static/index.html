@@ -64,7 +64,7 @@ h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
 .hint{color:var(--soft);font-size:.87rem;margin:4px 0 0;max-width:62ch}
 .hint a{color:inherit}
 
-/* the stage: what desks see right now */
+/* the stage: what the message will look like */
 .stage{display:flex;gap:28px;align-items:center;margin-bottom:26px}
 .screen{flex:0 0 min(420px,45%);aspect-ratio:16/9;background:var(--sunk);border:6px solid var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .stage.bottom .screen{flex-direction:column-reverse}
@@ -325,7 +325,7 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 .pclist th[aria-sort]{color:var(--ink)}
 .pclist .pc{font:inherit;color:inherit;font-weight:600;background:none;border:0;padding:0;min-height:32px;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .pclist tr.chosen td{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
-.pclist .st{font-weight:600;color:var(--soft)}.st.on{color:var(--green-text)}.st.overdue{color:var(--amber-text)}.pclist small{color:var(--soft);font-size:.87em}
+.pclist .st{font-weight:600;color:var(--soft)}.st.on{color:var(--green-text)}.st.overdue{color:var(--amber-text)}.pclist small{color:var(--soft);font-size:.87em;margin-left:.3em}
 td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
 .empty .btn{margin-left:8px}
 #pcFacts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:14px 0 18px;font-size:.93rem}#pcFacts dt{color:var(--soft)}#pcFacts dd{margin:0;overflow-wrap:anywhere}#pcFacts .st{font-weight:600}
@@ -502,7 +502,7 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
     <div class="grid writing">
       <div class="panel">
         <h2 class="pagename" data-i18n="message_new">Send a message by hand</h2>
-        <p class="hint" data-i18n="new_incident_hint">Appears on the targeted screens within a second.</p>
+        <p class="hint" id="iHint" data-i18n="new_incident_hint">Appears on the chosen screens within a second.</p>
         <form id="incidentForm" class="compose" novalidate>
           <label for="iTitle" data-i18n="title">Title</label><input id="iTitle" maxlength="120" required aria-describedby="iWhy">
           <label for="iMessage" data-i18n="message">Message</label><textarea id="iMessage" maxlength="1500"></textarea>
@@ -534,8 +534,8 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
           <div class="desk"><i></i><i></i><i></i></div>
         </div>
         <div class="stage-text">
-          <h2 id="stageTitle"></h2>
-          <p id="stageNote"></p>
+          <h2 data-i18n="stage_draft">This is how it will look</h2>
+          <p id="stageNote" data-i18n="stage_draft_note">Nobody sees it before you send it.</p>
         </div>
       </div>
     </div>
