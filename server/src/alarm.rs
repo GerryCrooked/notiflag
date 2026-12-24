@@ -1249,6 +1249,7 @@ mod tests {
             version: "0.10".into(),
             seen: at,
             entra_oid: oid.into(),
+            ..Default::default()
         };
         store::record_clients(conn, &[c]).unwrap();
     }
