@@ -459,14 +459,20 @@ pub async fn list<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Api {
     Ok(Json(answer))
 }
 
-/// A rule as it was sent. What does not fit is refused as before, when axum read it.
-fn read_rule<K: Kind>(given: &Value) -> Result<K::R, HttpError> {
-    serde_json::from_value(given.clone()).map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()))
+/// A rule as it was sent, and beside it the fields that were written: one left out is not the same
+/// as an empty one (see [`Kind::keep_unnamed`]). `given` stands first: it only looks at the fields,
+/// `rule` takes them.
+#[derive(Deserialize)]
+pub struct Sent<R> {
+    #[serde(flatten)]
+    given: Value,
+    #[serde(flatten)]
+    rule: R,
 }
 
 /// Adds a rule at the end, or changes the rule with this id in place.
-async fn put_one<K: Kind>(app: &App, by: &str, id: Option<String>, given: Value) -> Api {
-    let mut rule = read_rule::<K>(&given)?;
+async fn put_one<K: Kind>(app: &App, by: &str, id: Option<String>, sent: Sent<K::R>) -> Api {
+    let Sent { given, mut rule } = sent;
     if let Some(old) = id.as_ref().and_then(|id| K::current(app).iter().find(|r| K::id(r) == id).cloned()) {
         K::keep_unnamed(&old, &given, &mut rule);
     }
@@ -500,7 +506,7 @@ async fn put_one<K: Kind>(app: &App, by: &str, id: Option<String>, given: Value)
     Ok(Json(answer))
 }
 
-pub async fn create<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(rule): Json<Value>) -> Api {
+pub async fn create<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(rule): Json<Sent<K::R>>) -> Api {
     let by = actor(&app, &headers)?;
     put_one::<K>(&app, &by, None, rule).await
 }
@@ -509,7 +515,7 @@ pub async fn update<K: Kind>(
     State(app): State<App>,
     headers: HeaderMap,
     Path(id): Path<String>,
-    Json(rule): Json<Value>,
+    Json(rule): Json<Sent<K::R>>,
 ) -> Api {
     let by = actor(&app, &headers)?;
     put_one::<K>(&app, &by, Some(id), rule).await
@@ -753,23 +759,22 @@ pub async fn bulk<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form
 }
 
 #[derive(Deserialize)]
-pub struct ReplaceForm {
-    rules: Vec<Value>,
+pub struct ReplaceForm<R> {
+    rules: Vec<Sent<R>>,
 }
 
 /// Replaces all rules, in their order (the API of 0.10 for the rules of the silent alarm).
-pub async fn replace<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<ReplaceForm>) -> Api {
+pub async fn replace<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<ReplaceForm<K::R>>) -> Api {
     let by = actor(&app, &headers)?;
     if form.rules.len() > MAX_RULES {
         return Err(too_many());
     }
     let current = K::current(&app);
     let before: HashMap<&str, &K::R> = current.iter().map(|r| (K::id(r), r)).collect();
-    let mut rules = Vec::with_capacity(form.rules.len());
-    for given in &form.rules {
-        let mut r = read_rule::<K>(given)?;
+    let mut rules = Vec::new();
+    for Sent { given, rule: mut r } in form.rules {
         if let Some(old) = before.get(K::id(&r)) {
-            K::keep_unnamed(old, given, &mut r);
+            K::keep_unnamed(old, &given, &mut r);
         }
         K::check(&app, &mut r)?;
         rules.push(r);
@@ -1535,11 +1540,14 @@ mod tests {
         assert!(read_file::<Monitoring>(&file("notiflag-monitoring-rules", 3)).is_err());
         assert!(read_file::<Alarm>(&file("notiflag-alarm-rules", 2)).is_err(), "the other kind stays at 1");
         let old = Rule { name: "Mail".into(), source: "a".into(), ..Default::default() };
-        let mut sent = Rule::default();
-        Monitoring::keep_unnamed(&old, &json!({"pattern": "x"}), &mut sent);
+        // Read the way a request is: the fields written, and the rule made of them.
+        let read = |v: Value| serde_json::from_value::<Sent<Rule>>(v).unwrap();
+        let Sent { given, rule: mut sent } = read(json!({"pattern": "x", "enabled": false, "tags": ["a"]}));
+        assert_eq!((sent.pattern.as_str(), sent.enabled, sent.tags.len()), ("x", false, 1));
+        Monitoring::keep_unnamed(&old, &given, &mut sent);
         assert_eq!((sent.name.as_str(), sent.source.as_str()), ("Mail", "a"), "an older script widens nothing");
-        let mut sent = Rule::default();
-        Monitoring::keep_unnamed(&old, &json!({"name": "", "source": ""}), &mut sent);
+        let Sent { given, rule: mut sent } = read(json!({"name": "", "source": ""}));
+        Monitoring::keep_unnamed(&old, &given, &mut sent);
         assert_eq!((sent.name.as_str(), sent.source.as_str()), ("", ""));
     }
 
