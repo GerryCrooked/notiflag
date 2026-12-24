@@ -10,6 +10,7 @@ mod ai_template;
 pub mod alarm;
 mod approve;
 mod backup;
+mod computers;
 mod edit;
 mod entra;
 mod favourites;
@@ -141,8 +142,8 @@ pub struct Inner {
     ext: Option<Extension>,
 }
 pub type App = Arc<Inner>;
-/// A desktop's last contact: user, client version, time, checked Entra ID identity.
-type Seen = (String, String, i64, Option<entra::Verified>);
+/// A desktop's last contact: user, client version, time, checked Entra ID identity, terminal server.
+type Seen = (String, String, i64, Option<entra::Verified>, Option<bool>);
 
 impl Inner {
     fn m365_cfg(&self) -> Option<&m365::M365Config> {
@@ -518,6 +519,10 @@ struct ClientQuery {
     version: Option<String>,
     rev: Option<u64>,
     wait: Option<u64>,
+    /// "1" on a terminal server, "0" elsewhere (clients from 0.14 on).
+    terminal: Option<String>,
+    /// Why the session ends, with the goodbye (clients from 0.14 on).
+    reason: Option<String>,
 }
 
 /// Who sits at a desktop, as far as the server knows.
@@ -587,9 +592,9 @@ fn take_seen(
         if of.is_some_and(|of| of != computer) {
             return true;
         }
-        let (user, version, seen, who) = std::mem::take(contact);
+        let (user, version, seen, who, terminal) = std::mem::take(contact);
         let entra_oid = who.map(|w| w.oid).unwrap_or_default();
-        taken.push(store::SeenClient { computer: computer.clone(), user, version, seen, entra_oid });
+        taken.push(store::SeenClient { computer: computer.clone(), user, version, seen, entra_oid, terminal });
         false
     });
     // The computer list shows who was there last.
@@ -610,7 +615,9 @@ async fn client_bye(State(app): State<App>, headers: HeaderMap, Query(q): Query<
     if !key.is_empty() {
         let db = app.db.lock().unwrap();
         let waiting = take_seen(&db, &app.seen, Some(&key));
-        store::sign_off(&db, &waiting, &key, &user, now()).map_err(internal)?;
+        // Anything unknown counts as no reason given.
+        let reason = q.reason.as_deref().filter(|r| store::OFF_REASONS.contains(r)).unwrap_or("");
+        store::sign_off(&db, &waiting, &key, &user, reason, now()).map_err(internal)?;
     }
     ok()
 }
@@ -621,36 +628,15 @@ async fn overdue_api(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
     let t = now();
     let minutes = app.settings.read().unwrap().overdue_minutes;
-    let list = { store::computers(&app.db.lock().unwrap(), t - overdue::ACTIVE_WINDOW) }.map_err(internal)?;
+    let mut list = { store::computers(&app.db.lock().unwrap(), t - overdue::ACTIVE_WINDOW) }.map_err(internal)?;
     let started = overdue::server_started();
     let active = list.iter().filter(|c| overdue::active(c, t)).count();
-    // Groups worth grouping by: AD groups and OUs, Entra groups and notification groups used as
-    // recipients somewhere. No new sources: what the server knows anyway.
-    let mut groups: Vec<String> = entra::recipients_in_use(&app)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?
-        .into_iter()
-        .filter(|t| matches!(t.split_once(':').map(|(k, _)| k), Some("group" | "ou" | "entra-group" | "team")))
-        .collect();
-    groups.sort();
-    groups.dedup();
-    let teams = app.teams.read().unwrap().clone();
-    let dir = app.directory.read().unwrap();
-    let snapshot = app.entra.read().unwrap();
+    list.retain(|c| overdue::overdue(c, t, minutes, started));
+    let groups = if list.is_empty() { HashMap::new() } else { computers::groups_of(&app, &list)? };
     let computers: Vec<Value> = list
         .iter()
-        .filter(|c| overdue::overdue(c, t, minutes, started))
         .map(|c| {
-            let user = c.user.rsplit('\\').next().unwrap_or("").to_lowercase();
-            let who = (!c.entra_oid.is_empty()).then(|| entra::Verified { oid: c.entra_oid.clone() });
-            let desk = Desk {
-                user: &user,
-                computer: &c.computer,
-                person: dir.users.get(&user),
-                entra: who.as_ref(),
-                snapshot: Some(&snapshot),
-            };
-            let mine: Vec<&String> =
-                groups.iter().filter(|g| matches_any(std::slice::from_ref(*g), &desk, &teams)).collect();
+            let mine: Vec<&String> = groups.get(&c.computer).into_iter().flatten().map(|(g, _)| g).collect();
             json!({"computer": c.computer, "user": c.user, "version": c.version, "last_seen": c.last_seen, "groups": mine})
         })
         .collect();
@@ -667,9 +653,15 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         let user = clean(q.user.as_deref().unwrap_or(""), 200);
         let computer = clean(q.computer.as_deref().unwrap_or(""), 200).to_lowercase();
         let version = clean(q.version.as_deref().unwrap_or(""), 30);
+        let terminal = match q.terminal.as_deref() {
+            Some("1") => Some(true),
+            Some("0") => Some(false),
+            _ => None,
+        };
         let key = if computer.is_empty() { user.to_lowercase() } else { computer };
         if !key.is_empty() {
-            app.seen.lock().unwrap().insert((key, store::short_user(&user)), (user, version, now(), who.clone()));
+            let contact = (user, version, now(), who.clone(), terminal);
+            app.seen.lock().unwrap().insert((key, store::short_user(&contact.0)), contact);
         }
     }
     // Long-poll: a client that already has the current revision waits for the next change.
@@ -700,8 +692,7 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         entra: who.as_ref(),
         snapshot: Some(&snapshot),
     };
-    let shown: Vec<&Incident> =
-        live.iter().filter(|i| visible_with(i, &desk, &teams) && !alarm::hidden_for(i, &user, &computer)).collect();
+    let shown = computers::shown_to(&live, &desk, &teams);
     if !shown.is_empty() {
         app.delivered.lock().unwrap().note(shown.iter().copied(), &computer, &user);
     }
@@ -1182,8 +1173,14 @@ fn download(content_type: &'static str, filename: &'static str, data: Vec<u8>) -
 /// What an admin needs to roll out clients: the shared client token and whether an installer is on hand.
 async fn deploy(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
+    let recent = { store::newest_computers(&app.db.lock().unwrap(), now() - uplink::ACTIVE_WINDOW, 5) }
+        .map_err(internal)?
+        .into_iter()
+        .map(|(computer, first_seen)| json!({"computer": computer, "first_seen": first_seen}))
+        .collect::<Vec<_>>();
     Ok(Json(json!({
         "client_token": app.cfg.client_token, "has_msi": msi_path(&app.cfg).is_some(), "msi_version": msi_version(&app),
+        "recent": recent,
     })))
 }
 
@@ -1308,16 +1305,6 @@ async fn targets(State(app): State<App>, headers: HeaderMap) -> Api {
 // ---- computers (admin) -----------------------------------------------------------------------
 
 /// Desktops that contacted this server in the last 30 days, with their client version.
-async fn computers(State(app): State<App>, headers: HeaderMap) -> Api {
-    admin(&app, &headers)?;
-    let t = now();
-    let list = { store::computers(&app.db.lock().unwrap(), t - uplink::ACTIVE_WINDOW) }.map_err(internal)?;
-    Ok(Json(json!({
-        "computers": list, "now": t, "server_version": VERSION, "msi_version": msi_version(&app),
-        "entra_min_version": app.cfg.entra.as_ref().map(|_| entra::CLIENT_MIN),
-    })))
-}
-
 /// After a restore: everything kept in memory is read again from the database.
 pub(crate) fn reload_after_restore(app: &App) -> Result<(), HttpError> {
     let (settings, teams, alarm_rules, monitoring_rules, entra) = {
@@ -2028,7 +2015,8 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/entra/search", get(entra::search))
         .route("/api/admin/entra/members", get(entra::members))
         .route("/api/admin/update", get(update::update_status))
-        .route("/api/admin/computers", get(computers))
+        .route("/api/admin/computers", get(computers::list))
+        .route("/api/admin/computers/{name}", get(computers::one))
         .route("/api/admin/backups", get(backup::list_api).post(backup::create_api))
         .route("/api/admin/backups/{name}", delete(backup::delete_api))
         .route("/api/admin/backups/{name}/check", post(backup::check_stored))

@@ -63,10 +63,29 @@ pub struct Reach {
     pub unknown: Vec<String>,
 }
 
+/// Which desks a plain recipient is: each one is checked once per desk, however often it is asked for.
+pub struct Hits<'a> {
+    desks: &'a [Desk<'a>],
+    known: HashMap<String, Vec<usize>>,
+}
+
+impl<'a> Hits<'a> {
+    pub fn new(desks: &'a [Desk<'a>]) -> Self {
+        Self { desks, known: HashMap::new() }
+    }
+
+    pub fn at(&mut self, target: &str) -> &[usize] {
+        let desks = self.desks;
+        self.known
+            .entry(target.to_string())
+            .or_insert_with(|| (0..desks.len()).filter(|n| crate::matches_target(target, &desks[*n])).collect())
+    }
+}
+
 /// Counts many lists at once. Every plain recipient is checked once per desk, however many lists
 /// and groups name it. `unknown` says whether this server cannot tell who a recipient is.
 fn count(lists: &[Vec<String>], desks: &[Desk], teams: &[Team], unknown: impl Fn(&str) -> bool) -> Vec<Reach> {
-    let mut hits: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut hits = Hits::new(desks);
     let mut out = Vec::with_capacity(lists.len());
     for list in lists {
         if list.is_empty() {
@@ -83,10 +102,7 @@ fn count(lists: &[Vec<String>], desks: &[Desk], teams: &[Team], unknown: impl Fn
                 }
                 continue;
             }
-            let at = hits
-                .entry(target)
-                .or_insert_with(|| (0..desks.len()).filter(|n| crate::matches_target(target, &desks[*n])).collect());
-            for n in at.iter() {
+            for n in hits.at(target) {
                 reached[*n] = true;
             }
         }

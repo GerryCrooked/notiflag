@@ -171,6 +171,15 @@ curl -fsS -X POST -H "Authorization: Bearer $CLIENT_TOKEN" "$BASE/api/client/bye
 expect "who signed off is not counted any more" "$(reach '[["host:SMOKE-TS*"]]')" '^\[2\]$'
 admin -X POST "$BASE/api/admin/incidents/$counted/resolve" >/dev/null
 seat emil SMOKE-PC9
+# Why a computer is away, terminal servers and the computers that came last (0.14).
+seat gus SMOKE-GONE; bye14() { curl -fsS -X POST -H "Authorization: Bearer $CLIENT_TOKEN" "$BASE/api/client/bye?user=gus&computer=SMOKE-GONE$1" >/dev/null; admin "$BASE/api/admin/computers/smoke-gone" | jq -c '[.connected,.off_reason]'; }
+expect "the goodbye says why" "$(bye14 '&reason=sleep')$(bye14 '&reason=shutdown')$(bye14 '&reason=signout')" '^\[false,"sleep"\]\[false,"shutdown"\]\[false,"signout"\]$'
+expect "an older client gives no reason" "$(bye14 '')" '^\[false,""\]$'
+curl -fsS -H "Authorization: Bearer $CLIENT_TOKEN" "$BASE/api/client/state?user=anna&computer=SMOKE-TS1&terminal=1" >/dev/null; seat ben SMOKE-TS1; sleep 3
+expect "a terminal server is one computer with its users" "$(admin "$BASE/api/admin/computers" | jq -c '[.computers[]|select(.computer=="smoke-ts1")|[.terminal,(.users|sort)]]')" '^\[\[true,\["anna","ben","cem"\]\]\]$'
+expect "each user with what they see" "$(admin "$BASE/api/admin/computers/SMOKE-TS1" | jq -c '[.users[]|has("groups") and has("shows")]')" '^\[true,true,true\]$'
+expect "the groups come when asked for" "$(admin "$BASE/api/admin/computers?groups=1" | jq -c '[.computers[]|has("groups")]|all')" '^true$'
+expect "new computers are named" "$(admin "$BASE/api/admin/deploy" | jq -c '[.recent[]|.first_seen>0]|unique')" '^\[true\]$'
 expect "after the end the number stays" "$(arrived)" '^4$'
 star() { admin -X POST "$BASE/api/admin/favourites" -d "$1" | jq -c '[.favourites[].target]'; }
 starred=$(admin -X POST "$BASE/api/admin/teams" -d '{"name":"Smoke star","targets":["host:SMOKE-*"]}' | field id)

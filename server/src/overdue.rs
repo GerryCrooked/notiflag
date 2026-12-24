@@ -53,6 +53,9 @@ mod tests {
             entra: false,
             entra_oid: String::new(),
             signed_off_at,
+            off_reason: String::new(),
+            first_seen: 0,
+            terminal: false,
         }
     }
 

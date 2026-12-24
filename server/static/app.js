@@ -1737,46 +1737,58 @@ function byVersion(a, b) {
 const newer = (a, b) => byVersion(a, b) > 0;
 
 // Every computer of the last 30 days in one list. What a computer does is worked out from what the server knows:
-// its last contact, its goodbye, and the list of those that stopped reporting.
+// its last contact, its goodbye and the reason given with it, and the list of those that stopped reporting.
 const computers = (() => {
   const SHOWN = 500, CONNECTED = 90; // seconds: a client asks about every 25
-  const ORDER = ['on', 'overdue', 'seen', 'off'];
+  const ORDER = ['on', 'overdue', 'seen', 'off'], REASONS = ['', 'signout', 'sleep', 'shutdown'];
   let data = null, late = { computers: [], minutes: 5, active: 0 }, reference = '';
   let only = 'all', sort = { by: 'computer', down: false }, chosen = null, minutes = '', drawn = '';
+  let detail = null, more = ''; // the computer chosen, with its users, and what is drawn of it
   const quiet = (c) => late.computers.find((x) => x.computer === c.computer);
   const stateOf = (c) => (c.signed_off_at >= c.last_seen ? 'off' : data.now - c.last_seen <= CONNECTED ? 'on' : quiet(c) ? 'overdue' : 'seen');
+  // Several users may be there at once: a terminal server, or a PC on which users take turns.
+  const shared = (c) => c.terminal || (c.users || []).length > 1;
+  const byGroup = () => $('odGroup').value === 'groups';
   const outdated = (c) => !!(c.version && reference && newer(reference, c.version));
-  const fits = (c, what) => what === 'all' || (what === 'old' ? outdated(c) : stateOf(c) === what);
+  const fits = (c, what) => what === 'all' || (what === 'old' ? outdated(c) : what === 'terminal' ? c.terminal : stateOf(c) === what);
   const words = (a, b) => a.localeCompare(b, meta.language || undefined, { numeric: true, sensitivity: 'base' });
   const COMPARE = {
     computer: (a, b) => words(a.computer, b.computer),
-    user: (a, b) => (a.user === '') - (b.user === '') || words(a.user, b.user),
-    state: (a, b) => ORDER.indexOf(stateOf(a)) - ORDER.indexOf(stateOf(b)) || b.last_seen - a.last_seen,
+    user: (a, b) => (a.user === '') - (b.user === '') || words(userText(a), userText(b)),
+    state: (a, b) => ORDER.indexOf(stateOf(a)) - ORDER.indexOf(stateOf(b)) || (stateOf(a) === 'off' ? REASONS.indexOf(a.off_reason || '') - REASONS.indexOf(b.off_reason || '') : 0) || b.last_seen - a.last_seen,
     version: (a, b) => byVersion(a.version, b.version), // the oldest first
   };
   // What counts is the proven account, not the version: the version only explains why there is none.
   const entraText = (c) => (c.entra ? t('entra_verified', 'Entra ID verified')
     : newer(data.entra_min_version, c.version) ? fill(t('entra_client_old', 'client too old for Entra ID (needs {version})'), { version: data.entra_min_version })
     : t('entra_unverified', 'no Entra ID sign-in'));
+  const usersText = (n) => fill(t('pc_users', '{n} users', n), { n });
+  const userText = (c) => (!shared(c) ? c.user || '\u2013' : (c.users || []).length ? usersText(c.users.length) : '\u2013');
+  const offText = (c) => (c.off_reason === 'shutdown' ? t('pc_shutdown', 'Switched off') : c.off_reason === 'sleep' ? t('pc_sleep', 'Asleep') : t('pc_off', 'Signed off'));
+  // One sentence on what the state means, where it does not speak for itself.
+  const stateHint = (c) => ({ overdue: () => t('pc_overdue_hint', 'Gone without a goodbye: crash, no network, no power, or the client was closed.'),
+    off: () => (c.off_reason === 'shutdown' ? t('pc_shutdown_hint', 'Shut down properly.') : c.off_reason === 'sleep' ? t('pc_sleep_hint', 'Reports again once it wakes up.')
+      : t('pc_off_hint', 'Whether the computer is still running is not known.')) }[stateOf(c)] || (() => ''))();
   function stateText(c) {
     const s = stateOf(c);
     if (s === 'seen') return h('span', { class: 'st' }, fill(t('pc_seen', 'Last seen {when}'), { when: when(c.last_seen) }));
-    const name = s === 'on' ? t('pc_on', 'Connected') : s === 'off' ? t('pc_off', 'Signed off') : t('pc_overdue', 'Not reporting');
+    const name = s === 'on' ? t('pc_on', 'Connected') : s === 'off' ? offText(c) : t('pc_overdue', 'Not reporting');
     return [h('span', { class: 'st ' + s }, name), s === 'on' ? null : h('small', {}, ' · ' + when(c.last_seen))];
   }
   const versionCell = (c, tag) => h(tag, { class: outdated(c) ? 'old' : '', title: outdated(c) ? fill(t('client_outdated', 'Older than {version}: update with the installer'), { version: reference }) : '' },
     c.version || t('version_unknown', 'unknown'), outdated(c) ? ' (' + t('pc_old', 'Outdated') + ')' : null);
   const row = (group) => (c) => h('tr', { class: c.computer === chosen ? 'chosen' : '' },
-    h('td', {}, h('button', { type: 'button', class: 'pc', 'data-pc': group + '|' + c.computer, 'aria-pressed': String(c.computer === chosen), onclick: () => choose(c.computer) }, c.computer.toUpperCase())),
-    h('td', {}, c.user || '\u2013', data.entra_min_version ? h('small', {}, ' · ' + entraText(c)) : null),
+    h('td', {}, h('button', { type: 'button', class: 'pc', 'data-pc': group + '|' + c.computer, 'aria-pressed': String(c.computer === chosen), onclick: () => choose(c.computer) }, c.computer.toUpperCase()), c.terminal ? h('span', { class: 'chip ts' }, t('pc_terminal', 'Terminal server')) : null),
+    // Under a group: how many of the users there belong to it.
+    h('td', {}, group && (c.users || []).length > 1 ? fill(t('pc_users_of', '{n} of {all} users'), { n: c.groups.find((g) => g.target === group).users, all: c.users.length }) : userText(c), data.entra_min_version && !shared(c) ? h('small', {}, ' · ' + entraText(c)) : null),
     h('td', {}, stateText(c)),
     versionCell(c, 'td'));
 
   function rows(list) {
-    if (only !== 'overdue' || $('odGroup').value !== 'groups') return list.slice(0, SHOWN).map(row(''));
-    // A computer appears under every group of its last user; those in none at the end.
+    if (!byGroup()) return list.slice(0, SHOWN).map(row(''));
+    // A computer appears under every group of its users; those in none at the end.
     const by = new Map();
-    for (const c of list) { const groups = quiet(c).groups; for (const g of groups.length ? groups : ['']) (by.get(g) || by.set(g, []).get(g)).push(c); }
+    for (const c of list) { const groups = (c.groups || []).map((g) => g.target); for (const g of groups.length ? groups : ['']) (by.get(g) || by.set(g, []).get(g)).push(c); }
     const names = [...by.keys()].sort((a, b) => (a === '') - (b === '') || targetLabel(a).localeCompare(targetLabel(b)));
     return names.flatMap((g) => [
       h('tr', { class: 'group' }, h('th', { colspan: '4' }, (g ? targetLabel(g) : t('overdue_no_group', 'In no group used as recipient')) + ' (' + by.get(g).length + ')')),
@@ -1797,7 +1809,7 @@ const computers = (() => {
       if (th.dataset.by === sort.by) th.setAttribute('aria-sort', sort.down ? 'descending' : 'ascending'); else th.removeAttribute('aria-sort');
     }
     const text = $('cFilter').value.trim().toLowerCase();
-    const list = data.computers.filter((c) => fits(c, only) && (!text || (c.computer + ' ' + c.user + ' ' + c.version).toLowerCase().includes(text)))
+    const list = data.computers.filter((c) => fits(c, only) && (!text || [c.computer, c.user, c.version, ...(c.users || [])].join(' ').toLowerCase().includes(text)))
       .sort((a, b) => (COMPARE[sort.by](a, b) || 0) * (sort.down ? -1 : 1) || words(a.computer, b.computer));
     // The list refreshes on its own: it is only replaced when it reads differently, and keeps focus and scroll position.
     const body = $('computers'), next = h('tbody', {}, list.length ? rows(list) : h('tr', {}, h('td', { colspan: '4', class: 'empty' }, empty())));
@@ -1811,7 +1823,7 @@ const computers = (() => {
     $('cCount').textContent = [list.length > SHOWN ? fill(t('pc_first', 'Showing the first {shown} of {count}; the filter finds the others.'), { shown: SHOWN, count: list.length }) : '',
       only === 'overdue' ? fill(t('overdue_count', '{count} of {active} computers active in the last 24 hours'), { count: late.computers.length, active: late.active })
         : fill(t('computers_30d', '{count} computers in the last 30 days', data.computers.length), { count: data.computers.length }),
-      latest, data.entra_min_version ? fill(t('entra_count', '{n} with a verified Entra ID account'), { n: data.computers.filter((c) => c.entra).length }) : ''].filter(Boolean).join(' · ');
+      byGroup() ? t('pc_grouped_hint', 'A computer is listed under every group it belongs to.') : '', latest, data.entra_min_version ? fill(t('entra_count', '{n} with a verified Entra ID account'), { n: data.computers.filter((c) => c.entra).length }) : ''].filter(Boolean).join(' · ');
     drawChosen();
   }
   function drawChosen() {
@@ -1820,14 +1832,46 @@ const computers = (() => {
     $('pcBox').hidden = !c; $('pcDesk').classList.toggle('open', !!c);
     if (!c) return;
     $('pcName').textContent = c.computer.toUpperCase();
+    $('pcTerminal').hidden = !c.terminal;
+    $('pcHint').textContent = stateHint(c);
     const fact = (name, ...value) => [h('dt', {}, name), h('dd', {}, ...value)];
     $('pcFacts').replaceChildren(...fact(t('pc_state', 'Status'), ...[stateText(c)].flat().slice(0, 1)), ...fact(t('last_contact', 'Last contact'), when(c.last_seen)),
-      ...fact(t('last_user', 'Last user'), c.user || '\u2013'), ...(data.entra_min_version ? fact('Entra ID', entraText(c)) : []),
+      ...fact(t('last_user', 'Last user'), c.user || '\u2013'), ...(data.entra_min_version && !shared(c) ? fact('Entra ID', entraText(c)) : []),
       ...fact(t('client_version', 'Client version'), versionCell(c, 'span')));
+    drawMore(c);
+  }
+  // Groups and what is on screen come with a request of their own, for the computer chosen only.
+  async function loadMore() {
+    const name = chosen;
+    if (name === null) return;
+    let d;
+    try { d = await api('GET', '/api/admin/computers/' + encodeURIComponent(name)); } catch (e) { if (e.status === 401) alertError(e); return; }
+    if (name !== chosen) return;
+    detail = d; drawChosen();
+  }
+  function drawMore(c) {
+    const box = $('pcMore'), d = detail && detail.computer === c.computer ? detail : null, off = stateOf(c) === 'off';
+    const title = (text) => h('h3', {}, text);
+    const group = (x) => h('button', { type: 'button', class: 'btn small ghost', 'data-group': x, title: targetLabel(x), onclick: () => teams.open(x) }, shortLabel(x)[0]);
+    const groups = (u) => (u.groups.length ? h('div', { class: 'chips' }, ...u.groups.map(group)) : h('p', { class: 'hint' }, t('overdue_no_group', 'In no group used as recipient')));
+    const sees = (u) => (u.shows.length ? u.shows.map((i) => h('p', { class: 'sees' }, h('span', { class: 'dot ' + (i.status === 'resolved' ? 'resolved' : i.severity) }), h('strong', {}, t('sev_' + (i.status === 'resolved' ? 'resolved' : i.severity), i.severity) + ': '), i.title))
+      : [h('p', { class: 'sees' }, h('span', { class: 'dot' + (d.connected ? ' resolved' : '') }), d.connected ? t('pc_calm', 'All quiet') : off ? t('pc_nothing', 'Nothing') : t('pc_unknown', 'Unknown, it does not answer'))]);
+    const many = d && (d.terminal || d.users.length > 1);
+    const next = h('div', {}, ...(!d ? [h('p', { class: 'hint' }, '\u2026')]
+      : many ? [title(t('pc_who_sees', 'Who sees what right now?')), ...(off ? [h('p', {}, t('pc_nobody', 'Nobody is signed in.'))]
+        : d.users.map((u) => h('div', { class: 'usercard' }, h('strong', {}, u.user || '\u2013'), groups(u), ...sees(u)))),
+        h('p', { class: 'hint' }, t('pc_users_hint', 'Groups apply to each user, not to the whole server.'))]
+      : [title(t('pc_groups', 'Belongs to')), groups(d.users[0]), title(t('pc_shows', 'Shows right now')), ...sees(d.users[0])]));
+    // Drawn anew only when it reads differently, so the refresh does not take the focus away.
+    if (next.innerHTML === more) return;
+    more = next.innerHTML;
+    const focus = box.contains(document.activeElement) && document.activeElement.dataset.group;
+    box.replaceChildren(...next.children);
+    if (focus) [...box.querySelectorAll('button')].find((b) => b.dataset.group === focus)?.focus({ preventScroll: true });
   }
   function choose(name) {
     if (chosen === name) return close();
-    chosen = name; draw();
+    chosen = name; detail = null; draw(); loadMore();
     // In half a window the computer takes the place of the list.
     if (getComputedStyle($('pcBox').querySelector('.tolist')).display !== 'none') { $('pcName').focus({ preventScroll: true }); $('pcDesk').scrollIntoView({ block: 'start' }); }
   }
@@ -1843,11 +1887,15 @@ const computers = (() => {
     if (!begun) drafts.mark('incident');
     drawPreview(); compose.bar(); $('iTitle').focus();
   }
+  let asked = 0;
   async function load() {
+    const n = ++asked;
     try {
-      const [d, o] = await Promise.all([api('GET', '/api/admin/computers'), overdue.get()]);
+      const [d, o] = await Promise.all([api('GET', '/api/admin/computers' + (byGroup() ? '?groups=1' : '')), overdue.get()]);
+      if (n !== asked) return; // grouping was switched meanwhile
       data = d; late = o;
     } catch (e) { return alertError(e); }
+    loadMore();
     // Clients older than the installer this server hands out are marked; without one, older than the newest client.
     reference = data.msi_version || data.computers.reduce((best, c) => (newer(c.version, best) ? c.version : best), '');
     if ($('odMinutes').value === minutes) $('odMinutes').value = minutes = String(late.minutes); // not over what is being typed
@@ -1869,7 +1917,7 @@ const computers = (() => {
     sort = { by: th.dataset.by, down: sort.by === th.dataset.by && !sort.down }; draw();
   });
   $('cFilter').addEventListener('input', draw);
-  $('odGroup').addEventListener('change', draw);
+  $('odGroup').addEventListener('change', () => { if (byGroup()) load(); else draw(); });
   $('odMinutes').addEventListener('input', () => say('odMsg', ''));
   $('odSave').addEventListener('click', saveMinutes);
   $('pcSend').addEventListener('click', send);
@@ -1888,6 +1936,16 @@ const showWay = () => { const way = $('dWays').querySelector(':checked').value;
 };
 $('dWays').addEventListener('change', showWay);
 
+// The computers that came last: what one looks for right after installing.
+function drawRecent(d) {
+  const list = d.recent || [];
+  $('dRecent').replaceChildren(...(list.length ? list.map((c) => h('li', {}, h('strong', {}, c.computer.toUpperCase()), h('small', {}, when(c.first_seen))))
+    : [h('li', { class: 'hint' }, t('install_recent_none', 'No new computer in the last 30 days.'))]));
+}
+async function loadRecent() {
+  try { drawRecent(await api('GET', '/api/admin/deploy')); } catch (e) { alertError(e); }
+}
+
 async function loadDeploy() {
   let d;
   try { d = await api('GET', '/api/admin/deploy'); } catch (e) { return alertError(e); }
@@ -1900,6 +1958,7 @@ async function loadDeploy() {
   command('dUninstall', () => 'msiexec /x Notiflag.msi /qn');
   command('dScript', (token) => ".\\install-client.ps1 -ExePath .\\notiflag-client.exe -ServerUrl " + location.origin + " -Token '" + token + "'");
   $('dVersion').textContent = d.msi_version ? t('installer_version', 'installer on the server') + ' ' + d.msi_version : '';
+  drawRecent(d);
   $('dGuide').href = 'https://notiflag.de/' + (meta.language === 'de' ? 'doku/softwareverteilung/' : 'en/docs/software-deployment/');
   showWay();
 }
@@ -3528,10 +3587,17 @@ const teams = (() => {
     say('teamMsg', fill(t('team_deleted', 'Group “{name}” deleted.'), { name: team.name }), true);
     return true;
   }
+  // From elsewhere: a recipient that is a group, one's own or of the directory.
+  async function open(target) {
+    if (!go('deploy/groups')) return;
+    await load();
+    const team = target.startsWith('team:') ? list.find((x) => lc(targetOf(x)) === lc(target)) : find(target);
+    if (team) { $('tFilter').value = ''; draw(); teamDesk.choose(team); }
+  }
   $('tFilter').addEventListener('input', () => { draw(); count(); });
   $('tFront').addEventListener('click', (ev) => move(-1, ev.currentTarget));
   $('tBack').addEventListener('click', (ev) => move(1, ev.currentTarget));
-  return { load, lookUp, store, remove, find, count, all: () => list, redraw: () => { draw(); drawPlaces(); drawReach(); count(); }, entered: () => { drawReach(); count(); }, reveal: () => { $('tFilter').value = ''; }, focus: focusOn };
+  return { load, open, lookUp, store, remove, find, count, all: () => list, redraw: () => { draw(); drawPlaces(); drawReach(); count(); }, entered: () => { drawReach(); count(); }, reveal: () => { $('tFilter').value = ''; }, focus: focusOn };
 })();
 function fillTeam(team) {
   $('teamForm').reset(); pickers.team.clear();
@@ -3903,7 +3969,7 @@ function loadPage() {
   if (tab === 'settings' && sub === 'backup') backups.load();
   if (tab === 'deploy' && sub === 'overview') every(computers.load, 15);
   if (tab === 'deploy' && sub === 'groups') { teams.load(); teams.lookUp(); refreshDirectory().then(() => { stars.draw(); teams.redraw(); }); timer = setInterval(() => teams.count(true), 15000); }
-  if (tab === 'deploy' && sub === 'install') loadDeploy();
+  if (tab === 'deploy' && sub === 'install') { loadDeploy(); timer = setInterval(loadRecent, 15000); }
   const added = ext.loaders[tab];
   if (added) { added.load(); if (added.every) timer = setInterval(added.load, added.every * 1000); }
 }

@@ -19,6 +19,8 @@ mod network;
 // Plain logic, tested on any system; used by the Windows part only.
 #[cfg_attr(not(windows), allow(dead_code))]
 mod offline;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod session;
 
 #[cfg(windows)]
 fn main() {
@@ -30,6 +32,7 @@ mod win {
     use crate::{
         network,
         offline::{self, Net, Offline, Place, Saved, Show, Tracker},
+        session,
     };
     use serde::Deserialize;
     use std::{
@@ -553,6 +556,11 @@ mod win {
     fn worker(controller: usize, mut cfg: Config) {
         let user = env::var("USERNAME").unwrap_or_default();
         let computer = env::var("COMPUTERNAME").unwrap_or_default();
+        // Asked once: the role only changes with a restart of Windows.
+        let terminal = session::terminal_server();
+        if terminal {
+            log("this computer is a terminal server");
+        }
         let mut url = state_url(&cfg);
         let agent = match reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(45))
@@ -607,6 +615,7 @@ mod win {
                 ("user", user.as_str()),
                 ("computer", computer.as_str()),
                 ("version", VERSION),
+                ("terminal", if terminal { "1" } else { "0" }),
             ]);
             if let Some(token) = identity.current() {
                 // Proof of the Entra ID account, checked by the server; never logged.
@@ -680,7 +689,8 @@ mod win {
     /// Tells the server that this computer goes away on purpose (sign-out, shutdown, sleep), so
     /// it does not count as "stopped contacting the server". Waits two seconds at most: Windows
     /// does not wait long, and a missing goodbye only means the computer shows up in that list.
-    fn say_goodbye(why: &str) {
+    /// `reason` as in session.rs; servers before 0.14 ignore it.
+    fn say_goodbye(why: &str, reason: &'static str) {
         SIGNED_OFF.store(true, Ordering::Relaxed);
         let Some(cfg) = CONNECTION.lock().unwrap_or_else(|p| p.into_inner()).clone() else { return };
         let (tx, rx) = std::sync::mpsc::channel();
@@ -696,7 +706,12 @@ mod win {
                     agent
                         .post(url)
                         .bearer_auth(cfg.client_token.trim())
-                        .query(&[("user", user.as_str()), ("computer", computer.as_str()), ("version", VERSION)])
+                        .query(&[
+                            ("user", user.as_str()),
+                            ("computer", computer.as_str()),
+                            ("version", VERSION),
+                            ("reason", reason),
+                        ])
                         .send()
                 })
                 .and_then(|r| r.error_for_status())
@@ -2060,13 +2075,14 @@ mod win {
             }
             WM_ENDSESSION if is_controller => {
                 if wp != 0 {
-                    say_goodbye("session ends");
+                    let reason = session::end_reason(lp);
+                    say_goodbye(if reason.is_empty() { "client closes" } else { reason }, reason);
                     remove_bars();
                 }
                 0
             }
             WM_POWERBROADCAST if is_controller && wp == PBT_APMSUSPEND => {
-                say_goodbye("going to sleep");
+                say_goodbye("going to sleep", session::SLEEP);
                 1
             }
             WM_POWERBROADCAST if is_controller && (wp == PBT_APMRESUMEAUTOMATIC || wp == PBT_APMRESUMESUSPEND) => {

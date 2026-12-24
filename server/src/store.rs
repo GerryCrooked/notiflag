@@ -498,6 +498,10 @@ pub fn migrate(conn: &mut Connection, hub: bool) -> DbResult<()> {
         ("incidents", "changed_at", "INTEGER"),
         ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
         ("clients", "signed_off_at", "INTEGER NOT NULL DEFAULT 0"),
+        ("clients", "off_reason", "TEXT NOT NULL DEFAULT ''"),
+        // 0: unknown, the computer was there before 0.14.
+        ("clients", "first_seen", "INTEGER NOT NULL DEFAULT 0"),
+        ("clients", "terminal", "INTEGER NOT NULL DEFAULT 0"),
         ("teams", "shared", "INTEGER NOT NULL DEFAULT 0"),
         ("rules", "position", "INTEGER NOT NULL DEFAULT 0"),
         ("rules", "tags", "TEXT NOT NULL DEFAULT '[]'"),
@@ -930,6 +934,7 @@ pub fn open_by_source(conn: &Connection, source: &str) -> DbResult<Vec<Incident>
 // ---- desktops seen ------------------------------------------------------------
 
 /// A desktop seen since the last flush.
+#[derive(Default)]
 pub struct SeenClient {
     pub computer: String,
     pub user: String,
@@ -938,14 +943,21 @@ pub struct SeenClient {
     pub seen: i64,
     /// Checked Entra ID identity at this contact; empty without one.
     pub entra_oid: String,
+    /// Whether the computer is a terminal server; clients before 0.14 do not say, which keeps the
+    /// stored value.
+    pub terminal: Option<bool>,
 }
 
+/// Stores these contacts. A contact after the goodbye takes the reason for it away.
 pub fn record_clients(conn: &Connection, entries: &[SeenClient]) -> DbResult<()> {
     let mut st = conn.prepare(
-        "INSERT INTO clients(computer,user,version,last_seen,entra_oid) VALUES (?1,?2,?3,?4,?5)
+        "INSERT INTO clients(computer,user,version,last_seen,entra_oid,first_seen,terminal)
+         VALUES (?1,?2,?3,?4,?5,?4,COALESCE(?6,0))
          ON CONFLICT(computer) DO UPDATE SET user=excluded.user,
            version=CASE WHEN excluded.version='' THEN version ELSE excluded.version END,
            last_seen=MAX(last_seen, excluded.last_seen),
+           off_reason=CASE WHEN excluded.last_seen>signed_off_at THEN '' ELSE off_reason END,
+           terminal=COALESCE(?6, terminal),
            entra_oid=excluded.entra_oid",
     )?;
     let mut session = conn.prepare(
@@ -954,7 +966,7 @@ pub fn record_clients(conn: &Connection, entries: &[SeenClient]) -> DbResult<()>
            entra_oid=excluded.entra_oid",
     )?;
     for c in entries {
-        st.execute(params![c.computer, c.user, c.version, c.seen, c.entra_oid])?;
+        st.execute(params![c.computer, c.user, c.version, c.seen, c.entra_oid, c.terminal])?;
         session.execute(params![c.computer, short_user(&c.user), c.seen, c.entra_oid])?;
     }
     // Only who is signed in right now matters, so this does not become a record of who worked where.
@@ -1026,17 +1038,37 @@ pub struct Computer {
     pub entra_oid: String,
     /// When the client last said goodbye (sign-out, shutdown, sleep); 0 = never.
     pub signed_off_at: i64,
+    /// Why, one of [`OFF_REASONS`]; empty if it is there or did not say (clients before 0.14).
+    pub off_reason: String,
+    /// First contact; 0 = before 0.14, unknown.
+    pub first_seen: i64,
+    /// A terminal server, as its client says.
+    pub terminal: bool,
 }
+
+/// Why a client says goodbye.
+pub const OFF_REASONS: [&str; 3] = ["signout", "shutdown", "sleep"];
 
 /// A client says goodbye: the user signs out, Windows shuts down or goes to sleep. That ends the
 /// session of this user only; the computer (lower case) is signed off once nobody else is there.
-/// `waiting` are the contacts of this computer not stored yet: they count as well.
-pub fn sign_off(conn: &Connection, waiting: &[SeenClient], computer: &str, user: &str, at: i64) -> DbResult<()> {
+/// `waiting` are the contacts of this computer not stored yet: they count as well. `reason` is one
+/// of [`OFF_REASONS`] or empty; the one of the last session counts for the computer.
+pub fn sign_off(
+    conn: &Connection,
+    waiting: &[SeenClient],
+    computer: &str,
+    user: &str,
+    reason: &str,
+    at: i64,
+) -> DbResult<()> {
     let tx = conn.unchecked_transaction()?;
     record_clients(&tx, waiting)?;
     tx.execute("DELETE FROM sessions WHERE computer=?1 AND user=?2", [computer, &short_user(user)])?;
     if !others_signed_in(&tx, computer, user, at - alarm::ONLINE_SECONDS)? {
-        tx.execute("UPDATE clients SET signed_off_at=?2 WHERE computer=?1", params![computer, at])?;
+        tx.execute(
+            "UPDATE clients SET signed_off_at=?2, off_reason=?3 WHERE computer=?1",
+            params![computer, at, reason],
+        )?;
     }
     tx.commit()
 }
@@ -1050,24 +1082,45 @@ pub fn client_seen_since(conn: &Connection, computer: &str, since: i64) -> DbRes
     )
 }
 
+const COMPUTER_COLS: &str = "computer,user,version,last_seen,entra_oid,signed_off_at,off_reason,first_seen,terminal";
+fn row_computer(r: &rusqlite::Row) -> DbResult<Computer> {
+    let entra_oid: String = r.get(4)?;
+    Ok(Computer {
+        computer: r.get(0)?,
+        user: r.get(1)?,
+        version: r.get(2)?,
+        last_seen: r.get(3)?,
+        entra: !entra_oid.is_empty(),
+        entra_oid,
+        signed_off_at: r.get(5)?,
+        off_reason: r.get(6)?,
+        first_seen: r.get(7)?,
+        terminal: r.get(8)?,
+    })
+}
+
 /// Computers seen since `since`, most recent first.
 pub fn computers(conn: &Connection, since: i64) -> DbResult<Vec<Computer>> {
+    let mut st = conn.prepare(&format!(
+        "SELECT {COMPUTER_COLS} FROM clients WHERE last_seen>=?1 ORDER BY last_seen DESC LIMIT 5000"
+    ))?;
+    let rows = st.query_map([since], row_computer)?;
+    rows.collect()
+}
+
+/// One computer (lower case), if it was seen since `since`.
+pub fn computer(conn: &Connection, name: &str, since: i64) -> DbResult<Option<Computer>> {
+    let sql = format!("SELECT {COMPUTER_COLS} FROM clients WHERE computer=?1 AND last_seen>=?2");
+    conn.query_row(&sql, params![name, since], row_computer).optional()
+}
+
+/// The computers that came last, with their first contact; those from before 0.14 are not known.
+pub fn newest_computers(conn: &Connection, since: i64, count: usize) -> DbResult<Vec<(String, i64)>> {
     let mut st = conn.prepare(
-        "SELECT computer,user,version,last_seen,entra_oid,signed_off_at FROM clients
-         WHERE last_seen>=?1 ORDER BY last_seen DESC LIMIT 5000",
+        "SELECT computer,first_seen FROM clients WHERE first_seen>=MAX(?1,1)
+         ORDER BY first_seen DESC, computer LIMIT ?2",
     )?;
-    let rows = st.query_map([since], |r| {
-        let entra_oid: String = r.get(4)?;
-        Ok(Computer {
-            computer: r.get(0)?,
-            user: r.get(1)?,
-            version: r.get(2)?,
-            last_seen: r.get(3)?,
-            entra: !entra_oid.is_empty(),
-            entra_oid,
-            signed_off_at: r.get(5)?,
-        })
-    })?;
+    let rows = st.query_map(params![since, count as i64], |r| Ok((r.get(0)?, r.get(1)?)))?;
     rows.collect()
 }
 
@@ -1541,11 +1594,11 @@ pub(crate) mod tests {
             user: "CORP\\anna".into(),
             version: "0.13.0".into(),
             seen: at,
-            entra_oid: String::new(),
+            ..Default::default()
         };
         record_clients(&conn, &[seen(100)]).unwrap();
         assert_eq!(computers(&conn, 0).unwrap()[0].signed_off_at, 0);
-        sign_off(&conn, &[], "pc-1", "anna", 130).unwrap();
+        sign_off(&conn, &[], "pc-1", "anna", "", 130).unwrap();
         let c = &computers(&conn, 0).unwrap()[0];
         assert!(crate::overdue::signed_off(c) && !crate::overdue::overdue(c, 1000, 5, 0));
         record_clients(&conn, &[seen(200)]).unwrap();
@@ -1557,13 +1610,7 @@ pub(crate) mod tests {
     }
 
     fn contact(computer: &str, user: &str, seen: i64) -> SeenClient {
-        SeenClient {
-            computer: computer.into(),
-            user: user.into(),
-            version: String::new(),
-            seen,
-            entra_oid: String::new(),
-        }
+        SeenClient { computer: computer.into(), user: user.into(), seen, ..Default::default() }
     }
 
     /// On a terminal server every user has a client of their own: one goodbye ends one session.
@@ -1574,18 +1621,75 @@ pub(crate) mod tests {
         let users = || -> Vec<String> { sessions(&conn, 0).unwrap().into_iter().map(|s| s.user).collect() };
         let ts = || computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "ts01").unwrap();
         record_clients(&conn, &[contact("ts01", "CORP\\Anna", t - 20), contact("ts01", "CORP\\Ben", t - 10)]).unwrap();
-        sign_off(&conn, &[], "ts01", "CORP\\anna", t).unwrap();
+        sign_off(&conn, &[], "ts01", "CORP\\anna", "", t).unwrap();
         assert_eq!(users(), ["ben"]);
         assert!(crate::overdue::active(&ts(), t));
         // It fails now: listed once the time set is over.
         assert!(!crate::overdue::overdue(&ts(), t + 60, 5, 0));
         assert!(crate::overdue::overdue(&ts(), t + 300, 5, 0));
         // Without a user no session of somebody else ends.
-        sign_off(&conn, &[], "ts01", "", t).unwrap();
+        sign_off(&conn, &[], "ts01", "", "", t).unwrap();
         assert_eq!(users(), ["ben"]);
         assert!(crate::overdue::active(&ts(), t));
-        sign_off(&conn, &[], "ts01", "ben", t).unwrap();
+        sign_off(&conn, &[], "ts01", "ben", "", t).unwrap();
         assert!(users().is_empty() && !crate::overdue::active(&ts(), t));
+    }
+
+    /// Every way a computer goes and comes back, and what is known about it meanwhile.
+    #[test]
+    fn why_a_computer_is_away() {
+        let conn = open(":memory:").unwrap();
+        let t = now();
+        let pc = || computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "pc-1").unwrap();
+        for (n, reason) in ["signout", "shutdown", "sleep", ""].into_iter().enumerate() {
+            let at = t + n as i64 * 100;
+            record_clients(&conn, &[contact("pc-1", "anna", at)]).unwrap();
+            assert!(!crate::overdue::signed_off(&pc()) && pc().off_reason.is_empty(), "back: {reason}");
+            sign_off(&conn, &[], "pc-1", "anna", reason, at + 5).unwrap();
+            assert!(crate::overdue::signed_off(&pc()));
+            assert_eq!(pc().off_reason, reason);
+            // A contact from before the goodbye that is stored late changes nothing.
+            record_clients(&conn, &[contact("pc-1", "anna", at + 4)]).unwrap();
+            assert_eq!(pc().off_reason, reason);
+        }
+        // Terminal server: the reason of the last session counts, an earlier one is not kept.
+        record_clients(&conn, &[contact("pc-1", "anna", t + 900), contact("pc-1", "ben", t + 900)]).unwrap();
+        sign_off(&conn, &[], "pc-1", "anna", "signout", t + 901).unwrap();
+        assert!(!crate::overdue::signed_off(&pc()) && pc().off_reason.is_empty());
+        sign_off(&conn, &[], "pc-1", "ben", "shutdown", t + 902).unwrap();
+        assert_eq!(pc().off_reason, "shutdown");
+    }
+
+    #[test]
+    fn first_contact_and_terminal_server() {
+        let (dir, path) = temp_db();
+        {
+            // A computer from before 0.14.
+            let old = Connection::open(&path).unwrap();
+            old.execute_batch(
+                "CREATE TABLE clients(computer TEXT PRIMARY KEY, user TEXT NOT NULL, last_seen INTEGER NOT NULL);
+                 INSERT INTO clients VALUES('pc-old','anna',100);",
+            )
+            .unwrap();
+        }
+        let conn = open(&path).unwrap();
+        let of = |name: &str| computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == name).unwrap();
+        let ts = |seen, terminal| SeenClient { terminal, ..contact("ts01", "anna", seen) };
+        record_clients(&conn, &[contact("pc-old", "anna", 200), ts(300, Some(true)), contact("pc-new", "ben", 400)])
+            .unwrap();
+        record_clients(&conn, &[contact("pc-new", "ben", 500), ts(600, None)]).unwrap();
+        assert_eq!((of("pc-old").first_seen, of("ts01").first_seen, of("pc-new").first_seen), (0, 300, 400));
+        assert_eq!(newest_computers(&conn, 0, 5).unwrap(), [("pc-new".into(), 400), ("ts01".into(), 300)]);
+        assert_eq!(newest_computers(&conn, 350, 5).unwrap().len(), 1);
+        // An older client says nothing and changes nothing; a newer one may take it back.
+        assert!(of("ts01").terminal && !of("pc-new").terminal);
+        record_clients(&conn, &[ts(700, Some(false))]).unwrap();
+        assert!(!of("ts01").terminal);
+        // One computer, whoever works on it.
+        record_clients(&conn, &[SeenClient { user: "ben".into(), ..ts(800, Some(true)) }]).unwrap();
+        assert_eq!(count_computers(&conn, 0).unwrap(), 3);
+        drop(conn);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -1593,16 +1697,16 @@ pub(crate) mod tests {
         let conn = open(":memory:").unwrap();
         let t = now();
         // First contact and goodbye before anything was stored: known, signed off, no session left.
-        sign_off(&conn, &[contact("pc-1", "anna", t)], "pc-1", "anna", t).unwrap();
+        sign_off(&conn, &[contact("pc-1", "anna", t)], "pc-1", "anna", "", t).unwrap();
         assert!(crate::overdue::signed_off(&computers(&conn, 0).unwrap()[0]));
         assert!(sessions(&conn, 0).unwrap().is_empty());
         // A colleague whose first contact is still waiting is there.
-        sign_off(&conn, &[contact("ts01", "anna", t), contact("ts01", "ben", t)], "ts01", "anna", t).unwrap();
+        sign_off(&conn, &[contact("ts01", "anna", t), contact("ts01", "ben", t)], "ts01", "anna", "", t).unwrap();
         let ts = computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "ts01").unwrap();
         assert!(!crate::overdue::signed_off(&ts));
         // Somebody silent for longer than a running client ever is does not keep it signed in.
         record_clients(&conn, &[contact("ts02", "ben", t - alarm::ONLINE_SECONDS - 1)]).unwrap();
-        sign_off(&conn, &[contact("ts02", "anna", t)], "ts02", "anna", t).unwrap();
+        sign_off(&conn, &[contact("ts02", "anna", t)], "ts02", "anna", "", t).unwrap();
         let ts = computers(&conn, 0).unwrap().into_iter().find(|c| c.computer == "ts02").unwrap();
         assert!(crate::overdue::signed_off(&ts));
     }

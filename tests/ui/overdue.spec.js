@@ -37,8 +37,8 @@ test('computers that stopped reporting', async ({ page, request, api }) => {
     ],
   };
   await page.route('**/api/admin/overdue', (route) => route.fulfill({ json: answer }));
-  await page.route('**/api/admin/computers', (route) => route.fulfill({ json: { now: answer.now, msi_version: null, entra_min_version: null, server_version: '0.13.0',
-    computers: answer.computers.map(({ groups, ...c }) => ({ ...c, signed_off_at: 0, entra: false })) } }));
+  await page.route(/\/api\/admin\/computers(\?|$)/, (route) => route.fulfill({ json: { now: answer.now, msi_version: null, entra_min_version: null, server_version: '0.13.0',
+    computers: answer.computers.map(({ groups, ...c }) => ({ ...c, signed_off_at: 0, entra: false, ...(route.request().url().includes('groups=1') && { groups: groups.map((target) => ({ target, users: 1 })) }) })) } }));
   await page.reload();
   // Sober: a line in the colours of the page, no red, a link to the list.
   await expect(note).toHaveText(/^3 Computer haben sich seit 10:31 nicht mehr gemeldet · Liste anzeigen$/);
@@ -72,7 +72,7 @@ test('computers that stopped reporting', async ({ page, request, api }) => {
   await page.reload();
   await expect(note).toHaveText(/^1 Computer hat sich seit 10:31 nicht mehr gemeldet · /);
   await page.unroute('**/api/admin/overdue');
-  await page.unroute('**/api/admin/computers');
+  await page.unroute(/\/api\/admin\/computers(\?|$)/);
 
   // The time is saved from the list.
   await page.goto('/#deploy');
