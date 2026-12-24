@@ -121,12 +121,26 @@ service provider – depending on *Messages from your service provider* – land
 sees them there yet.
 
 - **Publish**: the message appears right away.
+- **Adapt…** (from 0.14 on, only alerts from monitoring): opens the alert in the form, see below.
 - **Make a rule from it**: creates a [rule](monitoring.md), so that the same alert does not wait next time.
 - **Discard** (asks first): a message from monitoring is deleted; if monitoring reports the same problem again later, a new one is
   created. A message from the service provider stays as *discarded* in the history and does not come back, even while
   the provider keeps it active.
 
 If the recovery arrives before anyone approved, the message disappears by itself.
+
+### Adapt before approving
+
+From 0.14 on. With **Adapt…** you change title, message, severity and recipients, also with a template. Then:
+
+- **Send and create a rule**: sends the message and creates a rule for the source of the alert. Under **The new rule applies
+  to** you choose how far it reaches, with the pattern beside it. The rule takes over the severity, the recipients and the
+  texts you changed; texts left unchanged come from each alert. Message and rule succeed together or not at all.
+- **Send this time only**: creates no rule. The next alert of this kind waits again.
+
+If a rule already covers the alert, it is named there and no second one is created. If the alert is over, discarded or
+approved by somebody else meanwhile, the form says so: nothing is sent and no rule is created. Messages from the service
+provider can only be published or discarded.
 
 ## Resolve
 

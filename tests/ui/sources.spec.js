@@ -81,7 +81,7 @@ test('a source is connected in three steps; its address is there only once', asy
   await expect(page.locator('#gHeading')).toHaveText('Verbindung: Klicktest Nord');
   await expect(page.locator('#tokenBox')).toBeHidden();
   await expect(url).toBeEmpty();
-  await expect(page.locator('#gAddressHint')).toHaveText('Die Adresse wurde nur beim Anlegen gezeigt. Ist sie verloren, verbinde eine neue Quelle.');
+  await expect(page.locator('#gAddressHint')).toHaveText('Die Adresse wurde nur beim Anlegen gezeigt. Ist sie verloren oder bekannt geworden, erzeuge eine neue.');
 });
 
 test('changing and deleting a source, and what others do meanwhile', async ({ page, api, request }) => {

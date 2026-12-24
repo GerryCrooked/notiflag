@@ -307,6 +307,10 @@ summary{cursor:pointer;font-size:.87rem;font-weight:600;color:var(--soft)}
 .savebar .btn{margin:0}.savebar .msg{flex:1 1 160px;margin:0;min-height:0}.savebar .danger{margin-left:auto}
 .btn[aria-disabled=true]{background:var(--sunk);color:var(--soft);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
 .iopanel{margin-bottom:12px;padding:12px 16px}.iopanel .rtools{margin:0}
+.ioparts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 24px}.ioparts h3{margin:0}.ioparts>div{display:flex;flex-direction:column}.ioparts .hint{flex:1;margin-bottom:8px}
+.srcio>.msg:empty{display:none}.addresses{list-style:none;margin:10px 0;padding:0;display:grid;gap:10px}.addresses li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.addresses strong{grid-column:1/-1}.addresses code{overflow-wrap:anywhere}.addresses .btn{margin:0}
+.tplhead{min-height:40px}.newrule .scope{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.newrule select{width:auto;flex:0 1 auto;max-width:100%;margin:0}.newrule code{overflow-wrap:anywhere}
 .iobox>.msg{margin:0 0 12px;min-height:0}.iobox>.msg:empty{display:none}
 /* The computers: one list, and beside it the computer chosen. */
 .pcdesk{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}.pcdesk.open{grid-template-columns:minmax(0,1fr) minmax(0,290px)}
@@ -549,6 +553,12 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
           <p class="hint starnote" id="iStars" role="status" hidden></p>
           <div id="iTargets" class="fold shut"></div>
           </div>
+          <div id="iRuleBox" class="newrule" hidden>
+            <label for="iScope" data-i18n="approve_scope">The new rule applies to</label>
+            <div class="scope"><select id="iScope" aria-describedby="iPattern iRuleHint"></select><code id="iPattern"></code></div>
+            <p class="hint" id="iRuleHint" data-i18n="approve_rule_hint">The rule sends the same to the same people. Texts you leave unchanged come from each alert.</p>
+          </div>
+          <div class="tip" id="iCovered" hidden></div>
           <details id="iSchedule">
             <summary data-i18n="schedule">Schedule (optional)</summary>
             <div class="row">
@@ -558,6 +568,7 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
           </details>
           <div class="sendbar">
             <button class="btn" id="iSend" aria-describedby="iWhy" data-i18n="send">Send</button>
+            <button type="button" class="btn ghost" id="iOnce" aria-describedby="iWhy" hidden>Send this time only</button>
             <button type="button" class="btn ghost" id="iCancel" data-i18n="cancel">Cancel</button>
             <span class="hint" id="iWhy"></span>
             <div class="msg" id="incidentMsg" role="alert"></div>
@@ -581,9 +592,24 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
 <section id="tab-monitoring" hidden>
   <div class="pagehead">
     <h2 class="pagename" data-i18n="tab_monitoring">Monitoring</h2>
-    <div class="headacts"><button type="button" class="btn" id="sourceNew" data-i18n="source_connect">Connect a source</button></div>
+    <div class="headacts">
+      <button type="button" class="btn ghost" id="srcIoOpen" aria-expanded="false" aria-controls="srcIo" data-i18n="rules_io">Import and export</button>
+      <button type="button" class="btn" id="sourceNew" data-i18n="source_connect">Connect a source</button></div>
   </div>
   <div class="msg" id="sourcesMsg" role="status"></div>
+  <div class="panel iopanel srcio" id="srcIo" hidden>
+    <div class="ioparts">
+      <div><h3 data-i18n="sources_title">Sources</h3><p class="hint" data-i18n="sources_io_hint">Name, behaviour without a rule, waiting time and recipients. Never the address: an import makes a new one.</p>
+        <div class="rtools"><button type="button" class="btn small ghost" id="srcExport" data-i18n="rules_export">Export</button><button type="button" class="btn small ghost" id="srcImport" data-i18n="rules_import">Import…</button><input type="file" id="srcFile" accept=".json,application/json" hidden></div></div>
+      <div><h3 data-i18n="inbound_title">Inbound log</h3><p class="hint" data-i18n="inbound_csv_hint">The entries that fit the filters set below, as a table for Excel. Without the received raw data.</p>
+        <div class="rtools"><button type="button" class="btn small ghost" id="ibCsv" data-i18n="inbound_csv">Export as CSV</button></div></div>
+      <div><h3 data-i18n="rules">Rules</h3><p class="hint" data-i18n="rules_io_hint">Import, export, AI template and earlier states are found at the rules.</p>
+        <div class="rtools"><a class="btn small ghost" href="#rules/monitoring" data-i18n="source_to_rules">Continue to the rules</a></div></div>
+    </div>
+    <div class="msg" id="srcIoMsg" role="status"></div>
+    <div class="importbox" id="srcPreview" hidden></div>
+    <div class="importbox" id="srcAddresses" hidden></div>
+  </div>
   <div id="integrations" class="sources"></div>
   <div class="panel ruleedit" id="sourceBox" hidden>
     <h2 id="gHeading" data-i18n="source_connect">Connect a source</h2>
@@ -605,6 +631,7 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
             <details><summary data-i18n="token_test">Test command</summary><pre id="tokenCurl"></pre></details>
             <button type="button" class="btn small ghost" id="gCopyTest" data-copy="tokenCurl"></button>
           </div>
+          <button type="button" class="btn small ghost" id="gRenew" data-i18n="source_renew" hidden>Create a new address</button>
           <p class="guide"><a id="gGuide" target="_blank" rel="noopener"></a></p>
           <p class="arrival" id="gArrival" role="status"></p>
         </div>
