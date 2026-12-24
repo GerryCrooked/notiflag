@@ -15,30 +15,39 @@ Empfänger. Sie kommt von einem Admin, aus dem Monitoring, vom Hub des Dienstlei
 
 ## Die Seite „Meldungen“
 
+Oben steht in Worten, was gerade ist, zum Beispiel „Alles ruhig“ oder „Eine Störung läuft“. Darunter steht der letzte
+Eingang je Quelle.
+
 | Bereich | Inhalt |
 |---|---|
-| **Vorschau** oben | So sieht die Leiste gerade auf den Arbeitsplätzen aus – oder die Meldung, die du gerade schreibst |
-| **Neue Meldung** | Formular für eine eigene Meldung |
-| **Wartet auf Freigabe** | Meldungen aus Monitoring oder vom Dienstleister, die noch niemand sieht |
-| **Aktiv** | Was gerade angezeigt wird oder zu einem geplanten Zeitpunkt erscheint |
-| **Zuletzt beendet** | Die letzten 15 behobenen oder verworfenen Meldungen |
+| **Stiller Alarm** | Offene [stille Alarme](stiller-alarm.md) stehen ganz oben |
+| **Läuft gerade** | Was gerade angezeigt wird, so wie auf der Leiste |
+| **Braucht dich** | Meldungen aus Monitoring oder vom Dienstleister, die auf eine Freigabe warten und die noch niemand sieht |
+| **Geplant** | Was erst zu einem späteren Zeitpunkt erscheint |
+| **Zuletzt beendet** | Die letzten 15 behobenen, abgesagten oder verworfenen Meldungen |
+
+Auf einem neuen Server führt die Seite in drei Schritten zur ersten Meldung aus dem Monitoring: Computer anbinden, Quelle
+verbinden, Regel anlegen. Ist alles erledigt, verschwindet der Kasten.
 
 Jede Zeile zeigt, wer die Meldung angelegt, freigegeben und beendet hat und an wen sie geht.
 
 ## Eine Meldung schreiben
 
-**Meldungen → Neue Meldung**:
+**Meldungen → Von Hand melden**:
 
 | Feld | Hinweise |
 |---|---|
 | **Titel** | Höchstens 120 Zeichen. Steht groß auf der Leiste – kurz und für Anwender verständlich: „E-Mail ist gestört“ |
 | **Nachricht** | Optional, höchstens 1500 Zeichen. Was Anwender wissen oder tun sollen: „Wir arbeiten daran. Bitte keine Tickets dazu.“ |
 | **Dringlichkeit** | Störung, Einschränkung oder Hinweis (siehe unten) |
-| **Empfänger** | Leer = alle. Sonst Computer-Muster, Benachrichtigungsgruppen und – mit Active Directory – Gruppen, OUs, Benutzer. Siehe [Empfänger](empfaenger.md) |
+| **Wer soll es sehen?** | **Alle**, eine Benachrichtigungsgruppe als Kachel oder über die Suche: weitere Benachrichtigungsgruppen, Computer und Muster wie `PC-LAGER-*`, mit Active Directory oder Entra ID auch Gruppen, OUs und Benutzer. Siehe [Empfänger](empfaenger.md) |
 | **Zeitplan** (optional) | *Anzeigen ab* und *Automatisch beenden um* |
 
-**Veröffentlichen** – die Meldung ist in etwa einer Sekunde auf den Bildschirmen. Beendest du eine geplante Meldung,
-bevor sie beginnt, erscheint sie auf keinem Bildschirm, auch nicht als „Behoben“.
+Daneben siehst du, wie die Meldung auf der Leiste aussehen wird.
+
+**Senden** – die Meldung ist in etwa einer Sekunde auf den Bildschirmen. Es ist niemand vorausgewählt: Solange Titel oder
+Empfänger fehlen, ist der Knopf gesperrt und sagt, was fehlt. Bei **Alle** fragt Notiflag nach. Sagst du eine geplante
+Meldung ab, bevor sie beginnt, erscheint sie auf keinem Bildschirm, auch nicht als „Behoben“.
 
 Schreib nichts Vertrauliches in Meldungen: Welche Meldung ein Computer anzeigt, bestimmt die Auswahl der
 Empfänger – lesen könnte sie jeder mit dem Client-Token (siehe [Sicherheit und
@@ -59,8 +68,8 @@ Selten gebraucht → Bezeichnungen vor dem Titel* ändern.
 
 ## Planen
 
-- **Anzeigen ab**: Die Meldung erscheint erst zu diesem Zeitpunkt. Bis dahin steht sie unter *Aktiv* mit
-  „Anzeigen ab …“.
+- **Anzeigen ab**: Die Meldung erscheint erst zu diesem Zeitpunkt. Bis dahin steht sie unter *Geplant* mit
+  „Anzeigen ab …“; **Absagen** nimmt sie zurück.
 - **Automatisch beenden um**: Zu diesem Zeitpunkt wird sie beendet, als hätte jemand *Als behoben markieren* geklickt.
 
 Beispiel Wartungsfenster: Titel „ERP heute 20–21 Uhr nicht verfügbar“, Hinweis, *Anzeigen ab* 08:00,
@@ -69,11 +78,12 @@ Beispiel Wartungsfenster: Titel „ERP heute 20–21 Uhr nicht verfügbar“, Hi
 ## Freigeben und verwerfen
 
 Meldungen aus dem Monitoring ohne passende Regel – je nach Einstellung der Quelle – und Meldungen vom
-Dienstleister – je nach *Meldungen deines Dienstleisters* – landen unter **Wartet auf Freigabe**. Dort sieht sie
+Dienstleister – je nach *Meldungen deines Dienstleisters* – landen unter **Braucht dich**. Dort sieht sie
 noch niemand.
 
 - **Veröffentlichen**: Die Meldung erscheint sofort.
-- **Verwerfen**: Eine Meldung aus dem Monitoring wird gelöscht; meldet das Monitoring dasselbe Problem später
+- **Regel daraus machen**: Legt eine [Regel](monitoring.md) an, damit derselbe Alarm nächstes Mal nicht wartet.
+- **Verwerfen** (mit Rückfrage): Eine Meldung aus dem Monitoring wird gelöscht; meldet das Monitoring dasselbe Problem später
   erneut, entsteht eine neue. Eine Meldung vom Dienstleister bleibt als *verworfen* in der Historie und kommt
   nicht wieder, auch wenn der Dienstleister sie aktiv hält.
 
@@ -81,7 +91,7 @@ Kommt die Erholung aus dem Monitoring, bevor jemand freigegeben hat, verschwinde
 
 ## Als behoben markieren
 
-**Als behoben markieren** an einer aktiven Meldung: Die Leiste wird grün mit dem Titel der Meldung und verschwindet nach der
+**Als behoben markieren** an einer laufenden Meldung: Die Leiste wird grün mit dem Titel der Meldung und verschwindet nach der
 eingestellten Zeit (*„Behoben“ anzeigen für*, Standard 90 Sekunden). Meldungen aus dem Monitoring beendet das
 Monitoring selbst, sobald das Problem behoben ist; du kannst sie trotzdem jederzeit von Hand als behoben markieren. Einen stillen
 Alarm beendest du mit *Entwarnen*.

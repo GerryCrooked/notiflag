@@ -11,13 +11,13 @@ let directory = { directory: false, groups: [], ous: [], users: [] };
 let timer = null;
 let onScreen = [];
 // The pages of the menu, some split into sub-pages. The address names both: #rules/alarm.
-const PAGES = { incidents: [], monitoring: [], rules: ['monitoring', 'alarm'], deploy: ['overview', 'groups', 'install'],
+const PAGES = { incidents: ['home', 'new'], monitoring: [], rules: ['monitoring', 'alarm'], deploy: ['overview', 'groups', 'install'],
   settings: ['look', 'bar', 'offline', 'alarm', 'links', 'backup'] };
 const TABS = Object.keys(PAGES);
 // Addresses from before 0.14 whose content moved.
 const MOVED = { 'settings/monitoring': 'monitoring', 'settings/groups': 'deploy/groups', 'settings/general': 'settings/look', 'settings/sounds': 'settings/bar' };
 // The page on screen, and the sub-page last seen of every page.
-const here = { tab: '', sub: '', address: () => '#' + here.tab + (here.sub ? '/' + here.sub : '') };
+const here = { tab: '', sub: '', address: () => '#' + here.tab + (here.sub && here.sub !== 'home' ? '/' + here.sub : '') };
 const lastSub = {};
 // Add-on hooks (see Notiflag.extend at the end of this file).
 const ext = { kinds: [], meta: [], loaders: {} };
@@ -241,12 +241,12 @@ function picker(host, members, must, source, nobody, changed) {
     return target && !state.includes(target) ? target : null;
   };
   const draw = () => {
-    choosing.textContent = t('recipients_choose', 'Choose recipients');
+    choosing.textContent = host.classList.contains('shut') ? t('recipients_by_kind', 'Choose by kind') : t('recipients_choose', 'Choose recipients');
     const next = pending();
     const waiting = next ? [h('span', { class: 'chip pending', title: next }, targetLabel(next))] : [];
     chips.replaceChildren(...(state.length || next
       ? state.map((target, i) => h('span', { class: 'chip', title: target }, targetLabel(target),
-          h('button', { type: 'button', 'aria-label': fill(t('remove_entry', 'Remove {name}'), { name: targetLabel(target) }), onclick: () => drop(i) }, '×'))).concat(waiting)
+          h('button', { type: 'button', 'aria-label': t('remove_entry', 'Remove {name}').replace('{name}', () => targetLabel(target)), onclick: () => drop(i) }, '×'))).concat(waiting)
       : [h('span', { class: 'chip' }, members ? t('no_members', 'No members yet')
           : source || nobody || choose ? t('alarm_rule_no_source', 'Nobody chosen yet')
           : required() ? t('no_recipient', 'No recipient chosen') : everyone())]));
@@ -310,7 +310,7 @@ function picker(host, members, must, source, nobody, changed) {
   own.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); plusAdd(); } });
   const pick = [h('div', { class: 'row' }, kind, value, own, plus), list, picks];
   // Beside a rule list what is chosen comes first; class "fold": choosing more is folded away once somebody is chosen.
-  const folded = host.classList.contains('fold') ? h('details', { class: 'folded', open: '' }, choosing, ...pick) : null;
+  const folded = host.classList.contains('fold') ? h('details', { class: 'folded', open: host.classList.contains('shut') ? null : '' }, choosing, ...pick) : null;
   host.replaceChildren(...(folded ? [chips, folded] : host.closest('.flowstep') ? [chips, ...pick] : [...pick, chips]));
   options(); draw();
   // Nothing goes to everyone by accident: a value typed but not yet added with + counts as added,
@@ -330,7 +330,10 @@ function picker(host, members, must, source, nobody, changed) {
   };
   // What is chosen or typed, only to see whether something changed (drafts).
   const peek = () => [...state, value.value.trim() ? pending() : null].filter((x) => x && (choose || x !== LOCAL));
-  return { get, peek, clear: () => { state.length = 0; if (kind.value === 'local' || source) { kind.selectedIndex = 0; touched = false; } for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
+  // For tiles and a search outside of the picker.
+  const at = (target) => state.findIndex((x) => x.toLowerCase() === target.toLowerCase());
+  return { get, peek, has: (target) => at(target) >= 0, toggle: (target) => { if (at(target) >= 0) drop(at(target)); else { put(target); draw(); } },
+    open: () => { if (folded) folded.open = true; }, clear: () => { state.length = 0; if (kind.value === 'local' || source) { kind.selectedIndex = 0; touched = false; } for (const e of Object.values(editors)) e.clear(); fill(); draw(); },
     set: (list) => {
       state.length = 0; state.push(...(list.length || !(required() || choose) ? list : [LOCAL]));
       // The kind chosen fits the first entry: editing a rule for one computer shows computers.
@@ -340,7 +343,7 @@ function picker(host, members, must, source, nobody, changed) {
         const wanted = prefix === 'host' && !/[*?]/.test(rest) ? 'computer' : prefix;
         if ([...kind.options].some((o) => o.value === wanted)) { kind.value = wanted; touched = true; fill(); }
       }
-      if (folded) folded.open = !first;
+      if (folded && !host.classList.contains('shut')) folded.open = !first;
       draw();
     },
     refresh: () => { options(); draw(); },
@@ -360,7 +363,7 @@ let pickers = {};
 // or a rule being written just stays in its form while another page is looked at.
 const drafts = (() => {
   // Fields with an id; those that only choose what to show, or are saved some other way, do not count.
-  const IGNORED = ['gSystem'];
+  const IGNORED = ['gSystem', 'iSearch'];
   const fields = (form) => [...$(form).elements].filter((el) => el.id && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !IGNORED.includes(el.id))
     .map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]);
   const forms = {
@@ -388,7 +391,7 @@ let severity = 'error';
 
 function drawSeverity() {
   $('iSeverity').replaceChildren(...['error', 'warning', 'info'].map((v) =>
-    h('button', { type: 'button', 'data-v': v, class: v === severity ? 'on' : '', onclick: () => { severity = v; drawSeverity(); drawPreview(); } },
+    h('button', { type: 'button', 'data-v': v, class: v === severity ? 'on' : '', 'aria-pressed': String(v === severity), onclick: () => { severity = v; drawSeverity(); $('iSeverity').querySelector('.on').focus(); drawPreview(); } },
       t('sev_' + v, v))));
 }
 
@@ -407,7 +410,7 @@ function drawPreview() {
     bar.className = 'bar ' + severity;
     bar.textContent = barText(barLabel(severity), title, $('iMessage').value.trim());
     $('stageTitle').textContent = t('stage_draft', 'This is how it will look');
-    $('stageNote').textContent = t('stage_draft_note', 'Nobody sees it until you publish.');
+    $('stageNote').textContent = t('stage_draft_note', 'Nobody sees it before you send it.');
   } else if (onScreen.length) {
     const kindOf = (i) => (i.status === 'resolved' ? 'resolved' : i.severity);
     // A silent alarm after the all-clear: green like resolved, with its own word (as the desktops show it).
@@ -455,17 +458,27 @@ function alarmMeta(i, done) {
   return out;
 }
 
+// Which source ends a message on its own: only one still connected, and only for an event it can name again.
+const endsWith = (i) => {
+  const name = i.ext_key && (i.created_by || '').startsWith('monitoring:') ? i.created_by.slice(11) : '';
+  return home.sources().some((g) => g.name === name) ? name : '';
+};
+
 function incidentRow(i, now) {
   const draft = i.status === 'draft', discarded = i.status === 'discarded';
   const done = i.status === 'resolved' || discarded;
   const waiting = i.status === 'active' && i.starts_at > now;
+  const live = i.status === 'active' && !waiting, alarm = live && i.source === 'alarm';
+  // Called off before it began: no desk ever showed it.
+  const calledOff = i.status === 'resolved' && i.resolved_at < i.starts_at;
   const by = (who) => (actorLabel(who) ? ' ' + t('by', 'by') + ' ' + actorLabel(who) : '');
   const metaLine = [when(i.created_at) + by(i.created_by),
     t('to', 'to') + ' ' + (i.targets.length ? i.targets.map(targetLabel).join(', ') : everyone()),
     i.approved_by ? t('approved', 'approved') + by(i.approved_by) : null,
+    live && i.starts_at - i.created_at > 60 ? fill(t('on_screen_since', 'on screen since {when}'), { when: when(i.starts_at) }) : null,
     waiting ? t('starts', 'Show from') + ' ' + when(i.starts_at) : null,
     i.ends_at && !done ? t('until', 'until') + ' ' + when(i.ends_at) : null,
-    done && i.resolved_at ? (discarded ? t('discarded_at', 'discarded')
+    done && i.resolved_at ? (discarded ? t('discarded_at', 'discarded') : calledOff ? t('called_off_at', 'called off')
       : i.source === 'alarm' ? t('alarm_cleared_at', 'all-clear given') : t('resolved_at', 'resolved')) + ' ' + when(i.resolved_at)
       + by(i.resolved_by) : null,
     // For a discarded hub message, ends_at is when the provider resolved it too.
@@ -473,23 +486,116 @@ function incidentRow(i, now) {
     ...alarmMeta(i, done),
     ...ext.meta.flatMap((fn) => fn(i) || []),
   ].filter(Boolean).map((p) => (p instanceof Node ? p : h('span', {}, p)));
-  const act = (label, cls, fn) => h('button', { type: 'button', class: 'btn small ' + cls, onclick: fn }, label);
+  const act = (name, label, cls, fn) => h('button', { type: 'button', class: 'btn small ' + cls, 'data-act': name, onclick: fn }, label);
   const acts = [];
-  if (draft) acts.push(act(t('publish', 'Publish'), '', () => change('POST', i.id + '/publish')),
-                       act(t('discard', 'Discard'), 'ghost', () => change('DELETE', i.id)));
-  else if (!done) {
-    if (i.source === 'alarm' && i.alarm && !i.alarm.claimed_by && !waiting) acts.push(act(t('claim', "I'll take care of it"), 'ghost', () => change('POST', i.id + '/claim')));
-    // A silent alarm ends with the all-clear; any other message is resolved.
-    acts.push(act(i.source === 'alarm' ? t('alarm_clear', 'Give the all-clear') : t('resolve', 'Resolve'), '', () => change('POST', i.id + '/resolve')));
+  if (draft) {
+    acts.push(act('publish', t('publish', 'Publish'), '', () => change('POST', i.id + '/publish')));
+    // A monitoring alert without a rule waits here: a rule for it saves approving the next one.
+    if (i.ext_key && !['alarm', 'hub', 'manual'].includes(i.source))
+      acts.push(act('rule', t('rule_from', 'Make a rule from it'), 'ghost', () => ruleFrom.open({ incident: i.id })));
+    acts.push(act('discard', t('discard', 'Discard'), 'ghost', () => {
+      if (confirm(fill(t('discard_confirm', 'Discard “{title}”? Nobody will see this message.'), { title: i.title }))) change('DELETE', i.id);
+    }));
+  } else if (!done) {
+    if (alarm && i.alarm && !i.alarm.claimed_by) acts.push(act('claim', t('claim', "I'll take care of it"), '', () => change('POST', i.id + '/claim')));
+    // A silent alarm ends with the all-clear, a planned message is called off, any other one is resolved.
+    acts.push(act('end', i.source === 'alarm' ? t('alarm_clear', 'Give the all-clear') : waiting ? t('call_off', 'Call off') : t('resolve', 'Resolve'),
+      alarm || waiting ? 'ghost' : '', () => change('POST', i.id + '/resolve')));
   }
-  // A monitoring alert without a rule waits here: a rule for it saves approving the next one.
-  if (draft && i.ext_key && !['alarm', 'hub', 'manual'].includes(i.source))
-    acts.push(act(t('rule_from', 'Make a rule from it'), 'ghost', () => ruleFrom.open({ incident: i.id })));
-  return h('div', { class: 'item ' + (draft ? 'draft' : discarded ? 'done discarded ' + i.severity + (i.ends_at ? ' over' : '') : done ? 'done ' + i.severity : i.severity) },
-    h('div', { class: 'body' }, h('strong', {}, i.title), i.message && i.message !== i.title ? h('p', {}, i.message) : null,
+  const text = i.message && i.message !== i.title ? i.message : '';
+  if (live && !alarm) {
+    const label = barLabel(i.severity), source = endsWith(i);
+    return h('div', { class: 'item live ' + i.severity, 'data-key': i.id },
+      h('div', { class: 'bar ' + i.severity }, h('strong', {}, (label ? label + ': ' : '') + i.title), text ? ' \u2013 ' + text : null),
+      h('div', { class: 'under' }, h('div', { class: 'body' }, h('div', { class: 'meta' }, metaLine),
+        source ? h('p', { class: 'self' }, fill(t('ends_itself', 'Ends on its own as soon as {source} reports that it is over.'), { source })) : null),
+      h('div', { class: 'acts' }, acts)));
+  }
+  return h('div', { 'data-key': i.id, class: 'item ' + (alarm ? 'alarmcard' : draft ? 'draft' : discarded ? 'done discarded ' + i.severity + (i.ends_at ? ' over' : '') : done ? 'done ' + i.severity : i.severity) },
+    h('div', { class: 'body' }, h('strong', {}, i.title), text ? h('p', {}, text) : null,
       h('div', { class: 'meta' }, metaLine)),
-    h('div', { class: 'acts' }, acts));
+    acts.length ? h('div', { class: 'acts' }, acts) : null);
 }
+
+// Puts rows into a list that is brought up to date every few seconds: only a row that reads differently is
+// replaced, and the button in use keeps the focus. A row that is gone gives it to the heading of the page.
+function drawRows(id, rows) {
+  const box = $(id), at = document.activeElement;
+  const focus = box.contains(at) && at.dataset.act ? [at.closest('[data-key]').dataset.key, at.dataset.act] : null;
+  const old = new Map([...box.children].map((el) => [el.dataset.key, el]));
+  const next = rows.map((row) => { const was = old.get(row.dataset.key); return was && was.outerHTML === row.outerHTML ? was : row; });
+  for (const el of [...box.children]) if (!next.includes(el)) el.remove();
+  next.forEach((el, n) => { if (box.children[n] !== el) box.insertBefore(el, box.children[n] || null); });
+  if (!focus || box.contains(document.activeElement)) return;
+  const row = next.find((el) => el.dataset.key === focus[0]);
+  ((row && row.querySelector(`[data-act=${focus[1]}]`)) || $('homeTitle')).focus({ preventScroll: true });
+}
+
+// ---- the start page: in words what is going on, and the first steps of a new server ----------------
+const home = (() => {
+  let sources = null, computers = 0, rules = 0, finished = false, asked = 0;
+  // Today only the time, else with the date.
+  const clock = (ts) => (new Date(ts * 1000).toDateString() === new Date().toDateString()
+    ? new Date(ts * 1000).toLocaleTimeString(meta.language || undefined, { hour: '2-digit', minute: '2-digit' }) : when(ts));
+
+  // "One outage is on screen and one approval is waiting for you."
+  function headline(list, now) {
+    const open = list.filter((i) => i.status === 'active' && i.starts_at <= now);
+    const alarms = open.filter((i) => i.source === 'alarm'), shown = open.filter((i) => i.source !== 'alarm');
+    const drills = alarms.filter((i) => i.alarm && i.alarm.test).length, held = list.filter((i) => i.status === 'draft').length;
+    const parts = [], say = (key, fallback, n) => { if (n) parts.push(fill(t(key, fallback, n), { n })); };
+    say('now_alarm', 'Silent alarms open: {n}', alarms.length - drills);
+    say('now_drill', 'Test alarms open: {n}', drills);
+    const kinds = new Set(shown.map((i) => i.severity)), kind = kinds.size === 1 ? shown[0].severity : '';
+    say(kind && kind !== 'alarm' ? 'now_' + kind : 'now_messages', 'Messages on screen: {n}', shown.length);
+    say('now_drafts', 'Approvals waiting for you: {n}', held);
+    if (!parts.length) return t('stage_quiet', 'All quiet');
+    const text = parts.map((p, n) => (n ? p[0].toLocaleLowerCase(meta.language) + p.slice(1) : p));
+    try { return new Intl.ListFormat(meta.language, { type: 'conjunction' }).format(text); } catch { return text.join(', '); }
+  }
+  // The last event of every source, so that quiet is not mistaken for a source gone silent. It only names the time.
+  function sourceLine() {
+    const SHOWN = 4, list = (sources || []).slice().sort((a, b) => (b.last_seen || 0) - (a.last_seen || 0));
+    const parts = list.slice(0, SHOWN).map((g) => h('span', {}, g.last_seen ? fill(t('home_source', '{name}: last event {when}'), { name: g.name, when: clock(g.last_seen) })
+      : fill(t('home_source_none', '{name}: nothing received yet'), { name: g.name })));
+    if (list.length > SHOWN) parts.push(h('span', {}, fill(t('home_sources_more', '{n} more', list.length - SHOWN), { n: list.length - SHOWN })));
+    if (list.length) parts.push(h('span', {}, h('a', { href: '#monitoring' }, t('inbound_title', 'Inbound log'))));
+    return parts;
+  }
+  function steps() {
+    // A server with an add-on (the hub) is not set up this way.
+    $('firstSteps').hidden = finished || !sources || ext.kinds.length > 0;
+    if ($('firstSteps').hidden) return;
+    const step = (key, done, title, label, href) => h('li', { 'data-key': key }, h('strong', {}, title), done ? h('div', { class: 'done' }, '\u2713 ' + t('first_done', 'Done'))
+      : h('div', {}, h('a', { class: 'btn small', href, 'data-act': 'go' }, label)));
+    drawRows('firstList', [
+      step('computer', computers, '1. ' + t('first_computer', 'Connect the first computer'), t('sub_install', 'Install'), '#deploy/install'),
+      step('source', sources.length, '2. ' + t('first_source', 'Connect the first source'), t('source_connect', 'Connect a source'), '#monitoring'),
+      step('rule', rules, '3. ' + t('first_rule', 'Create the first rule'), t('rule_new', 'New rule'), '#rules/monitoring')]);
+  }
+  function draw(list, now) {
+    const text = headline(list, now);
+    if ($('homeTitle').textContent !== text) $('homeTitle').textContent = text; // read out only when it changes
+    const line = sourceLine();
+    if ($('homeSources').innerHTML !== h('p', {}, line).innerHTML) $('homeSources').replaceChildren(...line);
+    steps();
+  }
+  // What the page needs besides the messages. The last answer stays when there is no new one.
+  async function load() {
+    const n = ++asked;
+    try {
+      const list = (await api('GET', '/api/admin/integrations')).integrations;
+      if (!finished && !ext.kinds.length) {
+        const [c, r] = await Promise.all([computers ? null : api('GET', '/api/admin/computers'), rules ? null : api('GET', '/api/admin/rules')]);
+        if (c) computers = c.computers.length;
+        if (r) rules = r.rules.length;
+        finished = !!(computers && list.length && rules);
+      }
+      if (n === asked) sources = list;
+    } catch { /* the messages are what counts */ }
+  }
+  return { load, draw, sources: () => sources || [] };
+})();
 
 async function change(method, path) {
   try { await api(method, '/api/admin/incidents/' + path); } catch (e) { refused(e); }
@@ -613,23 +719,156 @@ function drawNotifyState() {
   $('sNotify').hidden = state !== 'default';
 }
 
+// ---- a message by hand: recipients as tiles, a search over every kind, and when it can be sent ----------
+const compose = (() => {
+  const TILES = 8, HITS = 50;
+  let entra = { q: '', rows: [], problem: '' }, wait = null, sending = false;
+  const toggle = (target) => pickers.incident.toggle(target);
+
+  function tiles() {
+    const box = $('iTiles'), list = [[LOCAL, everyone()], ...(directory.teams || []).slice(0, TILES).map((n) => ['team:' + n, n])];
+    const key = JSON.stringify([list, meta.language]);
+    if (box.dataset.key !== key) {
+      const at = box.contains(document.activeElement) ? document.activeElement.dataset.target : null;
+      box.dataset.key = key;
+      box.replaceChildren(...list.map(([target, name]) => h('button', { type: 'button', 'data-target': target, onclick: () => toggle(target) }, name)));
+      if (at) [...box.children].find((b) => b.dataset.target === at)?.focus({ preventScroll: true });
+    }
+    for (const b of box.children) b.setAttribute('aria-pressed', String(pickers.incident.has(b.dataset.target)));
+  }
+
+  // Everything known that fits, a name of a computer as typed (also with * and ?), and Entra ID.
+  function matches(q) {
+    const low = q.toLowerCase(), rows = [], add = (prefix, names) => { for (const n of names || []) if (rows.length < HITS && n.toLowerCase().includes(low)) rows.push(prefix + n); };
+    if (low === everyone().toLowerCase()) rows.push(LOCAL);
+    add('team:', directory.teams); add('group:', directory.groups); add('ou:', directory.ous); add('user:', directory.users); add('host:', directory.computers);
+    // Kinds of an add-on with fields of their own are chosen below.
+    for (const k of ext.kinds) if (!k.editor) add(k.kind + ':', k.options());
+    if (entra.q === q) rows.push(...entra.rows);
+    if (/^[^\s:,;]+$/.test(q) && (q.length > 2 || /[*?]/.test(q)) && !rows.some((x) => x.toLowerCase() === 'host:' + low)) rows.push('host:' + q);
+    return rows;
+  }
+  function find() {
+    const q = $('iSearch').value.trim(), box = $('iFound');
+    box.hidden = !q;
+    if (!q) return box.replaceChildren();
+    const rows = matches(q);
+    box.replaceChildren(...rows.map((target) => {
+      const input = h('input', { type: 'checkbox', 'data-target': target, onchange: () => toggle(target) });
+      const label = targetLabel(target), cut = target === LOCAL ? -1 : label.indexOf(': ');
+      return h('label', { class: 'check', title: target === LOCAL ? null : target.slice(target.indexOf(':') + 1) }, input,
+        h('span', {}, cut < 0 ? label : label.slice(cut + 2), cut < 0 ? null : h('small', { class: 'hint' }, ' ' + label.slice(0, cut))));
+    }));
+    if (!rows.length) box.append(h('div', { class: 'empty' }, t('no_match', 'No match.')));
+    if (entra.q === q && entra.problem) box.append(h('div', { class: 'empty' }, 'Entra ID: ' + entra.problem));
+    checks();
+    box.scrollIntoView({ block: 'nearest' }); // not below the button to send
+  }
+  const checks = () => { for (const el of $('iFound').querySelectorAll('input')) el.checked = pickers.incident.has(el.dataset.target); };
+  function typed() {
+    find();
+    clearTimeout(wait);
+    const q = $('iSearch').value.trim();
+    if (!directory.entra || q.length < 2 || entra.q === q) return;
+    wait = setTimeout(async () => {
+      const next = { q, rows: [], problem: '' };
+      try {
+        const got = await Promise.all(['group', 'user'].map(async (kind) => (await api('GET', '/api/admin/entra/search?kind=' + kind + '&q=' + encodeURIComponent(q))).results
+          .map((x) => { const target = 'entra-' + kind + ':' + x.id.toLowerCase(); entraFound[target] = x.name || x.id; return target; })));
+        next.rows = got.flat();
+      } catch (e) { next.problem = e.message; }
+      if ($('iSearch').value.trim() !== q) return; // something else was typed meanwhile
+      const at = document.activeElement.closest && document.activeElement.closest('#iFound') ? document.activeElement.dataset.target : null;
+      entra = next; find();
+      if (at) [...$('iFound').querySelectorAll('input')].find((el) => el.dataset.target === at)?.focus({ preventScroll: true });
+    }, 300);
+  }
+
+  // What is still missing, and the field for it.
+  function missing() {
+    if (!$('iTitle').value.trim()) return [t('title_missing', 'Enter a title first.'), $('iTitle')];
+    if (!pickers.incident.chosen()) return [t('recipient_required', 'Choose a recipient first.'), $('iTiles').firstChild];
+    return null;
+  }
+  function bar() {
+    if (!pickers.incident || !$('iTiles')) return; // still starting
+    tiles(); checks();
+    const lack = missing();
+    $('iSend').setAttribute('aria-disabled', String(!!lack || sending));
+    const why = lack ? lack[0] : '';
+    if ($('iWhy').textContent !== why) $('iWhy').textContent = why;
+  }
+  function empty() {
+    $('incidentForm').reset(); severity = 'error'; drawSeverity();
+    pickers.incident.clear(); find(); say('incidentMsg', ''); drafts.mark('incident'); drawPreview(); bar();
+  }
+  function home(text) {
+    go('incidents');
+    if (text) say('homeMsg', text, true);
+    $('homeTitle').focus({ preventScroll: true });
+  }
+  async function send() {
+    if (sending) return;
+    const lack = missing();
+    if (lack) { lack[1].focus(); return; }
+    let targets;
+    try { targets = pickers.incident.get(); } catch (e) { return say('incidentMsg', e.message); }
+    // With an add-on an empty list is only this server's own computers, not everyone.
+    if ((!targets.length || targets.includes('host:*')) && !ext.kinds.length
+      && !confirm(fill(t('send_all_confirm', 'Send “{title}” to every computer?'), { title: $('iTitle').value.trim() }))) return;
+    sending = true; say('incidentMsg', ''); bar();
+    try {
+      const starts_at = toUnix($('iStart').value);
+      await api('POST', '/api/admin/incidents', { title: $('iTitle').value, message: $('iMessage').value, severity, targets, starts_at, ends_at: toUnix($('iEnd').value) });
+      sending = false;
+      empty();
+      home(starts_at > Date.now() / 1000 ? t('message_planned', 'Planned.') : t('message_sent', 'Sent.'));
+    } catch (e) { say('incidentMsg', e.message); } finally { sending = false; bar(); }
+  }
+
+  function init() {
+    $('incidentForm').addEventListener('submit', (ev) => { ev.preventDefault(); send(); });
+    for (const id of ['iTitle', 'iMessage']) $(id).addEventListener('input', () => { drawPreview(); say('incidentMsg', ''); bar(); });
+    $('iSearch').addEventListener('input', typed);
+    $('iSearch').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && $('iSearch').value) { ev.preventDefault(); $('iSearch').value = ''; find(); }
+      if (ev.key !== 'Enter' && ev.key !== 'ArrowDown') return;
+      ev.preventDefault(); // never sends the message
+      $('iFound').querySelector('input')?.focus();
+    });
+    $('iFound').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.click(); } });
+    $('iCancel').addEventListener('click', () => { if (!drafts.mayDrop('incident')) return; empty(); home(); });
+  }
+  // On the hub the recipients have fields of their own: they are open from the start.
+  function shown() { if (ext.kinds.length) pickers.incident.open(); bar(); }
+  return { init, bar, find, shown };
+})();
+
+let incidentsAsked = 0;
 async function loadIncidents() {
+  const n = ++incidentsAsked;
   let data;
-  try { data = await api('GET', '/api/admin/incidents'); } catch (e) { return alertError(e); }
+  try { [data] = await Promise.all([api('GET', '/api/admin/incidents'), home.load()]); } catch (e) { return alertError(e); }
+  if (n !== incidentsAsked) return; // a later answer is on its way
   noteAlarms(data.incidents);
   overdue.note();
   const part = (status) => data.incidents.filter((i) => i.status === status);
-  const fill = (id, list) => $(id).replaceChildren(...(list.length
-    ? list.map((i) => incidentRow(i, data.now)) : [h('div', { class: 'empty' }, t('nothing', 'Nothing here.'))]));
-  const drafts = part('draft');
-  $('draftCard').hidden = drafts.length === 0;
-  fill('drafts', drafts);
-  fill('active', part('active'));
+  const none = (text) => h('div', { class: 'empty', 'data-key': 'none' }, text);
+  const show = (id, list, text) => drawRows(id, list.length || !text ? list.map((i) => incidentRow(i, data.now)) : [none(text)]);
+  const begun = part('active').filter((i) => i.starts_at <= data.now), planned = part('active').filter((i) => i.starts_at > data.now);
+  const waiting = part('draft');
+  $('draftCard').hidden = !waiting.length;
+  $('plannedCard').hidden = !planned.length;
+  show('alarms', begun.filter((i) => i.source === 'alarm'));
+  show('active', begun.filter((i) => i.source !== 'alarm'), t('running_none', 'No message is on screen.'));
+  show('drafts', waiting);
+  show('planned', planned.sort((a, b) => a.starts_at - b.starts_at));
   // Declined hub messages stay in the history (marked black) so it shows what was turned down.
-  fill('history', part('resolved').concat(part('discarded')).sort((a, b) => b.resolved_at - a.resolved_at).slice(0, 15));
+  show('history', part('resolved').concat(part('discarded')).sort((a, b) => b.resolved_at - a.resolved_at).slice(0, 15), t('history_none', 'Messages that are over are listed here.'));
+  home.draw(data.incidents, data.now);
   // Messages only for add-on recipients (e.g. other servers) are not on this server's desktops.
   const local = (i) => !(i.targets.length && i.targets.every((x) => extKind(x.split(':')[0])));
-  onScreen = part('active').filter((i) => i.starts_at <= data.now && local(i))
+  onScreen = begun.filter(local)
     // Called off before it began: never on a screen, so no all-clear either (as live_incidents in store.rs).
     .concat(part('resolved').filter((i) => data.now - i.resolved_at < settings.resolved_seconds && i.resolved_at >= i.starts_at && local(i)));
   drawPreview();
@@ -1146,10 +1385,10 @@ const computers = (() => {
   // The message being written keeps its text, and recipients somebody has already chosen for it.
   function send() {
     const target = 'host:' + chosen, begun = drafts.changed('incident');
-    if (!go('incidents')) return;
+    if (!go('incidents/new')) return;
     pickers.incident.set([...(begun ? pickers.incident.peek().filter((x) => x !== LOCAL && x !== target) : []), target]);
     if (!begun) drafts.mark('incident');
-    drawPreview(); $('iTitle').focus();
+    drawPreview(); compose.bar(); $('iTitle').focus();
   }
   async function load() {
     try {
@@ -3087,7 +3326,8 @@ function go(address, fromUrl) {
   let [tab, sub] = (MOVED[address] || address).split('/');
   if (!TABS.includes(tab)) tab = 'incidents';
   const subs = PAGES[tab] || []; // none: a page of an add-on
-  sub = subs.includes(sub) ? sub : lastSub[tab] || subs[0] || '';
+  // Messages always opens with what is going on, not with the form seen last.
+  sub = subs.includes(sub) ? sub : (tab !== 'incidents' && lastSub[tab]) || subs[0] || '';
   if (!mayLeave(tab, sub)) {
     // Back or an address typed in: the address on screen is the one of the page again.
     if (fromUrl && location.hash !== here.address()) history.pushState(null, '', here.address());
@@ -3107,7 +3347,8 @@ function go(address, fromUrl) {
   }
   setHash(here.address(), fromUrl);
   if (!fromUrl) window.scrollTo(0, 0); // a new page starts at its top; Back and Forward keep the place
-  say('teamMsg', '');
+  say('teamMsg', ''); say('homeMsg', '');
+  if (sub === 'new') { compose.shown(); $('iTitle').focus({ preventScroll: true }); }
   if (tab === 'settings') setPages.shown();
   loadPage();
   return true;
@@ -3205,13 +3446,13 @@ async function boot(keepTab) {
   }
   applyBrand();
   drawSeverity();
-  if (before && before !== meta.language) { sources.redraw(); ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); computers.redraw(); teams.redraw(); teamBar(); teams.lookUp(); }
+  if (before && before !== meta.language) { sources.redraw(); compose.find(); compose.bar(); ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); computers.redraw(); teams.redraw(); teamBar(); teams.lookUp(); }
   if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(); }
   if (meta.signed_in) await enter(); else showLogin();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  pickers = { incident: picker($('iTargets'), false, true), integration: picker($('gTargets'), false, true),
+  pickers = { incident: picker($('iTargets'), false, 'choose', false, null, () => compose.bar()), integration: picker($('gTargets'), false, true),
     rule: picker($('rTargets'), false, 'choose', false, null, () => ruleBar()),
     team: picker($('tTargets'), true, false, false, null, () => teamBar()), alarm: picker($('sAlarmTargets'), false, 'choose', false, null, () => alarmBar()),
     alarmFallback: picker($('sAlarmFallbackTargets'), false, false, false, () => {}, () => alarmBar()), offlineAdmins: picker($('sOfflineAdmins'), false, false, false, (empty) => offline.noAdmins(empty), () => { offline.draw(); setTimeout(setPages.bar); }),
@@ -3270,8 +3511,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   for (const bar of document.querySelectorAll('.subtabs, .topics')) bar.addEventListener('click', (e) => { const b = e.target.closest('[data-sub]'); if (b) go(here.tab + '/' + b.dataset.sub); });
-  $('iTitle').addEventListener('input', drawPreview);
-  $('iMessage').addEventListener('input', drawPreview);
+  $('messageNew').addEventListener('click', () => go('incidents/new'));
+  compose.init();
 
   $('loginForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -3283,17 +3524,6 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) { say('loginMsg', t('login_failed', 'Sign-in failed.')); }
   });
   $('logout').addEventListener('click', async () => { if (!mayLeave()) return; try { await api('POST', '/api/logout'); } catch { /* ignore */ } showLogin(); });
-
-  $('incidentForm').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    try {
-      await api('POST', '/api/admin/incidents', { title: $('iTitle').value, message: $('iMessage').value, severity,
-        targets: pickers.incident.get(), starts_at: toUnix($('iStart').value), ends_at: toUnix($('iEnd').value) });
-      ev.target.reset(); pickers.incident.clear(); drafts.mark('incident'); drawPreview();
-      say('incidentMsg', t('published', 'Published.'), true);
-      loadIncidents();
-    } catch (e) { say('incidentMsg', e.message); }
-  });
 
   sources.init();
 
@@ -3530,7 +3760,8 @@ const overdue = (() => {
   function drawNote() {
     const el = $('overdueNote');
     el.hidden = !data.computers.length;
-    if (!el.hidden) {
+    if (!el.hidden && el.dataset.text !== sentence(data)) { // the same again would take the focus from its button
+      el.dataset.text = sentence(data);
       el.replaceChildren(sentence(data) + ' \u00b7 ', h('button', { type: 'button', onclick: () => {
         if (go('deploy/overview')) computers.show('overdue');
       } }, t('overdue_show', 'Show list')));

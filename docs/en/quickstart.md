@@ -54,7 +54,7 @@ After a few seconds the PC is listed under **Computers → Overview** with user 
 
 ## 3. The first message
 
-Under **Messages → New message**: title "Test", severity *Notice*, **Publish**. The bar appears on the test PC.
+Under **Messages → Send a message by hand**: title "Test", severity *Notice*, recipients *Everyone*, **Send**. The bar appears on the test PC.
 **Resolve** turns it green; after 90 seconds it is gone.
 
 ## 4. A message from monitoring

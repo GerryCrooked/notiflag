@@ -79,7 +79,7 @@ To remove a customer: *Delete* in the hub. Its server can then no longer connect
 | Setting | Effect |
 |---|---|
 | *Show right away* (default) | Messages from the hub appear immediately |
-| *Hold for approval* | They wait under *Waiting for approval* until a local admin publishes them |
+| *Hold for approval* | They wait under *Needs you* until a local admin publishes them |
 | *Do not accept* | They are ignored |
 
 A local admin can resolve a hub message at any time; it then stays resolved at the customer. A waiting message can be

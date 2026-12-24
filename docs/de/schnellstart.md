@@ -55,7 +55,7 @@ Nach wenigen Sekunden steht der PC unter **Computer → Übersicht** mit Benutze
 
 ## 3. Die erste Meldung
 
-Unter **Meldungen → Neue Meldung**: Titel „Test“, Dringlichkeit *Hinweis*, **Veröffentlichen**. Die Leiste
+Unter **Meldungen → Von Hand melden**: Titel „Test“, Dringlichkeit *Hinweis*, Empfänger *Alle*, **Senden**. Die Leiste
 erscheint auf dem Test-PC. **Als behoben markieren** färbt sie grün, nach 90 Sekunden ist sie weg.
 
 ## 4. Eine Meldung aus dem Monitoring

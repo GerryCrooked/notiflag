@@ -56,7 +56,7 @@ gemeldet):
 | *An Ersatzempfänger* | Der Alarm geht zusätzlich an die gewählten Ersatzempfänger, z. B. eine Gruppe *Haustechnik* |
 | *Nur markieren* | Der Alarm wird nur markiert |
 
-Sieht den Alarm danach immer noch niemand, steht unter **Meldungen → Aktiv** in Rot „Niemand, der online ist, sieht
+Sieht den Alarm danach immer noch niemand, steht unter **Meldungen** beim Alarm „Niemand, der online ist, sieht
 diesen Alarm!“, das Server-Log enthält `NOBODY online would see it`, und ein verbundener Dienstleister sieht es im
 Hub.
 
@@ -73,7 +73,7 @@ Auslösen) und Empfängern oder *an alle Computer*. Beispiel:
 | 3 | 10 min | alle Computer |
 
 Sobald jemand **Ich kümmere mich** bestätigt, endet die Eskalation. Erreichte Stufen stehen unter
-**Meldungen → Aktiv** beim Alarm.
+**Meldungen** beim Alarm.
 
 ### Regeln: andere Empfänger je nach Auslöser
 
@@ -148,7 +148,7 @@ Die Texte dazu („Klicken: Ich kümmere mich“, „{user} kümmert sich“, �
 Fragen) lassen sich unter **Einstellungen → Stiller Alarm → Selten gebraucht** frei wählen,
 zum Beispiel „Klicken: COMING!!!“. Leer bleibt der Standardtext in der Serversprache.
 
-Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der Dienstleister sieht im Hub, wer
+Admins übernehmen ganz oben unter **Meldungen** mit **Ich kümmere mich**; der Dienstleister sieht im Hub, wer
 übernommen hat. Clients vor 0.7 zeigen den Alarm weiter ohne Übernahme.
 
 ## Testen
@@ -169,7 +169,7 @@ Ohne Probealarm:
 
 1. Einschalten, Empfänger = eine Testgruppe mit deinem eigenen PC (nicht dem, an dem du drückst).
 2. An einem zweiten PC die Kombination drücken. Dort erscheint nichts.
-3. Dein PC zeigt die violette Meldung; unter **Meldungen → Aktiv** steht sie mit Herkunft *stiller Alarm*.
+3. Dein PC zeigt die violette Meldung; ganz oben unter **Meldungen** steht sie mit Herkunft *stiller Alarm*.
 4. **Entwarnen**.
 
 Funktioniert die Kombination an einem PC nicht, steht der Grund in `%LOCALAPPDATA%\Notiflag\client.log` (zum

@@ -81,7 +81,7 @@ Einen Kunden entfernen: im Hub *Löschen*. Sein Server kann sich danach nicht me
 | Einstellung | Wirkung |
 |---|---|
 | *Sofort anzeigen* (Standard) | Meldungen vom Hub erscheinen sofort |
-| *Zur Freigabe vorhalten* | Sie warten unter *Wartet auf Freigabe*, bis ein Admin des Kunden sie veröffentlicht |
+| *Zur Freigabe vorhalten* | Sie warten unter *Braucht dich*, bis ein Admin des Kunden sie veröffentlicht |
 | *Nicht annehmen* | Sie werden ignoriert |
 
 Ein Admin des Kunden kann eine Meldung vom Hub jederzeit als behoben markieren; sie bleibt dann beim Kunden behoben. Eine

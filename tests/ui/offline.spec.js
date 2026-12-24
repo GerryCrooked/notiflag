@@ -267,7 +267,9 @@ test('no admin recipients: a warning at the field and in the list of causes', as
     await page.locator('#teamNew').click();
     await expect(page.locator('#tTargets .chips')).toHaveText('Noch keine Mitglieder');
     await page.locator('#nav [data-tab="incidents"]').click();
-    await expect(page.locator('#iTargets .chips')).toHaveText('Alle');
+    await page.locator('#messageNew').click();
+    await expect(page.locator('#iTargets .chips')).toContainText('Noch niemand gewählt');
+    await expect(page.locator('#iTiles [aria-pressed="true"]')).toHaveCount(0);
   } finally {
     await put(before);
   }
@@ -334,5 +336,5 @@ test('changing the page starts at the top', async ({ page }) => {
   await down();
   await page.locator('#nav [data-tab="incidents"]').click();
   expect(await y()).toBe(0);
-  await expect(page.locator('#iTitle')).toBeInViewport();
+  await expect(page.locator('#homeTitle')).toBeInViewport();
 });
