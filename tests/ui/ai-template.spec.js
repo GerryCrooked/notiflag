@@ -25,7 +25,7 @@ for (const [kind, hash, tools, file] of [
     // A stored ZIP: names and texts are readable as they are.
     const data = fs.readFileSync(saved).toString('utf8');
     expect(data.startsWith('PK')).toBeTruthy();
-    for (const part of ['LIESMICH.md', 'prompt.md', 'beispiel.json', `notiflag-${kind}-rules.v1.schema.json`,
+    for (const part of ['LIESMICH.md', 'prompt.md', 'beispiel.json', `notiflag-${kind}-rules.v${kind === 'alarm' ? 1 : 2}.schema.json`,
       'Datenschutz', '`team:EDV`', 'frag mich']) expect(data).toContain(part);
     await checkPage(page, request, `AI template, ${kind}`);
   });

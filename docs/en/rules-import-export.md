@@ -75,7 +75,8 @@ change next.
 Only certain cases are reported:
 
 - **Monitoring**: an earlier pattern matches everything a later one matches, for example the same pattern, `*` before
-  everything else, or `mail*` before `mail01/*`.
+  everything else, or `mail*` before `mail01/*`. The earlier rule must be for the same source or for all
+  sources.
 - **Silent alarm**: every source of the later rule is covered by a source of the earlier one: the same user, AD group,
   Entra ID group or user, an OU or one above it, or a computer pattern that includes the later one (`PC-RECEPTION-*`
   before `PC-RECEPTION-01`). Notification groups count with their members. Switched off rules are left out.
@@ -110,11 +111,15 @@ Only certain cases are reported:
 The file contains group names, user names and computer patterns of your organisation. Keep it like other configuration
 data, and only hand it to an AI service your organisation allows for such data.
 
+From 0.14 on, files with monitoring rules have version 2. The file gives the source of a rule by its **name**, because the
+internal id differs on every server. A server before 0.14 refuses such files, so that a rule for one source does not
+become one for all there. Rules of the silent alarm stay at version 1.
+
 ## Import
 
 **Import…** reads a file and lets the server check it **without storing anything**. You see how many rules the file
 holds, how many there will be afterwards, and every problem with the number of the rule in the file, for example an
-unknown notification group, a rule name that exists twice or a recipient kind the server does not know (AD kinds need
+unknown notification group or source, a rule name that exists twice or a recipient kind the server does not know (AD kinds need
 `AD_ENABLED=yes`, Entra kinds `ENTRA_ENABLED=yes`).
 
 | Option | Meaning |
@@ -129,8 +134,9 @@ unknown notification group, a rule name that exists twice or a recipient kind th
 
 How to bring in a revised file without building the list again:
 
-- **Matching**: silent alarm rules by **name**, monitoring rules by **pattern**, both without case. The `id` does not
-  count. A name or pattern that is there more than once – in the list or in the file – is a problem: which rule is meant
+- **Matching**: silent alarm rules by **name**, monitoring rules by **pattern and source**
+  (before 0.14 by pattern only), both without case. The `id` does not
+  count. A name, or a pattern with the same source, that is there more than once – in the list or in the file – is a problem: which rule is meant
   is not guessed.
 - **Preview**: "x new, x changed, x unchanged, x dropped". *What changes* shows each field of each rule with its old and
   new value, *Not in the file* the rules the file does not name.
@@ -143,7 +149,7 @@ How to bring in a revised file without building the list again:
 to new alarms and events; open alarms keep the rule they were raised with.
 
 Accepted are an exported file and the bare list of rules (`[ {…}, {…} ]`). A file of the other kind is refused, and so is
-one from a newer Notiflag version.
+one from a newer Notiflag version. Files of version 1 can still be read; their monitoring rules are for all sources.
 
 ## Undo and earlier states
 
@@ -155,6 +161,7 @@ changed the list afterwards, the number of rules and who made the change; **Rest
 - The current list is saved first, so a restore can itself be undone.
 - If a state names a notification group that was deleted or renamed since, nothing is changed. The message names the
   groups; create them again under **Notification groups**, then restore.
+- If the source of a rule no longer exists, the rule comes back all the same, marked *Source missing*.
 - A change that leaves the list as it was (for example an update from the same file) saves no state.
 - States are stored in the database and survive a restart. Each list keeps its own 10; older ones go.
 
@@ -163,7 +170,7 @@ changed the list afterwards, the number of rules and who made the change; **Rest
 The complete description, also for AI assistants and validators, is in the JSON schemas:
 
 - Silent alarm: [`notiflag-alarm-rules.v1.schema.json`](https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-alarm-rules.v1.schema.json)
-- Monitoring: [`notiflag-monitoring-rules.v1.schema.json`](https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v1.schema.json)
+- Monitoring: [`notiflag-monitoring-rules.v2.schema.json`](https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v2.schema.json)
 
 **Rule of the silent alarm**
 
@@ -183,6 +190,8 @@ The complete description, also for AI assistants and validators, is in the JSON 
 
 | Field | Meaning |
 |---|---|
+| `name` | Optional, at most 60 characters. Left out in an update, the name stays (from 0.14 on) |
+| `source` | Optional: name of the one source the rule is for, case-insensitive. It must exist before the import. Empty = all sources (from 0.14 on) |
 | `pattern` | Required. `*` and `?`, case-insensitive, compared with `host/service`, the key and the title; must match the whole text |
 | `title`, `message` | `title` required. Placeholders `{host}` `{service}` `{title}` `{message}` |
 | `severity` | `""` = as reported, `"error"`, `"warning"`, `"info"` |
@@ -202,7 +211,8 @@ import file, for example from a list of your groups from Entra ID:
 
 - `prompt.md`: the text for the AI. It explains the format, that the first rule that fits from the top applies, and
   how to write sources and recipients. It tells the AI to ask when an assignment is unclear instead of inventing
-  groups. Filled in are the kinds of recipients switched on on your server and the names of your notification groups.
+  groups. Filled in are the kinds of recipients switched on on your server and the names of your notification groups,
+  for monitoring rules also those of your sources (from 0.14 on).
   You paste your documents at the bottom.
 - the JSON schema of the kind of rules, the same as under [File format](#file-format)
 - `example.json`: a few typical rules
@@ -212,7 +222,7 @@ The texts are German when the UI is German, otherwise English.
 
 **Data protection:** only pass on group names and object IDs, no lists of users or members, and only to an AI service
 that your company has approved for this. From your Notiflag, the template only contains the names of the notification
-groups and which kinds of recipients are switched on.
+groups, for monitoring rules also those of the sources (from 0.14 on), and which kinds of recipients are switched on.
 
 Open the AI's file with **Import…**. The preview checks every rule; nothing is stored before **Apply**.
 
@@ -273,19 +283,20 @@ Get-MgGroup -All -Property Id,DisplayName,SecurityEnabled,GroupTypes |
 ```text
 You prepare an import file for "Notiflag". Notiflag turns technical monitoring alerts into messages users understand.
 The file format is described by this JSON schema:
-https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v1.schema.json
+https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v2.schema.json
 
 Rules:
 - "pattern" uses * (any text, also across "/") and ? (one character), case-insensitive, and must match the WHOLE
   text. It is compared with "host/service", the alert key and the alert title. Example: "mail*/*" matches every
   alert of hosts starting with "mail".
 - Rules are tried from top to bottom; the first match wins. Specific patterns first.
+- "source" limits a rule to one source, by its name. Leave it out for all sources. Use only sources I name.
 - "title" and "message" are for users without IT knowledge: what does not work, what they should do, in <language>.
   Placeholders: {host} {service} {title} {message}. Keep titles under 120 characters.
 - "severity": "error" for outages, "warning" for degradations, "info" for notices, "" to keep what the monitoring says.
 - "targets": [] means every computer. Use only recipients I name.
 - Every rule gets the keyword "<keyword>" in "tags".
-- Output only {"format":"notiflag-monitoring-rules","version":1,"rules":[…]}, then in plain text which alerts you
+- Output only {"format":"notiflag-monitoring-rules","version":2,"rules":[…]}, then in plain text which alerts you
   left out and why.
 
 My monitoring system: <e.g. Zabbix, Checkmk, PRTG>

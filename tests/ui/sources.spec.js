@@ -113,7 +113,7 @@ test('changing and deleting a source, and what others do meanwhile', async ({ pa
 
   // Deleting names the source, its last event and what follows.
   await page.locator('#gDelete').click();
-  expect(page.dialogs.at(-1)).toBe('Quelle „Klicktest A“ löschen?\nVon ihr kam noch nichts an.\n\nIhre Alarme werden dann abgelehnt. Offene Meldungen von ihr beendest du von Hand.');
+  await expect.poll(() => page.dialogs.at(-1)).toBe('Quelle „Klicktest A“ löschen?\nVon ihr kam noch nichts an.\n\nIhre Alarme werden dann abgelehnt. Offene Meldungen von ihr beendest du von Hand.');
   expect((await listed(api)).length).toBe(2);
   answer(page, true);
   await page.locator('#gDelete').click();
@@ -132,44 +132,38 @@ test('changing and deleting a source, and what others do meanwhile', async ({ pa
   expect((await listed(api)).map((g) => g.name)).toEqual(['Klicktest B3']);
 });
 
-test('from a source to its rules: its folder only, and new rules go into it', async ({ page, api, request }) => {
-  await add(api, 'Nord/Süd');
-  for (const [pattern, folder] of [['klicktest-a', ''], ['klicktest-b', 'Klicktest Nord - Süd/Netz']])
-    expect((await api.post('/api/admin/rules', { data: { pattern, title: pattern, folder, enabled: true, targets: ['team:EDV'] } })).ok()).toBeTruthy();
-  await add(api, 'Leer');
+test('from a source to its rules: those for it and for all, and new rules are for it', async ({ page, api, request }) => {
+  const north = (await add(api, 'Nord/Süd')).integration;
+  const other = (await add(api, 'Leer')).integration;
+  for (const [pattern, source] of [['klicktest-a', ''], ['klicktest-b', north.id], ['klicktest-c', other.id]])
+    expect((await api.post('/api/admin/rules', { data: { pattern, title: pattern, source, enabled: true, targets: ['team:EDV'] } })).ok()).toBeTruthy();
   await open(page);
   const names = () => page.locator('#rules .item:not(.folder) code').allTextContents();
+  await expect(card(page, 'Nord/Süd').locator('.rulecount')).toHaveText('Regeln: 1 nur für diese Quelle, 1 für alle Quellen');
   await card(page, 'Nord/Süd').getByRole('button', { name: 'Regeln' }).click();
   await expect(page).toHaveURL(/#rules\/monitoring$/);
-  await expect.poll(names).toEqual(['klicktest-b']);
+  await expect.poll(names).toEqual(['klicktest-a', 'klicktest-b']);
+  await expect(page.locator('#rulesSource')).toHaveValue(north.id);
   await expect(page.locator('#rPattern')).toHaveValue('klicktest-b');
-  await expect(page.locator('#rulesTools .onlyfolder')).toContainText('Nur Ordner „Klicktest Nord - Süd“');
-  await expect(page.locator('#ruleForm')).toContainText('Der Ordner ordnet nur die Liste: Regeln gelten für alle Quellen.');
+  await expect(page.locator('#rSource')).toHaveValue(north.id);
   await checkPage(page, request, 'rules of a source');
 
-  // A new rule starts in the folder, which is no change yet; another folder shows all rules again.
+  // A new rule starts with the source and its folder, which is no change yet.
   await page.locator('#ruleNew').click();
   await expect(page.locator('#rFolder')).toHaveValue('Klicktest Nord - Süd');
-  await page.locator('#rFolder').fill('Woanders');
-  await page.locator('#rPattern').fill('klicktest-c');
-  await page.locator('#rTitle').fill('klicktest-c');
+  await expect(page.locator('#rSource')).toHaveValue(north.id);
+  // Made for another source, it is shown after saving all the same.
+  await page.locator('#rSource').selectOption({ label: 'Klicktest Leer' });
+  await page.locator('#rPattern').fill('klicktest-d');
+  await page.locator('#rTitle').fill('klicktest-d');
   await page.locator('#ruleForm [data-all]').click();
   await page.locator('#rSave').click();
   await expect(page.locator('#ruleMsg')).toContainText('Gespeichert.');
-  await expect.poll(names).toEqual(['klicktest-a', 'klicktest-b', 'klicktest-c']);
-  await expect(page.locator('#rulesTools .onlyfolder')).toBeHidden();
-
-  // A source without a folder: all rules, and the folder waits for the first one.
-  await page.locator('#nav [data-tab=monitoring]').click();
-  await card(page, 'Leer').getByRole('button', { name: 'Regeln' }).click();
-  await expect(page.locator('#rulesTools .onlyfolder')).toContainText('Neue Regeln kommen in den Ordner „Klicktest Leer“');
-  expect(await names()).toHaveLength(3);
-  await page.locator('#ruleNew').click();
-  await expect(page.locator('#rFolder')).toHaveValue('Klicktest Leer');
-  await page.locator('#rCancel').click();
-  await page.locator('#rulesTools').getByRole('button', { name: 'Alle Regeln zeigen' }).click();
+  await expect.poll(names).toEqual(['klicktest-a', 'klicktest-b', 'klicktest-c', 'klicktest-d']);
+  await expect(page.locator('#rulesSource')).toHaveValue('');
   await page.locator('#ruleNew').click();
   await expect(page.locator('#rFolder')).toHaveValue('');
+  await expect(page.locator('#rSource')).toHaveValue('');
 });
 
 test('the log keeps focus and opened entries while new ones come in, and leads to a rule', async ({ page, api, request }) => {

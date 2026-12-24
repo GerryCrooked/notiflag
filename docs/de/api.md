@@ -93,9 +93,9 @@ Dienstleister, 404, wenn die Meldung beendet ist. Die Liste nennt dazu `version`
 | `GET /api/admin/inbound` | [Eingangsprotokoll](monitoring.md#eingangsprotokoll) (ab 0.12), zuletzt Geändertes zuerst: `{"entries","seq","days","max"}`. Filter: `integration`, `result` (mit Kommas, z. B. `dropped,draft`), `q` (Text), `limit` (bis 500); `since={seq}` liefert nur, was sich seitdem geändert hat |
 | `GET /api/admin/inbound/{id}` | Ein Eintrag mit `format`, `path` (Schritte der Entscheidung) und `payload` (empfangene Daten, bereinigt) |
 | `DELETE /api/admin/inbound` | Eingangsprotokoll leeren: `{"deleted"}` |
-| `GET /api/admin/rules/suggest?inbound={id}` oder `?incident={id}` | [Regel daraus machen](monitoring.md#regel-daraus-machen) (ab 0.12): der Alarm (`host`, `service`, `title`, `key`, `severity`, `integration_name`) und `choices` mit `kind` (`exact`, `host`, `service`, `title`) und `pattern`. Speichert nichts |
-| `POST /api/admin/rules/check` | [Welche Regel greift?](monitoring.md#welche-regel-greift) (ab 0.12): `{"integration","host","service","title","message","severity"}` oder `{"inbound":id,"integration"?}`. Antwort: `event`, `integration`, `result`, `rule` (`position`, `pattern`), `path`, `incident` (`title`, `message`, `severity`, `targets`, `status`, `delay_seconds`; `null` bei verworfen), `open`. Dieselbe Auswertung wie ein echter Alarm; speichert und sendet nichts |
-| `POST /api/admin/rules/trial` | `{"pattern","id"?}`: Auf wie viele der letzten (bis 1000) Probleme im Eingangsprotokoll das Muster gepasst hätte: `{"checked","matched","earlier","position","days"}`. `earlier` fängt schon eine Regel weiter oben ab; mit `id` an der Stelle dieser Regel, sonst am Ende. Speichert und sendet nichts |
+| `GET /api/admin/rules/suggest?inbound={id}` oder `?incident={id}` | [Regel daraus machen](monitoring.md#regel-daraus-machen) (ab 0.12): der Alarm (`host`, `service`, `title`, `key`, `severity`, `integration_name`, ab 0.14 `source`) und `choices` mit `kind` (`exact`, `host`, `service`, `title`) und `pattern`. Speichert nichts |
+| `POST /api/admin/rules/check` | [Welche Regel greift?](monitoring.md#welche-regel-greift) (ab 0.12): `{"integration","host","service","title","message","severity"}` oder `{"inbound":id,"integration"?}`. Antwort: `event`, `integration`, `result`, `rule` (`position`, `pattern`, ab 0.14 `name`), `path`, `incident` (`title`, `message`, `severity`, `targets`, `status`, `delay_seconds`; `null` bei verworfen), `open`. Dieselbe Auswertung wie ein echter Alarm; speichert und sendet nichts |
+| `POST /api/admin/rules/trial` | `{"pattern","id"?,"source"?}`: Auf wie viele der letzten (bis 1000) Probleme im Eingangsprotokoll das Muster gepasst hätte: `{"checked","matched","earlier","position","days"}`. `earlier` fängt schon eine Regel weiter oben ab; mit `id` an der Stelle dieser Regel, sonst am Ende. Mit `source` (ab 0.14) zählen nur Ereignisse dieser Quelle. Speichert und sendet nichts |
 | `GET /api/admin/m365` | Zustand von Microsoft 365 Service Health |
 
 ## Einstellungen, Gruppen, Töne
@@ -124,6 +124,11 @@ Ab 0.11.0 haben beide Arten von Regeln dieselben Aufrufe. `{basis}` ist `/api/ad
 [Regeln des stillen Alarms](stiller-alarm.md#regeln-andere-empfänger-je-nach-auslöser) und `/api/admin/rules` für die
 [Monitoring-Regeln](monitoring.md#regeln). Felder: siehe [Regeln importieren und exportieren](regeln-import-export.md#dateiformat).
 Höchstens 5000 Regeln je Art; jede Änderung gilt sofort.
+
+Monitoring-Regeln haben ab 0.14 `name` und `source`: die `id` der einen Quelle, leer oder fehlend = alle. In Dateien
+(`export`, `import`) steht dort der Name der Quelle. Eine unbekannte Quelle wird mit 400 abgelehnt. Fehlt eines der beiden
+Felder bei `PUT`, bleibt der alte Wert: Ein älteres Skript macht so aus einer Regel für eine Quelle keine für alle.
+`GET /api/admin/rules` nennt unter `gone_sources` die Namen gelöschter Quellen, die noch in Regeln stehen.
 
 | Aufruf | Wirkung |
 |---|---|

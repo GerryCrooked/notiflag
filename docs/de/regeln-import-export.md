@@ -76,7 +76,7 @@ nichts: Vielleicht soll die Reihenfolge als Nächstes geändert werden.
 Gemeldet werden nur sichere Fälle:
 
 - **Monitoring**: Ein früheres Muster passt auf alles, worauf ein späteres passt, etwa dasselbe Muster, `*` vor allem
-  anderen oder `mail*` vor `mail01/*`.
+  anderen oder `mail*` vor `mail01/*`. Dazu muss die frühere Regel für dieselbe Quelle oder für alle Quellen gelten.
 - **Stiller Alarm**: Jeder Auslöser der späteren Regel ist durch einen Auslöser der früheren abgedeckt: derselbe Benutzer,
   dieselbe AD-Gruppe, Entra-ID-Gruppe oder derselbe Entra-ID-Benutzer, eine OU oder eine darüber, oder ein Rechnermuster,
   das das spätere einschließt (`PC-EMPFANG-*` vor `PC-EMPFANG-01`). Benachrichtigungsgruppen zählen mit ihren Mitgliedern.
@@ -113,11 +113,15 @@ die GUID.
 Die Datei enthält Gruppennamen, Benutzernamen und Computermuster deiner Organisation. Bewahre sie auf wie andere
 Konfigurationsdaten und gib sie nur an einen KI-Dienst, den deine Organisation für solche Daten freigegeben hat.
 
+Regeln für das Monitoring haben ab 0.14 die Dateiversion 2. Die Datei nennt die Quelle einer Regel mit ihrem **Namen**,
+denn die interne ID ist auf jedem Server eine andere. Ein Server vor 0.14 lehnt solche Dateien ab, damit eine Regel für
+eine Quelle dort nicht plötzlich für alle gilt. Die Regeln des stillen Alarms bleiben bei Version 1.
+
 ## Importieren
 
 **Importieren…** liest eine Datei und lässt sie vom Server prüfen, **ohne etwas zu speichern**. Du siehst, wie viele
 Regeln die Datei enthält, wie viele es danach sind, und jedes Problem mit der Nummer der Regel in der Datei, etwa eine
-unbekannte Benachrichtigungsgruppe, einen doppelten Regelnamen oder eine Empfängerart, die der Server nicht kennt
+unbekannte Benachrichtigungsgruppe oder Quelle, einen doppelten Regelnamen oder eine Empfängerart, die der Server nicht kennt
 (AD-Arten brauchen `AD_ENABLED=yes`, Entra-Arten `ENTRA_ENABLED=yes`).
 
 | Option | Bedeutung |
@@ -132,8 +136,8 @@ unbekannte Benachrichtigungsgruppe, einen doppelten Regelnamen oder eine Empfän
 
 So spielst du eine überarbeitete Datei ein, ohne die Liste neu aufzubauen:
 
-- **Zuordnung**: Regeln für den stillen Alarm über den **Namen**, Monitoring-Regeln über das **Muster**, jeweils ohne
-  Groß-/Kleinschreibung. Die `id` zählt dabei nicht. Gibt es einen Namen oder ein Muster mehrfach – in der Liste oder in
+- **Zuordnung**: Regeln für den stillen Alarm über den **Namen**, Monitoring-Regeln über **Muster und
+  Quelle** (vor 0.14 nur das Muster), jeweils ohne Groß-/Kleinschreibung. Die `id` zählt dabei nicht. Gibt es einen Namen oder ein Muster mit derselben Quelle mehrfach – in der Liste oder in
   der Datei –, ist das ein Problem: Welche Regel gemeint ist, wird nicht geraten.
 - **Vorschau**: „x neu, x geändert, x unverändert, x entfallen“. *Was sich ändert* zeigt je Regel jedes Feld mit altem
   und neuem Wert, *Nicht in der Datei* die Regeln, die die Datei nicht nennt.
@@ -147,7 +151,8 @@ So spielst du eine überarbeitete Datei ein, ohne die Liste neu aufzubauen:
 sofort für neue Alarme und Meldungen; offene Alarme behalten die Regel, unter der sie ausgelöst wurden.
 
 Angenommen werden eine exportierte Datei und die bloße Liste von Regeln (`[ {…}, {…} ]`). Eine Datei der anderen Art wird
-abgelehnt, ebenso eine aus einer neueren Notiflag-Version.
+abgelehnt, ebenso eine aus einer neueren Notiflag-Version. Dateien der Version 1 bleiben lesbar; ihre Monitoring-Regeln
+gelten für alle Quellen.
 
 ## Rückgängig und frühere Stände
 
@@ -160,6 +165,7 @@ holt einen zurück.
 - Die jetzige Liste wird vorher gesichert, so lässt sich auch eine Wiederherstellung rückgängig machen.
 - Nennt ein Stand eine Benachrichtigungsgruppe, die inzwischen gelöscht oder umbenannt wurde, wird nichts geändert. Die
   Meldung nennt die Gruppen; lege sie unter **Benachrichtigungsgruppen** wieder an und stelle dann wieder her.
+- Gibt es die Quelle einer Regel nicht mehr, kommt die Regel trotzdem zurück, markiert mit *Quelle fehlt*.
 - Eine Änderung, nach der die Liste gleich bleibt (etwa ein Abgleich mit derselben Datei), sichert keinen Stand.
 - Die Stände liegen in der Datenbank und überstehen einen Neustart. Jede Liste behält ihre eigenen 10; ältere fallen weg.
 
@@ -168,7 +174,7 @@ holt einen zurück.
 Die vollständige Beschreibung, auch für KI-Assistenten und Validatoren, steht in den JSON-Schemas:
 
 - Stiller Alarm: [`notiflag-alarm-rules.v1.schema.json`](https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-alarm-rules.v1.schema.json)
-- Monitoring: [`notiflag-monitoring-rules.v1.schema.json`](https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v1.schema.json)
+- Monitoring: [`notiflag-monitoring-rules.v2.schema.json`](https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v2.schema.json)
 
 **Regel des stillen Alarms**
 
@@ -188,6 +194,8 @@ Die vollständige Beschreibung, auch für KI-Assistenten und Validatoren, steht 
 
 | Feld | Bedeutung |
 |---|---|
+| `name` | Optional, höchstens 60 Zeichen. Fehlt das Feld beim Abgleichen, bleibt der Name (ab 0.14) |
+| `source` | Optional: Name der einen Quelle, für die die Regel gilt, ohne Groß-/Kleinschreibung. Sie muss vor dem Import existieren. Leer = alle Quellen (ab 0.14) |
 | `pattern` | Pflicht. `*` und `?`, ohne Groß-/Kleinschreibung, verglichen mit `host/dienst`, dem Schlüssel und dem Titel; muss den ganzen Text treffen |
 | `title`, `message` | `title` Pflicht. Platzhalter `{host}` `{service}` `{title}` `{message}` |
 | `severity` | `""` = wie gemeldet, `"error"`, `"warning"`, `"info"` |
@@ -218,7 +226,7 @@ Die Texte sind auf Deutsch, wenn die Oberfläche Deutsch ist, sonst auf Englisch
 
 **Datenschutz:** Gib nur Gruppennamen und Objekt-IDs weiter, keine Benutzer- oder Mitgliederlisten, und nur an einen
 KI-Dienst, den deine Firma dafür zugelassen hat. Aus deinem Notiflag enthält die Vorlage nur die Namen der
-Benachrichtigungsgruppen und welche Empfängerarten eingeschaltet sind.
+Benachrichtigungsgruppen, bei Monitoring-Regeln auch die der Quellen (ab 0.14), und welche Empfängerarten eingeschaltet sind.
 
 Die Datei der KI öffnest du mit **Importieren…**. Die Vorschau prüft jede Regel, gespeichert wird erst mit
 **Übernehmen**.
@@ -284,19 +292,20 @@ Get-MgGroup -All -Property Id,DisplayName,SecurityEnabled,GroupTypes |
 ```text
 You prepare an import file for "Notiflag". Notiflag turns technical monitoring alerts into messages users understand.
 The file format is described by this JSON schema:
-https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v1.schema.json
+https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v2.schema.json
 
 Rules:
 - "pattern" uses * (any text, also across "/") and ? (one character), case-insensitive, and must match the WHOLE
   text. It is compared with "host/service", the alert key and the alert title. Example: "mail*/*" matches every
   alert of hosts starting with "mail".
 - Rules are tried from top to bottom; the first match wins. Specific patterns first.
+- "source" limits a rule to one source, by its name. Leave it out for all sources. Use only sources I name.
 - "title" and "message" are for users without IT knowledge: what does not work, what they should do, in <language>.
   Placeholders: {host} {service} {title} {message}. Keep titles under 120 characters.
 - "severity": "error" for outages, "warning" for degradations, "info" for notices, "" to keep what the monitoring says.
 - "targets": [] means every computer. Use only recipients I name.
 - Every rule gets the keyword "<keyword>" in "tags".
-- Output only {"format":"notiflag-monitoring-rules","version":1,"rules":[…]}, then in plain text (in <language>)
+- Output only {"format":"notiflag-monitoring-rules","version":2,"rules":[…]}, then in plain text (in <language>)
   which alerts you left out and why.
 
 My monitoring system: <e.g. Zabbix, Checkmk, PRTG>
