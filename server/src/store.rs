@@ -796,11 +796,20 @@ pub fn resolve_incident(conn: &Connection, id: &str, by: &str) -> DbResult<usize
         params![now(), by, id],
     )
 }
-pub fn publish_incident(conn: &Connection, id: &str, by: &str) -> DbResult<usize> {
-    conn.execute(
-        "UPDATE incidents SET status='active', starts_at=?1, approved_by=?2 WHERE id=?3 AND status='draft'",
-        params![now(), by, id],
-    )
+/// Shows a waiting message with the words and recipients of `i`, and stores `rules` (the whole
+/// list) with it: both or neither. Does nothing when the message does not wait any more.
+pub fn approve(conn: &Connection, i: &Incident, by: &str, rules: Option<&[Rule]>) -> DbResult<usize> {
+    let tx = conn.unchecked_transaction()?;
+    let n = tx.execute(
+        "UPDATE incidents SET status='active', starts_at=?1, approved_by=?2, title=?3, message=?4, severity=?5, targets=?6
+         WHERE id=?7 AND status='draft'",
+        params![now(), by, i.title, i.message, i.severity, to_json(&i.targets), i.id],
+    )?;
+    if let (1, Some(rules)) = (n, rules) {
+        write_rules(&tx, rules)?;
+    }
+    tx.commit()?;
+    Ok(n)
 }
 
 pub fn delete_incident(conn: &Connection, id: &str) -> DbResult<usize> {
@@ -1201,6 +1210,21 @@ pub fn insert_integration(conn: &Connection, i: &Integration, token_hash: &str) 
     )?;
     Ok(())
 }
+/// Stores new integrations (each with the hash of its token) and changed ones, all or none.
+pub fn import_integrations(conn: &Connection, new: &[(&Integration, String)], changed: &[Integration]) -> DbResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    for (i, hash) in new {
+        insert_integration(&tx, i, hash)?;
+    }
+    for i in changed {
+        update_integration(&tx, i)?;
+    }
+    tx.commit()
+}
+/// From now on only the token with this hash is taken; everything else stays.
+pub fn set_token(conn: &Connection, id: &str, token_hash: &str) -> DbResult<usize> {
+    conn.execute("UPDATE integrations SET token_hash=?1 WHERE id=?2", params![token_hash, id])
+}
 /// Changes name, handling, delay and recipients; the token and the event counter stay.
 pub fn update_integration(conn: &Connection, i: &Integration) -> DbResult<usize> {
     conn.execute(
@@ -1414,6 +1438,67 @@ pub(crate) mod tests {
     }
 
     /// Groups from 0.9 stay addressable for a connected provider; without a hub nothing is shared.
+    #[test]
+    fn approving_stores_message_and_rule_together_and_only_while_it_waits() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, false).unwrap();
+        let put = |status: &str| {
+            conn.execute("DELETE FROM incidents", []).unwrap();
+            conn.execute(
+                "INSERT INTO incidents(id,title,message,severity,targets,status,source,created_at,starts_at)
+                 VALUES ('a','Old','m','error','[\"team:Desk\"]',?1,'z',1,1)",
+                [status],
+            )
+            .unwrap();
+            incident(&conn, "a").unwrap().unwrap()
+        };
+        let rule = [Rule { id: "r".into(), pattern: "x".into(), title: "New".into(), ..Default::default() }];
+        for status in ["active", "resolved", "discarded"] {
+            let next = Incident { title: "New".into(), ..put(status) };
+            assert_eq!(approve(&conn, &next, "anna", Some(&rule)).unwrap(), 0, "{status}");
+            assert_eq!(incident(&conn, "a").unwrap().unwrap().title, "Old");
+            assert!(rules(&conn).unwrap().is_empty(), "no rule without the message");
+        }
+        let next = Incident { title: "New".into(), ..put("draft") };
+        // A rule that cannot be stored holds the message back, too.
+        conn.execute("ALTER TABLE rules RENAME TO away", []).unwrap();
+        assert!(approve(&conn, &next, "anna", Some(&rule)).is_err());
+        assert_eq!(incident(&conn, "a").unwrap().unwrap().status, "draft");
+        conn.execute("ALTER TABLE away RENAME TO rules", []).unwrap();
+        assert_eq!(approve(&conn, &next, "anna", Some(&rule)).unwrap(), 1);
+        let now = incident(&conn, "a").unwrap().unwrap();
+        assert_eq!(
+            (now.status.as_str(), now.title.as_str(), now.approved_by.as_deref()),
+            ("active", "New", Some("anna"))
+        );
+        assert_eq!(rules(&conn).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_new_address_replaces_the_old_one_and_an_import_is_all_or_nothing() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, false).unwrap();
+        let source = |id: &str| Integration {
+            id: id.into(),
+            name: id.into(),
+            unmatched: "draft".into(),
+            delay_seconds: 0,
+            targets: vec![],
+            created_at: 1,
+            last_seen: None,
+            events: 0,
+        };
+        insert_integration(&conn, &source("a"), "old").unwrap();
+        assert_eq!(set_token(&conn, "a", "new").unwrap(), 1);
+        assert!(integration_by_hash(&conn, "old").unwrap().is_none());
+        assert_eq!(integration_by_hash(&conn, "new").unwrap().unwrap().id, "a");
+        let (b, c) = (source("b"), source("c"));
+        assert!(import_integrations(&conn, &[(&b, "b".into()), (&c, "new".into())], &[]).is_err());
+        assert_eq!(integrations(&conn).unwrap().len(), 1);
+        import_integrations(&conn, &[(&b, "b".into())], &[Integration { delay_seconds: 9, ..source("a") }]).unwrap();
+        assert_eq!(integration_by_hash(&conn, "new").unwrap().unwrap().delay_seconds, 9);
+    }
+
     #[test]
     fn old_groups_are_shared_only_with_a_connected_hub() {
         for hub in [true, false] {

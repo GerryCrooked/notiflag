@@ -135,6 +135,20 @@ struct Seen {
     integration_name: String,
 }
 
+impl Seen {
+    fn event(self) -> Event {
+        Event {
+            key: self.key,
+            problem: true,
+            title: self.title,
+            message: String::new(),
+            severity: self.severity,
+            host: self.host,
+            service: self.service,
+        }
+    }
+}
+
 fn seen(conn: &Connection, sql: &str, arg: &dyn rusqlite::ToSql) -> rusqlite::Result<Option<Seen>> {
     conn.query_row(sql, [arg], |r| {
         Ok(Seen {
@@ -177,10 +191,16 @@ pub async fn suggest(State(app): State<App>, headers: HeaderMap, Query(q): Query
     if choices.is_empty() {
         return Err(bad("err_rule_from_nothing"));
     }
-    Ok(Json(json!({
+    // A rule that takes this alert already: another one at the end of the list would never apply.
+    let rules = Monitoring::current(&app);
+    let from_source = s.source.clone();
+    let mut answer = json!({
         "from": from, "host": s.host, "service": s.service, "title": s.title, "key": s.key,
         "severity": s.severity, "integration_name": s.integration_name, "source": source.unwrap_or_default(), "choices": choices,
-    })))
+    });
+    answer["covered"] = json!(hooks::find_rule_at(&rules, &from_source, &s.event())
+        .map(|(at, _)| json!({"id": rules[at].id, "position": at + 1, "rule": Monitoring::label(&rules[at])})));
+    Ok(Json(answer))
 }
 
 /// The event behind the query: the log entry, or for a message the newest log entry that made
@@ -217,6 +237,12 @@ fn find(db: &Connection, q: &SuggestQuery) -> rusqlite::Result<Option<(&'static 
             source: i.source,
         },
     )))
+}
+
+/// The alert behind a message of an integration.
+pub fn event_of(db: &Connection, incident: &str) -> rusqlite::Result<Option<Event>> {
+    let q = SuggestQuery { inbound: None, incident: Some(incident.to_string()) };
+    Ok(find(db, &q)?.map(|(_, s)| s.event()))
 }
 
 #[derive(Deserialize)]

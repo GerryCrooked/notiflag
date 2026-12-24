@@ -112,6 +112,44 @@ expect "files of version 1 are read, for all sources" "$(admin -X POST "$BASE/ap
 expect "an unknown source is refused" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -X POST "$BASE/api/admin/rules" -d '{"pattern":"x","title":"x","source":"nope"}')" "400"
 for id in $(admin "$BASE/api/admin/rules" | jq -r '.rules[]|select(.pattern|startswith("smoke-src") or . == "smoke-v1").id'); do admin -X DELETE "$BASE/api/admin/rules/$id" >/dev/null; done
 
+# Approving (0.14): with other words, with a rule, and refused as a whole once the alert is over.
+code() { curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' "$@"; }
+made=$(admin -X POST "$BASE/api/admin/integrations" -d '{"name":"smoke-approve","unmatched":"draft","targets":["host:PC-QA-*"]}')
+appr=$(printf %s "$made" | jq -r .integration.id); other_token=$(printf %s "$made" | jq -r .token)
+waiting() { admin "$BASE/api/admin/incidents" | jq -r '[.incidents[]|select(.status=="draft" and .source=="'"$appr"'")][0].id'; }
+to_other '{"status":"DOWN","host":"smoke-ap1","service":"HTTP"}' >/dev/null; one=$(waiting)
+expect "the alert and its patterns, no rule yet" "$(admin "$BASE/api/admin/rules/suggest?incident=$one" | jq -c '[.covered,.choices[0].pattern]')" '^\[null,"smoke-ap1/HTTP"\]$'
+expect "a pattern that does not fit is refused" "$(code -X POST "$BASE/api/admin/incidents/$one/publish" -d '{"title":"Nope","rule":{"pattern":"other/*"}}')" "400"
+expect "and nothing was sent" "$(admin "$BASE/api/admin/incidents" | jq -r '.incidents[]|select(.id=="'"$one"'")|.status,.title' | tr '\n' ' ')" "^draft HTTP"
+admin -X POST "$BASE/api/admin/incidents/$one/publish" -d '{"title":"Intranet is down","rule":{"pattern":"smoke-ap1/*"}}' >/dev/null
+expect "sent with the new words, to the same people" "$(admin "$BASE/api/admin/incidents" | jq -c '.incidents[]|select(.id=="'"$one"'")|[.status,.title,.targets]')" '^\["active","Intranet is down",\["host:PC-QA-\*"\]\]$'
+expect "the rule is for this source" "$(admin "$BASE/api/admin/rules" | jq -c '.rules[-1]|[.pattern,.title,.source,.targets]')" "^\[\"smoke-ap1/\*\",\"Intranet is down\",\"$appr\",\[\"host:PC-QA-\\*\"\]\]\$"
+expect "approved twice is refused" "$(code -X POST "$BASE/api/admin/incidents/$one/publish")" "404"
+expect "the next alert needs nobody" "$(to_other '{"status":"DOWN","host":"smoke-ap1","service":"DNS"}'; active | tr '\n' ' ')" "Intranet is down.*Intranet is down"
+to_other '{"status":"UP","host":"smoke-ap1","service":"HTTP"}' >/dev/null; to_other '{"status":"UP","host":"smoke-ap1","service":"DNS"}' >/dev/null
+to_other '{"status":"DOWN","host":"smoke-ap2","service":"HTTP"}' >/dev/null; two=$(waiting); before=$(admin "$BASE/api/admin/rules" | jq '.rules|length')
+to_other '{"status":"UP","host":"smoke-ap2","service":"HTTP"}' >/dev/null
+expect "after the all-clear nothing is sent" "$(code -X POST "$BASE/api/admin/incidents/$two/publish" -d '{"rule":{"pattern":"smoke-ap2/*"}}')" "404"
+expect "and no rule is created" "$(admin "$BASE/api/admin/rules" | jq '.rules|length')" "^$before\$"
+to_other '{"status":"DOWN","host":"smoke-ap3","service":"HTTP"}' >/dev/null
+expect "as before, with an empty body" "$(code -X POST "$BASE/api/admin/incidents/$(waiting)/publish")" "200"
+to_other '{"status":"UP","host":"smoke-ap3","service":"HTTP"}' >/dev/null
+
+# Sources as a file (0.14): no address in it; a new address ends the old one.
+file=$(admin "$BASE/api/admin/integrations/export")
+expect "the file names the source" "$(printf %s "$file" | jq -Sc '.sources[]|select(.name=="smoke-approve")')" '^{"delay_seconds":0,"name":"smoke-approve","targets":\["host:PC-QA-\*"\],"unmatched":"draft"}$'
+expect "and holds no address" "$(printf %s "$file" | grep -ciE 'sb_|token|hash')" '^0$'
+fresh=$(admin -X POST "$BASE/api/admin/integrations/$appr/token" | jq -r .token)
+expect "the old address is refused" "$(code -X POST "$BASE/api/hooks/$other_token" -d '{"status":"UP","host":"x","service":"y"}')" "401"
+expect "the new one works, and the rule stays" "$(code -X POST "$BASE/api/hooks/$fresh" -d '{"status":"UP","host":"x","service":"y"}'; admin "$BASE/api/admin/rules" | jq -r '.rules[-1].source')" "$appr"
+import() { printf %s "$file" | jq -c "{file:(.sources=$1),existing:\"$2\",apply:$3}" | admin -X POST "$BASE/api/admin/integrations/import" -d @-; }
+expect "the preview stores nothing" "$(import '[{name:"smoke-new",targets:[]}]' skip false | jq -c '[.applied,(.new|length),(.created|length)]')" '^\[false,1,0\]$'
+expect "recipients that are not named are a problem" "$(import '[{name:"smoke-new"}]' skip true | jq -c '[.applied,.problems[0].source]')" '^\[false,"smoke-new"\]$'
+expect "a new source gets an address that works" "$(code -X POST "$BASE/api/hooks/$(import '[{name:"smoke-new",targets:[]}]' skip true | jq -r '.created[0].token')" -d '{"status":"UP","host":"x","service":"y"}')" "200"
+expect "settings are taken over, the address stays" "$(import '[{name:"SMOKE-approve",delay_seconds:7}]' update true | jq -c '.changed[0].fields|map(.field)'; code -X POST "$BASE/api/hooks/$fresh" -d '{"status":"UP","host":"x","service":"y"}')" '^200$'
+for id in $(admin "$BASE/api/admin/rules" | jq -r '.rules[]|select(.pattern|startswith("smoke-ap")).id'); do admin -X DELETE "$BASE/api/admin/rules/$id" >/dev/null; done
+for id in $(admin "$BASE/api/admin/integrations" | jq -r '.integrations[]|select(.name|ascii_downcase|startswith("smoke-approve") or startswith("smoke-new")).id'); do admin -X DELETE "$BASE/api/admin/integrations/$id" >/dev/null; done
+
 sleep 3
 expect "computer list shows desktops with their client version" "$(admin "$BASE/api/admin/computers")" '"version":"9.9.9"'
 expect "connected computers are offered as recipients" "$(admin "$BASE/api/admin/targets")" '"PC-TEST-01"'

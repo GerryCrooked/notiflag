@@ -8,6 +8,7 @@
 mod ad;
 mod ai_template;
 pub mod alarm;
+mod approve;
 mod backup;
 mod edit;
 mod entra;
@@ -26,6 +27,7 @@ mod reach;
 pub mod rulesets;
 mod shadow;
 pub mod sound;
+mod sources;
 pub mod store;
 mod suggest;
 mod templates;
@@ -933,11 +935,6 @@ async fn resolve_incident(State(app): State<App>, headers: HeaderMap, Path(id): 
     let result = { store::resolve_incident(&app.db.lock().unwrap(), &id, &by) };
     change(&app, result)
 }
-async fn publish_incident(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
-    let by = actor(&app, &headers)?;
-    let result = { store::publish_incident(&app.db.lock().unwrap(), &id, &by) };
-    change(&app, result)
-}
 async fn delete_incident(State(app): State<App>, headers: HeaderMap, Path(id): Path<String>) -> Api {
     let by = actor(&app, &headers)?;
     let result = {
@@ -1523,7 +1520,7 @@ async fn create_integration(State(app): State<App>, headers: HeaderMap, Json(for
         events: 0,
     };
     // The token is shown exactly once; only its SHA-256 is stored.
-    let token = format!("sb_{}", random_token());
+    let token = sources::new_token();
     let db = app.db.lock().unwrap();
     store::insert_integration(&db, &integration, &sha256_hex(&token)).map_err(internal)?;
     Ok(Json(json!({"integration": integration, "token": token})))
@@ -1959,7 +1956,7 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/incidents", get(list_incidents).post(create_incident))
         .route("/api/admin/incidents/{id}", put(edit::change).delete(delete_incident))
         .route("/api/admin/incidents/{id}/resolve", post(resolve_incident))
-        .route("/api/admin/incidents/{id}/publish", post(publish_incident))
+        .route("/api/admin/incidents/{id}/publish", post(approve::publish))
         .route("/api/admin/incidents/{id}/claim", post(alarm::claim_from_admin))
         .route("/api/admin/alarm/test", get(alarm::get_test_mode).post(alarm::set_test_mode))
         .route("/api/admin/alarm/test/raise", post(alarm::raise_test))
@@ -2000,6 +1997,9 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/client.mst", get(client_mst))
         .route("/api/admin/client-package.zip", get(client_package))
         .route("/api/admin/integrations", get(list_integrations).post(create_integration))
+        .route("/api/admin/integrations/export", get(sources::export))
+        .route("/api/admin/integrations/import", post(sources::import))
+        .route("/api/admin/integrations/{id}/token", post(sources::renew))
         .route("/api/admin/inbound", get(inbound_list).delete(inbound_clear))
         .route("/api/admin/inbound/{id}", get(inbound_detail))
         .route("/api/admin/integrations/{id}", put(update_integration).delete(delete_integration))
