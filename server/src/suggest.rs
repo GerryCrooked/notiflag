@@ -83,15 +83,16 @@ pub struct Trial {
     pub position: usize,
 }
 
-/// Tries `pattern` at `position` (from 0) of `rules` on `events`, the way [`hooks::apply`] does.
-pub fn trial(rules: &[Rule], position: usize, pattern: &str, events: &[Event]) -> Trial {
+/// Tries `pattern` at `position` (from 0) of `rules` on `events` (each with the id of its
+/// integration), the way [`hooks::apply`] does.
+pub fn trial(rules: &[Rule], position: usize, pattern: &str, events: &[(String, Event)]) -> Trial {
     let above = &rules[..position.min(rules.len())];
     let probe = [Rule { pattern: pattern.to_string(), ..Default::default() }];
     let mut t = Trial { checked: events.len(), position: above.len() + 1, ..Default::default() };
-    for e in events {
-        if hooks::find_rule_at(&probe, e).is_some() {
+    for (from, e) in events {
+        if hooks::find_rule_at(&probe, from, e).is_some() {
             t.matched += 1;
-            if hooks::find_rule_at(above, e).is_some() {
+            if hooks::find_rule_at(above, from, e).is_some() {
                 t.earlier += 1;
             }
         }
@@ -99,13 +100,15 @@ pub fn trial(rules: &[Rule], position: usize, pattern: &str, events: &[Event]) -
     t
 }
 
-/// The latest problem events of the inbound log, newest first.
-pub fn recent_events(conn: &Connection, limit: i64) -> rusqlite::Result<Vec<Event>> {
+/// The latest problem events of the inbound log, newest first, each with the id of its
+/// integration. `source`: only those of this integration, empty for all.
+pub fn recent_events(conn: &Connection, source: &str, limit: i64) -> rusqlite::Result<Vec<(String, Event)>> {
     let mut st = conn.prepare(
-        "SELECT key, title, severity, host, service FROM inbound_log WHERE problem=1 ORDER BY seq DESC LIMIT ?1",
+        "SELECT key, title, severity, host, service, integration FROM inbound_log
+         WHERE problem=1 AND (?1='' OR integration=?1) ORDER BY seq DESC LIMIT ?2",
     )?;
-    let rows = st.query_map([limit], |r| {
-        Ok(Event {
+    let rows = st.query_map(rusqlite::params![source, limit], |r| {
+        let event = Event {
             key: r.get(0)?,
             problem: true,
             title: r.get(1)?,
@@ -113,7 +116,8 @@ pub fn recent_events(conn: &Connection, limit: i64) -> rusqlite::Result<Vec<Even
             severity: r.get(2)?,
             host: r.get(3)?,
             service: r.get(4)?,
-        })
+        };
+        Ok((r.get(5)?, event))
     })?;
     rows.collect()
 }
@@ -121,6 +125,8 @@ pub fn recent_events(conn: &Connection, limit: i64) -> rusqlite::Result<Vec<Even
 /// What an event looked like, from the inbound log (`host`, `service`, `title`, `key`,
 /// `severity`, `integration`).
 struct Seen {
+    /// The id of the integration.
+    source: String,
     key: String,
     title: String,
     severity: String,
@@ -138,12 +144,13 @@ fn seen(conn: &Connection, sql: &str, arg: &dyn rusqlite::ToSql) -> rusqlite::Re
             host: r.get(3)?,
             service: r.get(4)?,
             integration_name: r.get(5)?,
+            source: r.get(6)?,
         })
     })
     .optional()
 }
 
-const SEEN_COLS: &str = "key, title, severity, host, service, integration_name";
+const SEEN_COLS: &str = "key, title, severity, host, service, integration_name, integration";
 
 #[derive(Deserialize, Default)]
 pub struct SuggestQuery {
@@ -161,13 +168,18 @@ pub async fn suggest(State(app): State<App>, headers: HeaderMap, Query(q): Query
         find(&db, &q).map_err(internal)?
     };
     let (from, s) = found.ok_or_else(|| (StatusCode::NOT_FOUND, crate::i18n::en("err_not_found")))?;
+    // The new rule is for this source, unless it has been deleted since.
+    let source = {
+        let db = app.db.lock().unwrap();
+        store::integrations(&db).map_err(internal)?.into_iter().find(|i| i.id == s.source).map(|i| i.id)
+    };
     let choices = choices(&s.host, &s.service, &s.title, &s.key);
     if choices.is_empty() {
         return Err(bad("err_rule_from_nothing"));
     }
     Ok(Json(json!({
         "from": from, "host": s.host, "service": s.service, "title": s.title, "key": s.key,
-        "severity": s.severity, "integration_name": s.integration_name, "choices": choices,
+        "severity": s.severity, "integration_name": s.integration_name, "source": source.unwrap_or_default(), "choices": choices,
     })))
 }
 
@@ -202,6 +214,7 @@ fn find(db: &Connection, q: &SuggestQuery) -> rusqlite::Result<Option<(&'static 
             host: String::new(),
             service: String::new(),
             integration_name: name,
+            source: i.source,
         },
     )))
 }
@@ -212,9 +225,12 @@ pub struct TrialForm {
     /// The rule being changed; without it, the new rule goes to the end of the list.
     #[serde(default)]
     id: String,
+    /// The integration the rule is for: only its events count. Empty: all.
+    #[serde(default)]
+    source: String,
 }
 
-/// POST /api/admin/rules/trial {pattern, id?}: how many of the latest events the rule would have
+/// POST /api/admin/rules/trial {pattern, id?, source?}: how many of the latest events the rule would have
 /// fitted, and how many of them a rule further up takes first. Nothing is saved or sent.
 pub async fn try_pattern(State(app): State<App>, headers: HeaderMap, Json(form): Json<TrialForm>) -> Api {
     admin(&app, &headers)?;
@@ -226,7 +242,7 @@ pub async fn try_pattern(State(app): State<App>, headers: HeaderMap, Json(form):
     let position = rules.iter().position(|r| r.id == form.id && !form.id.is_empty()).unwrap_or(rules.len());
     let events = {
         let db = app.db.lock().unwrap();
-        recent_events(&db, TRIAL_EVENTS).map_err(internal)?
+        recent_events(&db, &form.source, TRIAL_EVENTS).map_err(internal)?
     };
     let days = app.settings.read().unwrap().inbound_log_days;
     let t = trial(&rules, position, pattern, &events);
@@ -266,7 +282,7 @@ mod tests {
         // Each one fits the event it was made from.
         let e = event("mail01", "SMTP", "SMTP down");
         for c in &c {
-            assert!(hooks::find_rule_at(&[rule(&c.pattern)], &e).is_some(), "{}", c.pattern);
+            assert!(hooks::find_rule_at(&[rule(&c.pattern)], "", &e).is_some(), "{}", c.pattern);
         }
     }
 
@@ -290,7 +306,7 @@ mod tests {
         let host = "h".repeat(300);
         let c = choices(&host, "", "", "");
         assert_eq!(c[0].pattern.chars().count(), PATTERN_MAX);
-        assert!(hooks::find_rule_at(&[rule(&c[0].pattern)], &event(&host, "x", "")).is_some());
+        assert!(hooks::find_rule_at(&[rule(&c[0].pattern)], "", &event(&host, "x", "")).is_some());
         // Line breaks do not end up in a pattern.
         assert_eq!(choices("a\nb", "", "", "")[0].pattern, "a b/*");
     }
@@ -303,6 +319,7 @@ mod tests {
             event("mail01", "IMAP", "down"),
             event("web01", "HTTP", "down"),
         ];
+        let events = events.map(|e| (if e.host == "mail02" { "b" } else { "a" }.to_string(), e));
         let rules = [rule("mail02/*"), rule("web*/*")];
         // New rule at the end: mail02/SMTP is taken by rule 1 first.
         let t = trial(&rules, rules.len(), "*/SMTP", &events);
@@ -310,6 +327,9 @@ mod tests {
         // Changing rule 1 itself: nothing is above it.
         let t = trial(&rules, 0, "*/SMTP", &events);
         assert_eq!(t, Trial { checked: 4, matched: 2, earlier: 0, position: 1 });
+        // A rule further up for another source takes nothing of source b.
+        let other = [Rule { source: "a".into(), ..rule("mail02/*") }];
+        assert_eq!(trial(&other, 1, "*/SMTP", &events).earlier, 0);
         // The key and the title count as in the real thing.
         assert_eq!(trial(&[], 0, "down", &events).matched, 4);
         assert_eq!(trial(&[], 0, "mail01:*", &events).matched, 2);

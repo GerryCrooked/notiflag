@@ -295,7 +295,7 @@ for name in EDV Bauamt IT "Building office"; do
 done
 expect "the AI template needs the admin" "$(curl -s -o /dev/null -w '%{http_code}' "$INST/api/admin/alarm/rules/ai-template")" 401
 for kind in alarm monitoring; do
-  if [ "$kind" = alarm ]; then at="$INST/api/admin/alarm/rules"; else at="$INST/api/admin/rules"; fi
+  if [ "$kind" = alarm ]; then at="$INST/api/admin/alarm/rules"; v=1; else at="$INST/api/admin/rules"; v=2; fi
   for lang in de en; do
     dir="$work/ai-$kind-$lang"; mkdir -p "$dir"
     inst -D "$dir/headers" -o "$dir/template.zip" "$at/ai-template?lang=$lang"
@@ -303,8 +303,8 @@ for kind in alarm monitoring; do
     if [ "$lang" = de ]; then example=beispiel.json; readme=LIESMICH.md; zip=ki-vorlage; else example=example.json; readme=README.md; zip=ai-template; fi
     expect "$kind/$lang: a ZIP to download" "$(cat "$dir/headers")" "notiflag-$kind-rules-$zip.zip"
     expect "$kind/$lang: prompt, schema, example, read-me" "$(cd "$dir/files" && ls | LC_ALL=C sort | tr '\n' ' ')" \
-      "^$readme $example notiflag-$kind-rules.v1.schema.json prompt.md \$"
-    cmp -s <(jq -S . "$dir/files/notiflag-$kind-rules.v1.schema.json") <(jq -S . "docs/schemas/notiflag-$kind-rules.v1.schema.json") \
+      "^$readme $example notiflag-$kind-rules.v$v.schema.json prompt.md \$"
+    cmp -s <(jq -S . "$dir/files/notiflag-$kind-rules.v$v.schema.json") <(jq -S . "docs/schemas/notiflag-$kind-rules.v$v.schema.json") \
       && echo "ok   $kind/$lang: the schema is the published one" \
       || { echo "FAIL $kind/$lang: schema differs from docs/schemas"; exit 1; }
     expect "$kind/$lang: the prompt names this server's groups" "$(cat "$dir/files/prompt.md")" '`team:Building office`'

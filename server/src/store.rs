@@ -3,7 +3,7 @@
 use crate::{alarm, templates};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub type DbResult<T> = Result<T, rusqlite::Error>;
@@ -335,6 +335,13 @@ pub struct Integration {
 #[serde(default)]
 pub struct Rule {
     pub id: String,
+    /// What the rule is called in the web UI. Empty: it goes by its title. Need not be unique.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// The id of the one integration it is for, empty for all. An id that no longer exists stays:
+    /// such a rule fits nothing, it must never widen to every integration. In files: the name.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub source: String,
     pub pattern: String,
     pub title: String,
     pub message: String,
@@ -349,10 +356,19 @@ pub struct Rule {
     pub folder: String,
 }
 
+impl Rule {
+    /// Whether the rule is for events of this integration.
+    pub fn is_for(&self, integration: &str) -> bool {
+        self.source.is_empty() || self.source == integration
+    }
+}
+
 impl Default for Rule {
     fn default() -> Self {
         Self {
             id: String::new(),
+            name: String::new(),
+            source: String::new(),
             pattern: String::new(),
             title: String::new(),
             message: String::new(),
@@ -487,6 +503,8 @@ pub fn migrate(conn: &mut Connection, hub: bool) -> DbResult<()> {
         ("rules", "tags", "TEXT NOT NULL DEFAULT '[]'"),
         ("rules", "enabled", "INTEGER NOT NULL DEFAULT 1"),
         ("rules", "folder", "TEXT NOT NULL DEFAULT ''"),
+        ("rules", "name", "TEXT NOT NULL DEFAULT ''"),
+        ("rules", "source", "TEXT NOT NULL DEFAULT ''"),
     ] {
         let present: i64 =
             tx.query_row("SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name=?2", params![table, column], |r| {
@@ -1190,8 +1208,33 @@ pub fn update_integration(conn: &Connection, i: &Integration) -> DbResult<usize>
         params![i.name, i.unmatched, i.delay_seconds, to_json(&i.targets), i.id],
     )
 }
+/// Deletes an integration. Rules for it alone stay and fit nothing from then on; its name is kept
+/// for them, so the web UI and exported files can say which one is missing.
 pub fn delete_integration(conn: &Connection, id: &str) -> DbResult<usize> {
-    conn.execute("DELETE FROM integrations WHERE id=?1", [id])
+    let tx = conn.unchecked_transaction()?;
+    let named: Option<String> =
+        tx.query_row("SELECT name FROM integrations WHERE id=?1", [id], |r| r.get(0)).optional()?;
+    let n = tx.execute("DELETE FROM integrations WHERE id=?1", [id])?;
+    if let Some(name) = named {
+        let mut gone = gone_sources(&tx)?;
+        gone.insert(id.to_string(), name);
+        let used: Vec<String> = {
+            let mut st = tx.prepare("SELECT DISTINCT source FROM rules WHERE source<>''")?;
+            let rows = st.query_map([], |r| r.get(0))?;
+            rows.collect::<DbResult<_>>()?
+        };
+        gone.retain(|id, _| used.contains(id));
+        kv_set(&tx, GONE_SOURCES, &serde_json::to_string(&gone).unwrap_or_default())?;
+    }
+    tx.commit()?;
+    Ok(n)
+}
+
+const GONE_SOURCES: &str = "gone_sources";
+
+/// Names of deleted integrations that rules still name, by id.
+pub fn gone_sources(conn: &Connection) -> DbResult<BTreeMap<String, String>> {
+    Ok(kv_get(conn, GONE_SOURCES)?.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default())
 }
 pub fn touch_integration(conn: &Connection, id: &str, events: i64) -> DbResult<()> {
     conn.execute("UPDATE integrations SET last_seen=?1, events=events+?2 WHERE id=?3", params![now(), events, id])?;
@@ -1203,7 +1246,7 @@ pub fn touch_integration(conn: &Connection, id: &str, events: i64) -> DbResult<(
 /// Rules for monitoring events, in the order they are tried.
 pub fn rules(conn: &Connection) -> DbResult<Vec<Rule>> {
     let mut st = conn.prepare(
-        "SELECT id,pattern,title,message,severity,targets,tags,enabled,folder FROM rules ORDER BY position, created_at, id",
+        "SELECT id,pattern,title,message,severity,targets,tags,enabled,folder,name,source FROM rules ORDER BY position, created_at, id",
     )?;
     let rows = st.query_map([], |r| {
         Ok(Rule {
@@ -1216,6 +1259,8 @@ pub fn rules(conn: &Connection) -> DbResult<Vec<Rule>> {
             tags: list_json(r.get(6)?),
             enabled: r.get(7)?,
             folder: r.get(8)?,
+            name: r.get(9)?,
+            source: r.get(10)?,
         })
     })?;
     rows.collect()
@@ -1242,11 +1287,11 @@ fn write_rules(tx: &Connection, rules: &[Rule]) -> DbResult<()> {
     {
         let t = now();
         let mut put = tx.prepare(
-            "INSERT INTO rules(id,pattern,title,message,severity,targets,tags,position,created_at,enabled,folder)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+            "INSERT INTO rules(id,pattern,title,message,severity,targets,tags,position,created_at,enabled,folder,name,source)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
              ON CONFLICT(id) DO UPDATE SET pattern=excluded.pattern, title=excluded.title, message=excluded.message,
                severity=excluded.severity, targets=excluded.targets, tags=excluded.tags, position=excluded.position,
-               enabled=excluded.enabled, folder=excluded.folder",
+               enabled=excluded.enabled, folder=excluded.folder, name=excluded.name, source=excluded.source",
         )?;
         for (n, r) in rules.iter().enumerate() {
             put.execute(params![
@@ -1260,7 +1305,9 @@ fn write_rules(tx: &Connection, rules: &[Rule]) -> DbResult<()> {
                 n as i64,
                 t,
                 r.enabled,
-                r.folder
+                r.folder,
+                r.name,
+                r.source
             ])?;
         }
     }
@@ -1516,6 +1563,35 @@ pub(crate) mod tests {
         assert_eq!(alarm_rules(&conn).unwrap().len(), 1);
         drop(conn);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_deleted_integration_leaves_its_rules_and_its_name() {
+        let conn = open(":memory:").unwrap();
+        let add = |id: &str, name: &str| {
+            let i = Integration {
+                id: id.into(),
+                name: name.into(),
+                unmatched: "draft".into(),
+                delay_seconds: 0,
+                targets: vec![],
+                created_at: 0,
+                last_seen: None,
+                events: 0,
+            };
+            insert_integration(&conn, &i, id).unwrap();
+        };
+        add("a", "Zabbix");
+        add("b", "PRTG");
+        let own = Rule { id: "1".into(), name: "Mail".into(), source: "a".into(), ..Default::default() };
+        save_rules(&conn, &[own.clone(), Rule { id: "2".into(), ..Default::default() }]).unwrap();
+        assert_eq!(delete_integration(&conn, "b").unwrap(), 1);
+        assert!(gone_sources(&conn).unwrap().is_empty(), "no rule names it");
+        assert_eq!(delete_integration(&conn, "a").unwrap(), 1);
+        assert_eq!(rules(&conn).unwrap()[0], own, "the rule stays as it was, for this source only");
+        assert_eq!(gone_sources(&conn).unwrap().get("a").map(String::as_str), Some("Zabbix"));
+        assert_eq!(delete_integration(&conn, "a").unwrap(), 0);
+        assert_eq!(gone_sources(&conn).unwrap().len(), 1, "a second try changes nothing");
     }
 
     #[test]

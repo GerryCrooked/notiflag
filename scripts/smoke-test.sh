@@ -91,6 +91,27 @@ hook '{"status":"OK","host":"smoke-web1","service":"HTTP"}' >/dev/null
 expect "the export names its format" "$(admin "$BASE/api/admin/rules/export" | jq -r '.format')" '^notiflag-monitoring-rules$'
 admin -X DELETE "$BASE/api/admin/rules/$wide" >/dev/null
 
+# A rule for one source (0.14): it fits nothing else, not even once its source is gone.
+made=$(admin -X POST "$BASE/api/admin/integrations" -d '{"name":"smoke-other","unmatched":"ignore"}')
+other=$(printf %s "$made" | jq -r .integration.id); other_token=$(printf %s "$made" | jq -r .token)
+active() { admin "$BASE/api/admin/incidents" | jq -c '[.incidents[]|select(.status=="active").title]'; }
+to_other() { curl -fsS -X POST "$BASE/api/hooks/$other_token" -H 'Content-Type: application/json' -d "$1"; }
+own=$(admin -X POST "$BASE/api/admin/rules" -d "{\"pattern\":\"smoke-src*\",\"title\":\"Own source\",\"name\":\"Smoke own\",\"source\":\"$other\"}" | field id)
+expect "a rule for one source applies to it" "$(to_other '{"status":"DOWN","title":"smoke-src1"}'; client)" "Own source"
+to_other '{"status":"UP","title":"smoke-src1"}' >/dev/null
+expect "and to no other source" "$(hook '{"status":"DOWN","title":"smoke-src1"}'; active)" "smoke-src1"
+hook '{"status":"UP","title":"smoke-src1"}' >/dev/null
+admin -X PUT "$BASE/api/admin/rules/$own" -d '{"pattern":"smoke-src*","title":"Own source 2"}' >/dev/null
+expect "a script that does not know the source keeps it" "$(admin "$BASE/api/admin/rules" | jq -r '.rules[-1]|.source,.name,.title' | tr '\n' ' ')" "^$other Smoke own Own source 2 \$"
+expect "files name the source, in version 2" "$(admin "$BASE/api/admin/rules/export" | jq -c '[.version,.rules[-1].source]')" '^\[2,"smoke-other"\]$'
+admin -X DELETE "$BASE/api/admin/integrations/$other" >/dev/null
+expect "without its source it still is not for all" "$(hook '{"status":"DOWN","title":"smoke-src1"}'; active)" "smoke-src1"
+hook '{"status":"UP","title":"smoke-src1"}' >/dev/null
+expect "an unknown source in a file is a problem of the rule" "$(admin "$BASE/api/admin/rules/export" | jq -c '{file:.,mode:"sync"}' | admin -X POST "$BASE/api/admin/rules/import" -d @- | jq -r '.problems[].error')" 'smoke-other$'
+expect "files of version 1 are read, for all sources" "$(admin -X POST "$BASE/api/admin/rules/import" -d '{"mode":"append","apply":true,"file":{"format":"notiflag-monitoring-rules","version":1,"rules":[{"pattern":"smoke-v1","title":"v1"}]}}' | jq -c '.applied'; admin "$BASE/api/admin/rules" | jq -c '.rules[-1].source')" 'null'
+expect "an unknown source is refused" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -X POST "$BASE/api/admin/rules" -d '{"pattern":"x","title":"x","source":"nope"}')" "400"
+for id in $(admin "$BASE/api/admin/rules" | jq -r '.rules[]|select(.pattern|startswith("smoke-src") or . == "smoke-v1").id'); do admin -X DELETE "$BASE/api/admin/rules/$id" >/dev/null; done
+
 sleep 3
 expect "computer list shows desktops with their client version" "$(admin "$BASE/api/admin/computers")" '"version":"9.9.9"'
 expect "connected computers are offered as recipients" "$(admin "$BASE/api/admin/targets")" '"PC-TEST-01"'

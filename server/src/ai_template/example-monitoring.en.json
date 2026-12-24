@@ -1,8 +1,9 @@
 {
   "format": "notiflag-monitoring-rules",
-  "version": 1,
+  "version": 2,
   "rules": [
     {
+      "name": "Domain controllers",
       "pattern": "srv-dc*/*",
       "folder": "Servers",
       "title": "Sign-in disturbed ({host})",
@@ -15,6 +16,7 @@
       ]
     },
     {
+      "name": "Backups",
       "pattern": "*/backup*",
       "folder": "Servers",
       "title": "Backup on {host} failed",

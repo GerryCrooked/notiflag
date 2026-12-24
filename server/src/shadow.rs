@@ -108,7 +108,8 @@ impl Pat {
 }
 
 /// Monitoring rules: an earlier pattern that matches everything a later one matches. The three
-/// texts an event is matched against are the same for both, so the earlier rule always wins.
+/// texts an event is matched against are the same for both, so the earlier rule always wins, as
+/// long as it is for the same integration or for all of them.
 pub fn monitoring(rules: &[Rule]) -> Vec<Never> {
     let pats: Vec<Pat> = rules.iter().map(|r| Pat::new(&r.pattern)).collect();
     // The quick tests on compact lists first: most pairs end there.
@@ -121,7 +122,11 @@ pub fn monitoring(rules: &[Rule]) -> Vec<Never> {
         }
         let (chars, pairs) = quick[j];
         let by = (0..j).find(|&i| {
-            rules[i].enabled && quick[i].0 & !chars == 0 && quick[i].1 & !pairs == 0 && pats[i].covers(inner)
+            rules[i].enabled
+                && (rules[i].source.is_empty() || rules[i].source == rules[j].source)
+                && quick[i].0 & !chars == 0
+                && quick[i].1 & !pairs == 0
+                && pats[i].covers(inner)
         });
         if let Some(by) = by {
             out.push(Never { rule: j, by });
@@ -265,6 +270,11 @@ mod tests {
             "same pattern, a narrower one, everything after *"
         );
         assert!(monitoring(&[m("mail01/*"), m("mail*")]).is_empty(), "the narrower first is fine");
+        let of = |pattern: &str, source: &str| Rule { source: source.into(), ..m(pattern) };
+        assert!(monitoring(&[of("*", "a"), m("mail*"), of("mail*", "b")]).len() == 1, "b is behind the one for all");
+        assert!(monitoring(&[of("*", "a"), m("mail*")]).is_empty(), "alerts of other sources still reach it");
+        assert_eq!(monitoring(&[of("*", "a"), of("mail*", "a")]), [Never { rule: 1, by: 0 }]);
+        assert_eq!(monitoring(&[m("*"), of("mail*", "a")]), [Never { rule: 1, by: 0 }]);
     }
 
     fn a(name: &str, enabled: bool, sources: &[&str]) -> AlarmRule {

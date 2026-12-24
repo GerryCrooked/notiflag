@@ -4,15 +4,15 @@ With this template you let an AI assistant prepare an import file for Notiflag, 
 
 ## Contents
 
-- `prompt.md`: text for the AI. Paste your documents at the bottom. It already names the kinds of recipients and the notification groups of your Notiflag server at the time of the download.
-- `notiflag-monitoring-rules.v1.schema.json`: the exact file format. Give it to the AI.
+- `prompt.md`: text for the AI. Paste your documents at the bottom. It already names the kinds of recipients, the notification groups and the sources of your Notiflag server at the time of the download.
+- `notiflag-monitoring-rules.v2.schema.json`: the exact file format. Give it to the AI.
 - `example.json`: typical rules. Give it to the AI.
 
 ## Data protection
 
 - Only pass on server and service names, group names and object IDs. **No lists of users or members**, no email addresses, no phone numbers.
 - Only use an AI service that your company has approved for such data.
-- From your Notiflag, this template only contains the names of the notification groups and which kinds of recipients are switched on.
+- From your Notiflag, this template only contains the names of the notification groups and sources and which kinds of recipients are switched on.
 
 ## Afterwards
 

@@ -774,10 +774,6 @@
  "inbound_col_rule": "ルール",
  "inbound_make_rule": "ルールを作成",
  "inbound_keep_off_confirm": "0 日にすると記録は行われず、すべてのエントリが削除されます。続行しますか？",
- "rules_all_sources": "フォルダーは一覧の整理用です。ルールはすべての送信元に適用されます。",
- "rules_only_folder": "フォルダー「{folder}」のみ",
- "rules_new_folder": "新しいルールはフォルダー「{folder}」に入ります",
- "rules_only_clear": "すべてのルールを表示",
  "pc_all": "すべて",
  "pc_on": "接続中",
  "pc_overdue": "応答なし",
@@ -989,5 +985,15 @@
  "template_printer_message": "一部のプリンターが応答しません。同じ印刷を何度も送らないでください。",
  "template_maintenance_name": "メンテナンス",
  "template_maintenance_title": "今晩メンテナンスを行います",
- "template_maintenance_message": "退社前に作業を保存してサインアウトしてください。"
+ "template_maintenance_message": "退社前に作業を保存してサインアウトしてください。",
+ "rule_name": "ルールの名前",
+ "rule_name_hint": "空の場合、一覧にはタイトルが表示されます。",
+ "rule_folder_sorts": "一覧の整理用です。階層は / で区切り、最大 3 つ。",
+ "rule_source_all": "すべての送信元",
+ "rule_source_gone": "送信元がありません",
+ "rule_source_gone_hint": "このルールは適用されません。",
+ "source_rules": "ルール：この送信元のみ {own} 件、すべての送信元 {all} 件",
+ "err_rule_source": "この名前の送信元はありません",
+ "err_rule_source_twice": "同じ名前の送信元が複数あります。先にどれかの名前を変更してください",
+ "source_delete_rules": "この送信元専用のルールが {count} 件あります。残りますが、適用されなくなります。"
 }

@@ -7,10 +7,9 @@
 
 use crate::alarm::{FALLBACKS, MAX_STEPS, MAX_STEP_MINUTES};
 use crate::rulesets::{
-    Alarm, Kind, Monitoring, FORMAT_VERSION, MAX_ID, MAX_MESSAGE, MAX_NAME, MAX_PATTERN, MAX_RULES, MAX_TAGS,
-    MAX_TAG_LEN, MAX_TITLE,
+    Alarm, Kind, Monitoring, MAX_ID, MAX_MESSAGE, MAX_NAME, MAX_PATTERN, MAX_RULES, MAX_TAGS, MAX_TAG_LEN, MAX_TITLE,
 };
-use crate::{actor, zip, App, HttpError, MAX_TARGETS, MAX_TARGET_VALUE, SEVERITIES, TARGET_KINDS};
+use crate::{actor, internal, store, zip, App, HttpError, MAX_TARGETS, MAX_TARGET_VALUE, SEVERITIES, TARGET_KINDS};
 use axum::{
     extract::{Query, State},
     http::{header, HeaderMap},
@@ -81,17 +80,18 @@ fn with(mut value: Value, key: &str, text: &str) -> Value {
     value
 }
 
-fn file(kind: &str, title: &str, description: &str, defs: Value) -> Value {
+fn file<K: Kind>(title: &str, description: &str, defs: Value) -> Value {
+    let (kind, version) = (K::FORMAT, K::VERSION);
     json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": format!("{SCHEMA_BASE}{kind}.v{FORMAT_VERSION}.schema.json"),
-        "title": title,
+        "$id": format!("{SCHEMA_BASE}{kind}.v{version}.schema.json"),
+        "title": format!("{title} (export/import file, version {version})"),
         "description": description,
         "type": "object",
         "required": ["rules"],
         "properties": {
             "format": { "const": kind },
-            "version": { "const": FORMAT_VERSION },
+            "version": { "const": version },
             "exported_at": { "type": "string", "description": "Informative, ignored on import." },
             "exported_by": { "type": "string", "description": "Informative, ignored on import." },
             "names": {
@@ -108,9 +108,8 @@ fn file(kind: &str, title: &str, description: &str, defs: Value) -> Value {
 impl Template for Alarm {
     fn schema() -> Value {
         let targets = |description: &str| json!({ "$ref": "#/$defs/targets", "description": description });
-        file(
-            Alarm::FORMAT,
-            "Notiflag: rules of the silent alarm (export/import file, version 1)",
+        file::<Alarm>(
+            "Notiflag: rules of the silent alarm",
             "Rules are tried from top to bottom; the first switched-on rule whose sources fit whoever raises the alarm decides recipients, escalation, fallback and texts. Without a match the standard settings apply. Notiflag also accepts the bare list of rules instead of this object.",
             json!({
                 "target": with(target(), "description", "kind:value. host:<computer or pattern with * and ?>, user:<sAMAccountName>, group:<AD group DN>, ou:<OU DN>, team:<notification group name>, entra-group:<object ID>, entra-user:<object ID>. AD kinds need AD_ENABLED=yes, Entra kinds ENTRA_ENABLED=yes."),
@@ -176,16 +175,17 @@ impl Template for Monitoring {
     fn schema() -> Value {
         let mut severities = vec![json!("")];
         severities.extend(SEVERITIES.iter().map(|s| json!(s)));
-        file(
-            Monitoring::FORMAT,
-            "Notiflag: rules for monitoring events (export/import file, version 1)",
-            "Rules are tried from top to bottom for every event of every integration; the first whose pattern fits decides title, message, severity and recipients, and the message is published without approval. Notiflag also accepts the bare list of rules instead of this object.",
+        file::<Monitoring>(
+            "Notiflag: rules for monitoring events",
+            "Rules are tried from top to bottom for every event; the first whose pattern fits, and which is for all integrations or for the one the event came from, decides title, message, severity and recipients, and the message is published without approval. Notiflag also accepts the bare list of rules instead of this object.",
             json!({
                 "rule": {
                     "type": "object",
                     "required": ["pattern", "title"],
                     "properties": {
                         "id": { "type": "string", "maxLength": MAX_ID, "description": "Optional. Kept when the import replaces all rules." },
+                        "name": { "type": "string", "maxLength": MAX_NAME, "description": "Optional: what the rule is called in the web UI. Left out or \"\": it goes by its title. Need not be unique. When an import updates rules (sync), a rule whose entry leaves the field out keeps its name." },
+                        "source": { "type": "string", "maxLength": MAX_NAME, "description": "Optional: the name of the one integration (source) the rule is for, as shown on the page Monitoring, case-insensitive. It must exist. Left out or \"\": all integrations." },
                         "pattern": {
                             "type": "string", "minLength": 1, "maxLength": MAX_PATTERN,
                             "description": "Wildcards * (any text, also across /) and ? (one character), case-insensitive. Compared with \"host/service\", the event key and its title; it must match the whole text."
@@ -286,6 +286,33 @@ pub fn server_part(lang: Lang, ad: bool, entra: bool, teams: &[String]) -> Strin
     out
 }
 
+/// For the monitoring rules: the sources that rules can be for, by name.
+pub fn sources_part(lang: Lang, names: &[String]) -> String {
+    let (title, none, rest) = match lang {
+        Lang::De => (
+            "Quellen für `source` (Schreibweise genau so)",
+            "Es gibt noch keine Quellen. Lass `source` weg.",
+            "weitere, hier nicht aufgeführt",
+        ),
+        Lang::En => (
+            "Sources for `source` (spell them exactly like this)",
+            "There are no sources yet. Leave `source` out.",
+            "more, not listed here",
+        ),
+    };
+    if names.is_empty() {
+        return format!("- {none}\n");
+    }
+    let mut out = format!("\n{title}:\n\n");
+    for name in names.iter().take(MAX_TEAMS_NAMED) {
+        out += &format!("- `{name}`\n");
+    }
+    if names.len() > MAX_TEAMS_NAMED {
+        out += &format!("- … {} {rest}\n", names.len() - MAX_TEAMS_NAMED);
+    }
+    out
+}
+
 /// The prompt with the limits and this server filled in.
 pub fn prompt(text: &str, server: &str) -> String {
     text.replace("{max_name}", &MAX_NAME.to_string())
@@ -304,7 +331,7 @@ pub fn package<K: Template>(lang: Lang, server: &str) -> Vec<(String, Vec<u8>)> 
     vec![
         (readme_name.into(), readme.as_bytes().to_vec()),
         ("prompt.md".into(), prompt(prompt_text, server).into_bytes()),
-        (format!("{}.v{FORMAT_VERSION}.schema.json", K::FORMAT), schema_text::<K>().into_bytes()),
+        (format!("{}.v{}.schema.json", K::FORMAT, K::VERSION), schema_text::<K>().into_bytes()),
         (example_name.into(), example.as_bytes().to_vec()),
     ]
 }
@@ -324,7 +351,11 @@ pub async fn download<K: Template>(
     let by = actor(&app, &headers)?;
     let lang = Lang::of(&q.lang);
     let teams: Vec<String> = app.teams.read().unwrap().iter().map(|t| t.name.clone()).collect();
-    let server = server_part(lang, app.cfg.ad.is_some(), app.cfg.entra.is_some(), &teams);
+    let mut server = server_part(lang, app.cfg.ad.is_some(), app.cfg.entra.is_some(), &teams);
+    if K::NAME == Monitoring::NAME {
+        let all = { store::integrations(&app.db.lock().unwrap()) }.map_err(internal)?;
+        server += &sources_part(lang, &all.into_iter().map(|i| i.name).collect::<Vec<_>>());
+    }
     let files = package::<K>(lang, &server);
     let parts: Vec<(&str, &[u8])> = files.iter().map(|(n, d)| (n.as_str(), d.as_slice())).collect();
     let name = match lang {
@@ -347,18 +378,19 @@ mod tests {
     use super::*;
     use crate::rulesets::{read_file, tidy_for_template};
 
-    fn repo_schema(kind: &str) -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join(format!("../docs/schemas/{kind}.v{FORMAT_VERSION}.schema.json"))
+    fn repo_schema(kind: &str, version: u64) -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../docs/schemas/{kind}.v{version}.schema.json"))
     }
 
     /// docs/schemas is the published copy: it must be what the server checks with.
     /// After a change of a limit: NOTIFLAG_WRITE_SCHEMAS=1 cargo test schemas_in_docs
     #[test]
     fn schemas_in_docs_are_the_ones_the_import_checks_with() {
-        for (kind, text) in [(Alarm::FORMAT, schema_text::<Alarm>()), (Monitoring::FORMAT, schema_text::<Monitoring>())]
-        {
-            let path = repo_schema(kind);
+        for (kind, version, text) in [
+            (Alarm::FORMAT, Alarm::VERSION, schema_text::<Alarm>()),
+            (Monitoring::FORMAT, Monitoring::VERSION, schema_text::<Monitoring>()),
+        ] {
+            let path = repo_schema(kind, version);
             if std::env::var_os("NOTIFLAG_WRITE_SCHEMAS").is_some() {
                 std::fs::write(&path, &text).unwrap();
             }
@@ -437,6 +469,6 @@ mod tests {
         assert_eq!(names, ["LIESMICH.md", "prompt.md", "notiflag-alarm-rules.v1.schema.json", "beispiel.json"]);
         let files = package::<Monitoring>(Lang::of("en-US"), "- x");
         assert_eq!(files[3].0, "example.json");
-        assert_eq!(files[2].0, "notiflag-monitoring-rules.v1.schema.json");
+        assert_eq!(files[2].0, "notiflag-monitoring-rules.v2.schema.json");
     }
 }

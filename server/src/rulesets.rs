@@ -28,8 +28,6 @@ pub const MAX_NAME: usize = 60;
 pub const MAX_PATTERN: usize = 200;
 pub const MAX_TITLE: usize = 120;
 pub const MAX_MESSAGE: usize = 1500;
-/// Version of the export format; files of this version and older are read.
-pub const FORMAT_VERSION: u64 = 1;
 
 /// Keywords as stored: lower case, `a-z 0-9 - _ .`, each once, at most [`MAX_TAGS`].
 pub fn clean_tags(tags: &[String]) -> Result<Vec<String>, HttpError> {
@@ -58,6 +56,8 @@ pub trait Kind: Send + Sync + 'static {
     type R: Serialize + DeserializeOwned + Clone + Send + Sync + 'static;
     /// `format` in exported files.
     const FORMAT: &'static str;
+    /// Version of the export format; files of this version and older are read.
+    const VERSION: u64;
     /// Start of the exported file name.
     const FILE: &'static str;
     /// For the log.
@@ -71,16 +71,20 @@ pub trait Kind: Send + Sync + 'static {
     fn set_id(r: &mut Self::R, id: String);
     /// A name that must be unique among the rules (lower case), if the kind has one.
     fn unique(r: &Self::R) -> Option<String>;
-    /// How a rule is named in messages: its name or its pattern.
+    /// How a rule is named in messages: its name, or its pattern without one.
     fn label(r: &Self::R) -> String;
     /// What matches a rule of a file to one in the list when importing with `sync`: the name of a
-    /// silent alarm rule, the pattern of a monitoring rule (both without case).
+    /// silent alarm rule, the pattern (both without case) and the source of a monitoring rule.
     fn key(r: &Self::R) -> String;
     fn tags(r: &mut Self::R) -> &mut Vec<String>;
     /// Every recipient the rule names, for the display names in exported files.
     fn targets(r: &Self::R) -> Vec<String>;
     /// Checks one rule and brings it into its stored form.
     fn check(app: &App, r: &mut Self::R) -> Result<(), HttpError>;
+    /// The same for a rule out of an earlier state of the list.
+    fn check_kept(app: &App, r: &mut Self::R) -> Result<(), HttpError> {
+        Self::check(app, r)
+    }
     /// The part of [`Kind::check`] that needs no running server.
     fn tidy(r: &mut Self::R) -> Result<(), HttpError>;
     fn folder(r: &Self::R) -> &str;
@@ -90,6 +94,20 @@ pub trait Kind: Send + Sync + 'static {
     fn current(app: &App) -> Arc<Vec<Self::R>>;
     /// Stores the complete list and puts it in place for matching.
     fn store(app: &App, rules: Vec<Self::R>) -> Result<(), HttpError>;
+    /// What only a running server knows about files: names in them become ids, and back.
+    fn from_file(_: &App, _: &mut Self::R) -> Result<(), HttpError> {
+        Ok(())
+    }
+    fn to_file(_: &App, _: &mut [Self::R]) -> Result<(), HttpError> {
+        Ok(())
+    }
+    /// Names of deleted integrations that rules may still name, by id.
+    fn gone(_: &App) -> Result<Option<Value>, HttpError> {
+        Ok(None)
+    }
+    /// Fields newer than some scripts and files: left out (`given` is the rule as it was sent),
+    /// they stay as they are in `old`.
+    fn keep_unnamed(_: &Self::R, _: &Value, _: &mut Self::R) {}
     /// The rules of the list that never apply, because an earlier one takes their place.
     fn never(app: &App, rules: &[Self::R]) -> Vec<crate::shadow::Never>;
 }
@@ -100,6 +118,7 @@ pub struct Monitoring;
 impl Kind for Alarm {
     type R = AlarmRule;
     const FORMAT: &'static str = "notiflag-alarm-rules";
+    const VERSION: u64 = 1;
     const FILE: &'static str = "notiflag-alarm-rules";
     const LABEL: &'static str = "silent alarm rules";
     const NAME: &'static str = "alarm";
@@ -167,6 +186,9 @@ impl Kind for Alarm {
 impl Kind for Monitoring {
     type R = Rule;
     const FORMAT: &'static str = "notiflag-monitoring-rules";
+    /// 2 (0.14): `name` and `source`. An older server refuses such files, instead of taking a rule
+    /// for one integration as a rule for all of them.
+    const VERSION: u64 = 2;
     const FILE: &'static str = "notiflag-monitoring-rules";
     const LABEL: &'static str = "monitoring rules";
     const NAME: &'static str = "monitoring";
@@ -182,10 +204,14 @@ impl Kind for Monitoring {
         None
     }
     fn label(r: &Rule) -> String {
-        r.pattern.clone()
+        if r.name.is_empty() {
+            r.pattern.clone()
+        } else {
+            r.name.clone()
+        }
     }
     fn key(r: &Rule) -> String {
-        r.pattern.trim().to_lowercase()
+        format!("{}\n{}", r.pattern.trim().to_lowercase(), r.source)
     }
     fn tags(r: &mut Rule) -> &mut Vec<String> {
         &mut r.tags
@@ -194,6 +220,12 @@ impl Kind for Monitoring {
         r.targets.clone()
     }
     fn check(app: &App, r: &mut Rule) -> Result<(), HttpError> {
+        tidy_monitoring(r)?;
+        r.targets = check_targets(app, &r.targets)?;
+        check_source(app, r)
+    }
+    /// Its integration may have been deleted since: the rule then fits nothing, and says so.
+    fn check_kept(app: &App, r: &mut Rule) -> Result<(), HttpError> {
         tidy_monitoring(r)?;
         r.targets = check_targets(app, &r.targets)?;
         Ok(())
@@ -224,13 +256,86 @@ impl Kind for Monitoring {
         *app.monitoring_rules.write().unwrap() = Arc::new(rules);
         Ok(())
     }
+    fn from_file(app: &App, r: &mut Rule) -> Result<(), HttpError> {
+        r.source = r.source.trim().to_string();
+        if r.source.is_empty() {
+            return Ok(());
+        }
+        let all = store::integrations(&app.db.lock().unwrap()).map_err(internal)?;
+        r.source = source_id(&r.source, &all).map_err(|key| with_name(key, &r.source))?;
+        Ok(())
+    }
+    fn to_file(app: &App, rules: &mut [Rule]) -> Result<(), HttpError> {
+        if rules.iter().all(|r| r.source.is_empty()) {
+            return Ok(());
+        }
+        let names = source_names(app)?;
+        for r in rules.iter_mut() {
+            if let Some(name) = names.get(&r.source) {
+                r.source.clone_from(name);
+            }
+        }
+        Ok(())
+    }
+    fn gone(app: &App) -> Result<Option<Value>, HttpError> {
+        Ok(Some(json!(store::gone_sources(&app.db.lock().unwrap()).map_err(internal)?)))
+    }
+    fn keep_unnamed(old: &Rule, given: &Value, r: &mut Rule) {
+        if given.get("name").is_none() {
+            r.name.clone_from(&old.name);
+        }
+        if given.get("source").is_none() {
+            r.source.clone_from(&old.source);
+        }
+    }
     fn never(_: &App, rules: &[Rule]) -> Vec<crate::shadow::Never> {
         crate::shadow::monitoring(rules)
     }
 }
 
+/// `key: value` for an error that names what it is about (see `translateError` in the web UI).
+fn with_name(key: &str, name: &str) -> HttpError {
+    (StatusCode::BAD_REQUEST, format!("{}: {name}", crate::i18n::en(key)))
+}
+
+/// The integration a file names: by its name, and by its id for lists taken from the API.
+fn source_id(named: &str, all: &[store::Integration]) -> Result<String, &'static str> {
+    if let Some(i) = all.iter().find(|i| i.id == named) {
+        return Ok(i.id.clone());
+    }
+    let lower = named.to_lowercase();
+    let mut found = all.iter().filter(|i| i.name.to_lowercase() == lower);
+    match (found.next(), found.next()) {
+        (Some(one), None) => Ok(one.id.clone()),
+        (Some(_), Some(_)) => Err("err_rule_source_twice"),
+        _ => Err("err_rule_source"),
+    }
+}
+
+/// The names of all integrations by id, and of the deleted ones that rules still name.
+fn source_names(app: &App) -> Result<std::collections::BTreeMap<String, String>, HttpError> {
+    let db = app.db.lock().unwrap();
+    let mut names = store::gone_sources(&db).map_err(internal)?;
+    names.extend(store::integrations(&db).map_err(internal)?.into_iter().map(|i| (i.id, i.name)));
+    Ok(names)
+}
+
+/// The integration of a rule must exist. One that has been deleted since may stay in the list (the
+/// rule fits nothing), so that such a rule can still be changed, moved and brought back.
+fn check_source(app: &App, r: &Rule) -> Result<(), HttpError> {
+    let known = |id: &str| -> Result<bool, HttpError> {
+        Ok(store::integrations(&app.db.lock().unwrap()).map_err(internal)?.iter().any(|i| i.id == id))
+    };
+    if r.source.is_empty() || Monitoring::current(app).iter().any(|x| x.source == r.source) || known(&r.source)? {
+        return Ok(());
+    }
+    Err(with_name("err_rule_source", &r.source))
+}
+
 /// The part of the checks of a monitoring rule that needs no running server.
 fn tidy_monitoring(r: &mut Rule) -> Result<(), HttpError> {
+    r.name = clean(&r.name, MAX_NAME).replace('\n', " ");
+    r.source = r.source.trim().to_string();
     r.pattern = clean(&r.pattern, MAX_PATTERN).replace('\n', " ");
     r.title = clean(&r.title, MAX_TITLE).replace('\n', " ");
     r.message = clean(&r.message, MAX_MESSAGE);
@@ -347,11 +452,24 @@ fn too_many() -> HttpError {
 pub async fn list<K: Kind>(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
     let (rules, never, base) = listed::<K>(&app);
-    Ok(Json(json!({"rules": rules, "never": never, "base": base, "max": MAX_RULES})))
+    let mut answer = json!({"rules": rules, "never": never, "base": base, "max": MAX_RULES});
+    if let Some(gone) = K::gone(&app)? {
+        answer["gone_sources"] = gone;
+    }
+    Ok(Json(answer))
+}
+
+/// A rule as it was sent. What does not fit is refused as before, when axum read it.
+fn read_rule<K: Kind>(given: &Value) -> Result<K::R, HttpError> {
+    serde_json::from_value(given.clone()).map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()))
 }
 
 /// Adds a rule at the end, or changes the rule with this id in place.
-async fn put_one<K: Kind>(app: &App, by: &str, id: Option<String>, mut rule: K::R) -> Api {
+async fn put_one<K: Kind>(app: &App, by: &str, id: Option<String>, given: Value) -> Api {
+    let mut rule = read_rule::<K>(&given)?;
+    if let Some(old) = id.as_ref().and_then(|id| K::current(app).iter().find(|r| K::id(r) == id).cloned()) {
+        K::keep_unnamed(&old, &given, &mut rule);
+    }
     K::check(app, &mut rule)?;
     let mut rules = (*K::current(app)).clone();
     let at = match id {
@@ -382,7 +500,7 @@ async fn put_one<K: Kind>(app: &App, by: &str, id: Option<String>, mut rule: K::
     Ok(Json(answer))
 }
 
-pub async fn create<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(rule): Json<K::R>) -> Api {
+pub async fn create<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(rule): Json<Value>) -> Api {
     let by = actor(&app, &headers)?;
     put_one::<K>(&app, &by, None, rule).await
 }
@@ -391,7 +509,7 @@ pub async fn update<K: Kind>(
     State(app): State<App>,
     headers: HeaderMap,
     Path(id): Path<String>,
-    Json(rule): Json<K::R>,
+    Json(rule): Json<Value>,
 ) -> Api {
     let by = actor(&app, &headers)?;
     put_one::<K>(&app, &by, Some(id), rule).await
@@ -635,19 +753,26 @@ pub async fn bulk<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form
 }
 
 #[derive(Deserialize)]
-pub struct ReplaceForm<R> {
-    rules: Vec<R>,
+pub struct ReplaceForm {
+    rules: Vec<Value>,
 }
 
 /// Replaces all rules, in their order (the API of 0.10 for the rules of the silent alarm).
-pub async fn replace<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<ReplaceForm<K::R>>) -> Api {
+pub async fn replace<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(form): Json<ReplaceForm>) -> Api {
     let by = actor(&app, &headers)?;
     if form.rules.len() > MAX_RULES {
         return Err(too_many());
     }
-    let mut rules = form.rules;
-    for r in &mut rules {
-        K::check(&app, r)?;
+    let current = K::current(&app);
+    let before: HashMap<&str, &K::R> = current.iter().map(|r| (K::id(r), r)).collect();
+    let mut rules = Vec::with_capacity(form.rules.len());
+    for given in &form.rules {
+        let mut r = read_rule::<K>(given)?;
+        if let Some(old) = before.get(K::id(&r)) {
+            K::keep_unnamed(old, given, &mut r);
+        }
+        K::check(&app, &mut r)?;
+        rules.push(r);
     }
     if let Some((_, e)) = tidy_list::<K>(&mut rules).into_iter().next() {
         return Err(e);
@@ -684,6 +809,8 @@ pub async fn export_some<K: Kind>(
 }
 
 fn export_file<K: Kind>(app: &App, by: &str, rules: &[K::R]) -> Result<Response, HttpError> {
+    let mut rules = rules.to_vec();
+    K::to_file(app, &mut rules)?;
     let known = { crate::entra::names(&app.db.lock().unwrap()) }.map_err(internal)?;
     let mut names = serde_json::Map::new();
     for target in rules.iter().flat_map(K::targets) {
@@ -694,7 +821,7 @@ fn export_file<K: Kind>(app: &App, by: &str, rules: &[K::R]) -> Result<Response,
     let product = app.ext.as_ref().map_or("Notiflag", |e| e.product);
     let file = json!({
         "format": K::FORMAT,
-        "version": FORMAT_VERSION,
+        "version": K::VERSION,
         "exported_at": chrono_like_now(),
         "exported_by": format!("{product} {}", crate::VERSION),
         "names": names,
@@ -753,7 +880,7 @@ pub fn read_file<K: Kind>(file: &Value) -> Result<Vec<Result<K::R, String>>, Str
                 Some(f) if f != K::FORMAT => return Err(crate::i18n::en("err_import_format")),
                 _ => {}
             }
-            if o.get("version").and_then(Value::as_u64).is_some_and(|v| v > FORMAT_VERSION) {
+            if o.get("version").and_then(Value::as_u64).is_some_and(|v| v > K::VERSION) {
                 return Err(crate::i18n::en("err_import_version"));
             }
             o.get("rules").and_then(Value::as_array).ok_or_else(|| crate::i18n::en("err_import_rules"))?
@@ -763,14 +890,14 @@ pub fn read_file<K: Kind>(file: &Value) -> Result<Vec<Result<K::R, String>>, Str
     Ok(list.iter().map(|v| serde_json::from_value::<K::R>(v.clone()).map_err(|e| e.to_string())).collect())
 }
 
-/// For each rule of an imported file, whether it names a folder (`"folder": ""` names the top).
-pub fn folder_given(file: &Value) -> Vec<bool> {
-    let list = match file {
-        Value::Array(list) => Some(list),
-        Value::Object(o) => o.get("rules").and_then(Value::as_array),
-        _ => None,
-    };
-    list.map(|l| l.iter().map(|r| r.get("folder").is_some()).collect()).unwrap_or_default()
+/// The rules of an imported file as they were written, to tell a field left out from an empty one
+/// (`"folder": ""` names the top).
+pub fn as_given(file: &Value) -> &[Value] {
+    match file {
+        Value::Array(list) => list,
+        Value::Object(o) => o.get("rules").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default(),
+        _ => &[],
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -852,8 +979,7 @@ pub async fn import<K: Kind>(State(app): State<App>, headers: HeaderMap, Json(fo
             })));
         }
     };
-    let given = folder_given(&form.file);
-    let outcome = plan::<K>(&app, &current, parsed, &given, mode, tag.as_deref(), form.delete_missing);
+    let outcome = plan::<K>(&app, &current, parsed, as_given(&form.file), mode, tag.as_deref(), form.delete_missing);
     let Plan { rules, mut problems, total, new, changes, unchanged, missing, skipped } = outcome;
     // Every rule in the file counts, also those with problems: they are meant to be fixed.
     let after = rules.len() + skipped;
@@ -916,6 +1042,7 @@ fn missing_teams<T: Serialize>(rule: &T, teams: &[store::Team], out: &mut Vec<St
 /// Puts a kept state back in place, order, keywords and on/off included. The list as it is now is
 /// kept first, so the restore itself can be undone. When the state names something that is gone
 /// since (a group deleted, the directory switched off), nothing changes and the answer says what.
+/// A rule for a deleted integration comes back and fits nothing, as in the list.
 #[derive(Deserialize, Default)]
 pub struct RestoreForm {
     /// The fingerprint of the list right after the change to undo. When the list changed since,
@@ -947,7 +1074,7 @@ pub async fn restore<K: Kind>(
     let (mut problems, mut gone) = (Vec::new(), Vec::new());
     for (n, r) in rules.iter_mut().enumerate() {
         missing_teams(r, &teams, &mut gone);
-        if let Err((_, error)) = K::check(&app, r) {
+        if let Err((_, error)) = K::check_kept(&app, r) {
             problems.push(Problem { index: Some(n), rule: K::label(r), error });
         }
     }
@@ -984,13 +1111,21 @@ fn plan<K: Kind>(
     app: &App,
     current: &[K::R],
     parsed: Vec<Result<K::R, String>>,
-    folder_given: &[bool],
+    given: &[Value],
     mode: Mode,
     tag: Option<&str>,
     delete_missing: bool,
 ) -> Plan<K::R> {
     let total = parsed.len();
     let mut problems = Vec::new();
+    // Names of a file become ids first: what a rule updates depends on them.
+    let mut unknown: HashMap<usize, String> = HashMap::new();
+    let mut parsed = parsed;
+    for (n, rule) in parsed.iter_mut().enumerate() {
+        if let Some((_, error)) = rule.as_mut().ok().and_then(|r| K::from_file(app, r).err()) {
+            unknown.insert(n, error);
+        }
+    }
     // Each rule of the list by its key, to find the one a rule of the file updates.
     let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
     if mode == Mode::Sync {
@@ -1022,6 +1157,11 @@ fn plan<K: Kind>(
                 continue;
             }
         };
+        if let Some(error) = unknown.remove(&n) {
+            problems.push(Problem { index: Some(n), rule: K::label(&rule), error });
+            skipped += 1;
+            continue;
+        }
         let key = K::key(&rule);
         let target = match mode {
             Mode::Sync => match by_key.get(&key).map(Vec::as_slice) {
@@ -1053,9 +1193,11 @@ fn plan<K: Kind>(
             let old = &current[at];
             K::set_id(&mut rule, K::id(old).to_string());
             // A file that does not name a folder leaves the rule where it is.
-            if !folder_given.get(n).copied().unwrap_or(false) {
+            let written = given.get(n).unwrap_or(&Value::Null);
+            if written.get("folder").is_none() {
                 K::set_folder(&mut rule, K::folder(old).to_string());
             }
+            K::keep_unnamed(old, written, &mut rule);
             let mut earlier = old.clone();
             let kept: Vec<String> = import_tags(K::tags(&mut earlier), tag).cloned().collect();
             for t in kept {
@@ -1260,9 +1402,10 @@ mod tests {
     fn a_sync_keeps_the_folder_a_file_does_not_name() {
         let file =
             json!({"rules": [{"pattern": "a"}, {"pattern": "b", "folder": ""}, {"pattern": "c", "folder": "X"}]});
-        assert_eq!(folder_given(&file), [false, true, true]);
-        assert_eq!(folder_given(&json!([{"folder": "X"}])), [true]);
-        assert!(folder_given(&json!("nope")).is_empty());
+        let folder = |v: &Value| as_given(v).iter().map(|r| r.get("folder").is_some()).collect::<Vec<_>>();
+        assert_eq!(folder(&file), [false, true, true]);
+        assert_eq!(folder(&json!([{"folder": "X"}])), [true]);
+        assert!(folder(&json!("nope")).is_empty());
     }
 
     #[test]
@@ -1282,7 +1425,7 @@ mod tests {
             host: "abc".into(),
             service: "s".into(),
         };
-        assert_eq!(crate::hooks::find_rule_at(&[off.clone(), wide.clone()], &e).map(|f| f.0), Some(1));
+        assert_eq!(crate::hooks::find_rule_at(&[off.clone(), wide.clone()], "", &e).map(|f| f.0), Some(1));
         // Switched off, it takes no rule's place, and none is said never to apply.
         assert!(crate::shadow::monitoring(&[off.clone(), wide.clone()]).is_empty());
         assert_eq!(crate::shadow::monitoring(&[on, wide.clone()]).len(), 1);
@@ -1319,7 +1462,7 @@ mod tests {
             (fields[0].field.as_str(), &fields[0].old, &fields[0].new),
             ("title", &json!("Mail"), &json!("Mail is down"))
         );
-        assert_eq!(Monitoring::key(&old), "mail*");
+        assert_eq!(Monitoring::key(&old), "mail*\n", "pattern and source, here all of them");
         assert_eq!(Alarm::key(&AlarmRule { name: " Empfang ".into(), ..Default::default() }), "empfang");
         // The fingerprint follows the content of the list.
         assert_eq!(fingerprint(std::slice::from_ref(&old)), fingerprint(std::slice::from_ref(&old)));
@@ -1359,6 +1502,45 @@ mod tests {
         assert!(rules[1].id != "a" && !rules[2].id.is_empty() && rules[1].id != rules[2].id);
         let mut monitoring = vec![Rule { pattern: "x".into(), ..Default::default() }; 2];
         assert!(tidy_list::<Monitoring>(&mut monitoring).is_empty(), "patterns may repeat");
+    }
+
+    #[test]
+    fn pattern_and_source_tell_rules_apart_and_files_name_the_source() {
+        let own = Rule { pattern: "Mail*".into(), source: "a".into(), ..Default::default() };
+        let all = Rule { pattern: "mail*".into(), ..Default::default() };
+        assert_ne!(Monitoring::key(&own), Monitoring::key(&all));
+        assert_eq!(Monitoring::key(&own), Monitoring::key(&Rule { pattern: "mail* ".into(), ..own.clone() }));
+        let i = |id: &str, name: &str| store::Integration {
+            id: id.into(),
+            name: name.into(),
+            unmatched: "draft".into(),
+            delay_seconds: 0,
+            targets: vec![],
+            created_at: 0,
+            last_seen: None,
+            events: 0,
+        };
+        let known = [i("a", "Zabbix"), i("b", "PRTG"), i("c", "prtg")];
+        assert_eq!(source_id("zabbix", &known).as_deref(), Ok("a"));
+        assert_eq!(source_id("b", &known).as_deref(), Ok("b"), "a list from the API holds ids");
+        assert_eq!(source_id("PRTG", &known), Err("err_rule_source_twice"));
+        assert_eq!(source_id("Nagios", &known), Err("err_rule_source"));
+    }
+
+    #[test]
+    fn versions_count_per_kind_and_fields_left_out_stay() {
+        let file = |format: &str, version: u64| json!({"format": format, "version": version, "rules": []});
+        assert!(read_file::<Monitoring>(&file("notiflag-monitoring-rules", 1)).is_ok());
+        assert!(read_file::<Monitoring>(&file("notiflag-monitoring-rules", 2)).is_ok());
+        assert!(read_file::<Monitoring>(&file("notiflag-monitoring-rules", 3)).is_err());
+        assert!(read_file::<Alarm>(&file("notiflag-alarm-rules", 2)).is_err(), "the other kind stays at 1");
+        let old = Rule { name: "Mail".into(), source: "a".into(), ..Default::default() };
+        let mut sent = Rule::default();
+        Monitoring::keep_unnamed(&old, &json!({"pattern": "x"}), &mut sent);
+        assert_eq!((sent.name.as_str(), sent.source.as_str()), ("Mail", "a"), "an older script widens nothing");
+        let mut sent = Rule::default();
+        Monitoring::keep_unnamed(&old, &json!({"name": "", "source": ""}), &mut sent);
+        assert_eq!((sent.name.as_str(), sent.source.as_str()), ("", ""));
     }
 
     #[test]

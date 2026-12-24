@@ -774,10 +774,6 @@
  "inbound_col_rule": "Règle",
  "inbound_make_rule": "Créer une règle",
  "inbound_keep_off_confirm": "Avec 0 jour, plus rien n’est consigné et toutes les entrées sont supprimées. Continuer ?",
- "rules_all_sources": "Le dossier ne fait que classer la liste : les règles valent pour toutes les sources.",
- "rules_only_folder": "Dossier « {folder} » seulement",
- "rules_new_folder": "Les nouvelles règles vont dans le dossier « {folder} »",
- "rules_only_clear": "Afficher toutes les règles",
  "pc_all": "Tous",
  "pc_on": "Connecté",
  "pc_overdue": "Ne répond plus",
@@ -989,5 +985,15 @@
  "template_printer_message": "Certaines imprimantes ne répondent pas. N’envoyez pas les impressions plusieurs fois.",
  "template_maintenance_name": "Maintenance",
  "template_maintenance_title": "Maintenance ce soir",
- "template_maintenance_message": "Enregistrez votre travail et déconnectez-vous avant de partir."
+ "template_maintenance_message": "Enregistrez votre travail et déconnectez-vous avant de partir.",
+ "rule_name": "Nom de la règle",
+ "rule_name_hint": "S’il est vide, la liste affiche le titre.",
+ "rule_folder_sorts": "Ne fait que classer la liste. Niveaux séparés par /, 3 au maximum.",
+ "rule_source_all": "Toutes les sources",
+ "rule_source_gone": "Source manquante",
+ "rule_source_gone_hint": "La règle ne s’applique pas.",
+ "source_rules": "Règles : {own} pour cette source seule, {all} pour toutes",
+ "err_rule_source": "Il n’existe aucune source de ce nom",
+ "err_rule_source_twice": "Plusieurs sources portent ce nom. Renomme d’abord l’une d’elles",
+ "source_delete_rules": {"one": "{count} règle vaut pour cette source seule. Elle reste, mais ne s’applique plus.", "other": "{count} règles valent pour cette source seule. Elles restent, mais ne s’appliquent plus."}
 }

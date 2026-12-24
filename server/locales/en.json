@@ -774,10 +774,6 @@
  "inbound_col_rule": "Rule",
  "inbound_make_rule": "Create a rule",
  "inbound_keep_off_confirm": "With 0 days nothing is logged any more, and all entries are deleted. Continue?",
- "rules_all_sources": "The folder only sorts the list: rules apply to all sources.",
- "rules_only_folder": "Only folder “{folder}”",
- "rules_new_folder": "New rules go into the folder “{folder}”",
- "rules_only_clear": "Show all rules",
  "pc_all": "All",
  "pc_on": "Connected",
  "pc_overdue": "Not reporting",
@@ -989,5 +985,15 @@
  "template_printer_message": "Some printers do not respond. Please do not send print jobs several times.",
  "template_maintenance_name": "Maintenance",
  "template_maintenance_title": "Maintenance this evening",
- "template_maintenance_message": "Please save your work and sign out before you leave."
+ "template_maintenance_message": "Please save your work and sign out before you leave.",
+ "rule_name": "Name of the rule",
+ "rule_name_hint": "Left empty, the list shows the title.",
+ "rule_folder_sorts": "Only sorts the list. Levels separated by /, at most 3.",
+ "rule_source_all": "All sources",
+ "rule_source_gone": "Source missing",
+ "rule_source_gone_hint": "The rule does not apply.",
+ "source_rules": "Rules: {own} for this source, {all} for all sources",
+ "err_rule_source": "There is no source with this name",
+ "err_rule_source_twice": "Several sources have this name. Rename one of them first",
+ "source_delete_rules": {"one": "{count} rule is for this source only. It stays, but no longer applies.", "other": "{count} rules are for this source only. They stay, but no longer apply."}
 }

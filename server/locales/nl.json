@@ -774,10 +774,6 @@
  "inbound_col_rule": "Regel",
  "inbound_make_rule": "Regel aanmaken",
  "inbound_keep_off_confirm": "Met 0 dagen wordt niets meer vastgelegd en worden alle items verwijderd. Doorgaan?",
- "rules_all_sources": "De map ordent alleen de lijst: regels gelden voor alle bronnen.",
- "rules_only_folder": "Alleen map “{folder}”",
- "rules_new_folder": "Nieuwe regels komen in de map “{folder}”",
- "rules_only_clear": "Alle regels tonen",
  "pc_all": "Alle",
  "pc_on": "Verbonden",
  "pc_overdue": "Meldt zich niet",
@@ -989,5 +985,15 @@
  "template_printer_message": "Sommige printers reageren niet. Stuur afdruktaken niet meerdere keren.",
  "template_maintenance_name": "Onderhoud",
  "template_maintenance_title": "Onderhoud vanavond",
- "template_maintenance_message": "Sla je werk op en meld je af voordat je weggaat."
+ "template_maintenance_message": "Sla je werk op en meld je af voordat je weggaat.",
+ "rule_name": "Naam van de regel",
+ "rule_name_hint": "Leeg: de lijst toont de titel.",
+ "rule_folder_sorts": "Ordent alleen de lijst. Niveaus gescheiden door /, hoogstens 3.",
+ "rule_source_all": "Alle bronnen",
+ "rule_source_gone": "Bron ontbreekt",
+ "rule_source_gone_hint": "De regel geldt niet.",
+ "source_rules": "Regels: {own} alleen voor deze bron, {all} voor alle bronnen",
+ "err_rule_source": "Er is geen bron met deze naam",
+ "err_rule_source_twice": "Meerdere bronnen heten zo. Hernoem er eerst een",
+ "source_delete_rules": {"one": "{count} regel geldt alleen voor deze bron. Hij blijft, maar geldt niet meer.", "other": "{count} regels gelden alleen voor deze bron. Ze blijven, maar gelden niet meer."}
 }
