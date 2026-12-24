@@ -60,7 +60,7 @@ test('download, restore and backups on the server', async ({ page, request, api 
   await expect(preview).toBeHidden();
   expect(await nameNow()).toBe('Vor der Sicherung');
   // The page shows the restored settings.
-  await page.getByRole('tab', { name: 'Allgemein' }).click();
+  await page.getByRole('tab', { name: 'Erscheinungsbild' }).click();
   await expect(page.locator('#sName')).toHaveValue('Vor der Sicherung');
   await page.getByRole('tab', { name: 'Sicherung' }).click();
 
@@ -77,8 +77,9 @@ test('download, restore and backups on the server', async ({ page, request, api 
 
   // Keeping automatic backups is a setting.
   await page.locator('#bkKeep').fill('3');
-  await page.locator('#bkKeepSave').click();
-  await expect(page.locator('#bkListMsg')).toHaveText('Gespeichert.');
+  await expect(page.locator('#setCount')).toHaveText('1 Änderung nicht gespeichert');
+  await page.locator('#bkKeep').press('Enter');
+  await expect(page.locator('#settingsMsg')).toHaveText('Gespeichert.');
   expect((await (await api.get('/api/admin/settings')).json()).backup_keep).toBe(3);
   // The page fixture accepted both questions.
   expect(page.dialogs).toEqual([expect.stringMatching(/^Alle Daten dieses Servers/), expect.stringMatching(/^Die Sicherung vom .* löschen\?$/)]);

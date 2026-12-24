@@ -101,7 +101,7 @@ Fehlt die Datei im Container, bricht der Server den Start mit einer Meldung zu `
 
 Ein Client-Secret gibt es für Entra nicht, nur das Zertifikat.
 
-Nach `docker compose up -d` in der Weboberfläche **Einstellungen → Allgemein → Entra ID → Verbindung testen**. Ein Fehler
+Nach `docker compose up -d` in der Weboberfläche **Einstellungen → Verbindungen → Entra ID → Verbindung testen**. Ein Fehler
 erscheint mit dem vollständigen Text von Microsoft samt `AADSTS`-Code. Die häufigsten:
 
 | Meldung | Ursache |
@@ -129,7 +129,7 @@ Arten **Entra-Gruppe** und **Entra-Benutzer**: mindestens zwei Zeichen des Namen
 - Entra-Gruppen können auch bestimmen, **wer einen stillen Alarm auslöst** und wer ihn dann bekommt, siehe
   [Regeln](stiller-alarm.md#regeln-andere-empfänger-je-nach-auslöser).
 - Ist Microsoft nicht erreichbar, gelten die zuletzt bekannten Mitglieder weiter; die Einstellungen zeigen dann *Veraltet*.
-- Bekommt jemand eine Meldung nicht: **Einstellungen → Allgemein → Entra ID → Mitglieder** zeigt, wen eine Gruppe erreicht
+- Bekommt jemand eine Meldung nicht: **Einstellungen → Verbindungen → Entra ID → Mitglieder** zeigt, wen eine Gruppe erreicht
   und an welchem Computer das Konto zuletzt geprüft wurde.
 
 ## Wie der Client sich ausweist

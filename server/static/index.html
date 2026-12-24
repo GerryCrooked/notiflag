@@ -69,7 +69,7 @@ h2{font-size:1.07rem;margin:0;font-weight:650;letter-spacing:-.005em}
 .screen{flex:0 0 min(420px,45%);aspect-ratio:16/9;background:var(--sunk);border:6px solid var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .stage.bottom .screen{flex-direction:column-reverse}
 .bar{color:#fff;font:600 .78rem/1 "Segoe UI",system-ui,sans-serif;padding:9px 12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{opacity:.5}.checkrow input[aria-invalid]{border-color:#c0392b;box-shadow:0 0 0 2px rgba(192,57,43,.25)}.checkrow .msg{grid-column:1/-1;margin:0 0 6px;min-height:0}.checkrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,1.3fr);gap:8px;margin-top:6px}details.cause{border:1px solid var(--line,#e3e3e8);border-radius:8px;padding:6px 12px;margin-top:8px}details.cause summary{cursor:pointer;font-weight:600;padding:4px 0}details.cause.off summary{text-decoration:line-through;opacity:.6}#sOfflinePreview{display:flex;padding:0}#sOfflinePreview .text{flex:1;min-width:0;padding:9px 12px;overflow:hidden;text-overflow:ellipsis}#sOfflinePreview .dismiss{padding:9px 12px;background:rgba(0,0,0,.25)}
+fieldset.plain{border:0;margin:0;padding:0;min-width:0}fieldset.plain:disabled{opacity:.5}.checkrow input[aria-invalid]{border-color:#c0392b;box-shadow:0 0 0 2px rgba(192,57,43,.25)}.checkrow .msg{grid-column:1/-1;margin:0 0 6px;min-height:0}.checkrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,2fr) minmax(94px,auto) 40px;gap:6px;margin-top:6px}.checkrow .btn{padding:0;min-height:42px}#sOfflinePreview{display:flex;padding:0}#sOfflinePreview .text{flex:1;min-width:0;padding:9px 12px;overflow:hidden;text-overflow:ellipsis}#sOfflinePreview .dismiss{padding:9px 12px;background:rgba(0,0,0,.25)}
 .bar.split{display:flex;padding:0}
 .bar.split .part{padding:9px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar.split .part:first-child{flex:0 0 40%}.bar.split .part:last-child{flex:1;min-width:0}
@@ -145,7 +145,6 @@ button:disabled{opacity:.5;cursor:default}
 .item.done.discarded.over.warning::before{background:repeating-linear-gradient(var(--amber) 0 4px,var(--ink) 4px 8px)}
 .item.done.discarded.over.info::before{background:repeating-linear-gradient(var(--blue) 0 4px,var(--ink) 4px 8px)}
 .item.error,.item.warning,.item.info,.item.alarm{background:none}
-.sound{margin-top:12px}.sound .row{margin-top:6px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
 .dot.alarm{background:var(--violet)}.dot.error{background:var(--red)}.dot.warning{background:var(--amber)}.dot.info{background:var(--blue)}.dot.resolved{background:var(--green)}
 .item.done strong{font-weight:500}
@@ -344,9 +343,45 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
 .ways label:has(:checked){border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}.ways strong,.ways small{display:block}.ways small{color:var(--soft)}.ways span{min-width:0}
 .installmore{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
 
+/* Settings: the topics on the left, one page each; what is changed is saved with the bar below. */
+.sethead{align-items:center;padding-bottom:12px}.sethead .pagename{padding:0}.sethead input{flex:0 1 340px;min-height:42px}
+.setdesk{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr);gap:16px;align-items:start}
+.topics{position:sticky;top:16px;padding:0;overflow:hidden}
+.topics button,.causelist button,.hit{display:block;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.topics button:first-child,.causelist button:first-child{border-top:0}
+.topics small,.causelist small,.hit small{display:block;color:var(--soft);font-size:.87rem}.topics strong,.causelist strong,.hit strong{display:block}
+.topics button:hover strong,.causelist button:enabled:hover strong,.hit:hover strong{text-decoration:underline;text-underline-offset:3px}
+.topics button.on,.causelist button[aria-pressed=true]{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
+.topics button.on{box-shadow:inset 3px 0 0 var(--blue)}
+.topics .open{color:var(--amber-text);font-weight:600}
+.topics button:focus-visible,.causelist button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}.hit:focus-visible,.rare summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.setmain{min-width:0}.setmain>.panel{margin-bottom:0}.setpage h2:focus{outline:none}
+.sethd{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between;margin-bottom:14px}.sethd h2,#setFound h2{font-size:1.3rem;overflow-wrap:anywhere}.sethd a{color:inherit;font-size:.93rem}
+.setpage h3{font-size:1rem;margin:24px 0 0;font-weight:650}.setpage h3+.hint{margin-bottom:10px}.setpage .flowstep h3{margin:0}
+.set{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.set.top{align-items:flex-start}
+.set .about{flex:1 1 240px;min-width:0}.set .ctl{flex:0 1 350px;min-width:min(100%,220px)}
+.set label,.set strong{margin:0;font-size:1rem;font-weight:600}.set .hint{margin:2px 0 0}
+.set .ctl input:not([type=checkbox]),.set .ctl select{min-height:42px}.set input[type=number]{max-width:120px}.set .ctl .btn{margin:0;min-height:40px;align-items:center}.set .ctl input+.btn,.set .ctl datalist+.btn{margin-top:8px}.set .ctl a.btn{display:inline-flex}
+.set input[type=checkbox]{width:24px;height:24px;margin:8px 0;display:block}.set .ctl.labels{display:grid;gap:8px}.ctl .own{margin-top:8px}
+.checkrow select{padding-left:8px;padding-right:4px}.setwide{display:block}.set.setwide strong{display:block}
+.now{display:inline-block;color:var(--soft);font-size:.87rem;font-weight:400}.nowrow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:8px}
+.setpage .msg:empty{display:none}.setpage [aria-invalid=true]{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}.fielderr{margin:4px 0 0;min-height:0}
+.rare{margin-top:0;border-top:1px solid var(--line)}.rare>summary{padding:12px 0;font-size:1rem}.rare .setwide h3{margin-top:4px}
+.setpage input,.setpage select,.setpage textarea,.setpage button{scroll-margin-bottom:100px}
+.offlineflow{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);margin-top:4px}.offlineflow+.whostep{margin-top:12px}.whostep{margin-bottom:12px}
+.afterrow{flex-wrap:nowrap}.afterrow>input{flex:0 0 76px;min-width:0}.afterrow>select{min-width:0}.setpage .flowstep input:not([type=checkbox]),.setpage .flowstep select{min-height:42px}
+.tip{margin:12px 0 0;padding:9px 12px;border-left:3px solid var(--amber);background:var(--surface);font-size:.93rem}.tip.good{border-left-color:var(--green)}
+.causes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;margin:12px 0;align-items:start}.causelist{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.causelist .nobody{display:block;font-size:.87rem}.causeedit h4{margin:0;font-size:1rem}.causeedit .check{margin:10px 0 0;min-height:32px}.lbl{display:block;font-size:.87rem;margin:12px 0 5px}
+#sOfflinePreview{border-radius:8px}#sOfflinePreview.off{background:var(--surface);color:var(--soft);border:1px dashed var(--field)}
+.setbar{position:sticky;bottom:12px;z-index:3;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:12px;padding:12px 18px;border:1px solid var(--field);border-radius:12px;background:var(--surface);box-shadow:0 4px 18px rgb(0 0 0/.18)}
+.setbar .btn{margin:0;min-height:40px}.setbar span{font-weight:600}.setbar .msg{flex:1 1 160px;margin:0;min-height:0}.setbar .msg{min-width:0;flex:1 1 160px}.setbar .acts{display:flex;gap:8px;margin-left:auto}.setbar .msg:empty{display:block;flex:1 1 0}
+.hit{padding:10px 0}.flashed{outline:3px solid var(--amber);outline-offset:4px;border-radius:6px}
+
 /* half a window (960 px): what stands side by side goes below each other */
 @media(max-width:1100px){
-  .ruledesk,.flow{grid-template-columns:minmax(0,1fr)}
+  .ruledesk,.flow,.setdesk,.causes{grid-template-columns:minmax(0,1fr)}
+  .topics{position:static;display:flex;flex-wrap:wrap;gap:4px;padding:6px}.topics button{width:auto;min-height:40px;border:0;border-radius:8px}.topics small:not(.open){display:none}.topics button{position:relative}.topics .open{position:absolute;top:0;right:4px;font-size:0}.topics .open::before{content:'\25CF';font-size:.8rem}.topics button.on{box-shadow:inset 0 0 0 1px var(--blue)}
   /* The list first; a rule chosen takes its place, and "Back to the list" brings it back. */
   .rulelist{position:static}.rulelist .rules{max-height:none}
   .ruledesk:not(.open) .ruleedit,.ruledesk.open .rulelist{display:none}
@@ -901,278 +936,303 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
 </section>
 
 <section id="tab-settings" hidden>
-  <div class="subtabs" id="settingsNav" role="tablist">
-    <button type="button" role="tab" data-sub="general" data-i18n="sub_general">General</button>
-    <button type="button" role="tab" data-sub="bar" data-i18n="sub_bar">Bar</button>
-    <button type="button" role="tab" data-sub="alarm" data-i18n="alarm">Silent alarm</button>
-    <button type="button" role="tab" data-sub="sounds" data-i18n="sounds">Sounds</button>
-    <button type="button" role="tab" data-sub="backup" data-i18n="sub_backup">Backup</button>
+  <div class="pagehead sethead">
+    <h2 class="pagename" data-i18n="tab_settings">Settings</h2>
+    <input id="setSearch" type="search" autocomplete="off" data-i18n-placeholder="set_search" placeholder="Search settings, e.g. sound or logo" data-i18n-aria="set_search" aria-label="Search settings, e.g. sound or logo">
   </div>
-  <form id="settingsForm" class="subpage">
-    <div class="panel" data-sub="general">
-      <h2 data-i18n="branding">Branding</h2>
-      <label for="sName" data-i18n="product_name">Name</label><input id="sName" maxlength="70" required>
-      <label for="sSubtitle" data-i18n="subtitle">Subtitle</label><input id="sSubtitle" maxlength="140" data-i18n-placeholder="brand_subtitle_default" placeholder="Service status notifications">
-      <div class="row">
-        <div><label for="sColor" data-i18n="color">Colour</label><input id="sColor" type="color"></div>
-        <div><label for="sLanguage" data-i18n="language">Language</label><select id="sLanguage"></select></div>
-      </div>
-      <label for="sLogo" data-i18n="logo">Logo (PNG, JPEG, WebP, max. 1 MB)</label>
-      <input id="sLogo" type="file" accept="image/png,image/jpeg,image/webp">
-      <button type="button" class="btn ghost small" id="logoRemove" data-i18n="remove_logo" style="margin-top:10px">Remove logo</button>
-      <div id="sHubBox" hidden>
-        <label for="sHubMessages" data-i18n="hub_messages">Messages from your service provider</label>
-        <select id="sHubMessages">
-          <option value="publish" data-i18n="hub_publish">Show right away</option>
-          <option value="approve" data-i18n="hub_approve">Hold for approval</option>
-          <option value="off" data-i18n="hub_off">Do not accept</option>
-        </select>
-        <p class="hint" id="sHubStatus"></p>
-        <p class="hint" id="sHubGroups"></p>
-      </div>
-      <div id="sEntraBox" hidden>
-        <label>Entra ID</label>
+  <div class="setdesk">
+  <div class="panel topics" id="settingsNav" role="tablist" aria-orientation="vertical">
+    <button type="button" role="tab" data-sub="look"><strong data-i18n="set_look">Appearance</strong><small data-i18n="set_look_note">Name, logo, colour, language</small></button>
+    <button type="button" role="tab" data-sub="bar"><strong data-i18n="set_bar">Bar and sounds</strong><small data-i18n="set_bar_note">What people see and hear</small></button>
+    <button type="button" role="tab" data-sub="offline"><strong data-i18n="offline_section">Server not reachable</strong><small data-i18n="set_offline_note">What computers show without a connection</small></button>
+    <button type="button" role="tab" data-sub="alarm"><strong data-i18n="alarm">Silent alarm</strong><small data-i18n="set_alarm_note">Call for help by key combination</small></button>
+    <button type="button" role="tab" data-sub="links"><strong data-i18n="set_links">Connections</strong><small data-i18n="set_links_note" data-i18n-hub="set_links_note_hub">Entra ID, license</small></button>
+    <button type="button" role="tab" data-sub="backup"><strong data-i18n="sub_backup">Backup</strong><small data-i18n="set_backup_note">Save and restore</small></button>
+  </div>
+  <div class="setmain">
+    <div class="panel" id="setFound" hidden><h2 id="setFoundTitle" role="status"></h2><div id="setHits"></div></div>
+
+    <div class="panel setpage" data-sub="look" hidden>
+      <div class="sethd"><h2 tabindex="-1" data-i18n="set_look">Appearance</h2><a data-guide="darstellung/|appearance/" target="_blank" rel="noopener noreferrer" data-i18n="set_guide">More in the guide</a></div>
+      <form novalidate>
+        <div class="set"><div class="about"><label for="sName" data-i18n="product_name">Name</label></div><div class="ctl"><input id="sName" maxlength="70" required></div></div>
+        <div class="set"><div class="about"><label for="sSubtitle" data-i18n="subtitle">Subtitle</label></div><div class="ctl"><input id="sSubtitle" maxlength="140" data-i18n-placeholder="brand_subtitle_default" placeholder="Service status notifications"></div></div>
+        <div class="set"><div class="about"><label for="sColor" data-i18n="color">Colour</label></div><div class="ctl"><input id="sColor" type="color"></div></div>
+        <div class="set"><div class="about"><label for="sLanguage" data-i18n="language">Language</label></div><div class="ctl"><select id="sLanguage"></select></div></div>
+        <div class="set"><div class="about"><label for="sLogo" data-i18n="logo">Logo (PNG, JPEG, WebP, max. 1 MB)</label></div><div class="ctl"><input id="sLogo" type="file" accept="image/png,image/jpeg,image/webp">
+          <div class="nowrow" id="logoBox"><button type="button" class="btn ghost small" id="logoRemove" data-i18n="remove_logo">Remove logo</button><span class="now" data-i18n="set_now">Takes effect right away</span></div><div class="msg" id="logoMsg" role="status"></div></div></div>
+      </form>
+      <details class="rare"><summary data-i18n="set_rare">Rarely needed</summary>
+        <div class="setwide">
+          <h3><span data-i18n="languages">Languages</span> <span class="now" data-i18n="set_now">Takes effect right away</span></h3>
+          <p class="hint" data-i18n="languages_hint">Download a language, change its texts and upload it again; a file with a new code adds a language.</p>
+          <div class="table"><table>
+            <tbody id="langList"></tbody>
+          </table></div>
+          <div class="row">
+            <div><label for="langFile" data-i18n="language_add">Upload language file</label><input id="langFile" type="file" accept="application/json,.json"></div>
+            <div><label for="langCode" data-i18n="language_code">Language code (e.g. sv or pt-pt)</label><input id="langCode" maxlength="16" pattern="[a-zA-Z0-9-]{2,16}" autocomplete="off"></div>
+          </div>
+          <div class="acts" style="margin-top:10px">
+            <button type="button" class="btn small" id="langUpload" data-i18n="language_add">Upload language file</button>
+            <a class="btn ghost small" id="langTemplate" href="/api/locales/en" download="en.json" data-i18n="language_template">Download English template</a>
+          </div>
+          <div class="msg" id="langMsg" role="status"></div>
+          <p class="hint" data-i18n="language_contribute">Please share new or improved translations with the project so everyone gets them.</p>
+        </div>
+      </details>
+    </div>
+
+    <div class="panel setpage" data-sub="bar" hidden>
+      <div class="sethd"><h2 tabindex="-1" data-i18n="set_bar">Bar and sounds</h2><a data-guide="darstellung/#die-leiste|appearance/#the-bar" target="_blank" rel="noopener noreferrer" data-i18n="set_guide">More in the guide</a></div>
+      <form novalidate>
+        <div class="set"><div class="about"><label for="sPosition" data-i18n="position">Position</label></div><div class="ctl">
+          <select id="sPosition"><option value="top" data-i18n="top">Top</option><option value="bottom" data-i18n="bottom">Bottom</option></select></div></div>
+        <div class="set"><div class="about"><label for="sHeight" data-i18n="height">Height (px)</label></div><div class="ctl"><input id="sHeight" type="number" min="24" max="160" required></div></div>
+        <div class="set"><div class="about"><label for="sResolved" data-i18n="resolved_seconds">Show "Resolved" for (s)</label></div><div class="ctl"><input id="sResolved" type="number" min="0" max="3600" required></div></div>
+        <div class="set"><div class="about"><label for="sAllMonitors" data-i18n="all_monitors">Show on every monitor</label></div><div class="ctl"><input id="sAllMonitors" type="checkbox"></div></div>
+        <h3 data-i18n="sounds">Sounds</h3>
+        <p class="hint" data-i18n="sounds_hint">Played once when a new message appears, for the most urgent new one; your own sounds: WAV up to 1 MB.</p>
+        <div id="sSounds"></div>
+        <div class="msg" id="soundsMsg" role="status"></div>
+        <details class="rare"><summary data-i18n="set_rare">Rarely needed</summary>
+          <div class="set"><div class="about"><label for="sInitialHeight" data-i18n="initial_height">Height when new (px)</label></div><div class="ctl"><input id="sInitialHeight" type="number" min="24" max="300" required></div></div>
+          <div class="set"><div class="about"><label for="sInitialSeconds" data-i18n="initial_seconds">Height when new: for how long (s)</label></div><div class="ctl"><input id="sInitialSeconds" type="number" min="0" max="60" required></div></div>
+          <div class="set"><div class="about"><label for="sFullscreen" data-i18n="over_fullscreen">Stay visible above full-screen windows (remote desktop, presentations)</label></div><div class="ctl"><input id="sFullscreen" type="checkbox"></div></div>
+          <div class="set"><div class="about"><label for="sRdpMode" data-i18n="rdp_mode">When a Remote Desktop session fills a monitor</label>
+            <p class="hint" id="sRdpHint" data-i18n="rdp_mode_hint">Hiding needs the client on your session hosts; without it, users in a full-screen session see no message.</p></div><div class="ctl">
+            <select id="sRdpMode" aria-describedby="sRdpHint">
+              <option value="hide" data-i18n="rdp_hide">Hide the bar on that monitor</option>
+              <option value="overlay" data-i18n="rdp_overlay">Show the bar on top of it</option>
+              <option value="windowed" data-i18n="rdp_windowed">Take the session out of full screen (experimental)</option>
+            </select></div></div>
+          <div class="set top" role="group" aria-labelledby="sLabelsName"><div class="about"><strong id="sLabelsName" data-i18n="labels">Labels in front of the title</strong>
+            <p class="hint" data-i18n="labels_hint">Leave empty for the standard text in the server language.</p></div><div class="ctl labels">
+            <input id="sLabelError" maxlength="30" aria-label="error" data-i18n-aria="sev_error" data-i18n-placeholder="bar_label_error" placeholder="Outage">
+            <input id="sLabelWarning" maxlength="30" aria-label="warning" data-i18n-aria="sev_warning" data-i18n-placeholder="bar_label_warning" placeholder="Degraded">
+            <input id="sLabelInfo" maxlength="30" aria-label="info" data-i18n-aria="sev_info" data-i18n-placeholder="bar_label_info" placeholder="Notice">
+            <input id="sLabelResolved" maxlength="30" aria-label="resolved" data-i18n-aria="sev_resolved" data-i18n-placeholder="bar_label_resolved" placeholder="Resolved">
+            <input id="sLabelAlarm" maxlength="30" aria-label="silent alarm" data-i18n-aria="sev_alarm" data-i18n-placeholder="bar_label_alarm" placeholder="Silent alarm">
+          </div></div>
+        </details>
+      </form>
+    </div>
+
+    <div class="panel setpage" data-sub="offline" hidden>
+      <div class="sethd"><h2 tabindex="-1" data-i18n="offline_section">Server not reachable</h2><a data-guide="darstellung/#server-nicht-erreichbar|appearance/#server-not-reachable" target="_blank" rel="noopener noreferrer" data-i18n="set_guide">More in the guide</a></div>
+      <form novalidate>
+        <div class="set"><div class="about"><label for="sOfflineEnabled" data-i18n="offline_enabled">Show a message when the server cannot be reached</label>
+          <p class="hint" data-i18n="offline_hint">Otherwise computers keep showing what they knew last.</p></div><div class="ctl"><input id="sOfflineEnabled" type="checkbox"></div></div>
+        <fieldset id="sOfflineBox" class="plain">
+          <div class="flow offlineflow">
+            <div class="flowstep" role="group" aria-labelledby="oStep1">
+              <h3 id="oStep1"><span class="num">1</span><span data-i18n="offline_step_when">When to show it?</span></h3>
+              <label for="sOfflineValue" data-i18n="offline_after">Show it after</label>
+              <div class="row afterrow"><input id="sOfflineValue" type="number" min="1" max="100" required aria-describedby="sOfflineEta">
+                <select id="sOfflineUnit" aria-label="Unit" data-i18n-aria="offline_unit"><option value="minutes" data-i18n="offline_unit_minutes">minutes</option><option value="attempts" data-i18n="offline_unit_attempts">failed connection attempts</option></select></div>
+              <p class="hint" id="sOfflineEta"></p>
+              <label for="sOfflineSeverity" data-i18n="offline_severity">Kind of message</label>
+              <select id="sOfflineSeverity"><option value="info" data-i18n="sev_info">Info</option><option value="warning" data-i18n="sev_warning">Warning</option><option value="error" data-i18n="sev_error">Outage</option></select>
+            </div>
+            <div class="flowstep" role="group" aria-labelledby="oStep2">
+              <h3 id="oStep2"><span class="num">2</span><span data-i18n="offline_step_check">What does the computer check then?</span></h3>
+              <p class="hint" data-i18n="offline_check_format">Target: host:port or a web address.</p>
+              <div id="sOfflineChecks"></div>
+              <button type="button" class="btn small ghost" id="sOfflineAdd" data-i18n="offline_check_add">Add target</button>
+              <p class="tip" id="sOfflineTip" role="status"></p>
+            </div>
+          </div>
+          <div class="flowstep whostep" role="group" aria-labelledby="oStep3">
+            <h3 id="oStep3"><span class="num">3</span><span data-i18n="offline_step_who">Who sees what?</span></h3>
+            <div class="causes">
+              <div class="causelist" id="sOfflineCauses">
+                <button type="button" data-cause="no_network"><strong data-i18n="offline_cause_no_network">No network on this computer</strong><small></small></button>
+                <button type="button" data-cause="dns"><strong data-i18n="offline_cause_dns">Name resolution (DNS)</strong><small></small></button>
+                <button type="button" data-cause="local_network"><strong data-i18n="offline_cause_local_network">Local network</strong><small></small></button>
+                <button type="button" data-cause="internet"><strong data-i18n="offline_cause_internet">Internet</strong><small></small></button>
+                <button type="button" data-cause="server_only"><strong data-i18n="offline_cause_server_only">Only the Notiflag server</strong><small></small>
+                  <span id="sOfflineNobodyShort" class="nobody" hidden>⚠ <span data-i18n="offline_admins_short">no recipient chosen</span></span></button>
+                <button type="button" data-cause="unknown"><strong data-i18n="offline_cause_unknown">Unknown (no targets)</strong><small></small></button>
+              </div>
+              <div class="causeedit">
+                <div class="setfind" data-cause-box="no_network" hidden>
+                  <h4 data-i18n="offline_cause_no_network">No network on this computer</h4>
+                  <p class="hint" data-i18n="offline_how_no_network">Windows has no network connection.</p>
+                  <label class="check"><input type="checkbox" data-offline-cause="no_network"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
+                  <label for="sOfflineNoNetworkTitle" data-i18n="offline_title">Title</label>
+                  <input id="sOfflineNoNetworkTitle" maxlength="120" data-i18n-placeholder="offline_no_network_title_default" placeholder="No network connection">
+                  <label for="sOfflineNoNetworkMessage" data-i18n="offline_message">Text</label>
+                  <textarea id="sOfflineNoNetworkMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_no_network_message_default" placeholder="This computer has no network connection. Please check the cable or Wi-Fi. If that does not help, please contact IT."></textarea>
+                  <p class="hint" data-i18n="offline_since_hint">Empty = standard text; {since} becomes the time of the first failed attempt.</p>
+                </div>
+                <div class="setfind" data-cause-box="dns" hidden>
+                  <h4 data-i18n="offline_cause_dns">Name resolution (DNS)</h4>
+                  <p class="hint" data-i18n="offline_how_dns">A target with an IP address answers, but a name cannot be resolved.</p>
+                  <label class="check"><input type="checkbox" data-offline-cause="dns"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
+                  <label for="sOfflineDnsTitle" data-i18n="offline_title">Title</label>
+                  <input id="sOfflineDnsTitle" maxlength="120" data-i18n-placeholder="offline_dns_title_default" placeholder="Name resolution problem">
+                  <label for="sOfflineDnsMessage" data-i18n="offline_message">Text</label>
+                  <textarea id="sOfflineDnsMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_dns_message_default" placeholder="Name resolution (DNS) is failing. Some services cannot be reached at the moment."></textarea>
+                  <p class="hint" data-i18n="offline_since_hint">Empty = standard text; {since} becomes the time of the first failed attempt.</p>
+                </div>
+                <div class="setfind" data-cause-box="local_network" hidden>
+                  <h4 data-i18n="offline_cause_local_network">Local network</h4>
+                  <p class="hint" data-i18n="offline_how_local_network">At least one local target does not answer.</p>
+                  <label class="check"><input type="checkbox" data-offline-cause="local_network"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
+                  <label for="sOfflineLocalNetworkTitle" data-i18n="offline_title">Title</label>
+                  <input id="sOfflineLocalNetworkTitle" maxlength="120" data-i18n-placeholder="offline_local_network_title_default" placeholder="Network problem">
+                  <label for="sOfflineLocalNetworkMessage" data-i18n="offline_message">Text</label>
+                  <textarea id="sOfflineLocalNetworkMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_local_network_message_default" placeholder="There is a network problem in this area. Some systems cannot be reached at the moment."></textarea>
+                  <p class="hint" data-i18n="offline_since_hint">Empty = standard text; {since} becomes the time of the first failed attempt.</p>
+                </div>
+                <div class="setfind" data-cause-box="internet" hidden>
+                  <h4 data-i18n="offline_cause_internet">Internet</h4>
+                  <p class="hint" data-i18n="offline_how_internet">The local targets answer, but no external one does.</p>
+                  <label class="check"><input type="checkbox" data-offline-cause="internet"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
+                  <label for="sOfflineInternetTitle" data-i18n="offline_title">Title</label>
+                  <input id="sOfflineInternetTitle" maxlength="120" data-i18n-placeholder="offline_internet_title_default" placeholder="Internet problem">
+                  <label for="sOfflineInternetMessage" data-i18n="offline_message">Text</label>
+                  <textarea id="sOfflineInternetMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_internet_message_default" placeholder="The internet connection is disrupted. Internal systems keep working."></textarea>
+                  <p class="hint" data-i18n="offline_since_hint">Empty = standard text; {since} becomes the time of the first failed attempt.</p>
+                </div>
+                <div class="setfind" data-cause-box="server_only" hidden>
+                  <h4 data-i18n="offline_cause_server_only">Only the Notiflag server</h4>
+                  <p class="hint" data-i18n="offline_how_server_only">The targets answer; everyone else sees nothing new.</p>
+                  <label class="check"><input type="checkbox" data-offline-cause="server_only"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
+                  <strong class="lbl" data-i18n="offline_admins">Admin recipients</strong>
+                  <div id="sOfflineAdmins"></div>
+                  <p id="sOfflineNobody" class="nobody" role="status" hidden>⚠ <span data-i18n="offline_admins_warning">If only this server fails, nobody is told. Choose at least one recipient.</span></p>
+                  <label for="sOfflineAdminTitle" data-i18n="offline_title">Title</label>
+                  <input id="sOfflineAdminTitle" maxlength="120" data-i18n-placeholder="offline_admin_title_default" placeholder="Notiflag server not reachable">
+                  <label for="sOfflineAdminMessage" data-i18n="offline_message">Text</label>
+                  <textarea id="sOfflineAdminMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_admin_message_default" placeholder="The network works, but the Notiflag server has not answered since {since}. Please check the server."></textarea>
+                  <p class="hint" data-i18n="offline_since_hint">Empty = standard text; {since} becomes the time of the first failed attempt.</p>
+                </div>
+                <div class="setfind" data-cause-box="unknown" hidden>
+                  <h4 data-i18n="offline_cause_unknown">Unknown (no targets)</h4>
+                  <p class="hint" data-i18n="offline_how_unknown">Without targets the causes cannot be told apart.</p>
+                  <label class="check"><input type="checkbox" data-offline-cause="unknown"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
+                  <label for="sOfflineTitle" data-i18n="offline_title">Title</label>
+                  <input id="sOfflineTitle" maxlength="120" data-i18n-placeholder="offline_title_default" placeholder="Connection problem">
+                  <label for="sOfflineMessage" data-i18n="offline_message">Text</label>
+                  <textarea id="sOfflineMessage" maxlength="1500" rows="3" data-i18n-placeholder="offline_message_default" placeholder="The connection to the status server is interrupted. New messages cannot arrive at the moment."></textarea>
+                  <p class="hint" data-i18n="offline_since_hint">Empty = standard text; {since} becomes the time of the first failed attempt.</p>
+                </div>
+              </div>
+            </div>
+            <div class="bar warning" id="sOfflinePreview"></div>
+          </div>
+          <div class="set"><div class="about"><label for="sOfflineDismiss" data-i18n="offline_dismiss">Users may hide the message</label>
+            <p class="hint" data-i18n="offline_dismiss_hint">Until the server answers again.</p></div><div class="ctl"><input id="sOfflineDismiss" type="checkbox"></div></div>
+          <div class="set"><div class="about"><label for="sOfflineQuietAway" data-i18n="offline_quiet_away">Show nothing when away</label>
+            <p class="hint" data-i18n="offline_quiet_away_hint">In networks where the computer never reached this server, for example at home without VPN.</p></div><div class="ctl"><input id="sOfflineQuietAway" type="checkbox"></div></div>
+        </fieldset>
+      </form>
+    </div>
+
+    <div class="panel setpage" data-sub="alarm" hidden>
+      <div class="sethd"><h2 tabindex="-1" data-i18n="alarm">Silent alarm</h2><a data-guide="stiller-alarm/|silent-alarm/" target="_blank" rel="noopener noreferrer" data-i18n="set_guide">More in the guide</a></div>
+      <form novalidate>
+        <div class="set"><div class="about"><label for="sAlarmEnabled" data-i18n="alarm_enabled">Allow the silent alarm on all computers</label>
+          <p class="hint" data-i18n="alarm_hint">A key combination calls the chosen recipients; nothing appears on the computer where it was pressed.</p></div><div class="ctl"><input id="sAlarmEnabled" type="checkbox"></div></div>
+        <div class="set"><div class="about"><label for="sAlarmHotkey" data-i18n="alarm_hotkey">Key combination</label>
+          <p class="hint" id="sHotkeyHint" data-i18n="alarm_hotkey_hint">For example Ctrl+Alt+Shift+H or Ctrl+Shift+F12, but not Ctrl+Alt plus a single character.</p></div><div class="ctl"><input id="sAlarmHotkey" maxlength="40" placeholder="Ctrl+Alt+Shift+H" required aria-describedby="sHotkeyHint"></div></div>
+        <div class="set"><div class="about"><label for="sAlarmDouble" data-i18n="alarm_double">Press twice</label>
+          <p class="hint" data-i18n="alarm_double_hint">Within 3 seconds, against false alarms.</p></div><div class="ctl"><input id="sAlarmDouble" type="checkbox"></div></div>
+        <div class="set"><div class="about"><strong data-i18n="alarm_who">Who gets the alarm is set with the rules.</strong></div><div class="ctl"><a class="btn ghost small" href="#rules/alarm" data-i18n="alarm_who_link">Go to the rules</a></div></div>
+        <details class="rare"><summary data-i18n="set_rare">Rarely needed</summary>
+          <div class="set"><div class="about"><label for="sAlarmCooldown" data-i18n="alarm_cooldown">Ignore repeats for (s)</label>
+            <p class="hint" data-i18n="alarm_limits_hint">Counted from the end of an alarm.</p></div><div class="ctl"><input id="sAlarmCooldown" type="number" min="0" max="86400" required></div></div>
+          <div class="set"><div class="about"><label for="sAlarmMinutes" data-i18n="alarm_minutes">End after (min, 0 = when resolved)</label></div><div class="ctl"><input id="sAlarmMinutes" type="number" min="0" max="10080" required></div></div>
+          <h3 data-i18n="alarm_bar_texts">Texts on the recipients' bars</h3>
+          <p class="hint" data-i18n="alarm_bar_texts_hint">Empty = standard text; {user} becomes the person who took it.</p>
+          <div class="set"><div class="about"><label for="sClaimHint" data-i18n="claim_hint_label">Click to take it</label></div><div class="ctl"><input id="sClaimHint" maxlength="80" data-i18n-placeholder="claim_hint_default" placeholder="Click: I'll take care of it"></div></div>
+          <div class="set"><div class="about"><label for="sClaimed" data-i18n="claimed_label">Taken care of</label></div><div class="ctl"><input id="sClaimed" maxlength="80" data-i18n-placeholder="claimed_default" placeholder="{user} is on it"></div></div>
+          <div class="set"><div class="about"><label for="sClearHint" data-i18n="clear_hint_label">Click to give the all-clear</label></div><div class="ctl"><input id="sClearHint" maxlength="80" data-i18n-placeholder="clear_hint_default" placeholder="Click: send all-clear"></div></div>
+          <div class="set top"><div class="about"><label for="sClaimQuestion" data-i18n="claim_question_label">Question when taking it</label></div><div class="ctl"><textarea id="sClaimQuestion" maxlength="400" rows="4" data-i18n-placeholder="claim_question_default" placeholder="Will you take care of this alarm?"></textarea></div></div>
+          <div class="set top"><div class="about"><label for="sClearQuestion" data-i18n="clear_question_label">Question before the all-clear</label></div><div class="ctl"><textarea id="sClearQuestion" maxlength="400" rows="4" data-i18n-placeholder="clear_question_default" placeholder="Is everything all right again?"></textarea></div></div>
+        </details>
+      </form>
+      <h3><span data-i18n="alarm_test">Test alarms</span> <span class="now" data-i18n="set_now">Takes effect right away</span></h3>
+      <p class="hint" data-i18n="alarm_test_hint">Test alarms run through everything, but say TEST ALARM in the title and never hold up a real alarm.</p>
+      <div class="set"><div class="about"><label for="sTestComputer" data-i18n="alarm_test_from">Raise one now, as if from computer</label></div>
+        <div class="ctl"><input id="sTestComputer" maxlength="64" list="sTestComputerList" placeholder="PC-EMPFANG-01"><datalist id="sTestComputerList"></datalist>
+          <button type="button" class="btn ghost small" id="sTestRaise" data-i18n="alarm_test_raise">Raise test alarm</button></div></div>
+      <div class="set"><div class="about"><strong data-i18n="alarm_test_mode">Test mode</strong><p class="hint" id="sTestModeState"></p></div>
+        <div class="ctl"><button type="button" class="btn ghost small" id="sTestModeOn" data-i18n="alarm_test_mode_on">Drill: test mode for 60 minutes</button>
+          <button type="button" class="btn ghost small" id="sTestModeOff" data-i18n="alarm_test_mode_off" hidden>End test mode</button></div></div>
+      <div class="msg" id="testMsg" role="status"></div>
+      <div class="set"><div class="about"><strong data-i18n="notify">Notifications in this browser</strong><p class="hint" id="sNotifyState"></p></div>
+        <div class="ctl"><button type="button" class="btn ghost small" id="sNotify" data-i18n="notify_enable" hidden>Turn on notifications</button></div></div>
+    </div>
+
+    <div class="panel setpage" data-sub="links" hidden>
+      <div class="sethd"><h2 tabindex="-1" data-i18n="set_links">Connections</h2><a data-guide="konfiguration/|configuration/" target="_blank" rel="noopener noreferrer" data-i18n="set_guide">More in the guide</a></div>
+      <form novalidate>
+        <div class="set" id="sHubBox" hidden><div class="about"><label for="sHubMessages" data-i18n="hub_messages">Messages from your service provider</label>
+          <p class="hint" id="sHubStatus"></p><p class="hint" id="sHubGroups"></p></div><div class="ctl">
+          <select id="sHubMessages">
+            <option value="publish" data-i18n="hub_publish">Show right away</option>
+            <option value="approve" data-i18n="hub_approve">Hold for approval</option>
+            <option value="off" data-i18n="hub_off">Do not accept</option>
+          </select></div></div>
+      </form>
+      <div class="set setwide" id="sEntraBox" hidden>
+        <strong>Entra ID</strong>
         <p class="hint" id="sEntraStatus"></p>
         <div class="table" id="sEntraTable" hidden style="max-height:260px"><table><tbody id="sEntraTargets"></tbody></table></div>
         <div id="sEntraMembers" style="margin-top:10px"></div>
         <button type="button" class="btn ghost small" id="sEntraTest" data-i18n="entra_test" style="margin-top:10px">Test connection</button>
         <div class="msg" id="sEntraMsg" role="status"></div>
       </div>
-      <label data-i18n="license">License</label>
-      <p class="hint" id="sLicense"></p>
-      <button class="btn" data-i18n="save" data-msg="brandingMsg" style="margin-top:16px">Save</button>
-      <div class="msg" id="brandingMsg" role="status"></div>
+      <div class="set setwide"><strong data-i18n="license">License</strong><p class="hint" id="sLicense"></p></div>
     </div>
-    <div class="panel" data-sub="general">
-      <h2 data-i18n="languages">Languages</h2>
-      <p class="hint" data-i18n="languages_hint">Built-in languages can be changed text by text: download one, edit it and upload it again. A file with a new code adds a language. Texts missing in a file are shown in English. Files are kept in LOCALES_DIR (/data/locales) – you can also place them there by hand.</p>
-      <div class="table"><table>
-        <tbody id="langList"></tbody>
-      </table></div>
-      <div class="row">
-        <div><label for="langFile" data-i18n="language_add">Upload language file</label><input id="langFile" type="file" accept="application/json,.json"></div>
-        <div><label for="langCode" data-i18n="language_code">Language code (e.g. sv or pt-pt)</label><input id="langCode" maxlength="16" pattern="[a-zA-Z0-9-]{2,16}" autocomplete="off"></div>
-      </div>
-      <div class="acts" style="margin-top:10px">
-        <button type="button" class="btn small" id="langUpload" data-i18n="language_add">Upload language file</button>
-        <a class="btn ghost small" id="langTemplate" href="/api/locales/en" download="en.json" data-i18n="language_template">Download English template</a>
-      </div>
-      <div class="msg" id="langMsg" role="status"></div>
-      <p class="hint" data-i18n="language_contribute">Translated Notiflag into your language or improved a translation? Please share the file with the project so everyone gets it.</p>
-    </div>
-    <div class="panel" data-sub="bar" hidden>
-      <h2 data-i18n="bar">Bar on the desktops</h2>
-      <div class="row">
-        <div><label for="sPosition" data-i18n="position">Position</label>
-          <select id="sPosition"><option value="top" data-i18n="top">Top</option><option value="bottom" data-i18n="bottom">Bottom</option></select></div>
-        <div><label for="sResolved" data-i18n="resolved_seconds">Show "Resolved" for (s)</label><input id="sResolved" type="number" min="0" max="3600"></div>
-      </div>
-      <div class="row">
-        <div><label for="sHeight" data-i18n="height">Height (px)</label><input id="sHeight" type="number" min="24" max="160"></div>
-        <div><label for="sInitialHeight" data-i18n="initial_height">Height when new (px)</label><input id="sInitialHeight" type="number" min="24" max="300"></div>
-        <div><label for="sInitialSeconds" data-i18n="initial_seconds">…for (s)</label><input id="sInitialSeconds" type="number" min="0" max="60"></div>
-      </div>
-      <label class="check" style="margin-top:16px"><input id="sAllMonitors" type="checkbox"><span data-i18n="all_monitors">Show on every monitor</span></label>
-      <label class="check"><input id="sFullscreen" type="checkbox"><span data-i18n="over_fullscreen">Stay visible above full-screen windows (remote desktop, presentations)</span></label>
-      <label for="sRdpMode" data-i18n="rdp_mode">When a Remote Desktop session fills a monitor</label>
-      <select id="sRdpMode">
-        <option value="hide" data-i18n="rdp_hide">Hide the bar on that monitor – the client on the session host shows it inside the session</option>
-        <option value="overlay" data-i18n="rdp_overlay">Show the bar on top of it</option>
-        <option value="windowed" data-i18n="rdp_windowed">Experimental: take the session out of full screen while a message is shown</option>
-      </select>
-      <p class="hint" data-i18n="rdp_mode_hint">Applies to the classic Remote Desktop client. "Hide" (default) needs the client installed on your session hosts as well – without it, users in a full-screen session see no message; choose "Show the bar on top of it" then. Sessions across several monitors hide the bar on each of them. "Take out of full screen" only acts on single-monitor sessions and restores full screen after the all-clear.</p>
-      <label data-i18n="labels">Labels in front of the title</label>
-      <div class="row tight">
-        <input id="sLabelError" maxlength="30" aria-label="error" data-i18n-aria="sev_error" data-i18n-placeholder="bar_label_error" placeholder="Outage">
-        <input id="sLabelWarning" maxlength="30" aria-label="warning" data-i18n-aria="sev_warning" data-i18n-placeholder="bar_label_warning" placeholder="Degraded">
-        <input id="sLabelInfo" maxlength="30" aria-label="info" data-i18n-aria="sev_info" data-i18n-placeholder="bar_label_info" placeholder="Notice">
-        <input id="sLabelResolved" maxlength="30" aria-label="resolved" data-i18n-aria="sev_resolved" data-i18n-placeholder="bar_label_resolved" placeholder="Resolved">
-        <input id="sLabelAlarm" maxlength="30" aria-label="silent alarm" data-i18n-aria="sev_alarm" data-i18n-placeholder="bar_label_alarm" placeholder="Silent alarm">
-      </div>
-      <p class="hint" data-i18n="labels_hint">Leave empty for the standard text in the server language.</p>
-      <button class="btn" data-i18n="save">Save</button>
-      <div class="msg" id="settingsMsg" role="status"></div>
-    </div>
-    <div class="panel" data-sub="bar" hidden>
-      <h2 data-i18n="offline_section">Server not reachable</h2>
-      <p class="hint" data-i18n="offline_hint">Without this, computers keep showing what they knew last when they lose the server, and nothing else. With it, they show a message of your own after a while. The computers keep this setting, so it also works after a restart while the server is away. It plays no sound.</p>
-      <label class="check" style="margin-top:12px"><input id="sOfflineEnabled" type="checkbox"><span data-i18n="offline_enabled">Show a message when the server cannot be reached</span></label>
-      <fieldset id="sOfflineBox" class="plain">
-        <div class="row" style="align-items:flex-end">
-          <div style="flex:0 0 110px;min-width:90px"><label for="sOfflineValue" data-i18n="offline_after">Show it after</label><input id="sOfflineValue" type="number" min="1" max="100"></div>
-          <div style="flex:2 1 300px"><select id="sOfflineUnit" aria-label="Unit" data-i18n-aria="offline_unit"><option value="minutes" data-i18n="offline_unit_minutes">minutes</option><option value="attempts" data-i18n="offline_unit_attempts">failed connection attempts</option></select></div>
-          <div style="flex:1 1 180px;min-width:170px"><label for="sOfflineSeverity" data-i18n="offline_severity">Kind of message</label>
-            <select id="sOfflineSeverity"><option value="info" data-i18n="sev_info">Info</option><option value="warning" data-i18n="sev_warning">Warning</option><option value="error" data-i18n="sev_error">Outage</option></select></div>
+
+    <div class="panel setpage" data-sub="backup" hidden>
+      <div class="sethd"><h2 tabindex="-1" data-i18n="sub_backup">Backup</h2><a data-guide="server-installation/#in-der-weboberfläche|server-installation/#in-the-web-interface" target="_blank" rel="noopener noreferrer" data-i18n="set_guide">More in the guide</a></div>
+      <div class="flow">
+        <div class="flowstep setfind">
+          <h3 data-i18n="backup_download_title">Download a backup</h3>
+          <p class="hint" data-i18n="backup_download_hint">Contains all data of this server, but not the .env file with tokens and passwords.</p>
+          <label for="bkPassword" data-i18n="backup_password">Password for the backup</label>
+          <input id="bkPassword" type="password" autocomplete="new-password" maxlength="1024" aria-describedby="bkPasswordHint">
+          <label for="bkPassword2" data-i18n="backup_password_repeat">Repeat the password</label>
+          <input id="bkPassword2" type="password" autocomplete="new-password" maxlength="1024">
+          <p class="hint" id="bkPasswordHint"></p>
+          <button type="button" class="btn" id="bkDownload" data-i18n="backup_download">Download backup</button>
+          <div class="msg" id="bkMsg" role="status"></div>
         </div>
-        <p class="hint" id="sOfflineAttempts" hidden></p>
-        <p class="hint" id="sOfflineAfterHint" data-i18n="offline_after_hint">Counting starts with the first failed attempt. It can take a computer up to 45 seconds to notice the outage; the message then appears that much later.</p>
-        <h3 data-i18n="offline_away_title" style="margin-top:22px">Laptops and on the road</h3>
-        <label class="check"><input id="sOfflineDismiss" type="checkbox"><span data-i18n="offline_dismiss">Users may hide the message</span></label>
-        <p class="hint" data-i18n="offline_dismiss_hint">The bar then shows "Hide" at the right end. It stays hidden until the server answers again; the next outage shows the message again.</p>
-        <label class="check" style="margin-top:12px"><input id="sOfflineQuietAway" type="checkbox"><span data-i18n="offline_quiet_away">Show nothing when away</span></label>
-        <p class="hint" data-i18n="offline_quiet_away_hint">In a network where the computer never reached this server (at home without VPN, a hotel, a phone hotspot), it shows nothing. It shows "no network" only if it was last connected by cable and is not running on battery. Computers that only use Wi-Fi therefore never show "no network". Only the computer itself remembers which networks it knows.</p>
-        <h3 data-i18n="offline_check_title" style="margin-top:22px">Finding the cause</h3>
-        <p class="hint" data-i18n="offline_check_hint">Each computer looks for the cause from where it stands, at most every 30 seconds: first whether Windows has a network at all, then the targets below (3 seconds each). A switch failure is therefore only reported in the department behind it. Without targets, only "no network" and "unknown" can be told apart.</p>
-        <div id="sOfflineChecks"></div>
-        <p class="hint" data-i18n="offline_check_format">Target: host:port for a TCP connection (dc01.example.local:445, 8.8.8.8:443) or a web address (https://www.example.com) – any answer counts, error pages too.</p>
-        <p class="hint" data-i18n="offline_dns_hint">To recognise a DNS problem, at least one target needs an IP address instead of a name, e.g. 8.8.8.8:443 (external) or the address of your domain controller (local). Without one, the computer does not claim a DNS problem.</p>
-        <h3 data-i18n="offline_texts" style="margin-top:22px">Texts per cause</h3>
-        <p class="hint" data-i18n="offline_since_hint">Leave empty for the standard text in the server language. {since} becomes the time of the first failed attempt.</p>
-        <details class="cause" open><summary data-i18n="offline_cause_no_network">No network on this computer</summary>
-          <label class="check"><input type="checkbox" data-offline-cause="no_network"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
-          <label for="sOfflineNoNetworkTitle" data-i18n="offline_title">Title</label>
-          <input id="sOfflineNoNetworkTitle" maxlength="120" data-i18n-placeholder="offline_no_network_title_default" placeholder="No network connection">
-          <label for="sOfflineNoNetworkMessage" data-i18n="offline_message">Text</label>
-          <textarea id="sOfflineNoNetworkMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_no_network_message_default" placeholder="This computer has no network connection. Please check the cable or Wi-Fi. If that does not help, please contact IT."></textarea>
-        </details>
-        <details class="cause"><summary data-i18n="offline_cause_dns">Name resolution (DNS)</summary>
-          <label class="check"><input type="checkbox" data-offline-cause="dns"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
-          <label for="sOfflineDnsTitle" data-i18n="offline_title">Title</label>
-          <input id="sOfflineDnsTitle" maxlength="120" data-i18n-placeholder="offline_dns_title_default" placeholder="Name resolution problem">
-          <label for="sOfflineDnsMessage" data-i18n="offline_message">Text</label>
-          <textarea id="sOfflineDnsMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_dns_message_default" placeholder="Name resolution is failing. Some services cannot be reached at the moment."></textarea>
-        </details>
-        <details class="cause"><summary data-i18n="offline_cause_local_network">Local network</summary>
-          <label class="check"><input type="checkbox" data-offline-cause="local_network"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
-          <label for="sOfflineLocalNetworkTitle" data-i18n="offline_title">Title</label>
-          <input id="sOfflineLocalNetworkTitle" maxlength="120" data-i18n-placeholder="offline_local_network_title_default" placeholder="Network problem">
-          <label for="sOfflineLocalNetworkMessage" data-i18n="offline_message">Text</label>
-          <textarea id="sOfflineLocalNetworkMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_local_network_message_default" placeholder="There is a network problem in your area. Some systems cannot be reached at the moment."></textarea>
-        </details>
-        <details class="cause"><summary data-i18n="offline_cause_internet">Internet</summary>
-          <label class="check"><input type="checkbox" data-offline-cause="internet"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
-          <label for="sOfflineInternetTitle" data-i18n="offline_title">Title</label>
-          <input id="sOfflineInternetTitle" maxlength="120" data-i18n-placeholder="offline_internet_title_default" placeholder="Internet problem">
-          <label for="sOfflineInternetMessage" data-i18n="offline_message">Text</label>
-          <textarea id="sOfflineInternetMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_internet_message_default" placeholder="The internet connection is disrupted. Internal systems keep working."></textarea>
-        </details>
-        <details class="cause"><summary data-i18n="offline_cause_unknown">Unknown (no targets)</summary>
-          <label class="check"><input type="checkbox" data-offline-cause="unknown"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
-          <label for="sOfflineTitle" data-i18n="offline_title">Title</label>
-          <input id="sOfflineTitle" maxlength="120" data-i18n-placeholder="offline_title_default" placeholder="Connection problem">
-          <label for="sOfflineMessage" data-i18n="offline_message">Text</label>
-          <textarea id="sOfflineMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_message_default" placeholder="The connection to the status server is interrupted. New messages cannot arrive at the moment."></textarea>
-        </details>
-        <details class="cause"><summary><span data-i18n="offline_cause_server_only">Only this server (the network works) – admin recipients only</span> <span id="sOfflineNobodyShort" class="nobody" hidden>⚠ <span data-i18n="offline_admins_short">no recipient chosen</span></span></summary>
-          <label class="check"><input type="checkbox" data-offline-cause="server_only"><span data-i18n="offline_cause_show">Show a message for this cause</span></label>
-          <p class="hint" data-i18n="offline_admins_hint">Everyone else sees nothing new: for them, everything works.</p>
-          <label data-i18n="offline_admins">Admin recipients</label>
-          <div id="sOfflineAdmins"></div>
-          <p id="sOfflineNobody" class="nobody" role="status" hidden>⚠ <span data-i18n="offline_admins_warning">If only this server fails, nobody is told. Choose at least one recipient.</span></p>
-          <label for="sOfflineAdminTitle" data-i18n="offline_admin_title">Title for admins</label>
-          <input id="sOfflineAdminTitle" maxlength="120" data-i18n-placeholder="offline_admin_title_default" placeholder="Notiflag server not reachable">
-          <label for="sOfflineAdminMessage" data-i18n="offline_admin_message">Text for admins</label>
-          <textarea id="sOfflineAdminMessage" maxlength="1500" rows="2" data-i18n-placeholder="offline_admin_message_default" placeholder="The network works, but the Notiflag server does not answer. Please check the server."></textarea>
-        </details>
-        <p class="hint" data-i18n="offline_informed_hint">The standard texts do not say that IT already knows – a single computer without network is news to IT. Add it yourself only if your monitoring really makes sure of it.</p>
-        <div class="row" style="align-items:flex-end;margin-top:10px">
-          <div style="flex:0 1 auto"><label for="sOfflinePreviewCause" data-i18n="offline_preview">Preview</label>
-            <select id="sOfflinePreviewCause">
-              <option value="no_network" data-i18n="offline_cause_no_network">No network on this computer</option>
-              <option value="dns" data-i18n="offline_cause_dns">Name resolution (DNS)</option>
-              <option value="local_network" data-i18n="offline_cause_local_network">Local network</option>
-              <option value="internet" data-i18n="offline_cause_internet">Internet</option>
-              <option value="unknown" data-i18n="offline_cause_unknown">Unknown (no targets)</option>
-              <option value="server_only" data-i18n="offline_cause_server_only">Only this server (the network works) – admin recipients only</option>
-            </select></div>
+        <div class="flowstep setfind">
+          <h3 data-i18n="backup_restore_title">Restore a backup</h3>
+          <p class="hint" data-i18n="backup_restore_hint">Replaces all data of this server; the current state is saved on the server first.</p>
+          <label for="bkFile" data-i18n="backup_file">Backup file</label>
+          <input id="bkFile" type="file" accept=".nfbackup,.zip">
+          <label for="bkRestorePassword" data-i18n="backup_restore_password">Password of the backup</label>
+          <input id="bkRestorePassword" type="password" autocomplete="off" maxlength="1024">
+          <button type="button" class="btn ghost" id="bkCheck" data-i18n="backup_check">Check backup</button>
+          <div id="bkPreview" hidden></div>
+          <div class="msg" id="bkRestoreMsg" role="status"></div>
         </div>
-        <div class="bar warning" id="sOfflinePreview" style="margin-top:8px"></div>
-        <p class="hint" data-i18n="offline_monitoring_hint">Computers only notice an outage while they are running. Also watch this server with your monitoring (GET /health), so an outage is reported at night too.</p>
-      </fieldset>
-      <button class="btn" data-i18n="save" data-msg="offlineMsg" style="margin-top:16px">Save</button>
-      <div class="msg" id="offlineMsg" role="status"></div>
-    </div>
-    <div class="panel" data-sub="alarm" hidden>
-      <h2 data-i18n="alarm">Silent alarm</h2>
-      <p class="hint" data-i18n="alarm_hint">A user presses a key combination on their computer and the chosen recipients get a message at once. Nothing appears on the computer where it was pressed. For reception desks, counters and anyone who may need help without drawing attention.</p>
-      <p class="hint"><span data-i18n="alarm_who">Who gets the alarm is set with the rules.</span> <a href="#rules/alarm" data-i18n="alarm_who_link">Go to the rules</a></p>
-      <label class="check"><input id="sAlarmEnabled" type="checkbox"><span data-i18n="alarm_enabled">Allow the silent alarm on all computers</span></label>
-      <label for="sAlarmHotkey" data-i18n="alarm_hotkey">Key combination</label>
-      <input id="sAlarmHotkey" maxlength="40" placeholder="Ctrl+Alt+Shift+H">
-      <p class="hint" data-i18n="alarm_hotkey_hint">Ctrl, Alt, Shift or Win plus a function key (Ctrl+Shift+F12), or two or three of them plus a character (Ctrl+Alt+Shift+H, the same as AltGr+Shift+H). Not Ctrl+Alt plus a character alone: that is AltGr and types @ or €. Choose one nobody presses by accident and that no other program uses.</p>
-      <label class="check"><input id="sAlarmDouble" type="checkbox"><span data-i18n="alarm_double">Press twice: the key combination has to be pressed twice within 3 seconds (against false alarms)</span></label>
-      <label data-i18n="alarm_bar_texts">Texts on the recipients' bars</label>
-      <p class="hint" data-i18n="alarm_bar_texts_hint">Leave empty for the standard text in the server language. In “Taken care of” {user} is replaced by who took it.</p>
-      <div class="row">
-        <div><label for="sClaimHint" data-i18n="claim_hint_label">Click to take it</label><input id="sClaimHint" maxlength="80" data-i18n-placeholder="claim_hint_default" placeholder="Click: I'll take care of it"></div>
-        <div><label for="sClaimed" data-i18n="claimed_label">Taken care of</label><input id="sClaimed" maxlength="80" data-i18n-placeholder="claimed_default" placeholder="{user} is on it"></div>
-        <div><label for="sClearHint" data-i18n="clear_hint_label">Click to give the all-clear</label><input id="sClearHint" maxlength="80" data-i18n-placeholder="clear_hint_default" placeholder="Click: send all-clear"></div>
       </div>
-      <label for="sClaimQuestion" data-i18n="claim_question_label">Question when taking it</label>
-      <textarea id="sClaimQuestion" maxlength="400" rows="2" data-i18n-placeholder="claim_question_default" placeholder="Will you take care of this alarm?"></textarea>
-      <label for="sClearQuestion" data-i18n="clear_question_label">Question before the all-clear</label>
-      <textarea id="sClearQuestion" maxlength="400" rows="2" data-i18n-placeholder="clear_question_default" placeholder="Is everything all right again?"></textarea>
-      <div class="row">
-        <div><label for="sAlarmCooldown" data-i18n="alarm_cooldown">Ignore repeats for (s)</label><input id="sAlarmCooldown" type="number" min="0" max="86400"></div>
-        <div><label for="sAlarmMinutes" data-i18n="alarm_minutes">End after (min, 0 = when resolved)</label><input id="sAlarmMinutes" type="number" min="0" max="10080"></div>
-      </div>
-      <p class="hint" data-i18n="alarm_limits_hint">While an alarm from a computer is open, pressing again there changes nothing. At most 5 alarms per 10 minutes are raised on this server; further ones are only logged.</p>
-      <label data-i18n="alarm_test">Test alarms</label>
-      <p class="hint" data-i18n="alarm_test_hint">Test alarms run through everything – recipients, “I'll take care of it”, fallback and escalation – but say TEST ALARM in the title and never hold up a real alarm.</p>
-      <div class="row" style="align-items:flex-end">
-        <div style="flex:1"><label for="sTestComputer" data-i18n="alarm_test_from">Raise one now, as if from computer</label>
-          <input id="sTestComputer" maxlength="64" list="sTestComputerList" placeholder="PC-EMPFANG-01"><datalist id="sTestComputerList"></datalist></div>
-        <button type="button" class="btn ghost" id="sTestRaise" data-i18n="alarm_test_raise">Raise test alarm</button>
-      </div>
-      <p class="hint" id="sTestModeState"></p>
-      <div class="row">
-        <button type="button" class="btn ghost small" id="sTestModeOn" data-i18n="alarm_test_mode_on">Drill: test mode for 60 minutes</button>
-        <button type="button" class="btn ghost small" id="sTestModeOff" data-i18n="alarm_test_mode_off" hidden>End test mode</button>
-      </div>
-      <div class="msg" id="testMsg" role="status"></div>
-      <label data-i18n="notify">Notifications in this browser</label>
-      <p class="hint" id="sNotifyState"></p>
-      <button type="button" class="btn ghost small" id="sNotify" data-i18n="notify_enable" hidden>Turn on notifications</button>
-      <button class="btn" data-i18n="save" data-msg="alarmMsg">Save</button>
-      <div class="msg" id="alarmMsg" role="status"></div>
-    </div>
-    <div class="panel" data-sub="sounds" hidden>
-      <h2 data-i18n="sounds">Sounds</h2>
-      <p class="hint" data-i18n="sounds_hint">Desktops play a sound when a new message appears – once, for the most urgent new one. Windows sounds follow each computer's sound scheme and volume. Your own sounds: WAV, up to 1 MB. Never on the computer that raised a silent alarm.</p>
-      <div id="sSounds"></div>
-      <button class="btn" data-i18n="save" data-msg="soundsMsg">Save</button>
-      <div class="msg" id="soundsMsg" role="status"></div>
-    </div>
-  </form>
-  <div class="grid even" data-sub="backup" hidden>
-    <div>
-      <div class="panel">
-        <h2 data-i18n="backup_download_title">Download a backup</h2>
-        <p class="hint" data-i18n="backup_download_hint">A backup holds all data of this server: messages, settings, logo, sounds, groups, rules, sources and computers. Not in it: the .env file with tokens and passwords – keep it safe separately.</p>
-        <label for="bkPassword" data-i18n="backup_password">Password for the backup</label>
-        <input id="bkPassword" type="password" autocomplete="new-password" maxlength="1024">
-        <label for="bkPassword2" data-i18n="backup_password_repeat">Repeat the password</label>
-        <input id="bkPassword2" type="password" autocomplete="new-password" maxlength="1024">
-        <p class="hint" id="bkPasswordHint"></p>
-        <button type="button" class="btn" id="bkDownload" data-i18n="backup_download" style="margin-top:14px">Download backup</button>
-        <div class="msg" id="bkMsg" role="status"></div>
-      </div>
-      <div class="panel">
-        <h2 data-i18n="backup_restore_title">Restore a backup</h2>
-        <p class="hint" data-i18n="backup_restore_hint">Replaces all data of this server with the backup. The current state is saved on the server first, so you can go back to it.</p>
-        <label for="bkFile" data-i18n="backup_file">Backup file</label>
-        <input id="bkFile" type="file" accept=".nfbackup,.zip">
-        <label for="bkRestorePassword" data-i18n="backup_restore_password">Password of the backup</label>
-        <input id="bkRestorePassword" type="password" autocomplete="off" maxlength="1024">
-        <button type="button" class="btn ghost" id="bkCheck" data-i18n="backup_check" style="margin-top:14px">Check backup</button>
-        <div id="bkPreview" hidden></div>
-        <div class="msg" id="bkRestoreMsg" role="status"></div>
-      </div>
-    </div>
-    <div class="panel">
-      <h2 data-i18n="backup_auto_title">Backups on the server</h2>
+      <h3 data-i18n="backup_auto_title">Backups on the server</h3>
       <p class="hint" id="bkAutoHint"></p>
-      <div class="row" style="align-items:flex-end">
-        <div style="flex:0 1 auto;min-width:0"><label for="bkKeep" data-i18n="backup_keep">Automatic backups to keep (0 = off)</label><input id="bkKeep" type="number" min="0" max="365" style="max-width:120px"></div>
-        <div><button type="button" class="btn small" id="bkKeepSave" data-i18n="save">Save</button></div>
-      </div>
-      <button type="button" class="btn ghost small" id="bkNow" data-i18n="backup_now" style="margin-top:14px">Save a backup on the server now</button>
+      <form novalidate>
+        <div class="set"><div class="about"><label for="bkKeep" data-i18n="backup_keep">Automatic backups to keep (0 = off)</label></div><div class="ctl"><input id="bkKeep" type="number" min="0" max="365" required></div></div>
+      </form>
       <div class="table"><table>
         <thead><tr><th data-i18n="backup_when">Date</th><th data-i18n="backup_kind">Kind</th><th data-i18n="backup_size">Size</th><th></th></tr></thead>
         <tbody id="bkList"></tbody>
       </table></div>
+      <button type="button" class="btn ghost small" id="bkNow" data-i18n="backup_now" style="margin-top:14px">Save a backup on the server now</button>
       <div class="msg" id="bkListMsg" role="status"></div>
     </div>
+
+    <div class="setbar" id="settingsBar" hidden>
+      <span id="setCount" role="status"></span><div class="msg" id="settingsMsg" role="status"></div>
+      <span class="acts"><button type="button" class="btn ghost" id="setDiscard" data-i18n="set_discard">Discard</button>
+      <button type="button" class="btn" id="setSave" data-i18n="save">Save</button></span>
+    </div>
+  </div>
   </div>
 </section>
 

@@ -29,8 +29,8 @@ Meant for reception desks, counters, practices, law firms and anyone who may nee
 | *Allow the silent alarm on all computers* | off | Enables the key combination on all clients; off = it is removed again within seconds |
 | *Key combination* | `Ctrl+Alt+Shift+H` | Ctrl, Alt, Shift or Win plus a function key, or two or three of them plus a character. `AltGr` is read as `Ctrl+Alt`. Ctrl+Alt plus a character alone is refused (that is AltGr and types `@`, `€` …). Up to 0.6 the default was `Ctrl+Shift+F12`; saved settings keep their combination |
 | *Press twice* | off | The combination has to be pressed twice within 3 seconds, against accidental alarms. Clients before 0.7 still raise on the first press |
-| *Ignore repeats for (s)* | 300 | After an alarm ends, further presses from the same session are ignored this long |
-| *End after (min, 0 = when resolved)* | 0 | 0 = the alarm stays until someone resolves it |
+| *Ignore repeats for (s)* | 300 | Counted from when the alarm was raised: further alarms from the same session are ignored this long. Under *Rarely needed* |
+| *End after (min, 0 = when resolved)* | 0 | 0 = the alarm stays until someone resolves it. Under *Rarely needed* |
 
 ## Who gets the alarm
 
@@ -112,7 +112,7 @@ recipients depending on who raises it – for example from the HR department onl
 fallback without sending anything. Without a user, the one seen last at the computer counts. It uses what is saved.
 **Raise test alarm** beside it sends a [test alarm](#test) from there.
 
-Under *Sounds* you can also choose a sound, and under *Labels in front of the title* a label, for the silent alarm.
+Under *Settings → Bar and sounds* you can also choose a sound, and under *Labels in front of the title* a label, for the silent alarm.
 
 **Choosing the key combination:** it must contain Ctrl, Alt or Win, and two modifiers with a character key – so normal
 typing and shortcuts such as Ctrl+C keep working. Pick one nobody presses by accident and no other program uses.
@@ -142,7 +142,7 @@ strong violet and can be taken anew. **Messages** then shows "no all-clear after
 everyone again".
 
 The texts (“Click: I'll take care of it”, “{user} is on it”, “Click: send all-clear” and both questions) can be
-changed under **Settings → Silent alarm → Texts on the recipients' bars**, for example “Click: COMING!!!”. Empty
+changed under **Settings → Silent alarm → Rarely needed**, for example “Click: COMING!!!”. Empty
 keeps the standard text in the server language.
 
 Administrators take it under **Messages → Active** with **I'll take care of it**; the service provider sees in the
@@ -153,7 +153,7 @@ hub who took it. Clients before 0.7 keep showing the alarm without claiming.
 **Test alarms** run through everything – recipients, "I'll take care of it", fallback, escalation – but say
 "TEST ALARM –" (in the server language) in the title, do not count as alarms in the hub and never hold up a real alarm (an open test alarm
 from the same computer ends when a real one comes; cooldown and limit leave tests out). Under
-**Settings → Silent alarm → Test alarms**:
+**Settings → Silent alarm → Rarely needed**:
 
 - **Raise test alarm** (also under **Rules → Silent alarm**): Notiflag asks first and names the recipients, because the test
   alarm goes to real people. It runs as if from a chosen computer (its client has to be running). For the
@@ -176,8 +176,8 @@ used by another program, or the character is missing from the keyboard layout).
 
 - While an alarm from a session is open, pressing again there changes nothing.
 - The client ignores a second press within 10 seconds.
-- After an alarm ends, the server ignores further presses from the same session for the configured cooldown (default
-  5 minutes).
+- From the moment an alarm is raised, the server ignores further alarms from the same session for the configured
+  cooldown (default 5 minutes), even if the first one has ended.
 - At most 5 alarms per 10 minutes per server; further ones are refused and logged.
 - If the server is unreachable, the client retries for about a minute.
 

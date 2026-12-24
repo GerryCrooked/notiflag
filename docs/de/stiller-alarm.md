@@ -29,8 +29,8 @@ Gedacht für Empfang, Schalter, Praxen, Kanzleien und alle, die unauffällig Hil
 | *Stillen Alarm auf allen Computern erlauben* | aus | Schaltet die Tastenkombination auf allen Clients ein; aus = sie wird innerhalb von Sekunden wieder entfernt |
 | *Tastenkombination* | `Ctrl+Alt+Shift+H` | Strg, Alt, Umschalt oder Win plus eine Funktionstaste, oder zwei bis drei davon plus ein Zeichen. `AltGr` wird als `Ctrl+Alt` verstanden. Strg+Alt plus Zeichen allein wird abgelehnt (das ist AltGr und tippt `@`, `€` …). Bis 0.6 war `Ctrl+Shift+F12` Standard; gespeicherte Einstellungen behalten ihre Kombination |
 | *Zweimal drücken* | aus | Die Kombination muss innerhalb von 3 Sekunden zweimal gedrückt werden; gegen versehentliches Auslösen. Clients vor 0.7 lösen weiter beim ersten Drücken aus |
-| *Wiederholungen ignorieren für (s)* | 300 | Nach dem Ende eines Alarms ignoriert Notiflag weitere Auslösungen derselben Sitzung so lange |
-| *Beenden nach (min, 0 = bei Erledigt)* | 0 | 0 = der Alarm bleibt, bis jemand ihn entwarnt |
+| *Wiederholungen ignorieren für (s)* | 300 | Gezählt ab dem Auslösen: So lange ignoriert Notiflag weitere Alarme derselben Sitzung. Steht unter *Selten gebraucht* |
+| *Beenden nach (min, 0 = bei Erledigt)* | 0 | 0 = der Alarm bleibt, bis jemand ihn entwarnt. Steht unter *Selten gebraucht* |
 
 ## Wer den Alarm bekommt
 
@@ -114,7 +114,7 @@ Geschäftsleitung.
 Ersatzempfänger, ohne etwas zu senden. Ohne Benutzer zählt, wer zuletzt an dem Computer angemeldet war. Geprüft wird der
 gespeicherte Stand. **Probealarm auslösen** daneben schickt einen [Probealarm](#testen) von dort.
 
-Zusätzlich lassen sich unter *Töne* ein eigener Ton und unter *Bezeichnungen vor dem Titel* ein eigenes Etikett für
+Zusätzlich lassen sich unter *Einstellungen → Leiste und Töne* ein eigener Ton und unter *Bezeichnungen vor dem Titel* ein eigenes Etikett für
 den stillen Alarm festlegen.
 
 **Tastenkombination wählen:** Sie muss Strg, Alt oder Win enthalten, bei einem Zeichen zwei Zusatztasten – so
@@ -145,7 +145,7 @@ kräftigem Violett an **alle** Computer und kann neu übernommen werden. Unter *
 „keine Entwarnung nach der Übernahme – wieder an alle geschickt“.
 
 Die Texte dazu („Klicken: Ich kümmere mich“, „{user} kümmert sich“, „Klicken: Entwarnung senden“ und die beiden
-Fragen) lassen sich unter **Einstellungen → Stiller Alarm → Texte auf den Leisten der Empfänger** frei wählen,
+Fragen) lassen sich unter **Einstellungen → Stiller Alarm → Selten gebraucht** frei wählen,
 zum Beispiel „Klicken: COMING!!!“. Leer bleibt der Standardtext in der Serversprache.
 
 Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der Dienstleister sieht im Hub, wer
@@ -156,7 +156,7 @@ Admins übernehmen unter **Meldungen → Aktiv** mit **Ich kümmere mich**; der 
 **Probealarme** laufen durch alles – Empfänger, „Ich kümmere mich“, Ersatzempfänger, Eskalation –, tragen aber
 „PROBEALARM –“ (in der eingestellten Sprache) im Titel, zählen im Hub nicht als Alarm und halten nie einen echten Alarm auf (ein offener
 Probealarm vom selben Computer wird bei einem echten Alarm beendet; Sperrzeit und Grenze zählen Probealarme nicht).
-Unter **Einstellungen → Stiller Alarm → Probealarme**:
+Unter **Einstellungen → Stiller Alarm → Selten gebraucht**:
 
 - **Probealarm auslösen** (auch unter **Regeln → Stiller Alarm**): Notiflag fragt vorher nach und nennt die Empfänger, denn der
   Probealarm geht an echte Leute. Er läuft, als käme er von einem gewählten Computer (der Client muss dort laufen). Für die
@@ -179,8 +179,8 @@ Beispiel: schon von einem anderen Programm belegt, oder das Zeichen fehlt im Tas
 
 - Solange ein Alarm einer Sitzung offen ist, ändert erneutes Drücken dort nichts.
 - Der Client ignoriert ein zweites Drücken innerhalb von 10 Sekunden.
-- Nach dem Ende ignoriert der Server weitere Auslösungen derselben Sitzung für die eingestellte Sperrzeit
-  (Standard 5 Minuten).
+- Ab dem Auslösen ignoriert der Server weitere Alarme derselben Sitzung für die eingestellte Sperrzeit
+  (Standard 5 Minuten), auch wenn der erste schon beendet ist.
 - Höchstens 5 Alarme pro 10 Minuten pro Server; weitere werden abgelehnt und protokolliert.
 - Ist der Server nicht erreichbar, versucht der Client es etwa eine Minute lang.
 

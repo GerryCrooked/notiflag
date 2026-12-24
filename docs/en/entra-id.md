@@ -101,7 +101,7 @@ If the file is missing in the container, the server stops at start with a messag
 
 There is no client secret for Entra, only the certificate.
 
-After `docker compose up -d`, use **Settings → General → Entra ID → Test connection** in the web UI. An error is shown with
+After `docker compose up -d`, use **Settings → Connections → Entra ID → Test connection** in the web UI. An error is shown with
 Microsoft's complete text including the `AADSTS` code. The most common ones:
 
 | Message | Cause |
@@ -129,7 +129,7 @@ group** and **Entra user**: type at least two characters of the name and tick th
 - Entra groups can also decide, by **who raises a silent alarm**, who receives it, see
   [rules](silent-alarm.md#rules-other-recipients-depending-on-who-raises-it).
 - If Microsoft cannot be reached, the last known members stay valid; the settings then say *Out of date*.
-- Somebody does not get a message: **Settings → General → Entra ID → Members** shows whom a group reaches and on which
+- Somebody does not get a message: **Settings → Connections → Entra ID → Members** shows whom a group reaches and on which
   computer the account was last verified.
 
 ## How the client proves who is signed in

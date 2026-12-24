@@ -13,7 +13,9 @@ order: 10
 Alles, was Anwender sehen und hören, stellst du unter **Einstellungen** ein. Nach **Speichern** gilt es sofort
 auf allen Clients – ohne Neuverteilung.
 
-## Branding
+## Erscheinungsbild
+
+**Einstellungen → Erscheinungsbild**:
 
 | Einstellung | Standard | Hinweise |
 |---|---|---|
@@ -25,19 +27,19 @@ auf allen Clients – ohne Neuverteilung.
 
 ## Die Leiste
 
-**Einstellungen → Leiste**:
+**Einstellungen → Leiste und Töne**; was mit ° markiert ist, steht unter *Selten gebraucht*:
 
 | Einstellung | Standard | Bereich | Hinweise |
 |---|---|---|---|
 | *Position* | Oben | Oben, Unten | |
 | *Höhe (px)* | 44 | 24–160 | Normale Höhe, wird pro Monitor nach DPI skaliert |
-| *Höhe bei neuer Meldung (px)* | 88 | Höhe – 300 | Eine neue Meldung erscheint zuerst größer … |
-| *…für (s)* | 5 | | … und schrumpft nach dieser Zeit |
+| *Höhe bei neuer Meldung (px)* ° | 88 | Höhe – 300 | Eine neue Meldung erscheint zuerst größer … |
+| *Höhe bei neuer Meldung: wie lange (s)* ° | 5 | 0–60 | … und schrumpft nach dieser Zeit |
 | *„Behoben“ anzeigen für (s)* | 90 | 0–3600 | So lange bleibt die grüne Leiste „Behoben“ sichtbar |
 | *Auf jedem Monitor anzeigen* | an | | Aus = nur auf dem Hauptmonitor |
-| *Über Vollbildfenstern sichtbar bleiben* | an | | Siehe [Windows-Client](windows-client.md#vollbild-und-remotedesktop) |
-| *Wenn eine Remotedesktop-Sitzung einen Monitor ausfüllt* | Ausblenden | | Ausblenden, darüber anzeigen oder (experimentell) aus dem Vollbild nehmen |
-| *Bezeichnungen vor dem Titel* | Standardtext der Sprache | | Das Etikett vor dem Titel pro Art. Leer: „Störung“, „Einschränkung“, „Hinweis“, „Behoben“, „Stiller Alarm“ in der Serversprache |
+| *Über Vollbildfenstern sichtbar bleiben* ° | an | | Siehe [Windows-Client](windows-client.md#vollbild-und-remotedesktop) |
+| *Wenn eine Remotedesktop-Sitzung einen Monitor ausfüllt* ° | Ausblenden | | Ausblenden, darüber anzeigen oder (experimentell) aus dem Vollbild nehmen |
+| *Bezeichnungen vor dem Titel* ° | Standardtext der Sprache | | Das Etikett vor dem Titel pro Art. Leer: „Störung“, „Einschränkung“, „Hinweis“, „Behoben“, „Stiller Alarm“ in der Serversprache |
 
 Die Vorschau oben auf der Seite **Meldungen** zeigt, wie die Leiste mit diesen Einstellungen aussieht.
 
@@ -48,20 +50,21 @@ gespeichert; unveränderte Werte werden beim Update geleert und folgen danach eb
 
 Ohne diese Einstellung zeigen Clients, die den Server nicht mehr erreichen, weiter den zuletzt bekannten Stand – und
 sonst nichts; `server unreachable` steht dann nur im [Client-Log](windows-client.md#log). Unter **Einstellungen →
-Leiste → Server nicht erreichbar** legst du fest, dass sie nach einer Weile eine eigene Meldung zeigen.
+Server nicht erreichbar** legst du fest, dass sie nach einer Weile eine eigene Meldung zeigen. Die Seite folgt dem
+Ablauf am Computer: *Wann melden?*, *Was prüft der Computer dann?*, *Wer sieht was?*
 
 | Einstellung | Standard | Bereich | Hinweise |
 |---|---|---|---|
 | *Meldung anzeigen, wenn der Server nicht erreichbar ist* | aus | | Aus = alles wie bisher. Die Felder darunter sind dann ausgegraut |
 | *Auslösen nach* | 3 Minuten | 1–60 Minuten oder 2–100 fehlgeschlagene Verbindungsversuche | Werte außerhalb begrenzt der Server |
 | *Art der Meldung* | Einschränkung | Hinweis, Einschränkung, Störung | Farbe und Bezeichnung wie bei normalen Meldungen |
-| *Prüfziele* | keine | bis zu 5, je lokal oder extern | siehe [Ursache erkennen](#ursache-erkennen) |
+| *Ziel hinzufügen* | keine Prüfziele | bis zu 5, je lokal oder extern | siehe [Ursache erkennen](#ursache-erkennen) |
 | *Benutzer dürfen die Meldung ausblenden* | an | | Siehe [Laptops und unterwegs](#laptops-und-unterwegs) |
 | *Unterwegs nichts anzeigen* | an | | Siehe [Laptops und unterwegs](#laptops-und-unterwegs) |
 | *Meldung bei dieser Ursache anzeigen* | an, je Ursache | | Aus = bei dieser Ursache bleibt die Leiste, wie sie ist |
 | *Titel und Text je Ursache* | Standardtexte, siehe unten | Titel bis 120, Text bis 1500 Zeichen | Leer: Standardtext der Serversprache. `{since}` wird zur Uhrzeit (HH:MM) des ersten fehlgeschlagenen Versuchs |
 
-Eine Vorschau unter den Feldern zeigt für jede Ursache, wie die Meldung in der Leiste aussieht. Die Art der Meldung
+Unter *Wer sieht was?* wählst du eine Ursache; daneben stehen ihre Texte, darunter die Vorschau der Leiste. Die Art der Meldung
 gilt für alle Ursachen gemeinsam.
 
 So verhält sich der Client:
@@ -116,7 +119,8 @@ nicht – nur dort erscheint „Netzwerkstörung“; alle anderen Computer errei
 Der Server ist dafür nicht nötig.
 
 Dafür trägst du bis zu 5 **Prüfziele** ein, jeweils mit einem Namen für das Log und der Art **lokal** (im eigenen
-Netz: Domain-Controller, Fileserver) oder **extern** (außerhalb: ein DNS-Server im Internet, eine Website):
+Netz: Domain-Controller, Fileserver) oder **extern** (außerhalb: ein DNS-Server im Internet, eine Website). Unter den
+Zielen steht, welche Ursachen sich damit noch nicht erkennen lassen:
 
 - `host:port` für eine TCP-Verbindung, z. B. `dc01.firma.local:445` oder `8.8.8.8:443`
 - eine Webadresse, z. B. `https://notiflag.de`. Jede Antwort zählt als erreichbar, auch 4xx und 5xx; nur
@@ -176,7 +180,7 @@ keine Störung zu melden.
 
 **Admin-Empfänger** wählst du wie die Empfänger einer Meldung: Computer, AD-Benutzer, -Gruppen und OUs, Entra ID,
 Benachrichtigungsgruppen. Der Server entscheidet für jeden Computer und Benutzer selbst, ob er dazugehört, und
-schickt ihm nur dieses Ja oder Nein mit *Titel für Admins* und *Text für Admins*. Gruppen werden also nicht auf den
+schickt ihm nur dieses Ja oder Nein mit *Titel* und *Text* dieser Ursache. Gruppen werden also nicht auf den
 Computern aufgelöst, und kein Computer bekommt eine Liste von Personen. Weil der Client die Antwort in `offline.json`
 speichert, gilt sie auch nach einem Neustart ohne Server. Ändert sich eine Gruppe, gilt das ab der nächsten Antwort
 des Servers.
@@ -191,7 +195,7 @@ Server melden, siehst du in der [Übersicht unter Computer](windows-client.md#co
 
 ## Töne
 
-**Einstellungen → Töne**: Für jede Art – stiller Alarm, Störung, Einschränkung, Hinweis, Behoben – wählst du
+**Einstellungen → Leiste und Töne**: Für jede Art – stiller Alarm, Störung, Einschränkung, Hinweis, Behoben – wählst du
 
 - *Kein Ton* (Standard),
 - einen Windows-Ton (`SystemHand`, `SystemExclamation`, `SystemAsterisk`, `SystemNotification`, `SystemDefault`,
@@ -209,7 +213,7 @@ So klingt es an den Arbeitsplätzen:
 
 ## Sprache
 
-*Einstellungen → Branding → Sprache* legt die Sprache der Weboberfläche **und** aller Standardtexte auf den
+*Einstellungen → Erscheinungsbild → Sprache* legt die Sprache der Weboberfläche **und** aller Standardtexte auf den
 Arbeitsplätzen fest: Bezeichnungen, Titel und Meldung des stillen Alarms, die Texte zum Übernehmen und das Präfix
 PROBEALARM. Was du in diese Felder selbst einträgst, bleibt; leere Felder folgen der Sprache.
 
@@ -229,7 +233,7 @@ gekennzeichnet – Korrekturen sind willkommen (siehe unten).
 
 ### Sprache ergänzen oder ändern
 
-Der Bereich **Sprachen** unter *Einstellungen → Allgemein* listet alle Sprachen und wie viele Texte noch fehlen.
+Der Bereich **Sprachen** unter *Einstellungen → Erscheinungsbild → Selten gebraucht* listet alle Sprachen und wie viele Texte noch fehlen.
 
 - **Texte einer eingebauten Sprache ändern:** *Herunterladen*, die gewünschten Texte bearbeiten, die Datei mit
   demselben Code hochladen. Nur was in deiner Datei steht, ersetzt die eingebauten Texte; *Eigene Datei entfernen*

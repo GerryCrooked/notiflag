@@ -72,14 +72,15 @@ const TEST_DATA = /^(klicktest|kaputt|kasse|empfang|edv|standort|kritis|mail|vpn
 
 // english: false for other languages than German (they are checked by scripts/i18n-check.py and review).
 async function checkPage(page, request, step, { english: checkEnglish = true } = {}) {
-  const english = checkEnglish ? await englishWords(request) : new Set();
+  const words = await englishWords(request); // fills the standard texts as well
+  const english = checkEnglish ? words : new Set();
   const problems = [];
   for (const { text, staticText, where } of await visibleTexts(page)) {
     if (/\b(null|undefined|NaN)\b/.test(text)) problems.push(`${where}: "${text}" shows null/undefined`);
     const template = where.endsWith('[placeholder]') && templates.has(text);
     if (!staticText && !template && /\{[a-z_]+\}/.test(text)) problems.push(`${where}: "${text}" has an unfilled placeholder`);
     if (TEST_DATA.test(text)) continue;
-    const found = (text.replace(/\{\w+\}|[\w.-]+\.json/g, " ").match(/[A-Za-zÄÖÜäöüß]{3,}/g) || []).filter((w) => english.has(w.toLowerCase()));
+    const found = (text.replace(/\{\w+\}|[\w.-]+\.json|[\w.-]+\.local\b|\blocal:/g, " ").match(/[A-Za-zÄÖÜäöüß]{3,}/g) || []).filter((w) => english.has(w.toLowerCase()));
     if (found.length) problems.push(`${where}: "${text}" looks English (${found.join(', ')})`);
   }
   expect(problems, `UI texts after "${step}"`).toEqual([]);

@@ -65,7 +65,7 @@ with their fixes in [Connect your monitoring → Troubleshooting](monitoring.md#
 | Server does not start, log: `ENTRA_CERT_PATH … is the key mounted?` | The key file is missing in the container: `docker compose config \| grep entra.pem` |
 | *Test connection* shows `AADSTS…` | See [Entra ID → set up the server](entra-id.md#set-up-the-server) |
 | **Computers** says *no Entra ID sign-in* | PC not joined to Entra or without a primary refresh token (`dsregcmd /status`). [Test](entra-id.md#test-the-clients-sign-in) on the PC |
-| A group message does not reach somebody | **Settings → General → Entra ID → Members**: is the account in it, and is a computer verified for it? |
+| A group message does not reach somebody | **Settings → Connections → Entra ID → Members**: is the account in it, and is a computer verified for it? |
 
 ## License and hub
 

@@ -1,5 +1,5 @@
-// Settings → Bar → "Server not reachable" (0.13): off by default, fields greyed out
-// until the box is ticked, the attempts hint with the client's waiting times, targets with
+// Settings → "Server not reachable" (0.13): off by default, fields greyed out
+// until the box is ticked, the time until it shows with the client's waiting times, targets with
 // local/external, texts per cause with a preview, saving and loading, and what desktops get in
 // display.offline.
 const { test, expect, signIn, checkPage } = require('./fixtures');
@@ -23,22 +23,23 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   expect((await api.put('/api/admin/settings', { data: { ...before, offline_admin_recipients: ['host:ADM-*'] } })).ok()).toBeTruthy();
 
   await signIn(page);
-  await page.goto('/#settings/bar');
+  await page.goto('/#settings/offline');
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Server nicht erreichbar' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Server nicht erreichbar', exact: true })).toBeVisible();
   const box = page.getByLabel('Meldung anzeigen, wenn der Server nicht erreichbar ist');
   await expect(box).not.toBeChecked();
   for (const id of ['#sOfflineValue', '#sOfflineUnit', '#sOfflineSeverity', '#sOfflineTitle', '#sOfflineMessage', '#sOfflineAdminTitle']) {
     await expect(page.locator(id)).toBeDisabled();
   }
-  await expect(page.locator('#sOfflineChecks input').first()).toBeDisabled();
+  await expect(page.locator('#sOfflineAdd')).toBeDisabled();
 
   await box.check();
   await expect(page.locator('#sOfflineTitle')).toBeEnabled();
   await expect(page.locator('#sOfflineValue')).toHaveValue('3');
   // Preview with the standard texts of the server language, per cause; none says IT knows.
   const preview = page.locator('#sOfflinePreview');
-  const cause = page.locator('#sOfflinePreviewCause');
+  const cause = page.locator('#sOfflineCauses [aria-pressed="true"]');
+  const open = (key) => page.locator(`#sOfflineCauses [data-cause="${key}"]`).click();
   await expect(preview).toHaveClass(/warning/);
   await expect(preview).toHaveText(/^Einschränkung: Keine Netzwerkverbindung\s+–\s+Dieser PC hat keine Netzwerkverbindung\. Bitte Kabel oder WLAN prüfen\./);
   for (const [value, text] of [
@@ -48,11 +49,12 @@ test('message when the server is not reachable', async ({ page, request, api }) 
     ['unknown', /^Einschränkung: Verbindungsstörung\s+–\s+Die Verbindung zum Statusserver ist unterbrochen\./],
     ['server_only', /^Einschränkung: Notiflag-Server nicht erreichbar/],
   ]) {
-    await cause.selectOption(value);
+    await open(value);
+    await expect(cause).toHaveAttribute('data-cause', value);
     await expect(preview).toHaveText(text);
     await expect(preview).not.toContainText('informiert');
   }
-  await expect(page.locator('.cause')).toHaveCount(6);
+  await expect(page.locator('#sOfflineCauses button')).toHaveCount(6);
   // Laptops: hiding and "nothing when away" are on by default; every cause shows a message.
   const dismiss = page.getByLabel('Benutzer dürfen die Meldung ausblenden');
   const away = page.getByLabel('Unterwegs nichts anzeigen');
@@ -64,41 +66,44 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await away.uncheck();
   const show = (key) => page.locator(`[data-offline-cause="${key}"]`);
   for (const key of ['no_network', 'dns', 'local_network', 'internet', 'unknown', 'server_only']) await expect(show(key)).toBeChecked();
+  // Switched off: said in the list and instead of the preview.
+  await open('no_network');
   await show('no_network').uncheck();
-  await expect(page.locator('details.cause.off')).toHaveCount(1);
+  await expect(cause).toContainText('Aus: zeigt nichts');
+  await expect(preview).toHaveText('Aus: zeigt nichts');
   // Attempts: the hint shows the time with the waiting times of the client (5 + 10 + 15 + 20 s;
   // for 20: 5 + … + 60 = 390 s, then 7 × 60 s = 810 s).
-  const hint = page.locator('#sOfflineAttempts');
-  await expect(hint).toBeHidden();
-  // When counting starts, and how long noticing takes: for minutes and attempts alike.
-  const after = page.locator('#sOfflineAfterHint');
-  await expect(after).toContainText('bis zu 45 Sekunden');
+  const hint = page.locator('#sOfflineEta');
+  // Minutes: with up to 45 seconds until a computer notices.
+  await expect(hint).toHaveText('Erscheint etwa 3 bis 4 Minuten nach dem Ausfall.');
   await page.locator('#sOfflineUnit').selectOption('attempts');
   await page.locator('#sOfflineValue').fill('5');
-  await expect(hint).toContainText('5 Versuche ≈ 50 Sekunden');
-  await expect(after).toBeVisible();
+  await expect(hint).toHaveText('5 Versuche dauern mindestens 50 Sekunden.');
   await page.locator('#sOfflineValue').fill('20');
-  await expect(hint).toContainText('20 Versuche ≈ 14 Minuten');
-  await expect(hint).not.toContainText('≈ etwa');
+  await expect(hint).toHaveText('20 Versuche dauern mindestens 14 Minuten.');
   await page.locator('#sOfflineValue').fill('5');
-  // Own texts with {since}; typing shows that cause in the preview, which fills in the time.
+  // Own texts with {since}: the preview fills in the time.
   await page.locator('#sOfflineSeverity').selectOption('error');
-  await page.locator('summary', { hasText: 'Unbekannt (keine Prüfziele)' }).click();
+  await open('unknown');
   await page.locator('#sOfflineTitle').fill('Netz weg');
   await page.locator('#sOfflineMessage').fill('Seit {since} keine Verbindung. Bitte nicht anrufen.');
   await expect(preview).toHaveClass(/error/);
   await expect(preview).toHaveText(/^Störung: Netz weg\s+–\s+Seit \d\d:\d\d keine Verbindung\./);
-  await expect(cause).toHaveValue('unknown');
-  await page.locator('summary', { hasText: 'Internet' }).click();
+  await open('internet');
   // {since} in a title becomes the time as well (feedback 20.12.).
   await page.locator('#sOfflineInternetTitle').fill('Internet weg seit {since}');
-  await expect(cause).toHaveValue('internet');
   await expect(preview).toHaveText(/^Störung: Internet weg seit \d\d:\d\d\s+–\s+Das Internet ist gestört\./);
   await page.locator('#sOfflineInternetTitle').fill('Internet weg');
   await expect(preview).toHaveText(/^Störung: Internet weg\s+–\s+Das Internet ist gestört\./);
-  // Targets: a name is optional; the second row suggests "external".
+  // Targets: a name is optional; the second row suggests "external". Up to five, then no more.
   const rows = page.locator('#sOfflineChecks .checkrow');
-  await expect(rows).toHaveCount(5);
+  const add = page.locator('#sOfflineAdd');
+  await expect(rows).toHaveCount(0);
+  for (let n = 1; n <= 5; n += 1) { await add.click(); await expect(rows).toHaveCount(n); }
+  await expect(add).toBeHidden();
+  await page.getByRole('button', { name: 'Ziel 5 entfernen' }).click();
+  await expect(rows).toHaveCount(4);
+  await expect(add).toBeVisible();
   await expect(rows.nth(0).locator('select')).toHaveValue('local');
   await expect(rows.nth(1).locator('select')).toHaveValue('external');
   await rows.nth(0).locator('input').nth(0).fill('Domain-Controller');
@@ -109,24 +114,25 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   // the field (feedback 20.12.); nothing is sent.
   const bad = rows.nth(2).locator('input').nth(1);
   await rows.nth(2).locator('input').nth(0).fill('nur-ein-name');
-  const msg = page.locator('#offlineMsg');
-  await page.locator('[data-msg="offlineMsg"]').click();
-  await expect(msg).toHaveText('Prüfziel 3 („nur-ein-name“): Ein Prüfziel muss Host:Port oder eine Webadresse mit http:// oder https:// sein');
+  const msg = page.locator('#settingsMsg');
+  await page.locator('#setSave').click();
+  await expect(msg).toHaveText('Nicht gespeichert: Bitte prüf die markierten Eingaben.');
+  expect((await settings()).offline_enabled).toBe(false);
   await expect(bad).toHaveAttribute('aria-invalid', 'true');
   await expect(bad).toBeFocused();
   // The reason also stands right below the row, in view with the field, until something is typed.
   const reason = rows.nth(2).locator('.msg');
-  await expect(reason).toHaveText(await msg.textContent());
+  await expect(reason).toHaveText('Ein Prüfziel muss Host:Port oder eine Webadresse mit http:// oder https:// sein');
   await expect(reason).toBeInViewport();
   await expect(page.locator('#sOfflineChecks .msg:visible')).toHaveCount(1);
   await bad.fill('fs01');
   await expect(reason).toBeHidden();
   await expect(bad).not.toHaveAttribute('aria-invalid');
-  await page.locator('[data-msg="offlineMsg"]').click();
-  await expect(msg).toContainText('Prüfziel 3 („nur-ein-name“)');
+  await page.locator('#setSave').click();
+  await expect(reason).toBeVisible();
   await rows.nth(2).locator('input').nth(0).fill('');
   await bad.fill('');
-  await page.locator('[data-msg="offlineMsg"]').click();
+  await page.locator('#setSave').click();
   await expect(msg).toHaveText('Gespeichert.');
   await expect(bad).not.toHaveAttribute('aria-invalid');
   // The server refuses such a target as well (API, other clients).
@@ -174,11 +180,12 @@ test('message when the server is not reachable', async ({ page, request, api }) 
   await expect(rows.nth(2).locator('select')).toHaveValue('local');
   await expect(page.locator('#sOfflineInternetTitle')).toHaveValue('Internet weg');
   await expect(hint).toContainText('5 Versuche');
+  await expect(rows).toHaveCount(3);
 
   // Switched off: fields greyed out again, desktops get it off, the rest is kept.
   await box.uncheck();
   await expect(page.locator('#sOfflineTitle')).toBeDisabled();
-  await page.locator('[data-msg="offlineMsg"]').click();
+  await page.locator('#setSave').click();
   await expect(msg).toHaveText('Gespeichert.');
   expect((await state('ADM-07')).enabled).toBe(false);
   expect((await state('ADM-07')).admin).toBe(false);
@@ -192,20 +199,20 @@ test('message when the server is not reachable', async ({ page, request, api }) 
 });
 
 // Without admin recipients nobody hears that only the server is down: the field must not say "Alle".
-test('no admin recipients: a warning at the field and in the heading', async ({ page, request, api }) => {
+test('no admin recipients: a warning at the field and in the list of causes', async ({ page, request, api }) => {
   const before = await (await api.get('/api/admin/settings')).json();
   const put = async (data) => expect((await api.put('/api/admin/settings', { data })).ok()).toBeTruthy();
   await put({ offline_enabled: true, offline_off: [], offline_admin_recipients: [], alarm_targets: [] });
   try {
     await signIn(page);
-    await page.goto('/#settings/bar');
+    await page.goto('/#settings/offline');
     await page.reload();
-    const heading = page.locator('summary', { hasText: 'Nur dieser Server' });
+    const heading = page.locator('[data-cause="server_only"]');
     const short = heading.getByText('kein Empfänger gewählt');
     const warning = page.getByText('Fällt nur dieser Server aus, erfährt es niemand. Wähle mindestens einen Empfänger.');
     const field = page.locator('#sOfflineAdmins');
     const chips = field.locator('.chips');
-    // Closed, the heading says it; opened, the field does as well.
+    // The list says it; with the cause chosen, the field does as well.
     await expect(short).toBeVisible();
     await expect(warning).toBeHidden();
     await heading.click();
@@ -246,8 +253,9 @@ test('no admin recipients: a warning at the field and in the heading', async ({ 
     for (const el of [warning, short]) await expect(el).toBeHidden();
     await on.check();
     // Saving works all the same.
-    await page.locator('[data-msg="offlineMsg"]').click();
-    await expect(page.locator('#offlineMsg')).toHaveText('Gespeichert.');
+    await page.locator('#sOfflineValue').fill('7');
+    await page.locator('#setSave').click();
+    await expect(page.locator('#settingsMsg')).toHaveText('Gespeichert.');
     await expect(warning).toBeVisible();
     // Everywhere else an empty choice keeps its meaning.
     await page.locator('#nav [data-tab="rules"]').click();
@@ -279,7 +287,7 @@ test('a page from before an update', async ({ page, api }) => {
     expect(await settings()).toMatchObject({ subtitle: 'Alt', offline_enabled: true, offline_quiet_away: false, offline_checks: checks });
 
     await signIn(page);
-    await page.goto('/#settings/bar');
+    await page.goto('/#settings/offline');
     await page.reload();
     const note = page.locator('#newPage');
     await expect(page.locator('#sOfflineChecks input').nth(1)).toHaveValue('dc01:445');
@@ -318,12 +326,11 @@ test('changing the page starts at the top', async ({ page }) => {
   const down = async () => { await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); expect(await y()).toBeGreaterThan(100); };
   await page.setViewportSize({ width: 1000, height: 400 });
   await page.locator('#nav [data-tab="settings"]').click();
-  await page.locator('#settingsNav [data-sub="bar"]').click();
-  await expect(page.locator('#sOfflineChecks .checkrow')).toHaveCount(5);
+  await page.locator('#settingsNav [data-sub="alarm"]').click();
   await down();
-  await page.locator('#settingsNav [data-sub="general"]').dispatchEvent('click');
+  await page.locator('#settingsNav [data-sub="offline"]').dispatchEvent('click');
   expect(await y()).toBe(0);
-  await page.locator('#settingsNav [data-sub="bar"]').click();
+  await page.locator('#settingsNav [data-sub="alarm"]').click();
   await down();
   await page.locator('#nav [data-tab="incidents"]').click();
   expect(await y()).toBe(0);

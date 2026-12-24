@@ -4,7 +4,7 @@
 const { test, expect, signIn, checkPage } = require('./fixtures');
 
 const PAGES = ['incidents', 'monitoring', 'rules/monitoring', 'rules/alarm', 'deploy/overview', 'deploy/groups', 'deploy/install',
-  'settings/general', 'settings/bar', 'settings/alarm', 'settings/sounds', 'settings/backup'];
+  'settings/look', 'settings/bar', 'settings/offline', 'settings/alarm', 'settings/links', 'settings/backup'];
 const nav = (page, tab) => page.locator(`#nav [data-tab="${tab}"]`);
 const sub = (page, tab, name) => page.locator(`#${tab}Nav [data-sub="${name}"]`);
 const settingsOf = async (api) => (await api.get('/api/admin/settings')).json();
@@ -50,7 +50,7 @@ test('the menu, every page with its address, and Back', async ({ page, request }
     await expect(page.locator('#tab-' + at.split('/')[0])).toBeVisible();
     await page.waitForLoadState('networkidle');
     // The Windows sounds are listed by their English names.
-    await checkPage(page, request, at, { english: at !== 'settings/sounds' });
+    await checkPage(page, request, at, { english: at !== 'settings/bar' });
   }
 });
 
@@ -59,8 +59,8 @@ test('old addresses lead to the new pages', async ({ page }) => {
   for (const [old, now, shown] of [
     ['incidents', 'incidents', '#incidentForm'], ['deploy', 'deploy/overview', '#computers'], ['monitoring', 'monitoring', '#sourceNew'],
     ['settings/monitoring', 'monitoring', '#inbound'], ['settings/groups', 'deploy/groups', '#teamForm'],
-    ['settings/alarm', 'settings/alarm', '#sAlarmHotkey'], ['settings/general', 'settings/general', '#sName'], ['settings/bar', 'settings/bar', '#sPosition'],
-    ['settings/sounds', 'settings/sounds', '#sSounds'], ['settings/backup', 'settings/backup', '#bkDownload'], ['nowhere/at-all', 'incidents', '#incidentForm'],
+    ['settings/alarm', 'settings/alarm', '#sAlarmHotkey'], ['settings/general', 'settings/look', '#sName'], ['settings/bar', 'settings/bar', '#sPosition'],
+    ['settings/sounds', 'settings/bar', '#sSounds'], ['settings/backup', 'settings/backup', '#bkDownload'], ['nowhere/at-all', 'incidents', '#incidentForm'],
   ]) {
     await page.goto('/#' + old);
     await page.reload(); // as a bookmark
@@ -137,7 +137,7 @@ test('who is signed in, and signing in again on the same page', async ({ page, a
   const me = await page.evaluate(async () => (await (await fetch('/api/me')).json()).username);
   await expect(page.locator('#who')).toHaveText(me);
   // The session is gone: after signing in again the page is the same, and so is what was typed.
-  await page.goto('/#settings/general');
+  await page.goto('/#settings/look');
   await page.locator('#sSubtitle').fill('Noch nicht gespeichert');
   await context.clearCookies();
   for (let i = 0; i < 12; i += 1) page.expectRefused();
@@ -148,7 +148,7 @@ test('who is signed in, and signing in again on the same page', async ({ page, a
   await page.locator('#loginForm button').click();
   await expect(page).toHaveURL(/#settings\/backup$/);
   await expect(page.locator('#bkDownload')).toBeVisible();
-  await sub(page, 'settings', 'general').click();
+  await sub(page, 'settings', 'look').click();
   await expect(page.locator('#sSubtitle')).toHaveValue('Noch nicht gespeichert');
   expect((await settingsOf(api)).subtitle).not.toBe('Noch nicht gespeichert');
 });
@@ -165,8 +165,8 @@ test('changing the page never drops changes without asking', async ({ page, api 
     await nav(page, 'settings').click();
     expect(page.dialogs).toEqual([]);
     await page.locator('#sHeight').fill('77');
-    // The settings are one form: their other sub-pages keep the change.
-    await sub(page, 'settings', 'general').click();
+    // The other pages of the settings keep the change.
+    await sub(page, 'settings', 'look').click();
     await sub(page, 'settings', 'bar').click();
     await expect(page.locator('#sHeight')).toHaveValue('77');
     expect(page.dialogs).toEqual([]);
@@ -266,8 +266,8 @@ test('standard settings of the silent alarm stand with its rules', async ({ page
     await sub(page, 'settings', 'alarm').click();
     await expect(page.locator('#sAlarmMinutes')).toHaveValue('7');
     await page.locator('#sAlarmEnabled').uncheck();
-    await page.locator('[data-msg="alarmMsg"]').click();
-    await expect(page.locator('#alarmMsg')).toHaveText('Gespeichert.');
+    await page.locator('#setSave').click();
+    await expect(page.locator('#settingsMsg')).toHaveText('Gespeichert.');
     expect(await settingsOf(api)).toMatchObject({ alarm_enabled: false, alarm_targets: ['team:EDV'], alarm_fallback: 'off' });
     await page.getByRole('link', { name: 'Zu den Regeln' }).click();
     await expect(page).toHaveURL(/#rules\/alarm$/);
