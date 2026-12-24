@@ -143,7 +143,7 @@ test.describe('rule pages in every language', () => {
         await testInfo.attach(`${lang}-${sub}.png`, { path: shot, contentType: 'image/png' });
       }
       // The other pages: menu, tabs, headings and buttons fit as well.
-      for (const at of ['deploy/overview', 'deploy/groups', 'deploy/install', 'settings/look', 'settings/bar', 'settings/offline', 'settings/alarm', 'settings/links', 'settings/backup']) {
+      for (const at of ['incidents', 'incidents/new', 'deploy/overview', 'deploy/groups', 'deploy/install', 'settings/look', 'settings/bar', 'settings/offline', 'settings/alarm', 'settings/links', 'settings/backup']) {
         await page.goto('/#' + at);
         await expect(page.locator('#tab-' + at.split('/')[0])).toBeVisible();
         if (at.startsWith('settings/')) {

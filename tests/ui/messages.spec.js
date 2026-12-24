@@ -51,6 +51,7 @@ test('the bar preview names a silent alarm after the all-clear "Entwarnung"', as
   await page.reload();
   const alarm = page.locator('#tab-incidents .item', { hasText: 'vorschau' });
   await alarm.getByRole('button', { name: 'Entwarnen' }).click();
+  await page.locator('#messageNew').click(); // the preview stands beside the form
   await expect(page.locator('#preview')).toContainText('Entwarnung: ');
   await expect(page.locator('#preview')).not.toContainText('Behoben: ');
   await checkPage(page, request, 'preview after the all-clear');
@@ -65,8 +66,14 @@ test('a planned message that is called off never appears on the bar', async ({ p
   await page.goto('/#incidents');
   await page.reload();
   const item = page.locator('#tab-incidents .item', { hasText: 'Klicktest Wartung' });
-  await item.getByRole('button', { name: 'Als behoben markieren' }).click();
-  await expect(page.locator('#tab-incidents .item.done', { hasText: 'Klicktest Wartung' })).toBeVisible();
+  await expect(page.locator('#planned .item')).toHaveCount(1);
+  await expect(page.locator('#homeTitle')).toHaveText('Alles ruhig'); // planned is not on screen
+  await expect(item.getByRole('button', { name: 'Als behoben markieren' })).toHaveCount(0);
+  await item.getByRole('button', { name: 'Absagen' }).click();
+  await expect(page.locator('#history .item.done', { hasText: 'Klicktest Wartung' })).toContainText('abgesagt');
+  await expect(page.locator('#history .item.done', { hasText: 'Klicktest Wartung' })).not.toContainText('behoben');
+  await expect(page.locator('#plannedCard')).toBeHidden();
+  await page.locator('#messageNew').click();
   await expect(page.locator('#preview')).toBeHidden();
   await expect(page.locator('#stageTitle')).toHaveText('Alles ruhig');
 });

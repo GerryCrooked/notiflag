@@ -378,6 +378,24 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
 .setbar .btn{margin:0;min-height:40px}.setbar span{font-weight:600}.setbar .msg{flex:1 1 160px;margin:0;min-height:0}.setbar .msg{min-width:0;flex:1 1 160px}.setbar .acts{display:flex;gap:8px;margin-left:auto}.setbar .msg:empty{display:block;flex:1 1 0}
 .hit{padding:10px 0}.flashed{outline:3px solid var(--amber);outline-offset:4px;border-radius:6px}
 
+/* The start page: a silent alarm on top, then what is on the desks, what waits, and what is over. */
+.pagehead.homehead{flex-wrap:nowrap;gap:16px;align-items:flex-start;justify-content:space-between;margin-bottom:18px;border-bottom:0}.homehead .pagename{padding:0}.homehead>div{min-width:0}.homehead .btn{margin:0;flex:none;min-height:40px}
+.homehead .pagename:focus-visible{outline-offset:4px}#homeSources{max-width:none}#homeSources span:not(:last-child)::after{content:" · "}
+#homeMsg{margin:0 0 12px;min-height:0}#homeMsg:empty{display:none}
+.home{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr);gap:28px;align-items:start}.home>div>h2,.home>div>div>h2{margin-bottom:8px}
+.home .needs{margin-top:22px}.home .needs>.panel{border:2px solid var(--ink);padding:6px 22px;margin-top:8px}#plannedCard{margin-top:22px}#plannedCard>.panel{padding:6px 22px}
+.home .btn,#alarms .btn{min-height:40px}#active>.empty{padding:0 0 4px}
+.panel>.item:first-child{border-top:0}
+.item.live{display:block;padding:0;margin-bottom:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}.item.live::before,.item.alarmcard::before{display:none}
+.item.live>.bar{white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;font-size:1rem;line-height:1.4;font-weight:400;padding:11px 18px}.item.live>.bar strong{display:inline}
+.item.live>.bar.warning{background:#8a5a00} /* the amber of the bar is too light for text of this size */
+.item.live>.under{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 18px}.item.live .meta{margin:0;font-size:.87rem}.item.live .self{margin:4px 0 0;font-size:.87rem}
+.item.alarmcard{align-items:center;background:var(--violet);color:#fff;border:0;border-radius:12px;padding:18px 20px;margin-bottom:14px}
+.item.alarmcard strong{font-size:1.15rem}.item.alarmcard p,.item.alarmcard .meta,.item.alarmcard .meta span{color:#fff}.item.alarmcard .meta{font-size:.87rem}
+.item.alarmcard .btn{background:#fff;color:#111;box-shadow:none}.item.alarmcard .btn.ghost{background:none;color:#fff;box-shadow:inset 0 0 0 1px #fff}.item.alarmcard .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.firststeps{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.firststeps li{background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:14px}
+.firststeps .btn{margin-top:10px}.firststeps .done{color:var(--green-text);font-weight:600}
+@media(max-width:1100px){.home,.firststeps{grid-template-columns:minmax(0,1fr)}}
 /* half a window (960 px): what stands side by side goes below each other */
 @media(max-width:1100px){
   .ruledesk,.flow,.setdesk,.causes{grid-template-columns:minmax(0,1fr)}
@@ -436,52 +454,70 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
 </section>
 
 <section id="tab-incidents" hidden>
-  <div class="note quiet" id="overdueNote" role="status" hidden></div>
-  <div class="stage" id="stage">
-    <div class="screen" aria-hidden="true">
-      <div class="bar error" id="preview"></div>
-      <div class="desk"><i></i><i></i><i></i></div>
+  <div data-sub="home">
+    <div class="pagehead homehead">
+      <div><h2 class="pagename" id="homeTitle" tabindex="-1" aria-live="polite"></h2><p class="hint" id="homeSources"></p></div>
+      <button type="button" class="btn" id="messageNew" data-i18n="message_new">Send a message by hand</button>
     </div>
-    <div class="stage-text">
-      <h2 id="stageTitle"></h2>
-      <p id="stageNote"></p>
+    <div class="msg" id="homeMsg" role="status"></div>
+    <div class="note quiet" id="overdueNote" role="status" hidden></div>
+    <div class="panel" id="firstSteps" hidden>
+      <h2 data-i18n="first_title">Three steps to the first message from your monitoring</h2>
+      <ol class="firststeps" id="firstList"></ol>
     </div>
-  </div>
-  <div class="grid">
-    <div class="panel">
-      <h2 data-i18n="new_incident">New message</h2>
-      <p class="hint" data-i18n="new_incident_hint">Appears on the targeted screens within a second.</p>
-      <form id="incidentForm">
-        <label for="iTitle" data-i18n="title">Title</label><input id="iTitle" maxlength="120" required>
-        <label for="iMessage" data-i18n="message">Message</label><textarea id="iMessage" maxlength="1500"></textarea>
-        <label data-i18n="severity">Severity</label>
-        <div class="seg" id="iSeverity"></div>
-        <label data-i18n="recipients">Recipients</label>
-        <div id="iTargets"></div>
-        <details>
-          <summary data-i18n="schedule">Schedule (optional)</summary>
-          <div class="row">
-            <div><label for="iStart" data-i18n="starts">Show from</label><input id="iStart" type="datetime-local"></div>
-            <div><label for="iEnd" data-i18n="ends">Resolve automatically at</label><input id="iEnd" type="datetime-local"></div>
-          </div>
-        </details>
-        <button class="btn" data-i18n="publish">Publish</button>
-        <div class="msg" id="incidentMsg" role="status"></div>
-      </form>
-    </div>
-    <div>
-      <div class="panel" id="draftCard" hidden>
-        <h2 data-i18n="drafts">Waiting for approval</h2>
-        <p class="hint" data-i18n="drafts_hint" data-i18n-hub="drafts_hint_hub">From monitoring, not shown to anyone yet.</p>
-        <div id="drafts"></div>
-      </div>
-      <div class="panel">
-        <h2 data-i18n="active">Active</h2>
+    <div id="alarms"></div>
+    <div class="home">
+      <div>
+        <h2 data-i18n="running">On screen now</h2>
         <div id="active"></div>
+        <div class="needs" id="draftCard" hidden>
+          <h2 data-i18n="needs_you">Needs you</h2>
+          <p class="hint" data-i18n="drafts_hint" data-i18n-hub="drafts_hint_hub">From monitoring, not shown to anyone yet.</p>
+          <div class="panel" id="drafts"></div>
+        </div>
+        <div id="plannedCard" hidden>
+          <h2 data-i18n="planned">Planned</h2>
+          <div class="panel" id="planned"></div>
+        </div>
       </div>
       <div class="panel">
         <h2 data-i18n="history">Recently resolved</h2>
         <div id="history"></div>
+      </div>
+    </div>
+  </div>
+  <div data-sub="new" hidden>
+    <div class="grid">
+      <div class="panel">
+        <h2 data-i18n="message_new">Send a message by hand</h2>
+        <p class="hint" data-i18n="new_incident_hint">Appears on the targeted screens within a second.</p>
+        <form id="incidentForm">
+          <label for="iTitle" data-i18n="title">Title</label><input id="iTitle" maxlength="120" required>
+          <label for="iMessage" data-i18n="message">Message</label><textarea id="iMessage" maxlength="1500"></textarea>
+          <label data-i18n="severity">Severity</label>
+          <div class="seg" id="iSeverity"></div>
+          <label data-i18n="recipients">Recipients</label>
+          <div id="iTargets"></div>
+          <details>
+            <summary data-i18n="schedule">Schedule (optional)</summary>
+            <div class="row">
+              <div><label for="iStart" data-i18n="starts">Show from</label><input id="iStart" type="datetime-local"></div>
+              <div><label for="iEnd" data-i18n="ends">Resolve automatically at</label><input id="iEnd" type="datetime-local"></div>
+            </div>
+          </details>
+          <button class="btn" data-i18n="publish">Publish</button>
+          <div class="msg" id="incidentMsg" role="status"></div>
+        </form>
+      </div>
+      <div class="stage" id="stage">
+        <div class="screen" aria-hidden="true">
+          <div class="bar error" id="preview"></div>
+          <div class="desk"><i></i><i></i><i></i></div>
+        </div>
+        <div class="stage-text">
+          <h2 id="stageTitle"></h2>
+          <p id="stageNote"></p>
+        </div>
       </div>
     </div>
   </div>

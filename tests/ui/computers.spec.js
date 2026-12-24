@@ -93,7 +93,7 @@ test('the computer chosen, and what the refresh leaves alone', async ({ page }) 
   // A message to it: the recipient is filled in, a message already begun stays and keeps its recipients.
   await one.click();
   await page.locator('#pcSend').click();
-  await expect(page).toHaveURL(/#incidents$/);
+  await expect(page).toHaveURL(/#incidents\/new$/);
   await expect(page.locator('#iTitle')).toBeFocused();
   await expect(page.locator('#iTargets .chip')).toHaveText(/pc-150/i);
   await page.locator('#iTitle').fill('Halb fertig');

@@ -3,7 +3,7 @@
 // yet, a server that is gone, add-ons, and colours that stay readable.
 const { test, expect, signIn, checkPage } = require('./fixtures');
 
-const PAGES = ['incidents', 'monitoring', 'rules/monitoring', 'rules/alarm', 'deploy/overview', 'deploy/groups', 'deploy/install',
+const PAGES = ['incidents', 'incidents/new', 'monitoring', 'rules/monitoring', 'rules/alarm', 'deploy/overview', 'deploy/groups', 'deploy/install',
   'settings/look', 'settings/bar', 'settings/offline', 'settings/alarm', 'settings/links', 'settings/backup'];
 const nav = (page, tab) => page.locator(`#nav [data-tab="${tab}"]`);
 const sub = (page, tab, name) => page.locator(`#${tab}Nav [data-sub="${name}"]`);
@@ -57,10 +57,10 @@ test('the menu, every page with its address, and Back', async ({ page, request }
 test('old addresses lead to the new pages', async ({ page }) => {
   await signIn(page);
   for (const [old, now, shown] of [
-    ['incidents', 'incidents', '#incidentForm'], ['deploy', 'deploy/overview', '#computers'], ['monitoring', 'monitoring', '#sourceNew'],
+    ['incidents', 'incidents', '#homeTitle'], ['incidents/new', 'incidents/new', '#incidentForm'], ['deploy', 'deploy/overview', '#computers'], ['monitoring', 'monitoring', '#sourceNew'],
     ['settings/monitoring', 'monitoring', '#inbound'], ['settings/groups', 'deploy/groups', '#teamForm'],
     ['settings/alarm', 'settings/alarm', '#sAlarmHotkey'], ['settings/general', 'settings/look', '#sName'], ['settings/bar', 'settings/bar', '#sPosition'],
-    ['settings/sounds', 'settings/bar', '#sSounds'], ['settings/backup', 'settings/backup', '#bkDownload'], ['nowhere/at-all', 'incidents', '#incidentForm'],
+    ['settings/sounds', 'settings/bar', '#sSounds'], ['settings/backup', 'settings/backup', '#bkDownload'], ['nowhere/at-all', 'incidents', '#homeTitle'],
   ]) {
     await page.goto('/#' + old);
     await page.reload(); // as a bookmark
@@ -203,6 +203,7 @@ test('changing the page never drops changes without asking', async ({ page, api 
     expect(page.dialogs.length).toBe(4);
     // A message being written stays while another page is looked at.
     await nav(page, 'incidents').click();
+    await page.locator('#messageNew').click();
     await page.locator('#iTitle').fill('Halb fertig');
     await nav(page, 'deploy').click();
     await nav(page, 'incidents').click();
@@ -340,6 +341,7 @@ test('an add-on keeps its page, its recipients and its details', async ({ page, 
     expect(await page.evaluate(() => document.querySelector('#tab-deploy').previousElementSibling.id)).toBe('tab-customers');
     await expect(page.locator('#active .item', { hasText: 'Klicktest Erweiterung' })).toContainText('Angabe der Erweiterung');
     // Its recipient kind, and nothing is sent without a chosen recipient.
+    await page.locator('#messageNew').click();
     await expect(page.locator('#iTargets .chips')).toHaveText('Kein Empfänger gewählt');
     await page.locator('#iTargets select').selectOption('customer');
     await page.locator('#iTargets input[list]').fill('nord');
