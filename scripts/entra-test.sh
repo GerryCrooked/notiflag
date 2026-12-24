@@ -20,6 +20,7 @@ BOB=00000000-0000-0000-0000-00000000000b
 INNER=00000000-0000-0000-0000-000000000001
 OUTER=00000000-0000-0000-0000-000000000002
 EMPTY=00000000-0000-0000-0000-000000000003
+FRESH=00000000-0000-0000-0000-000000000004
 
 up() { for _ in $(seq 1 30); do curl -fsS "$1" >/dev/null 2>&1 && return 0; sleep 1; done; echo "FAIL $1 did not start"; exit 1; }
 inst() { curl -fsS -H "Authorization: Bearer $IA" -H 'Content-Type: application/json' "$@"; }
@@ -56,7 +57,8 @@ cat > "$work/tenant.json" <<JSON
           {"id":"$BOB","displayName":"Bob Example","userPrincipalName":"bob@example.com"}],
  "groups":[{"id":"$INNER","displayName":"Sales","members":["$ANNA"]},
            {"id":"$OUTER","displayName":"Sales worldwide","members":["$INNER"]},
-           {"id":"$EMPTY","displayName":"Nobody","members":[]}]}
+           {"id":"$EMPTY","displayName":"Nobody","members":[]},
+           {"id":"$FRESH","displayName":"Starred","members":["$ANNA"]}]}
 JSON
 # token <oid> [signing key] [tenant]: what Windows would hand to the client.
 token() {
@@ -154,6 +156,15 @@ eventually 15 "status shows the recipients with their members" "inst $INST/api/a
 refuse "without errors" "$(inst "$INST/api/admin/entra" | jq -c '[.targets[].error]')" '"'
 sleep 3   # desktops are written to the database every two seconds
 members=$(inst "$INST/api/admin/entra/members?target=entra-group:$OUTER")
+reach() { inst -X POST "$INST/api/admin/reach" -d "{\"recipients\":[[\"entra-group:$1\"]]}" | jq -c '.reach[0]'; }
+expect "a group in use is counted by the verified accounts" "$(reach "$OUTER")" '{"count":1,"unknown":\[\]}'
+expect "one not in use is unknown, not nobody" "$(reach "$FRESH")" "\"unknown\":\[\"entra-group:$FRESH\"\]"
+inst -X POST "$INST/api/admin/favourites" -d "{\"target\":\"entra-group:$FRESH\",\"star\":true}" >/dev/null
+eventually 15 "a star has its members read" "reach $FRESH" '"count":1,"unknown":\[\]'
+GONE=00000000-0000-0000-0000-0000000000ff
+inst -X POST "$INST/api/admin/favourites" -d "{\"target\":\"entra-group:$GONE\",\"star\":true}" >/dev/null
+eventually 15 "a group Entra ID does not know is marked" "inst $INST/api/admin/favourites | jq -c '[.favourites[].found]'" '^\[true,false\]$'
+inst -X POST "$INST/api/admin/favourites" -d "{\"target\":\"entra-group:$GONE\",\"star\":false}" >/dev/null
 expect "members are listed with their names" "$members" '"name":"Anna Example"'
 expect "and the computer they were verified on" "$members" '"computers":\["PC-ANNA"\]'
 expect "members of something else are refused" "$(try "$INST/api/admin/entra/members?target=host:PC-1")" '\[400\]'

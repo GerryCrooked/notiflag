@@ -198,7 +198,7 @@ pub enum Place {
     Message(String),
 }
 
-fn is_team(target: &str, name: &str) -> bool {
+pub fn is_team(target: &str, name: &str) -> bool {
     target.split_once(':').is_some_and(|(kind, v)| kind == "team" && v.trim().eq_ignore_ascii_case(name))
 }
 
@@ -241,7 +241,7 @@ pub fn team_used(s: &store::Settings, rules: &[AlarmRule], monitoring: &[store::
     monitoring.iter().find(|r| r.targets.iter().any(|t| is_team(t, name))).map(|r| Place::Monitoring(r.pattern.clone()))
 }
 
-fn rename_in<'a>(lists: impl IntoIterator<Item = &'a mut Vec<String>>, old: &str, new: &str) -> bool {
+pub fn rename_in<'a>(lists: impl IntoIterator<Item = &'a mut Vec<String>>, old: &str, new: &str) -> bool {
     let mut used = false;
     for target in lists.into_iter().flatten().filter(|t| is_team(t, old)) {
         *target = format!("team:{new}");
@@ -856,30 +856,20 @@ pub fn check_reach(app: &App) {
         if open.is_empty() {
             return;
         }
-        let online = store::sessions(&db, now() - ONLINE_SECONDS).unwrap_or_default();
+        let online = crate::reach::Online::load(&db).unwrap_or_else(|_| crate::reach::Online::of(Vec::new()));
         let dir = app.directory.read().unwrap();
         let snapshot = app.entra.read().unwrap();
+        let desks = online.desks(&dir, &snapshot);
         for i in open {
             let state = i.alarm.clone().unwrap_or_default();
             let mut started = state.clone();
             // Someone else signed in there meanwhile: it is a terminal server after all.
             let origin = i.ext_key.as_deref().and_then(|k| k.split_once('/')).unwrap_or_default();
             started.shared_host |=
-                online.iter().any(|c| c.computer == origin.0 && !c.user.is_empty() && c.user != origin.1);
+                desks.iter().any(|d| d.computer == origin.0 && !d.user.is_empty() && d.user != origin.1);
             let reaches = |targets: &[String]| {
                 let probe = Incident { targets: targets.to_vec(), alarm: Some(started.clone()), ..i.clone() };
-                online.iter().any(|c| {
-                    // The identity this desktop proved at its last contact.
-                    let who = (!c.entra_oid.is_empty()).then(|| crate::entra::Verified { oid: c.entra_oid.clone() });
-                    let desk = crate::Desk {
-                        user: &c.user,
-                        computer: &c.computer,
-                        person: dir.users.get(&c.user),
-                        entra: who.as_ref(),
-                        snapshot: Some(&snapshot),
-                    };
-                    !hidden_for(&probe, &c.user, &c.computer) && crate::visible_with(&probe, &desk, &teams)
-                })
+                desks.iter().any(|d| !hidden_for(&probe, d.user, d.computer) && crate::visible_with(&probe, d, &teams))
             };
             let t = now();
             let (mut targets, mut next) = (i.targets.clone(), started.clone());

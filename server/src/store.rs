@@ -3,6 +3,7 @@
 use crate::alarm;
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub type DbResult<T> = Result<T, rusqlite::Error>;
@@ -415,6 +416,8 @@ CREATE TABLE IF NOT EXISTS clients(
 CREATE TABLE IF NOT EXISTS sessions(
   computer TEXT NOT NULL, user TEXT NOT NULL, last_seen INTEGER NOT NULL, entra_oid TEXT NOT NULL DEFAULT '',
   PRIMARY KEY(computer, user)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS delivered(
+  incident TEXT NOT NULL, desk BLOB NOT NULL, PRIMARY KEY(incident, desk)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS entra_targets(
   target TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', members INTEGER NOT NULL DEFAULT 0,
   synced_at INTEGER, last_used INTEGER NOT NULL, error TEXT);
@@ -473,6 +476,7 @@ pub fn migrate(conn: &mut Connection, hub: bool) -> DbResult<()> {
         ("clients", "version", "TEXT NOT NULL DEFAULT ''"),
         ("incidents", "alarm", "TEXT"),
         ("incidents", "former_targets", "TEXT NOT NULL DEFAULT '[]'"),
+        ("incidents", "reached", "INTEGER"),
         ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
         ("clients", "signed_off_at", "INTEGER NOT NULL DEFAULT 0"),
         ("teams", "shared", "INTEGER NOT NULL DEFAULT 0"),
@@ -580,7 +584,9 @@ pub fn set_logo(conn: &Connection, logo: Option<(&[u8], &str)>) -> DbResult<()> 
 
 pub fn insert_incident(conn: &Connection, i: &Incident) -> DbResult<()> {
     conn.execute(
-        &format!("INSERT INTO incidents({COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)"),
+        &format!(
+            "INSERT INTO incidents({COLS},reached) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)"
+        ),
         params![
             i.id,
             i.title,
@@ -597,10 +603,64 @@ pub fn insert_incident(conn: &Connection, i: &Incident) -> DbResult<()> {
             i.created_by,
             i.approved_by,
             i.resolved_by,
-            i.alarm.as_ref().and_then(|a| serde_json::to_string(a).ok())
+            i.alarm.as_ref().and_then(|a| serde_json::to_string(a).ok()),
+            // Counted from now on, see `save_delivered`; silent alarms are not.
+            i.alarm.is_none().then_some(COUNTING)
         ],
     )?;
     Ok(())
+}
+
+/// `incidents.reached` while desks are being counted in `delivered`. After the end it is their
+/// number; NULL for silent alarms and for messages from before 0.14.
+const COUNTING: i64 = -1;
+
+/// Stores which desks have been given which message. A message that is over keeps only the number.
+/// Returns the messages still being counted.
+pub fn save_delivered(conn: &Connection, new: &[(String, [u8; 16])]) -> DbResult<HashSet<String>> {
+    let tx = conn.unchecked_transaction()?;
+    {
+        let mut st = tx.prepare_cached(
+            "INSERT OR IGNORE INTO delivered(incident,desk)
+             SELECT ?1,?2 WHERE EXISTS(SELECT 1 FROM incidents WHERE id=?1 AND reached=-1)",
+        )?;
+        for (incident, desk) in new {
+            st.execute(params![incident, &desk[..]])?;
+        }
+    }
+    tx.execute(
+        "UPDATE incidents SET reached=(SELECT COUNT(*) FROM delivered WHERE incident=id)
+         WHERE reached=-1 AND status IN ('resolved','discarded')",
+        [],
+    )?;
+    tx.execute("DELETE FROM delivered WHERE incident NOT IN (SELECT id FROM incidents WHERE reached=-1)", [])?;
+    let running = tx
+        .prepare_cached("SELECT id FROM incidents WHERE reached=-1")?
+        .query_map([], |r| r.get(0))?
+        .collect::<DbResult<_>>()?;
+    tx.commit()?;
+    Ok(running)
+}
+
+/// The desks counted so far, per running message.
+pub fn delivered(conn: &Connection) -> DbResult<HashMap<String, HashSet<[u8; 16]>>> {
+    let mut all: HashMap<String, HashSet<[u8; 16]>> = HashMap::new();
+    let mut st = conn.prepare("SELECT incident,desk FROM delivered")?;
+    for row in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, [u8; 16]>(1)?)))? {
+        let (incident, desk) = row?;
+        all.entry(incident).or_default().insert(desk);
+    }
+    Ok(all)
+}
+
+/// On how many desks each message arrived, running or over. Messages nobody counted are missing.
+pub fn reached(conn: &Connection) -> DbResult<HashMap<String, i64>> {
+    let mut st = conn.prepare(
+        "SELECT id, CASE WHEN reached=-1 THEN (SELECT COUNT(*) FROM delivered WHERE incident=id) ELSE reached END
+         FROM incidents WHERE reached IS NOT NULL",
+    )?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    rows.collect()
 }
 
 /// Stores who a silent alarm goes to now and how it got there.
@@ -969,8 +1029,29 @@ pub fn save_team(conn: &Connection, t: &Team) -> DbResult<()> {
     )?;
     Ok(())
 }
+/// Deletes a notification group nothing names any more. A star is only a shortcut: it goes with it.
 pub fn delete_team(conn: &Connection, id: &str) -> DbResult<usize> {
-    conn.execute("DELETE FROM teams WHERE id=?1", [id])
+    let tx = conn.unchecked_transaction()?;
+    let name: Option<String> = tx.query_row("SELECT name FROM teams WHERE id=?1", [id], |r| r.get(0)).optional()?;
+    if let Some(name) = name {
+        let mut favourites = favourites(&tx)?;
+        let before = favourites.len();
+        favourites.retain(|t| !alarm::is_team(t, &name));
+        if favourites.len() != before {
+            set_favourites(&tx, &favourites)?;
+        }
+    }
+    let deleted = tx.execute("DELETE FROM teams WHERE id=?1", [id])?;
+    tx.commit()?;
+    Ok(deleted)
+}
+
+/// Recipients with a star, in their order.
+pub fn favourites(conn: &Connection) -> DbResult<Vec<String>> {
+    Ok(kv_get(conn, "favourites")?.map(list_json).unwrap_or_default())
+}
+pub fn set_favourites(conn: &Connection, favourites: &[String]) -> DbResult<()> {
+    kv_set(conn, "favourites", &to_json(favourites))
 }
 
 /// Everything kept in memory that names notification groups.
@@ -1002,6 +1083,10 @@ pub fn save_team_everywhere(
         }
         if alarm::rename_team_in_monitoring(&mut now.monitoring_rules, old, &team.name) {
             write_rules(&tx, &now.monitoring_rules)?;
+        }
+        let mut starred = favourites(&tx)?;
+        if alarm::rename_in([&mut starred], old, &team.name) {
+            set_favourites(&tx, &starred)?;
         }
         for mut i in integrations(&tx)? {
             if alarm::rename_team_in_integration(&mut i, old, &team.name) {
@@ -1228,7 +1313,7 @@ fn move_alarm_rules(conn: &Connection) -> DbResult<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn team(id: &str, shared: bool) -> Team {
@@ -1431,7 +1516,7 @@ mod tests {
         assert!(snapshot_rules(&conn, "alarm", other).unwrap().is_none(), "a state belongs to its kind");
     }
 
-    fn message(id: &str, status: &str, source: &str) -> Incident {
+    pub(crate) fn message(id: &str, status: &str, source: &str) -> Incident {
         Incident {
             id: id.into(),
             title: id.into(),
@@ -1495,6 +1580,7 @@ mod tests {
     fn a_renamed_group_is_followed_everywhere() {
         let (conn, old, users) = group_in_use();
         let renamed = Team { name: "Neu".into(), ..old.clone() };
+        set_favourites(&conn, &["ou:OU=x".into(), "team:ALT".into()]).unwrap();
         let (all, users) = save_team_everywhere(&conn, &renamed, Some("Alt"), &users).unwrap();
         assert_eq!(all[0].name, "Neu");
         assert_eq!(users.settings.alarm_targets, ["team:Neu"]);
@@ -1502,6 +1588,7 @@ mod tests {
         assert_eq!(rules(&conn).unwrap(), users.monitoring_rules);
         assert_eq!(rules(&conn).unwrap()[0].targets, ["team:Neu"]);
         assert_eq!(integrations(&conn).unwrap()[0].targets, ["team:Neu"]);
+        assert_eq!(favourites(&conn).unwrap(), ["ou:OU=x", "team:Neu"]);
         let targets = |id: &str| incident(&conn, id).unwrap().unwrap().targets;
         for id in ["running", "held", "alarm"] {
             assert_eq!(targets(id), ["team:Neu", "host:PC-9"], "{id}");
@@ -1514,6 +1601,42 @@ mod tests {
         save_team_everywhere(&conn, &again, Some("Neu"), &users).unwrap();
         assert_eq!(former_targets(&conn, "running").unwrap(), ["team:ALT", "team:Neu"]);
         assert!(former_targets(&conn, "over").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_deleted_group_takes_its_star_along() {
+        let conn = open(":memory:").unwrap();
+        save_team(&conn, &team("1", false)).unwrap();
+        set_favourites(&conn, &["ou:OU=x".into(), "team:group 1".into(), "team:Group 2".into()]).unwrap();
+        assert_eq!(delete_team(&conn, "1").unwrap(), 1);
+        assert_eq!(favourites(&conn).unwrap(), ["ou:OU=x", "team:Group 2"]);
+        assert_eq!(delete_team(&conn, "1").unwrap(), 0);
+    }
+
+    /// A database of 0.13: its messages were never counted, so none of them claims a number.
+    #[test]
+    fn messages_from_before_the_count_have_no_number() {
+        let (dir, path) = temp_db();
+        {
+            let conn = open(&path).unwrap();
+            conn.execute_batch("ALTER TABLE incidents DROP COLUMN reached; DROP TABLE delivered;").unwrap();
+            conn.execute(
+                "INSERT INTO incidents(id,title,message,severity,status,created_at,starts_at)
+                 VALUES('old','t','','error','active',1,1)",
+                [],
+            )
+            .unwrap();
+        }
+        let conn = open(&path).unwrap();
+        insert_incident(&conn, &message("new", "active", "manual")).unwrap();
+        let counting = save_delivered(&conn, &[("old".into(), [1; 16]), ("new".into(), [2; 16])]).unwrap();
+        assert_eq!(counting, HashSet::from(["new".to_string()]));
+        resolve_incident(&conn, "old", "admin").unwrap();
+        save_delivered(&conn, &[]).unwrap();
+        assert_eq!(reached(&conn).unwrap(), HashMap::from([("new".to_string(), 1)]));
+        assert_eq!(live_incidents(&conn, 60).unwrap().len(), 2, "both go on as before");
+        drop(conn);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

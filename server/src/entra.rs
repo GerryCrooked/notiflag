@@ -47,6 +47,13 @@ pub fn names(conn: &Connection) -> rusqlite::Result<serde_json::Map<String, Valu
     rows.collect()
 }
 
+/// Recipients that Entra ID said do not exist (any more) when they were read last.
+pub fn gone(conn: &Connection) -> rusqlite::Result<HashSet<String>> {
+    let mut st = conn.prepare("SELECT target FROM entra_targets WHERE error LIKE 'Graph answered 404%'")?;
+    let rows = st.query_map([], |r| r.get(0))?;
+    rows.collect()
+}
+
 #[derive(Debug)]
 pub struct EntraConfig {
     pub tenant: String,
@@ -410,6 +417,8 @@ pub fn recipients_in_use(app: &App) -> Result<Vec<String>, String> {
         for i in store::integrations(&db).map_err(|e| e.to_string())? {
             all.extend(i.targets);
         }
+        // Read as well, so that their tiles can say how many desks they reach.
+        all.extend(store::favourites(&db).map_err(|e| e.to_string())?);
     }
     Ok(all)
 }

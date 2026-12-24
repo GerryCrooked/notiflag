@@ -95,6 +95,34 @@ sleep 3
 expect "computer list shows desktops with their client version" "$(admin "$BASE/api/admin/computers")" '"version":"9.9.9"'
 expect "connected computers are offered as recipients" "$(admin "$BASE/api/admin/targets")" '"PC-TEST-01"'
 
+# How many desks a message goes to, before and after sending; favourites (0.14).
+seat() { curl -fsS -H "Authorization: Bearer $CLIENT_TOKEN" "$BASE/api/client/state?user=$1&computer=$2&version=9.9.9" >/dev/null; }
+seats() { seat 'CORP\\anna' SMOKE-PC1; seat anna SMOKE-TS1; seat ben SMOKE-TS1; seat cem SMOKE-TS1; }
+reach() { admin -X POST "$BASE/api/admin/reach" -d "{\"recipients\":$1}" | jq -c '[.reach[].count]'; }
+seats
+expect "a PC counts once, a terminal server once per user" "$(reach '[["host:SMOKE-PC1"],["host:SMOKE-TS*"],["host:SMOKE-*","host:SMOKE-PC1"],["host:NOBODY-*"]]')" '^\[1,3,4,0\]$'
+all=$(reach '[[]]' | tr -d '[]')
+[ "$all" -ge 4 ] && echo "ok   no recipients: everyone" || { echo "FAIL everyone: $all"; exit 1; }
+arrived() { admin "$BASE/api/admin/incidents" | jq -c ".incidents[]|select(.id==\"$counted\")|.reached"; }
+counted=$(admin -X POST "$BASE/api/admin/incidents" -d '{"title":"Smoke counted","targets":["host:SMOKE-*"]}' | field id)
+expect "nobody has it yet" "$(arrived)" '^0$'
+seats; seats; seat dora OTHER-PC
+expect "a message counts every desk it arrived on once" "$(arrived)" '^4$'
+curl -fsS -X POST -H "Authorization: Bearer $CLIENT_TOKEN" "$BASE/api/client/bye?user=ben&computer=SMOKE-TS1" >/dev/null
+expect "who signed off is not counted any more" "$(reach '[["host:SMOKE-TS*"]]')" '^\[2\]$'
+admin -X POST "$BASE/api/admin/incidents/$counted/resolve" >/dev/null
+seat emil SMOKE-PC9
+expect "after the end the number stays" "$(arrived)" '^4$'
+star() { admin -X POST "$BASE/api/admin/favourites" -d "$1" | jq -c '[.favourites[].target]'; }
+starred=$(admin -X POST "$BASE/api/admin/teams" -d '{"name":"Smoke star","targets":["host:SMOKE-*"]}' | field id)
+expect "a group gets a star" "$(star '{"target":"team:Smoke star","star":true}')" 'team:Smoke star'
+admin -X PUT "$BASE/api/admin/teams/$starred" -d '{"name":"Smoke moon","targets":["host:SMOKE-*"]}' >/dev/null
+expect "the star follows a new name" "$(admin "$BASE/api/admin/targets" | jq -c '.favourites')" '"found":true,"target":"team:Smoke moon"'
+expect "a computer gets none" "$(curl -s -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' -X POST "$BASE/api/admin/favourites" -d '{"target":"host:PC1","star":true}')" '400$'
+admin -X DELETE "$BASE/api/admin/teams/$starred" >/dev/null
+refuse "a deleted group takes its star along" "$(admin "$BASE/api/admin/favourites")" 'Smoke moon'
+expect "asking needs the admin token" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLIENT_TOKEN" -H 'Content-Type: application/json' -X POST "$BASE/api/admin/reach" -d '{"recipients":[[]]}')" '401'
+
 start=$(date +%s); rev=$(client | sed -n 's/.*"rev":\([0-9]*\).*/\1/p')
 curl -fsS -H "Authorization: Bearer $CLIENT_TOKEN" "$BASE/api/client/state?rev=$rev&wait=3" >/dev/null
 [ $(( $(date +%s) - start )) -ge 2 ] && echo "ok   long-poll waits when nothing changed" || { echo "FAIL long-poll returned immediately"; exit 1; }
