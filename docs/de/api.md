@@ -60,7 +60,8 @@ Eine Meldung in der Antwort und in der Liste:
   "created_by": "api", "approved_by": null, "resolved_by": null }
 ```
 
-`status`: `draft` (wartet auf Freigabe), `active`, `resolved`, `discarded`. `severity` kann bei Alarmen auch `alarm`
+`reached` (ab 0.14, nur in der Liste): an wie vielen Arbeitsplätzen die Meldung angekommen ist; `null`, wenn nicht gezählt
+wurde (noch nicht begonnen, stiller Alarm, ältere Version). `status`: `draft` (wartet auf Freigabe), `active`, `resolved`, `discarded`. `severity` kann bei Alarmen auch `alarm`
 sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<Quelle>`, `hub:<Hub>`,
 `alarm:<benutzer>@<computer>` oder `schedule`.
 
@@ -92,6 +93,9 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<Q
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{art}` (WAV), `DELETE /api/admin/sounds/{art}` | Eigene Töne; `{art}` = `alarm`, `error`, `warning`, `info`, `resolved` |
 | `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Benachrichtigungsgruppen. `shared`: für den Dienstleister freigegeben; ohne Angabe bei neuen Gruppen `false`, beim Ändern unverändert. `DELETE` antwortet mit 409, solange Einstellungen, eine Regel, eine Quelle oder eine offene Meldung die Gruppe verwendet. Ein neuer Name gilt dort überall sofort |
 | `GET /api/admin/targets` | Vorschläge für Empfänger: Computer, Gruppen, OUs, Benutzer, Benachrichtigungsgruppen |
+| `POST /api/admin/reach` `{"recipients":[["team:Buchhaltung"],["host:PC-*","user:anna"],[]]}` | Ab 0.14: [wie viele Arbeitsplätze](empfaenger.md#wie-viele-arbeitsplätze) jede Liste gerade erreicht, niemand doppelt: `{"reach":[{"count":12,"unknown":[]},…]}`. Leere Liste = alle. `unknown` nennt Empfänger, deren Mitglieder der Server nicht kennt; `count` zählt dann nur den Rest. Höchstens 200 Listen mit je 50 Empfängern |
+| `GET /api/admin/favourites` | Ab 0.14: [Favoriten](empfaenger.md#favoriten) in ihrer Reihenfolge: `{"favourites":[{"target","found"}],"max":8}`. `found: false` = gibt es nicht mehr |
+| `POST /api/admin/favourites` `{"target","star":true}`, `{"target","star":false}` oder `{"target","move":-1}` | Stern geben, wegnehmen oder verschieben (negativ = nach vorn). Antwort: die neue Liste; 409, wenn alle 8 vergeben sind |
 
 ## Regeln
 

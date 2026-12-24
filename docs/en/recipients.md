@@ -62,6 +62,34 @@ A group can only be deleted once it is not used anywhere: not in the settings, i
 message. Otherwise the error names the place. If a source from an older version still names a group that no
 longer exists, the card of the source shows a warning; choose its recipients again.
 
+## How many desks?
+
+From 0.14 on Notiflag shows how many desks a recipient reaches right now: on the tiles, in the search, on the button to
+send and beside every group.
+
+- A **desk** is a user at a connected computer. A PC counts once, a terminal server once per user signed in. Somebody in
+  several groups still counts only once.
+- **Connected** means: in contact within the last 90 seconds and not signed off. Whoever connects later still sees a
+  message that is on screen.
+- **Number unknown** stands beside Entra groups that are not used anywhere yet: Notiflag only reads the members of groups
+  in use. You can send all the same. A star or the first message has the group read.
+- **Not known** or **fits no computer at present** stands in the search beside a name or a pattern that no computer of
+  the last 30 days fits. Often it is a typing mistake.
+
+## Favourites
+
+The **star** (from 0.14 on) puts a recipient as a tile above the search in *Send a message by hand*. You find it in that
+search and under **Computers → Groups**.
+
+- Notification groups, AD groups, OUs and Entra groups can have a star, at most 8 together. **Everyone** always has a tile
+  of its own and does not count.
+- The stars are kept on the server and apply to all admins.
+- Change their order under **Computers → Groups**: choose the group, then **Further to the front** or **Further to the
+  back**.
+- Without stars the first 8 notification groups stand there.
+- If an AD or Entra group no longer exists, its tile is marked "not found" and cannot be chosen. If you delete a
+  notification group, its star goes with it.
+
 ## Where recipients are set
 
 | Place | Effect |

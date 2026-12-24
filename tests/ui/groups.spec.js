@@ -72,9 +72,9 @@ test('groups: the list, the editor beside it, and where a group is used', async 
     await row('Empfang').click();
     await expect(row('Empfang')).toHaveAttribute('aria-pressed', 'true');
     await expect(row('Empfang')).toBeFocused();
-    await expect(row('Empfang')).toContainText('Verwendet: 3');
+    await expect(row('Empfang')).toContainText('3-mal benutzt');
     await expect(row('Leitung')).toContainText('+1');
-    await expect(row('Leitung')).toContainText('Nicht verwendet');
+    await expect(row('Leitung')).toContainText('Nicht benutzt');
     await expect(places.locator('strong')).toHaveText(['Klicktest Regel', 'Klicktest Quelle', 'Klicktest Meldung']);
     await checkPage(page, request, 'groups');
     // Each place is a way to it.
@@ -134,5 +134,49 @@ test('groups: the list, the editor beside it, and where a group is used', async 
     await api.delete('/api/admin/integrations/' + integration.id);
     await api.put('/api/admin/rules', { data: { rules: [] } });
     for (const x of (await (await api.get('/api/admin/teams')).json()).teams) if (x.name.startsWith('Klicktest')) await api.delete('/api/admin/teams/' + x.id);
+  }
+});
+
+test('groups: how many desks right now, stars and their order, and groups of the directory', async ({ page, api, request }) => {
+  const made = [];
+  for (const name of ['Eins', 'Zwei', 'Drei']) made.push((await (await api.post('/api/admin/teams', { data: { name: 'Klicktest ' + name, targets: [`host:PC-ST-${name}`] } })).json()).id);
+  const seat = (user, computer) => request.get(`/api/client/state?user=${user}&computer=${computer}`, { headers: { Authorization: 'Bearer ' + process.env.UI_TEST_CLIENT } });
+  await seat('anna', 'PC-ST-Eins'); await seat('ben', 'PC-ST-Eins');
+  await page.route('**/api/admin/targets', async (r) => r.fulfill({ json: { ...await (await r.fetch()).json(), directory: true, groups: ['CN=Klicktest Lager,OU=G,DC=firma'], ous: [] } }));
+  const row = (name) => page.locator('#teams .teamrow', { hasText: 'Klicktest ' + name });
+  try {
+    await signIn(page);
+    await page.goto('/#deploy/groups');
+    await expect(row('Eins')).toContainText('2 Arbeitsplätze');
+    await row('Eins').locator('.team').click();
+    await expect(page.locator('#tReach')).toContainText(/2\s*Arbeitsplätze/);
+    // The number follows what is entered, before it is saved.
+    await page.locator('#tTargets').getByRole('button', { name: /entfernen/ }).click();
+    await expect(page.locator('#tReach')).toHaveText('Die Zahl erscheint hier, sobald jemand dazugehört.');
+    await page.locator('#teamCancel').click();
+    await expect(page.locator('#tReach')).toContainText(/2\s*Arbeitsplätze/);
+    for (const name of ['Eins', 'Zwei', 'Drei']) await row(name).locator('.star').click();
+    await expect(row('Drei').locator('.star')).toBeFocused();
+    await expect(page.locator('#teams + *, .teamlist .starnote').first()).toContainText('3 von 8');
+    await expect(page.locator('#tTileAt')).toHaveText('Kachel 1 von 3');
+    await page.locator('#tBack').click();
+    await expect(page.locator('#tTileAt')).toHaveText('Kachel 2 von 3');
+    await expect(page.locator('#tBack')).toBeFocused();
+    expect((await (await api.get('/api/admin/favourites')).json()).favourites.map((x) => x.target)).toEqual(['team:Klicktest Zwei', 'team:Klicktest Eins', 'team:Klicktest Drei']);
+    // The directory: found by the search, only to look at.
+    await expect(row('Lager')).toHaveCount(0);
+    await page.locator('#tFilter').fill('lager');
+    await row('Lager').locator('.team').click();
+    await expect(page.locator('#teamHeading')).toHaveText('Klicktest Lager');
+    await expect(page.locator('#tForeign')).toHaveText('Gruppe. Mitglieder pflegst du im Verzeichnis, nicht hier.');
+    for (const id of ['#tName', '#teamSave', '#teamDelete', '#tTargets']) await expect(page.locator(id)).toBeHidden();
+    await expect(page.locator('#tReach')).toContainText(/0\s*Arbeitsplätze/);
+    await checkPage(page, request, 'a group of the directory');
+    await page.locator('#tFilter').fill('');
+    await row('Zwei').locator('.team').click();
+    await expect(page.locator('#tName')).toHaveValue('Klicktest Zwei');
+  } finally {
+    for (const id of made) await api.delete('/api/admin/teams/' + id);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });
