@@ -2878,6 +2878,8 @@ async function testEntra() {
     else say('sEntraMsg', d.sign_in || failed.join(' · '));
   } catch (e) { say('sEntraMsg', e.message); }
   button.disabled = false;
+  // Switched off, the button lost the focus.
+  if (document.activeElement === document.body) button.focus();
   loadEntra();
 }
 

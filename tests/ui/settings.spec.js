@@ -232,6 +232,35 @@ test.describe('settings', () => {
     await expect(page.locator('#bkDownload')).toBeVisible();
   });
 
+  // Only with Entra ID switched on: this server has none, so the answers are prepared.
+  test('Entra ID: recipients in use, their members, test of the connection', async ({ page, request }) => {
+    const target = 'entra-group:11111111-2222-3333-4444-555555555555';
+    await page.route('**/api/admin/entra', (r) => r.fulfill({ json: { enabled: true, last_sync: 1790000000, stale: false, last_error: null, targets: [{ target, members: 2 }] } }));
+    await page.route('**/api/admin/targets', async (r) => {
+      const known = await (await r.fetch()).json();
+      await r.fulfill({ json: { ...known, entra: { names: { [target]: { name: 'EDV Kasse' } } } } });
+    });
+    await page.route('**/api/admin/entra/members?*', (r) => r.fulfill({ json: { members: [{ name: 'Kasse Eins', upn: 'kasse1@firma.test', computers: ['PC-KASSE-01'] }, { name: 'Kasse Zwei', upn: 'kasse2@firma.test', computers: [] }], more: false } }));
+    await page.route('**/api/admin/entra/test', (r) => r.fulfill({ json: { ok: true, steps: [] } }));
+    await page.goto('/#settings/links');
+    await page.reload();
+    const box = page.locator('#sEntraBox');
+    await expect(box).toBeVisible();
+    await expect(page.locator('#sEntraTargets')).toContainText('EDV Kasse');
+    await page.locator('#sEntraTargets button').click();
+    await expect(page.locator('#sEntraMembers')).toContainText('PC-KASSE-01');
+    await expect(page.locator('#sEntraMembers')).toContainText('Kasse Zwei');
+    await page.locator('#sEntraTest').click();
+    await expect(page.locator('#sEntraMsg')).toHaveText('Anmeldung und Rechte sind in Ordnung.');
+    await expect(page.locator('#sEntraTest')).toBeFocused();
+    await expect(page.locator('#settingsBar')).toBeHidden();
+    await checkPage(page, request, 'Entra ID', { english: false });
+    // Now the search knows it as well.
+    await page.locator('#setSearch').fill('entra');
+    await page.locator('#setHits .hit').filter({ hasText: 'Entra ID' }).first().click();
+    await expect(page.locator('#sEntraTargets button')).toBeFocused();
+  });
+
   // The same decision as in the client (cause in client/src/offline.rs).
   test('which causes the targets can tell apart', async ({ page, api }) => {
     await put(api, { offline_enabled: true, offline_checks: [], offline_off: [], offline_admin_recipients: ['team:EDV'] });
