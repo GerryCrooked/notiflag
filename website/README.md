@@ -8,8 +8,10 @@ The workflow `.github/workflows/website.yml` does this on every push to `main` t
 - `build.mjs` renders the Markdown into that look and writes `out/` plus a manifest per collection. A new docs
   chapter must be added to `GROUPS` in this file, a new integration page to `RAW`; the build stops otherwise.
 - `upload.py` creates or updates the pages (Polylang language and translations, Rank Math title,
-  description and share image), leaves unchanged pages alone, then purges the SiteGround cache and sends the
-  changed URLs to IndexNow.
+  description and share image), leaves unchanged pages alone, then purges the SiteGround cache, checks that
+  visitors get the new text and sends the changed URLs to IndexNow. When WordPress fails for a moment it tries
+  again, and the log shows what came back. If visitors still get an old version, the run fails and says so: purge
+  the cache in WordPress by hand (SiteGround Optimizer → Caching).
 
 Front matter used: `title`, `seo_title` (search result title, at most 60 characters; default
 "title – Notiflag Doku"), `description` (120–155 characters), `slug`, `order`, `id` (same in both languages,

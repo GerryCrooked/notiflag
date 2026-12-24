@@ -6,10 +6,12 @@ WP_CRED with one line "user:application password".
 Usage: upload.py [out-dir] [--status draft|publish] [--dry-run] [--only docs|int] [--finish]
 Idempotent: pages are found by slug+parent+language and updated instead of duplicated; a page whose
 content did not change is left alone. The German and English page with the same id are linked as
-translations in Polylang. --finish purges the SiteGround cache and sends the changed
-URLs to IndexNow (through Rank Math) when anything changed.
+translations in Polylang. A brief failure of WordPress is tried again. --finish purges the SiteGround
+cache when anything changed, checks that visitors get the new text of every page (exit code 1 if not) and
+sends the changed URLs to IndexNow (through Rank Math).
 """
-import base64, json, os, sys, urllib.request, urllib.error, urllib.parse
+import base64, html as htmllib, json, os, sys, time, urllib.request, urllib.error, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 
 SITE = "https://notiflag.de"
 OG = {"de": f"{SITE}/wp-content/uploads/2026/11/og-de.png", "en": f"{SITE}/wp-content/uploads/2026/11/og-en.png"}
@@ -29,16 +31,33 @@ else:
 AUTH = "Basic " + base64.b64encode(cred.encode()).decode()
 
 
-def api(method, path, body=None, query=None):
+WAITS = (5, 15, 45)  # seconds before each further try
+
+
+def api(method, path, body=None, query=None, again=True):
+    """again=False: never sent twice, for calls that must not happen twice."""
     url = f"{SITE}/wp-json/{path}" + ("?" + urllib.parse.urlencode(query) if query else "")
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method, headers={
-        "Authorization": AUTH, "Content-Type": "application/json", "User-Agent": "notiflag-site-publisher"})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return json.loads(r.read() or "null")
-    except urllib.error.HTTPError as e:
-        raise SystemExit(f"{method} {path}: HTTP {e.code} {e.read()[:500]!r}")
+    for wait in (*WAITS, None) if again else (None,):
+        req = urllib.request.Request(url, data=data, method=method, headers={
+            "Authorization": AUTH, "Content-Type": "application/json", "User-Agent": "notiflag-site-publisher"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                text = r.read()
+                try:
+                    return json.loads(text or "null")
+                except ValueError:  # a page instead of an answer: say what it was
+                    problem = f"HTTP {r.status}, not JSON, {r.headers.get('Content-Type')}, {r.url.split('?')[0]}: {text[:300]!r}"
+        except urllib.error.HTTPError as e:
+            problem = f"HTTP {e.code} {e.read()[:500]!r}"
+            if e.code != 429 and e.code < 500:
+                wait = None  # a refusal stays one
+        except OSError as e:  # no connection, timeout
+            problem = f"{type(e).__name__}: {e}"
+        if wait is None:
+            raise SystemExit(f"{method} {path}: {problem}")
+        print(f"{method} {path}: {problem} - trying again in {wait} s", flush=True)
+        time.sleep(wait)
 
 
 def find(slug, parent, lang):
@@ -67,7 +86,7 @@ def put_page(p, parent):
     if same:
         res = old
     else:
-        res = api("POST", f"wp/v2/pages/{pid}" if pid else "wp/v2/pages", body, query={"lang": p["lang"]})
+        res = api("POST", f"wp/v2/pages/{pid}" if pid else "wp/v2/pages", body, query={"lang": p["lang"]}, again=bool(pid))
         pid = res["id"]
         changed.append(SITE + p["url"])
     api("POST", "rankmath/v1/updateMeta", {"objectType": "post", "objectID": pid, "meta": {
@@ -102,12 +121,56 @@ if not dry:
                 changed += [u for u in (SITE + p["url"] for p in manifest if p["coll"] == coll and p["id"] == pid_) if u not in changed]
 json.dump({f"{k[0]}/{k[1]}/{k[2]}": v for k, v in ids.items()}, open(os.path.join(out, "wp-ids.json"), "w"), indent=1)
 
+
+def plain(text):
+    """WordPress writes quotes and apostrophes in its own way."""
+    text = htmllib.unescape(text)
+    for typographic, simple in (("\u2018", "'"), ("\u2019", "'"), ("\u201c", '"'), ("\u201d", '"')):
+        text = text.replace(typographic, simple)
+    return " ".join(text.split())
+
+
+def outdated(p):
+    """What a visitor gets, with the cache in front of it. None: the page as built."""
+    want = plain(open(os.path.join(out, p["file"]), encoding="utf-8").read())
+    try:
+        req = urllib.request.Request(SITE + p["url"], headers={"User-Agent": "notiflag-site-publisher"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return None if want in plain(r.read().decode("utf-8", "replace")) else f"old text (cache: {r.headers.get('x-proxy-cache')})"
+    except OSError as e:
+        return str(e)
+
+
+def purge():
+    try:
+        print("cache purged:", api("PUT", "siteground-optimizer/v1/purge-cache", {}))
+    except SystemExit as e:  # the check below shows whether it matters
+        print(f"cache: {e}")
+
+
+stale = {}
+if finish and status == "publish" and not dry:
+    if changed:
+        purge()
+    left = manifest
+    for wait in (*WAITS, None):
+        with ThreadPoolExecutor(4) as pool:
+            stale = {p["url"]: why for p, why in zip(left, pool.map(outdated, left)) if why}
+        if not stale or wait is None:
+            break
+        print(f"{len(stale)} page(s) not up to date for visitors yet, purging again and checking in {wait} s", flush=True)
+        purge()
+        time.sleep(wait)
+        left = [p for p in left if p["url"] in stale]
+    print(f"{len(manifest) - len(stale)}/{len(manifest)} pages up to date for visitors")
 if finish and changed and not dry:
-    for what, call in (("cache", lambda: api("PUT", "siteground-optimizer/v1/purge-cache", {})),
-                       ("IndexNow", lambda: api("POST", "rankmath/v1/in/submitUrls", {"urls": "\n".join(changed)}))):
-        try:
-            call()
-            print(f"{what}: done")
-        except SystemExit as e:  # not fatal: the pages are published
-            print(f"{what}: {e}")
+    try:
+        api("POST", "rankmath/v1/in/submitUrls", {"urls": "\n".join(changed)})
+        print("IndexNow: done")
+    except SystemExit as e:  # not fatal: the pages are published
+        print(f"IndexNow: {e}")
 print(f"{len(changed)} page(s) changed")
+if stale:
+    for url, why in stale.items():
+        print(f"FAIL {SITE}{url}: {why}")
+    sys.exit("The pages are published, but visitors still get an old version: purge the cache in WordPress (SiteGround Optimizer, Caching).")
