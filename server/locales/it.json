@@ -415,7 +415,7 @@
  "sounds": "Suoni",
  "sounds_hint": "Suona una volta quando compare un nuovo messaggio, per il più urgente; suoni propri: WAV fino a 1 MB.",
  "stage_draft": "Ecco come apparirà",
- "stage_draft_note": "Nessuno lo vede finché non pubblichi.",
+ "stage_draft_note": "Nessuno lo vede prima dell’invio.",
  "stage_live_note": "Le postazioni mostrano questa barra in questo momento. Più messaggi si alternano.",
  "stage_many": "{count} messaggi sullo schermo",
  "stage_one": "Un messaggio sullo schermo",
@@ -900,5 +900,11 @@
  "now_warning": {"one": "Un rallentamento è sugli schermi", "other": "{n} rallentamenti sono sugli schermi"},
  "now_info": {"one": "Un avviso è sugli schermi", "other": "{n} avvisi sono sugli schermi"},
  "now_messages": {"one": "Un messaggio è sugli schermi", "other": "{n} messaggi sono sugli schermi"},
- "now_drafts": {"one": "Un’approvazione ti aspetta", "other": "{n} approvazioni ti aspettano"}
+ "now_drafts": {"one": "Un’approvazione ti aspetta", "other": "{n} approvazioni ti aspettano"},
+ "who_sees": "Chi deve vederlo?",
+ "recipient_search": "Cerca altri, ad es. un gruppo, un utente o PC-*",
+ "recipients_by_kind": "Scegli per tipo",
+ "send": "Invia",
+ "title_missing": "Inserisci prima un titolo.",
+ "send_all_confirm": "Inviare «{title}» a tutti i computer?"
 }

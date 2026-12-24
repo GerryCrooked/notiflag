@@ -118,8 +118,8 @@ you through three steps:
    `https://status.example.com/api/hooks/sb_0123456789abcdef…`. **Copy it now** – only a hash of the token is stored. Lost
    it? Delete the source and connect it anew. Once the first event has arrived, it says so here.
 3. **What if no rule fits?**
-   - **Alerts without a matching rule**: start with **Hold for approval**. Such alerts wait under *Messages → Waiting for
-     approval* until someone clicks *Publish* or *Discard*.
+   - **Alerts without a matching rule**: start with **Hold for approval**. Such alerts wait under
+     *Messages → Needs you* until someone clicks *Publish* or *Discard*.
    - **Recipients**: who gets alerts without a matching rule; empty for everyone.
    - **Wait before showing (seconds)**: applies with a rule, too. `60` is a good value against short blips, `0` while
      testing.

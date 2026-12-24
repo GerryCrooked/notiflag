@@ -66,7 +66,7 @@ longer exists, the card of the source shows a warning; choose its recipients aga
 
 | Place | Effect |
 |---|---|
-| New message | Recipients of this message |
+| Send a message by hand | Recipients of this message |
 | Rule (monitoring) | Recipients of every message the rule matches |
 | Source → *Recipients* | Recipients of this source's messages without a matching rule |
 | Silent alarm | Who sees the alarm |

@@ -67,7 +67,7 @@ eine Warnung; wähle dann die Empfänger neu.
 
 | Ort | Wirkung |
 |---|---|
-| Neue Meldung | Empfänger dieser Meldung |
+| Von Hand melden | Empfänger dieser Meldung |
 | Regel (Monitoring) | Empfänger aller Meldungen, auf die die Regel passt |
 | Quelle → *Empfänger* | Empfänger von Meldungen dieser Quelle ohne passende Regel |
 | Stiller Alarm | Wer den Alarm sieht |

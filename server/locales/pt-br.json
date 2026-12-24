@@ -415,7 +415,7 @@
  "sounds": "Sons",
  "sounds_hint": "Toca uma vez quando surge uma nova mensagem, para a mais urgente; sons próprios: WAV de até 1 MB.",
  "stage_draft": "É assim que vai ficar",
- "stage_draft_note": "Ninguém vê até você publicar.",
+ "stage_draft_note": "Ninguém vê antes de você enviar.",
  "stage_live_note": "As estações mostram esta barra agora. Várias mensagens se alternam.",
  "stage_many": "{count} mensagens na tela",
  "stage_one": "Uma mensagem na tela",
@@ -900,5 +900,11 @@
  "now_warning": {"one": "Uma instabilidade está na tela", "other": "{n} instabilidades estão na tela"},
  "now_info": {"one": "Um aviso está na tela", "other": "{n} avisos estão na tela"},
  "now_messages": {"one": "Uma mensagem está na tela", "other": "{n} mensagens estão na tela"},
- "now_drafts": {"one": "Uma aprovação espera por você", "other": "{n} aprovações esperam por você"}
+ "now_drafts": {"one": "Uma aprovação espera por você", "other": "{n} aprovações esperam por você"},
+ "who_sees": "Quem deve ver?",
+ "recipient_search": "Buscar mais, p. ex. um grupo, um usuário ou PC-*",
+ "recipients_by_kind": "Escolher por tipo",
+ "send": "Enviar",
+ "title_missing": "Digite primeiro um título.",
+ "send_all_confirm": "Enviar “{title}” a todos os computadores?"
 }

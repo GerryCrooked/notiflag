@@ -415,7 +415,7 @@
  "sounds": "Sonidos",
  "sounds_hint": "Suena una vez cuando aparece un mensaje nuevo, para el más urgente; sonidos propios: WAV de hasta 1 MB.",
  "stage_draft": "Así se verá",
- "stage_draft_note": "Nadie lo ve hasta que lo publiques.",
+ "stage_draft_note": "Nadie lo ve antes de que lo envíes.",
  "stage_live_note": "Los puestos muestran esta barra ahora mismo. Varios mensajes se alternan.",
  "stage_many": "{count} mensajes en pantalla",
  "stage_one": "Un mensaje en pantalla",
@@ -900,5 +900,11 @@
  "now_warning": {"one": "Hay un servicio degradado en pantalla", "other": "Hay {n} servicios degradados en pantalla"},
  "now_info": {"one": "Hay un aviso en pantalla", "other": "Hay {n} avisos en pantalla"},
  "now_messages": {"one": "Hay un mensaje en pantalla", "other": "Hay {n} mensajes en pantalla"},
- "now_drafts": {"one": "Una aprobación te espera", "other": "{n} aprobaciones te esperan"}
+ "now_drafts": {"one": "Una aprobación te espera", "other": "{n} aprobaciones te esperan"},
+ "who_sees": "¿Quién debe verlo?",
+ "recipient_search": "Buscar más, p. ej. un grupo, un usuario o PC-*",
+ "recipients_by_kind": "Elegir por tipo",
+ "send": "Enviar",
+ "title_missing": "Escribe primero un título.",
+ "send_all_confirm": "¿Enviar «{title}» a todos los equipos?"
 }

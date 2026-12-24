@@ -415,7 +415,7 @@
  "sounds": "소리",
  "sounds_hint": "새 메시지가 나타나면 가장 긴급한 것에 대해 한 번 울립니다. 자체 소리는 1MB 이하 WAV.",
  "stage_draft": "이렇게 표시됩니다",
- "stage_draft_note": "게시하기 전에는 아무도 볼 수 없습니다.",
+ "stage_draft_note": "보내기 전에는 아무도 볼 수 없습니다.",
  "stage_live_note": "지금 사용자 화면에 이 표시줄이 보입니다. 메시지가 여러 개면 번갈아 표시됩니다.",
  "stage_many": "메시지 {count}개가 화면에 있습니다",
  "stage_one": "메시지 1개가 화면에 있습니다",
@@ -900,5 +900,11 @@
  "now_warning": "성능 저하 {n}건 표시 중",
  "now_info": "공지 {n}건 표시 중",
  "now_messages": "메시지 {n}건 표시 중",
- "now_drafts": "승인 대기 {n}건이 있습니다"
+ "now_drafts": "승인 대기 {n}건이 있습니다",
+ "who_sees": "누가 봐야 하나요?",
+ "recipient_search": "더 찾기(예: 그룹, 사용자, PC-*)",
+ "recipients_by_kind": "유형별로 선택",
+ "send": "보내기",
+ "title_missing": "먼저 제목을 입력하세요.",
+ "send_all_confirm": "“{title}”을(를) 모든 컴퓨터에 보낼까요?"
 }

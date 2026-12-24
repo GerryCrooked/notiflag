@@ -415,7 +415,7 @@
  "sounds": "Sounds",
  "sounds_hint": "Played once when a new message appears, for the most urgent new one; your own sounds: WAV up to 1 MB.",
  "stage_draft": "This is how it will look",
- "stage_draft_note": "Nobody sees it until you publish.",
+ "stage_draft_note": "Nobody sees it before you send it.",
  "stage_live_note": "Desks show this bar right now. Several messages take turns.",
  "stage_many": "{count} messages are on screen",
  "stage_one": "One message is on screen",
@@ -900,5 +900,11 @@
  "now_warning": {"one": "A degraded service is on screen", "other": "{n} degraded services are on screen"},
  "now_info": {"one": "A notice is on screen", "other": "{n} notices are on screen"},
  "now_messages": {"one": "A message is on screen", "other": "{n} messages are on screen"},
- "now_drafts": {"one": "An approval is waiting for you", "other": "{n} approvals are waiting for you"}
+ "now_drafts": {"one": "An approval is waiting for you", "other": "{n} approvals are waiting for you"},
+ "who_sees": "Who should see it?",
+ "recipient_search": "Search for more, e.g. a group, a user or PC-*",
+ "recipients_by_kind": "Choose by kind",
+ "send": "Send",
+ "title_missing": "Enter a title first.",
+ "send_all_confirm": "Send “{title}” to every computer?"
 }

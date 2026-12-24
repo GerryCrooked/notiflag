@@ -56,7 +56,7 @@ replays all sample payloads from `integrations/` against your own server.
              problem ──► already open for this key? ── yes ──► "duplicate" (nothing changes)
                 │ no
                 ├─ a rule matches ─────────────► message published (rule's words, rule's recipients)  "created"
-                └─ no rule: source's setting ──► Hold for approval → "Waiting for approval"          "draft"
+                └─ no rule: source's setting ──► Hold for approval → "Needs you"                     "draft"
                                                   Publish as received → published as sent              "created"
                                                   Ignore → nothing                                    "ignored"
              recovery ─► open message for this key? ─► published: green "Resolved", then gone       "resolved"
@@ -81,7 +81,7 @@ replays all sample payloads from `integrations/` against your own server.
 2. Click **Connect a source** and enter:
    * **Name** – e.g. `Zabbix`. It appears in the history as `monitoring:Zabbix`.
    * **Alerts without a matching rule** – start with **Hold for approval**. Alerts then wait under
-     *Messages → Waiting for approval* until someone clicks *Publish* or *Discard*.
+     *Messages → Needs you* until someone clicks *Publish* or *Discard*.
    * **Wait before showing (seconds)** – `60` is a good default against short blips; `0` while testing.
    * **Recipients** – who gets alerts without a matching rule; leave empty for everyone.
 3. Click **Create**. Step 2 of the form now shows the **webhook URL** and a ready-made `curl` test:
@@ -273,7 +273,7 @@ A successful call answers `HTTP 200` with one outcome per recognised event:
 | Outcome | Meaning |
 |---|---|
 | `created` | message published (rule or *Publish as received*); visible after the delay |
-| `draft` | waiting for approval under *Messages → Waiting for approval* |
+| `draft` | waiting for approval under *Messages → Needs you* |
 | `duplicate` | a message for this key is already open; nothing changed |
 | `resolved` | the open message was resolved |
 | `cancelled` | the recovery came while the message was a draft or still in its delay; deleted, nobody saw it |
@@ -315,7 +315,7 @@ curl -sS -X POST 'https://status.example.com/api/hooks/<token>' -H 'Content-Type
 | `curl: (60) SSL certificate problem` / `certificate verify failed` | The monitoring server does not trust your Notiflag certificate. Install your internal root CA on that server; do not switch verification off. |
 | Connection refused / timeout | Firewall or proxy between monitoring and Notiflag. Notiflag listens on `BIND_ADDRESS:HTTP_PORT` (default `127.0.0.1:8080`) behind your reverse proxy. |
 | `{"ok":true,"events":[]}` | Nothing in the payload was a problem or a recovery – e.g. a tool's *Test* button, an acknowledgement, a `pending` state, or a status word Notiflag does not know. Compare with the table in [Problem and recovery](#problem-and-recovery). |
-| `draft`, but nothing on screen | Working as designed: *Hold for approval*. Publish it under *Messages → Waiting for approval*, or add a rule. |
+| `draft`, but nothing on screen | Working as designed: *Hold for approval*. Publish it under *Messages → Needs you*, or add a rule. |
 | `created`, but nothing on screen yet | The delay ("Wait before showing") is running. The default in the form is 60 seconds. |
 | Message does not go away | The recovery never arrived (recovery notifications switched off in the monitoring tool), or it arrived with a different key – compare the `key=` of both events in the server log (`docker compose logs notiflag | grep "monitoring event"`). |
 | `ignored` for a recovery | No open message with that key: it was already resolved, discarded, or the problem was sent to a different source. |

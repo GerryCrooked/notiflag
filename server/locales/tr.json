@@ -415,7 +415,7 @@
  "sounds": "Sesler",
  "sounds_hint": "Yeni bir bildirim göründüğünde en acil olanı için bir kez çalar; kendi sesleriniz: en fazla 1 MB WAV.",
  "stage_draft": "Böyle görünecek",
- "stage_draft_note": "Siz yayınlayana kadar kimse görmez.",
+ "stage_draft_note": "Siz göndermeden kimse görmez.",
  "stage_live_note": "Masaüstleri şu anda bu çubuğu gösteriyor. Birden çok bildirim sırayla gösterilir.",
  "stage_many": "{count} bildirim ekranda",
  "stage_one": "Ekranda bir bildirim var",
@@ -900,5 +900,11 @@
  "now_warning": "{n} aksaklık ekranda",
  "now_info": "{n} bilgi ekranda",
  "now_messages": "{n} bildirim ekranda",
- "now_drafts": "{n} onay sizi bekliyor"
+ "now_drafts": "{n} onay sizi bekliyor",
+ "who_sees": "Kim görsün?",
+ "recipient_search": "Başka ara, örn. grup, kullanıcı veya PC-*",
+ "recipients_by_kind": "Türe göre seç",
+ "send": "Gönder",
+ "title_missing": "Önce bir başlık girin.",
+ "send_all_confirm": "“{title}” tüm bilgisayarlara gönderilsin mi?"
 }

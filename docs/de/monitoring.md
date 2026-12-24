@@ -121,7 +121,7 @@ verbinden** führt durch drei Schritte:
    Tokens. Verloren? Quelle löschen und neu verbinden. Sobald der erste Eingang da ist, steht das hier.
 3. **Was, wenn keine Regel passt?**
    - **Alarme ohne passende Regel**: am Anfang **Zur Freigabe vorhalten**. Solche Alarme warten unter
-     *Meldungen → Wartet auf Freigabe*, bis jemand *Veröffentlichen* oder *Verwerfen* klickt.
+     *Meldungen → Braucht dich*, bis jemand *Veröffentlichen* oder *Verwerfen* klickt.
    - **Empfänger**: wer Alarme ohne passende Regel bekommt; leer für alle.
    - **Wartezeit vor der Anzeige (Sekunden)**: gilt auch mit Regel. `60` ist ein guter Wert gegen kurze Aussetzer, `0` zum
      Testen.

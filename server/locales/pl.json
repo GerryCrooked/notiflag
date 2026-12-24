@@ -415,7 +415,7 @@
  "sounds": "Dźwięki",
  "sounds_hint": "Odtwarzany raz, gdy pojawi się nowy komunikat, dla najpilniejszego; własne dźwięki: WAV do 1 MB.",
  "stage_draft": "Tak to będzie wyglądać",
- "stage_draft_note": "Nikt tego nie zobaczy, dopóki nie opublikujesz.",
+ "stage_draft_note": "Nikt tego nie zobaczy, zanim wyślesz.",
  "stage_live_note": "Stanowiska pokazują teraz ten pasek. Kilka komunikatów wyświetla się na zmianę.",
  "stage_many": {"one": "{count} komunikat na ekranie", "few": "{count} komunikaty na ekranie", "many": "{count} komunikatów na ekranie", "other": "{count} komunikatu na ekranie"},
  "stage_one": "Jeden komunikat na ekranie",
@@ -900,5 +900,11 @@
  "now_warning": {"one": "Trwa utrudnienie", "few": "Trwają {n} utrudnienia", "many": "Trwa {n} utrudnień", "other": "Trwa {n} utrudnienia"},
  "now_info": {"one": "Na ekranach jest informacja", "few": "Na ekranach są {n} informacje", "many": "Na ekranach jest {n} informacji", "other": "Na ekranach jest {n} informacji"},
  "now_messages": {"one": "Na ekranach jest komunikat", "few": "Na ekranach są {n} komunikaty", "many": "Na ekranach jest {n} komunikatów", "other": "Na ekranach jest {n} komunikatu"},
- "now_drafts": {"one": "Czeka na Ciebie zatwierdzenie", "few": "Czekają na Ciebie {n} zatwierdzenia", "many": "Czeka na Ciebie {n} zatwierdzeń", "other": "Czeka na Ciebie {n} zatwierdzenia"}
+ "now_drafts": {"one": "Czeka na Ciebie zatwierdzenie", "few": "Czekają na Ciebie {n} zatwierdzenia", "many": "Czeka na Ciebie {n} zatwierdzeń", "other": "Czeka na Ciebie {n} zatwierdzenia"},
+ "who_sees": "Kto ma to zobaczyć?",
+ "recipient_search": "Szukaj innych, np. grupa, użytkownik lub PC-*",
+ "recipients_by_kind": "Wybierz według rodzaju",
+ "send": "Wyślij",
+ "title_missing": "Najpierw wpisz tytuł.",
+ "send_all_confirm": "Wysłać „{title}” do wszystkich komputerów?"
 }

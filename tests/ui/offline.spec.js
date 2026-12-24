@@ -268,7 +268,8 @@ test('no admin recipients: a warning at the field and in the list of causes', as
     await expect(page.locator('#tTargets .chips')).toHaveText('Noch keine Mitglieder');
     await page.locator('#nav [data-tab="incidents"]').click();
     await page.locator('#messageNew').click();
-    await expect(page.locator('#iTargets .chips')).toHaveText('Alle');
+    await expect(page.locator('#iTargets .chips')).toContainText('Noch niemand gewählt');
+    await expect(page.locator('#iTiles [aria-pressed="true"]')).toHaveCount(0);
   } finally {
     await put(before);
   }

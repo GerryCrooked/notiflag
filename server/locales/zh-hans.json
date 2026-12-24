@@ -415,7 +415,7 @@
  "sounds": "声音",
  "sounds_hint": "出现新消息时，为其中最紧急的一条播放一次；自定义声音：不超过 1 MB 的 WAV。",
  "stage_draft": "效果如下",
- "stage_draft_note": "在您发布之前没有人能看到。",
+ "stage_draft_note": "在您发送之前没有人能看到。",
  "stage_live_note": "各工位目前正显示此通知栏。多条消息会轮流显示。",
  "stage_many": "{count} 条消息正在显示",
  "stage_one": "一条消息正在显示",
@@ -900,5 +900,11 @@
  "now_warning": "正在显示 {n} 条服务降级",
  "now_info": "正在显示 {n} 条通知",
  "now_messages": "正在显示 {n} 条消息",
- "now_drafts": "{n} 项批准等待您处理"
+ "now_drafts": "{n} 项批准等待您处理",
+ "who_sees": "谁应该看到？",
+ "recipient_search": "搜索更多，例如组、用户或 PC-*",
+ "recipients_by_kind": "按类型选择",
+ "send": "发送",
+ "title_missing": "请先输入标题。",
+ "send_all_confirm": "将“{title}”发送到所有计算机？"
 }

@@ -254,7 +254,7 @@ test('standard settings of the silent alarm stand with its rules', async ({ page
     // Meanwhile another admin changes something else: saving here leaves it alone.
     await put(api, { subtitle: 'Von nebenan', alarm_minutes: 7 });
     await form.locator('#sAlarmTargets select').selectOption('team');
-    await form.locator('#sAlarmTargets').getByLabel('EDV').check();
+    await form.locator('#sAlarmTargets').getByRole('checkbox', { name: 'EDV' }).check();
     await form.locator('#sAlarmFallback').selectOption('off');
     await form.locator('#sAlarmStepAdd').click();
     await form.locator('.step select').first().selectOption('all');
@@ -342,11 +342,22 @@ test('an add-on keeps its page, its recipients and its details', async ({ page, 
     await expect(page.locator('#active .item', { hasText: 'Klicktest Erweiterung' })).toContainText('Angabe der Erweiterung');
     // Its recipient kind, and nothing is sent without a chosen recipient.
     await page.locator('#messageNew').click();
-    await expect(page.locator('#iTargets .chips')).toHaveText('Kein Empfänger gewählt');
+    await expect(page.locator('#iTargets .chips')).toContainText('Noch niemand gewählt');
+    await expect(page.locator('#iTiles button').first()).toHaveText('Nur Rechner direkt an diesem Hub');
+    await page.locator('#iTitle').fill('Klicktest Kunde');
+    await expect(page.locator('#iSend')).toHaveAttribute('aria-disabled', 'true');
     await page.locator('#iTargets select').selectOption('customer');
     await page.locator('#iTargets input[list]').fill('nord');
     await page.locator('#iTargets').getByRole('button', { name: '+' }).click();
     await expect(page.locator('#iTargets .chip')).toContainText('Kunde nord');
+    // Together with this hub's own computers: named to the server, not an empty list. No question: that is not everyone.
+    await page.locator('#iTiles button').first().click();
+    const sent = page.waitForRequest((q) => q.method() === 'POST' && q.url().endsWith('/api/admin/incidents'));
+    await page.route('**/api/admin/incidents', (route) => (route.request().method() === 'POST' ? route.fulfill({ json: {} }) : route.continue()));
+    await page.locator('#iSend').click();
+    expect((await sent).postDataJSON().targets).toEqual(['host:*', 'customer:nord']);
+    await expect(page.locator('#homeMsg')).toHaveText('Gesendet.');
+    expect(page.dialogs).toEqual([]);
     await nav(page, 'customers').click();
     await expect(page).toHaveURL(/#customers$/);
     await expect(page.locator('#extText')).toBeVisible();

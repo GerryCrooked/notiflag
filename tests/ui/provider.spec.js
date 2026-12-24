@@ -1,7 +1,7 @@
 // The service provider is mentioned only on a server that is set up with a hub.
 const { test, expect, signIn, checkPage } = require('./fixtures');
 
-const PAGES = ['incidents', 'monitoring', 'rules/monitoring', 'rules/alarm', 'deploy/overview', 'deploy/groups', 'deploy/install',
+const PAGES = ['incidents', 'incidents/new', 'monitoring', 'rules/monitoring', 'rules/alarm', 'deploy/overview', 'deploy/groups', 'deploy/install',
   ...['look', 'bar', 'offline', 'alarm', 'links', 'backup'].map((s) => 'settings/' + s)];
 const HINTS = ['teams_hint', 'drafts_hint', 'alarm_fallback_hint'];
 

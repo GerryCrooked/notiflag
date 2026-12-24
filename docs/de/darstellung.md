@@ -41,7 +41,7 @@ auf allen Clients – ohne Neuverteilung.
 | *Wenn eine Remotedesktop-Sitzung einen Monitor ausfüllt* ° | Ausblenden | | Ausblenden, darüber anzeigen oder (experimentell) aus dem Vollbild nehmen |
 | *Bezeichnungen vor dem Titel* ° | Standardtext der Sprache | | Das Etikett vor dem Titel pro Art. Leer: „Störung“, „Einschränkung“, „Hinweis“, „Behoben“, „Stiller Alarm“ in der Serversprache |
 
-Die Vorschau oben auf der Seite **Meldungen** zeigt, wie die Leiste mit diesen Einstellungen aussieht.
+Die Vorschau unter **Meldungen → Von Hand melden** zeigt, wie die Leiste mit diesen Einstellungen aussieht.
 
 Leere Bezeichnungen folgen der eingestellten Sprache. Installationen bis 0.7 hatten die englischen Begriffe fest
 gespeichert; unveränderte Werte werden beim Update geleert und folgen danach ebenfalls der Sprache.

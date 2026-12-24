@@ -396,6 +396,18 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
 .firststeps{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.firststeps li{background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:14px}
 .firststeps .btn{margin-top:10px}.firststeps .done{color:var(--green-text);font-weight:600}
 @media(max-width:1100px){.home,.firststeps{grid-template-columns:minmax(0,1fr)}}
+/* A message by hand: the recipients as tiles, the button to send always in reach, the preview beside it. */
+.grid.writing{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}.writing .pagename{padding:0}.writing>.stage{display:block;position:sticky;top:28px}.writing .screen{width:100%}.writing .stage-text{margin-top:14px}.writing .stage-text h2{font-size:1.07rem;letter-spacing:0}
+.compose input,.compose textarea,.compose select,.compose button,.compose summary{scroll-margin:20px 0 110px}.compose input:not([type=checkbox]),.compose select,.compose .seg button,.compose .btn{min-height:40px}
+.compose .lead{font-weight:600;font-size:.87rem;margin:16px 0 5px}
+@media(max-width:1100px){.grid.writing{grid-template-columns:minmax(0,1fr)}.writing>.stage{position:static;order:-1;display:flex;gap:18px;margin-bottom:16px}.writing .screen{flex:0 0 230px;border-width:4px}.writing .stage-text{margin:0}.writing .stage-text p{margin-top:4px}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:8px}
+.tiles button{font:inherit;font-size:.92rem;font-weight:600;color:inherit;text-align:left;min-height:44px;padding:9px 12px;border:1px solid var(--field);border-radius:8px;background:var(--surface);cursor:pointer;overflow-wrap:anywhere;hyphens:auto}
+.tiles button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--sunk)}.tiles button[aria-pressed=true]::after{content:" \2713"}
+.tiles button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+#iFound{max-height:240px;scroll-margin:20px 0 110px}#iTargets [data-all]{display:none}#iTargets .folded{margin-top:8px}#iTargets .chip{font-size:.87rem}
+.sendbar{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:20px -22px -22px;padding:14px 22px;background:var(--surface);border-top:1px solid var(--line);border-radius:0 0 12px 12px}
+.sendbar .btn{margin:0}.sendbar .hint{margin:0;flex:1 1 160px}.sendbar .msg{flex:1 1 100%;margin:0;min-height:0}.sendbar .msg:empty{display:none}.btn[aria-disabled=true]{opacity:.5;cursor:default}
 /* half a window (960 px): what stands side by side goes below each other */
 @media(max-width:1100px){
   .ruledesk,.flow,.setdesk,.causes{grid-template-columns:minmax(0,1fr)}
@@ -487,17 +499,20 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
     </div>
   </div>
   <div data-sub="new" hidden>
-    <div class="grid">
+    <div class="grid writing">
       <div class="panel">
-        <h2 data-i18n="message_new">Send a message by hand</h2>
+        <h2 class="pagename" data-i18n="message_new">Send a message by hand</h2>
         <p class="hint" data-i18n="new_incident_hint">Appears on the targeted screens within a second.</p>
-        <form id="incidentForm">
-          <label for="iTitle" data-i18n="title">Title</label><input id="iTitle" maxlength="120" required>
+        <form id="incidentForm" class="compose" novalidate>
+          <label for="iTitle" data-i18n="title">Title</label><input id="iTitle" maxlength="120" required aria-describedby="iWhy">
           <label for="iMessage" data-i18n="message">Message</label><textarea id="iMessage" maxlength="1500"></textarea>
-          <label data-i18n="severity">Severity</label>
-          <div class="seg" id="iSeverity"></div>
-          <label data-i18n="recipients">Recipients</label>
-          <div id="iTargets"></div>
+          <div class="lead" id="iSeverityLabel" data-i18n="severity">Severity</div>
+          <div class="seg" id="iSeverity" role="group" aria-labelledby="iSeverityLabel"></div>
+          <div class="lead" id="iWhoLabel" data-i18n="who_sees">Who should see it?</div>
+          <div class="tiles" id="iTiles" role="group" aria-labelledby="iWhoLabel"></div>
+          <input type="search" id="iSearch" autocomplete="off" data-i18n-placeholder="recipient_search" placeholder="Search for more, e.g. a group, a user or PC-*" data-i18n-aria="recipient_search" aria-label="Search for more, e.g. a group, a user or PC-*">
+          <div class="checklist" id="iFound" hidden></div>
+          <div id="iTargets" class="fold shut"></div>
           <details>
             <summary data-i18n="schedule">Schedule (optional)</summary>
             <div class="row">
@@ -505,8 +520,12 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
               <div><label for="iEnd" data-i18n="ends">Resolve automatically at</label><input id="iEnd" type="datetime-local"></div>
             </div>
           </details>
-          <button class="btn" data-i18n="publish">Publish</button>
-          <div class="msg" id="incidentMsg" role="status"></div>
+          <div class="sendbar">
+            <button class="btn" id="iSend" aria-describedby="iWhy" data-i18n="send">Send</button>
+            <button type="button" class="btn ghost" id="iCancel" data-i18n="cancel">Cancel</button>
+            <span class="hint" id="iWhy"></span>
+            <div class="msg" id="incidentMsg" role="alert"></div>
+          </div>
         </form>
       </div>
       <div class="stage" id="stage">

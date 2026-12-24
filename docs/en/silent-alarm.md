@@ -56,7 +56,7 @@ seconds):
 | *To fallback recipients* | The alarm also goes to the chosen fallback recipients, e.g. a group *Facilities* |
 | *Only flag it* | The alarm is only flagged |
 
-If still nobody sees it, **Messages → Active** shows "Nobody online sees this alarm!" in red, the server log has
+If still nobody sees it, the alarm under **Messages** shows "Nobody online sees this alarm!", the server log has
 `NOBODY online would see it`, and a connected service provider sees it in the hub.
 
 ### Escalation
@@ -72,7 +72,7 @@ or *to every computer*. Example:
 | 3 | 10 min | every computer |
 
 As soon as someone confirms **I'll take care of it**, escalation stops. Steps reached are listed with the alarm
-under **Messages → Active**.
+under **Messages**.
 
 ### Rules: other recipients depending on who raises it
 
@@ -145,7 +145,7 @@ The texts (“Click: I'll take care of it”, “{user} is on it”, “Click: s
 changed under **Settings → Silent alarm → Rarely needed**, for example “Click: COMING!!!”. Empty
 keeps the standard text in the server language.
 
-Administrators take it under **Messages → Active** with **I'll take care of it**; the service provider sees in the
+Administrators take it at the very top of **Messages** with **I'll take care of it**; the service provider sees in the
 hub who took it. Clients before 0.7 keep showing the alarm without claiming.
 
 ## Test
@@ -166,7 +166,7 @@ Without a test alarm:
 
 1. Switch it on, recipients = a test group with your own PC (not the one where you press the keys).
 2. Press the combination on a second PC. Nothing appears there.
-3. Your PC shows the violet message; under **Messages → Active** it is listed with origin *silent alarm*.
+3. Your PC shows the violet message; at the very top of **Messages** it is listed with origin *silent alarm*.
 4. **Resolve**.
 
 If the combination does not work on a PC, the reason is in `%LOCALAPPDATA%\Notiflag\client.log` (for example: already

@@ -134,7 +134,7 @@ test('recipients are chosen on purpose, own values, and a wrong number out of si
   await expect(page.locator('#arMsg')).toHaveText('Wähle zuerst einen Empfänger.');
   expect((await listed(api)).length).toBe(1);
   await page.locator('#arTargets select').selectOption('team');
-  await page.locator('#arTargets').getByLabel('EDV').check();
+  await page.locator('#arTargets').getByRole('checkbox', { name: 'EDV' }).check();
   // Fallback recipients: nobody is chosen yet, and the server says so.
   await page.locator('#arFallback').selectOption('targets');
   await expect(page.locator('#arFallbackTargets .chip')).toHaveText(['Noch niemand gewählt']);
@@ -142,7 +142,7 @@ test('recipients are chosen on purpose, own values, and a wrong number out of si
   await page.locator('#arSave').click();
   await expect(page.locator('#arMsg')).toHaveText('Wähle die Ersatzempfänger');
   await page.locator('#arFallbackTargets select').selectOption('team');
-  await page.locator('#arFallbackTargets').getByLabel('Empfang').check();
+  await page.locator('#arFallbackTargets').getByRole('checkbox', { name: 'Empfang' }).check();
   // A step with an impossible number, then back to the steps for everyone else.
   await page.locator('#arEscalation').selectOption('own');
   await page.locator('#arStepAdd').click();
@@ -157,7 +157,7 @@ test('recipients are chosen on purpose, own values, and a wrong number out of si
   await expect(page.locator('#arFallbackTargets .chip')).toHaveText(['Benachrichtigungsgruppe: Empfang×']);
   await expect(page.locator('#arFallbackTargets select')).toBeHidden();
   await page.locator('#arFallbackTargets').getByText('Empfänger wählen').click();
-  await expect(page.locator('#arFallbackTargets').getByLabel('Empfang')).toBeChecked();
+  await expect(page.locator('#arFallbackTargets').getByRole('checkbox', { name: 'Empfang' })).toBeChecked();
 });
 
 test('a test alarm asks first and names the people it goes to', async ({ page, api, playwright }) => {

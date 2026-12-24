@@ -41,7 +41,7 @@ redeployment.
 | *When a Remote Desktop session fills a monitor* ° | Hide | | Hide, show on top, or (experimental) take out of full screen |
 | *Labels in front of the title* ° | standard text of the language | | The label in front of the title per kind. Empty: “Outage”, “Degraded”, “Notice”, “Resolved”, “Silent alarm” in the server language |
 
-The preview at the top of the **Messages** page shows the bar with these settings.
+The preview under **Messages → Send a message by hand** shows the bar with these settings.
 
 ## Server not reachable
 

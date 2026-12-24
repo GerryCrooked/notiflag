@@ -415,7 +415,7 @@
  "sounds": "Sons",
  "sounds_hint": "Joué une fois à l’arrivée d’un nouveau message, pour le plus urgent ; vos propres sons : WAV jusqu’à 1 Mo.",
  "stage_draft": "Voici à quoi cela ressemblera",
- "stage_draft_note": "Personne ne le voit avant la publication.",
+ "stage_draft_note": "Personne ne le voit avant l’envoi.",
  "stage_live_note": "Les postes affichent cette barre en ce moment. Plusieurs messages s’affichent à tour de rôle.",
  "stage_many": "{count} messages à l’écran",
  "stage_one": "Un message à l’écran",
@@ -900,5 +900,11 @@
  "now_warning": {"one": "Une perturbation est affichée", "other": "{n} perturbations sont affichées"},
  "now_info": {"one": "Une information est affichée", "other": "{n} informations sont affichées"},
  "now_messages": {"one": "Un message est affiché", "other": "{n} messages sont affichés"},
- "now_drafts": {"one": "Une approbation vous attend", "other": "{n} approbations vous attendent"}
+ "now_drafts": {"one": "Une approbation vous attend", "other": "{n} approbations vous attendent"},
+ "who_sees": "Qui doit le voir ?",
+ "recipient_search": "Chercher d’autres, p. ex. un groupe, un utilisateur ou PC-*",
+ "recipients_by_kind": "Choisir par type",
+ "send": "Envoyer",
+ "title_missing": "Saisissez d’abord un titre.",
+ "send_all_confirm": "Envoyer « {title} » à tous les ordinateurs ?"
 }
