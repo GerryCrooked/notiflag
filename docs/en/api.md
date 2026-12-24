@@ -31,7 +31,7 @@ Errors answer with an HTTP status and a short text, e.g. `400 Title required (ma
 | `POST /api/admin/incidents` | Publish a message |
 | `PUT /api/admin/incidents/{id}` | From 0.14 on: [change a message](#change-a-message) that is on screen or planned |
 | `POST /api/admin/incidents/{id}/resolve` | Resolve |
-| `POST /api/admin/incidents/{id}/publish` | Approve a waiting message |
+| `POST /api/admin/incidents/{id}/publish` | Approve a waiting message. From 0.14 on optionally with `{"title","message","severity","targets","rule":{"pattern"}}`: what is left out stays, `"targets":[]` means everyone. `rule` also creates a rule for the source, both or neither; the pattern has to fit the alert. Answers with `rule` (`id`). 404: no longer waiting, 409: a rule already covers the alert |
 | `DELETE /api/admin/incidents/{id}` | Delete, or discard a waiting message |
 
 Create a message:
@@ -90,10 +90,13 @@ provider, 404 if the message is over. The list adds `version`, `changed_by` and 
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – the answer contains `token` once |
 | `PUT /api/admin/integrations/{id}` | Change the same fields; omitted ones keep their value, the token stays |
 | `DELETE /api/admin/integrations/{id}` | Delete a source |
-| `GET /api/admin/inbound` | [Inbound log](monitoring.md#inbound-log) (from 0.12), last changed first: `{"entries","seq","days","max"}`. Filters: `integration`, `result` (comma-separated, e.g. `dropped,draft`), `q` (text), `limit` (up to 500); `since={seq}` returns only what changed since |
+| `POST /api/admin/integrations/{id}/token` | New address (from 0.14 on): `{"token"}`, once. The old token stops working at once |
+| `GET /api/admin/integrations/export` | [Sources as a file](monitoring.md#export-and-import-sources) (from 0.14 on), without tokens |
+| `POST /api/admin/integrations/import` | `{"file","existing":"skip\|update","apply","base"}` (from 0.14 on). Without `apply` only a preview: `new`, `changed`, `unchanged`, `skipped`, `problems`, `base`. With `apply`, `created` holds `id`, `name`, `token` of every new source, once |
+| `GET /api/admin/inbound` | [Inbound log](monitoring.md#inbound-log) (from 0.12), last changed first: `{"entries","seq","days","max"}`. Filters: `integration`, `result` (comma-separated, e.g. `dropped,draft`), `q` (text), `limit` (up to 50000, before 0.14 up to 500); `since={seq}` returns only what changed since |
 | `GET /api/admin/inbound/{id}` | One entry with `format`, `path` (steps of the decision) and `payload` (received data, cleaned) |
 | `DELETE /api/admin/inbound` | Empty the inbound log: `{"deleted"}` |
-| `GET /api/admin/rules/suggest?inbound={id}` or `?incident={id}` | [Make a rule from it](monitoring.md#make-a-rule-from-it) (from 0.12): the alert (`host`, `service`, `title`, `key`, `severity`, `integration_name`, from 0.14 on `source`) and `choices` with `kind` (`exact`, `host`, `service`, `title`) and `pattern`. Saves nothing |
+| `GET /api/admin/rules/suggest?inbound={id}` or `?incident={id}` | [Make a rule from it](monitoring.md#make-a-rule-from-it) (from 0.12): the alert (`host`, `service`, `title`, `key`, `severity`, `integration_name`, from 0.14 on `source`) and `choices` with `kind` (`exact`, `host`, `service`, `title`) and `pattern`. From 0.14 on `covered` (`id`, `position`, `rule`): the rule that already covers the alert, else `null`. Saves nothing |
 | `POST /api/admin/rules/check` | [Which rule applies?](monitoring.md#which-rule-applies) (from 0.12): `{"integration","host","service","title","message","severity"}` or `{"inbound":id,"integration"?}`. Answer: `event`, `integration`, `result`, `rule` (`position`, `pattern`, from 0.14 on `name`), `path`, `incident` (`title`, `message`, `severity`, `targets`, `status`, `delay_seconds`; `null` when dropped), `open`. The same evaluation as a real alert; stores and sends nothing |
 | `POST /api/admin/rules/trial` | `{"pattern","id"?,"source"?}`: how many of the latest (up to 1000) problems in the inbound log the pattern would have fitted: `{"checked","matched","earlier","position","days"}`. A rule further up takes `earlier` of them first; with `id` at the place of that rule, else at the end. With `source` (from 0.14 on) only events of that source count. Saves and sends nothing |
 | `GET /api/admin/m365` | State of Microsoft 365 service health |

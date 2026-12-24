@@ -31,7 +31,7 @@ Fehler antworten mit einem HTTP-Status und einem kurzen Text, z. B. `400 Title r
 | `POST /api/admin/incidents` | Meldung veröffentlichen |
 | `PUT /api/admin/incidents/{id}` | Ab 0.14: laufende oder geplante Meldung [ändern](#eine-meldung-ändern) |
 | `POST /api/admin/incidents/{id}/resolve` | Als behoben markieren (stiller Alarm: entwarnen) |
-| `POST /api/admin/incidents/{id}/publish` | Wartende Meldung freigeben |
+| `POST /api/admin/incidents/{id}/publish` | Wartende Meldung freigeben. Ab 0.14 wahlweise mit `{"title","message","severity","targets","rule":{"pattern"}}`: Weggelassenes bleibt, `"targets":[]` bedeutet alle. `rule` legt dazu eine Regel für die Quelle an, beides oder nichts; das Muster muss zum Alarm passen. Antwort mit `rule` (`id`). 404: wartet nicht mehr, 409: Eine Regel deckt den Alarm schon ab |
 | `DELETE /api/admin/incidents/{id}` | Löschen bzw. wartende Meldung verwerfen |
 
 Eine Meldung anlegen:
@@ -90,10 +90,13 @@ Dienstleister, 404, wenn die Meldung beendet ist. Die Liste nennt dazu `version`
 | `POST /api/admin/integrations` | `{"name","unmatched":"draft\|publish\|ignore","delay_seconds","targets"}` – Antwort enthält einmalig `token` |
 | `PUT /api/admin/integrations/{id}` | Dieselben Felder ändern; weggelassene behalten ihren Wert, der Token bleibt |
 | `DELETE /api/admin/integrations/{id}` | Quelle löschen |
-| `GET /api/admin/inbound` | [Eingangsprotokoll](monitoring.md#eingangsprotokoll) (ab 0.12), zuletzt Geändertes zuerst: `{"entries","seq","days","max"}`. Filter: `integration`, `result` (mit Kommas, z. B. `dropped,draft`), `q` (Text), `limit` (bis 500); `since={seq}` liefert nur, was sich seitdem geändert hat |
+| `POST /api/admin/integrations/{id}/token` | Neue Adresse (ab 0.14): `{"token"}`, einmalig. Der alte Token gilt sofort nicht mehr |
+| `GET /api/admin/integrations/export` | [Quellen als Datei](monitoring.md#quellen-exportieren-und-importieren) (ab 0.14), ohne Token |
+| `POST /api/admin/integrations/import` | `{"file","existing":"skip\|update","apply","base"}` (ab 0.14). Ohne `apply` nur Vorschau: `new`, `changed`, `unchanged`, `skipped`, `problems`, `base`. Mit `apply` enthält `created` einmalig je neuer Quelle `id`, `name`, `token` |
+| `GET /api/admin/inbound` | [Eingangsprotokoll](monitoring.md#eingangsprotokoll) (ab 0.12), zuletzt Geändertes zuerst: `{"entries","seq","days","max"}`. Filter: `integration`, `result` (mit Kommas, z. B. `dropped,draft`), `q` (Text), `limit` (bis 50000, vor 0.14 bis 500); `since={seq}` liefert nur, was sich seitdem geändert hat |
 | `GET /api/admin/inbound/{id}` | Ein Eintrag mit `format`, `path` (Schritte der Entscheidung) und `payload` (empfangene Daten, bereinigt) |
 | `DELETE /api/admin/inbound` | Eingangsprotokoll leeren: `{"deleted"}` |
-| `GET /api/admin/rules/suggest?inbound={id}` oder `?incident={id}` | [Regel daraus machen](monitoring.md#regel-daraus-machen) (ab 0.12): der Alarm (`host`, `service`, `title`, `key`, `severity`, `integration_name`, ab 0.14 `source`) und `choices` mit `kind` (`exact`, `host`, `service`, `title`) und `pattern`. Speichert nichts |
+| `GET /api/admin/rules/suggest?inbound={id}` oder `?incident={id}` | [Regel daraus machen](monitoring.md#regel-daraus-machen) (ab 0.12): der Alarm (`host`, `service`, `title`, `key`, `severity`, `integration_name`, ab 0.14 `source`) und `choices` mit `kind` (`exact`, `host`, `service`, `title`) und `pattern`. Ab 0.14 `covered` (`id`, `position`, `rule`): die Regel, die den Alarm schon abdeckt, sonst `null`. Speichert nichts |
 | `POST /api/admin/rules/check` | [Welche Regel greift?](monitoring.md#welche-regel-greift) (ab 0.12): `{"integration","host","service","title","message","severity"}` oder `{"inbound":id,"integration"?}`. Antwort: `event`, `integration`, `result`, `rule` (`position`, `pattern`, ab 0.14 `name`), `path`, `incident` (`title`, `message`, `severity`, `targets`, `status`, `delay_seconds`; `null` bei verworfen), `open`. Dieselbe Auswertung wie ein echter Alarm; speichert und sendet nichts |
 | `POST /api/admin/rules/trial` | `{"pattern","id"?,"source"?}`: Auf wie viele der letzten (bis 1000) Probleme im Eingangsprotokoll das Muster gepasst hätte: `{"checked","matched","earlier","position","days"}`. `earlier` fängt schon eine Regel weiter oben ab; mit `id` an der Stelle dieser Regel, sonst am Ende. Mit `source` (ab 0.14) zählen nur Ereignisse dieser Quelle. Speichert und sendet nichts |
 | `GET /api/admin/m365` | Zustand von Microsoft 365 Service Health |

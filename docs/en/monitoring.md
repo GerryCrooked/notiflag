@@ -116,7 +116,7 @@ you through three steps:
    `Zabbix`, appears as the origin in the history.
 2. **Enter the address**: after **Create**, Notiflag shows the webhook URL and a ready `curl` test command:
    `https://status.example.com/api/hooks/sb_0123456789abcdef…`. **Copy it now** – only a hash of the token is stored. Lost
-   it? Delete the source and connect it anew. Once the first event has arrived, it says so here.
+   it? [Create a new address](#new-address). Once the first event has arrived, it says so here.
 3. **What if no rule fits?**
    - **Alerts without a matching rule**: start with **Hold for approval**. Such alerts wait under
      *Messages → Needs you* until someone clicks *Publish* or *Discard*.
@@ -124,7 +124,7 @@ you through three steps:
    - **Wait before showing (seconds)**: applies with a rule, too. `60` is a good value against short blips, `0` while
      testing.
 
-Everything but the webhook URL can be changed later with **Connection** at the source. The change applies to new alerts.
+Name, behaviour, recipients and delay can be changed later with **Connection** at the source. The change applies to new alerts.
 The Microsoft 365 source is found by its name: when renaming it, change `M365_INTEGRATION` too. **Delete** is there as
 well: alerts of the source are refused from then on, and you end its open messages by hand.
 Rules for this source only [stay, but no longer apply](#rules-for-one-source).
@@ -134,6 +134,31 @@ From 0.14 on the source shows how many rules are for it only and how many are fo
 
 Treat the URL like a password: whoever has it can put messages on every screen. *Last event* is the quickest way to see
 whether anything arrives at all.
+
+### New address
+
+From 0.14 on. If the address is lost or known to others, create a new one with **Connection → Create a new address**. The old
+one stops working at once: until you enter the new one in the monitoring system, no alerts arrive. Rules and settings
+stay. The server asks Microsoft 365 itself, so the button is missing there.
+
+### Export and import sources
+
+From 0.14 on, under **Monitoring → Import and export**. The file holds name, behaviour without a rule, delay and recipients,
+but **never the address**, nor a hash of it.
+
+- Before anything is stored, a preview shows what is new, what changes and where there are problems. With a problem, e.g. an
+  unknown notification group, nothing is stored.
+- Sources with the same name: **Skip**, or **Take over the settings**; their old address stays valid.
+- Every new source gets a new address. All of them are shown together once, with **Copy**.
+
+Import the sources before the [rules](rules-import-export.md): a rule for one source finds it by its name.
+
+```json
+{"format":"notiflag-sources","version":1,"sources":[
+  {"name":"Zabbix","unmatched":"draft","delay_seconds":60,"targets":["team:IT"]}]}
+```
+
+`unmatched` is `draft`, `publish` or `ignore`. `targets` is required for new sources; an empty list means everyone.
 
 ## Problem and recovery
 
@@ -335,6 +360,9 @@ adding a line, so many invalid requests from outside stay one line as well.
   Notiflag logs nothing any more and, after asking, deletes all entries. **Empty the log** deletes all entries at once.
 - Tokens, passwords, `Authorization` values and similar fields are removed before anything is stored; request headers
   are never stored.
+- **Monitoring → Import and export → Export as CSV** (from 0.14 on) saves all entries that fit the filters set, as a table for
+  Excel, without the received raw data. An apostrophe in front of a value keeps Excel from running it as a formula. The
+  file can contain personal data and is not deleted by itself.
 - Only admins see the log. It is not transferred to a service provider's hub.
 - If logging fails, the alert is processed all the same.
 

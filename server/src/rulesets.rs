@@ -443,6 +443,16 @@ fn listed<K: Kind>(app: &App) -> (Value, Value, String) {
     (json!(*rules), never::<K>(app, &rules), fingerprint(&rules))
 }
 
+/// Puts a checked rule at the end of a list of monitoring rules.
+pub fn append_monitoring(rules: &mut Vec<Rule>, rule: Rule) -> Result<(), HttpError> {
+    if rules.len() >= MAX_RULES {
+        return Err(too_many());
+    }
+    rules.push(rule);
+    arrange::<Monitoring>(rules);
+    Ok(())
+}
+
 fn too_many() -> HttpError {
     (StatusCode::BAD_REQUEST, format!("{}: {MAX_RULES}", crate::i18n::en("err_rules_max")))
 }
@@ -827,13 +837,13 @@ fn export_file<K: Kind>(app: &App, by: &str, rules: &[K::R]) -> Result<Response,
     let file = json!({
         "format": K::FORMAT,
         "version": K::VERSION,
-        "exported_at": chrono_like_now(),
+        "exported_at": timestamp(),
         "exported_by": format!("{product} {}", crate::VERSION),
         "names": names,
         "rules": rules,
     });
     info!(by = %by, kind = K::LABEL, rules = rules.len(), "rules exported");
-    let name = format!("{}-{}.json", K::FILE, &chrono_like_now()[..10]);
+    let name = format!("{}-{}.json", K::FILE, &timestamp()[..10]);
     let body = serde_json::to_string_pretty(&file).map_err(internal)?;
     Ok((
         [
@@ -1275,7 +1285,7 @@ fn not_found() -> HttpError {
 }
 
 /// The current time as `2026-12-15T09:30:00Z`, without a date library.
-fn chrono_like_now() -> String {
+pub fn timestamp() -> String {
     let t = store::now();
     let (days, secs) = (t.div_euclid(86_400), t.rem_euclid(86_400));
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
@@ -1574,7 +1584,7 @@ mod tests {
 
     #[test]
     fn the_export_date_is_a_utc_timestamp() {
-        let now = chrono_like_now();
+        let now = timestamp();
         assert_eq!(now.len(), 20);
         assert!(now.starts_with("20") && now.ends_with('Z') && &now[10..11] == "T");
     }

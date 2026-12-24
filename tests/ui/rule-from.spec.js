@@ -78,7 +78,7 @@ test('make a rule from an inbound log entry and from a waiting message', async (
     await hook(held.token, { status: 'DOWN', host: 'klicktest-nas1', service: 'RAID', title: 'RAID beeinträchtigt', severity: 'error' });
     await page.goto('/#incidents');
     const draft = page.locator('#tab-incidents .item.draft', { hasText: 'RAID beeinträchtigt' });
-    await expect(draft.locator('.acts button')).toHaveText(['Veröffentlichen', 'Regel daraus machen', 'Verwerfen']);
+    await expect(draft.locator('.acts button')).toHaveText(['Veröffentlichen', 'Anpassen…', 'Regel daraus machen', 'Verwerfen']);
     await draft.getByRole('button', { name: 'Regel daraus machen' }).click();
     await expect(page).toHaveURL(/#rules\/monitoring$/);
     await expect(form.locator('#rFromWhat')).toHaveText('Vorschlag aus einem Ereignis von Klicktest Checkmk: klicktest-nas1 / RAID – RAID beeinträchtigt. Gespeichert wird erst, wenn du die Regel anlegst.');

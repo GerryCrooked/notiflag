@@ -23,7 +23,7 @@ const PAYLOAD_MAX: usize = 8000;
 /// Data that is not understood, or comes without a valid token, is kept shorter.
 const REJECTED_MAX: usize = 2000;
 /// At most this many entries per request to the list.
-pub const LIST_MAX: usize = 500;
+pub const LIST_MAX: usize = 50_000;
 
 /// What is removed: keys that contain one of these words, and in texts the value after them.
 const SECRET_WORDS: [&str; 14] = [

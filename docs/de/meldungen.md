@@ -123,12 +123,26 @@ Dienstleister – je nach *Meldungen deines Dienstleisters* – landen unter **B
 noch niemand.
 
 - **Veröffentlichen**: Die Meldung erscheint sofort.
+- **Anpassen…** (ab 0.14, nur Alarme aus dem Monitoring): Öffnet den Alarm im Formular, siehe unten.
 - **Regel daraus machen**: Legt eine [Regel](monitoring.md) an, damit derselbe Alarm nächstes Mal nicht wartet.
 - **Verwerfen** (mit Rückfrage): Eine Meldung aus dem Monitoring wird gelöscht; meldet das Monitoring dasselbe Problem später
   erneut, entsteht eine neue. Eine Meldung vom Dienstleister bleibt als *verworfen* in der Historie und kommt
   nicht wieder, auch wenn der Dienstleister sie aktiv hält.
 
 Kommt die Erholung aus dem Monitoring, bevor jemand freigegeben hat, verschwindet die Meldung von selbst.
+
+### Vor der Freigabe anpassen
+
+Ab 0.14. Mit **Anpassen…** änderst du Titel, Nachricht, Dringlichkeit und Empfänger, auch mit einer Textvorlage. Dann:
+
+- **Senden und Regel anlegen**: Sendet die Meldung und legt eine Regel für die Quelle des Alarms an. Unter **Die neue Regel
+  gilt für** wählst du den Umfang, das Muster steht daneben. Die Regel übernimmt Dringlichkeit und Empfänger und die Texte,
+  die du geändert hast; unveränderte kommen aus dem jeweiligen Alarm. Meldung und Regel gelingen zusammen oder gar nicht.
+- **Nur dieses Mal senden**: Legt keine Regel an. Der nächste Alarm dieser Art wartet wieder.
+
+Gibt es schon eine Regel, die den Alarm abdeckt, steht sie dort, und es wird keine zweite angelegt. Ist der Alarm inzwischen
+vorbei, verworfen oder von jemand anderem freigegeben, sagt das Formular das: Es wird nichts gesendet und keine Regel
+angelegt. Meldungen vom Dienstleister lassen sich nur veröffentlichen oder verwerfen.
 
 ## Als behoben markieren
 

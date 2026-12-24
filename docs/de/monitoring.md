@@ -119,7 +119,7 @@ verbinden** führt durch drei Schritte:
    z. B. `Zabbix`, erscheint in der Historie als Herkunft.
 2. **Adresse eintragen**: Nach **Anlegen** zeigt Notiflag die Webhook-URL und einen fertigen `curl`-Testbefehl:
    `https://status.example.com/api/hooks/sb_0123456789abcdef…`. **Jetzt kopieren** – gespeichert wird nur ein Hash des
-   Tokens. Verloren? Quelle löschen und neu verbinden. Sobald der erste Eingang da ist, steht das hier.
+   Tokens. Verloren? [Neue Adresse erzeugen](#neue-adresse). Sobald der erste Eingang da ist, steht das hier.
 3. **Was, wenn keine Regel passt?**
    - **Alarme ohne passende Regel**: am Anfang **Zur Freigabe vorhalten**. Solche Alarme warten unter
      *Meldungen → Braucht dich*, bis jemand *Veröffentlichen* oder *Verwerfen* klickt.
@@ -127,7 +127,7 @@ verbinden** führt durch drei Schritte:
    - **Wartezeit vor der Anzeige (Sekunden)**: gilt auch mit Regel. `60` ist ein guter Wert gegen kurze Aussetzer, `0` zum
      Testen.
 
-Alles bis auf die Webhook-URL änderst du später mit **Verbindung** an der Quelle. Die Änderung gilt für neue Alarme. Die
+Name, Verhalten, Empfänger und Wartezeit änderst du später mit **Verbindung** an der Quelle. Die Änderung gilt für neue Alarme. Die
 Quelle für Microsoft 365 wird über ihren Namen gefunden: Beim Umbenennen auch `M365_INTEGRATION` anpassen. **Löschen**
 steht ebenfalls dort: Alarme der Quelle werden dann abgelehnt, ihre offenen Meldungen beendest du von Hand.
 Regeln nur für diese Quelle [bleiben stehen, greifen aber nicht mehr](#regeln-für-eine-quelle).
@@ -137,6 +137,31 @@ An der Quelle steht ab 0.14, wie viele Regeln nur für sie und wie viele für al
 
 Behandle die URL wie ein Passwort: Wer sie hat, kann Meldungen auf alle Bildschirme bringen. *Letzter Eingang* ist der
 schnellste Weg zu sehen, ob überhaupt etwas ankommt.
+
+### Neue Adresse
+
+Ab 0.14. Ist die Adresse verloren oder bekannt geworden, erzeugst du unter **Verbindung → Neue Adresse erzeugen** eine neue.
+Die alte gilt sofort nicht mehr: Bis du die neue im Monitoring-System einträgst, kommen keine Alarme an. Regeln und
+Einstellungen bleiben. Microsoft 365 fragt der Server selbst ab, dort fehlt der Knopf.
+
+### Quellen exportieren und importieren
+
+Ab 0.14, unter **Monitoring → Import und Export**. Die Datei enthält Name, Verhalten ohne Regel, Wartezeit und Empfänger,
+aber **nie die Adresse**, auch keinen Hash davon.
+
+- Vor dem Speichern zeigt eine Vorschau, was neu ist, was sich ändert und wo es Probleme gibt. Bei einem Problem, z. B. einer
+  unbekannten Benachrichtigungsgruppe, wird nichts gespeichert.
+- Quellen mit gleichem Namen: **Überspringen** oder **Einstellungen übernehmen**; ihre alte Adresse bleibt gültig.
+- Jede neue Quelle bekommt eine neue Adresse. Alle stehen einmal zusammen da, mit **Kopieren**.
+
+Importiere die Quellen vor den [Regeln](regeln-import-export.md): Eine Regel für eine Quelle findet sie über den Namen.
+
+```json
+{"format":"notiflag-sources","version":1,"sources":[
+  {"name":"Zabbix","unmatched":"draft","delay_seconds":60,"targets":["team:IT"]}]}
+```
+
+`unmatched` ist `draft`, `publish` oder `ignore`. `targets` ist bei neuen Quellen Pflicht; eine leere Liste bedeutet alle.
 
 ## Problem und Erholung
 
@@ -343,6 +368,9 @@ Anfragen von außen eine Zeile.
   mit 0 Tagen protokolliert Notiflag nichts mehr und löscht nach einer Rückfrage alle Einträge. **Protokoll leeren** löscht alle Einträge sofort.
 - Tokens, Passwörter, `Authorization`-Angaben und ähnliche Felder werden vor dem Speichern entfernt; Kopfzeilen der
   Anfrage werden nie gespeichert.
+- **Monitoring → Import und Export → Als CSV exportieren** (ab 0.14) speichert alle Einträge, die zu den gesetzten Filtern
+  passen, als Tabelle für Excel, ohne die empfangenen Rohdaten. Ein Apostroph vor einem Wert verhindert, dass Excel ihn als
+  Formel ausführt. Die Datei kann personenbezogene Daten enthalten und wird nicht von selbst gelöscht.
 - Nur Administratoren sehen das Protokoll. Es wird nicht an den Hub eines Dienstleisters übertragen.
 - Schlägt das Protokollieren fehl, wird der Alarm trotzdem verarbeitet.
 
