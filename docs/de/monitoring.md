@@ -103,7 +103,8 @@ Die Doku von ConnectWise und die API-Referenz von Atera liegen hinter einem Logi
 
 - **Eine Quelle pro Monitoring-System** (oder pro Instanz). Schlüssel werden nur innerhalb einer Quelle
   verglichen.
-- **Regeln gelten für alle Quellen**, in der Reihenfolge, in der sie angelegt wurden; die erste passende gewinnt.
+- **Eine Regel gilt für alle Quellen oder für genau eine** (ab 0.14). Probiert wird von oben nach unten; die erste
+  passende gewinnt.
 - **Wartezeit**: Eine veröffentlichte Meldung erscheint erst nach dieser Zeit. Kommt die Erholung vorher, wird sie
   gelöscht und niemand hat sie gesehen.
 - **Empfänger**: Die Empfänger der Regel gewinnen; ohne Regel gelten die Empfänger der Quelle. Leer
@@ -129,9 +130,10 @@ verbinden** führt durch drei Schritte:
 Alles bis auf die Webhook-URL änderst du später mit **Verbindung** an der Quelle. Die Änderung gilt für neue Alarme. Die
 Quelle für Microsoft 365 wird über ihren Namen gefunden: Beim Umbenennen auch `M365_INTEGRATION` anpassen. **Löschen**
 steht ebenfalls dort: Alarme der Quelle werden dann abgelehnt, ihre offenen Meldungen beendest du von Hand.
+Regeln nur für diese Quelle [bleiben stehen, greifen aber nicht mehr](#regeln-für-eine-quelle).
 
-**Regeln** an der Quelle öffnet die [Regeln](#regeln). Gibt es dort einen Ordner mit dem Namen der Quelle, siehst du nur
-ihn, und **Neue Regel** schlägt diesen Ordner vor. Der Ordner ordnet nur die Liste: Regeln gelten für alle Quellen.
+An der Quelle steht ab 0.14, wie viele Regeln nur für sie und wie viele für alle Quellen gelten. **Regeln** öffnet die
+[Regeln](#regeln), gefiltert auf diese beiden. **Neue Regel** wählt dann die Quelle und einen Ordner mit ihrem Namen vor.
 
 Behandle die URL wie ein Passwort: Wer sie hat, kann Meldungen auf alle Bildschirme bringen. *Letzter Eingang* ist der
 schnellste Weg zu sehen, ob überhaupt etwas ankommt.
@@ -176,15 +178,17 @@ gewählte Regel, von links nach rechts zu lesen: *Wenn das hereinkommt* → *Zei
 
 | Feld | Bedeutung |
 |---|---|
+| **Name der Regel** | Optional, ab 0.14. Steht in der Liste; ohne Namen steht dort der Titel. Namen dürfen doppelt vorkommen |
+| **Quelle** | Ab 0.14: **Alle Quellen** oder genau eine, siehe [Regeln für eine Quelle](#regeln-für-eine-quelle) |
 | **Host/Dienst** | Muster mit `*` (beliebiger Text) und `?` (ein Zeichen), Groß-/Kleinschreibung egal. Verglichen mit `host/service`, dem Schlüssel und dem Titel; eins davon muss passen. Das Muster muss den **ganzen** Text treffen: `mail01` passt nicht auf `mail01/SMTP`, `mail01/*` schon. `*` überspringt auch `/` |
 | **Titel** / **Nachricht** | Was Anwender lesen. Variablen: `{host}` `{service}` `{title}` `{message}` |
 | **Dringlichkeit** | *Wie gemeldet* übernimmt die Dringlichkeit des Alarms |
 | **Empfänger** | Wer es sieht. Eine neue Regel hat noch keine: Wähle Empfänger oder bewusst **Alle**, sonst lässt sie sich nicht speichern |
-| **Ordner** | Optional, siehe [Ordner](regeln-import-export.md#ordner) |
+| **Ordner** | Optional, sortiert nur die Liste, siehe [Ordner](regeln-import-export.md#ordner) |
 | **Schlagwörter** | Optional, um Regeln wiederzufinden: Liste mit `tag:schlagwort` filtern |
 | **Aktiv** | Ausgeschaltet bleibt die Regel stehen, greift aber nicht |
 
-Regeln gelten für alle Quellen und werden von oben nach unten probiert: Die erste passende gewinnt. Die Reihenfolge
+Regeln werden von oben nach unten probiert: Die erste passende gewinnt. Die Reihenfolge
 änderst du mit **↑ Hoch** und **↓ Runter** an der gewählten Regel. Zum Ändern klickst du eine Regel an und speicherst
 unten; mit ungespeicherten Änderungen fragt Notiflag nach, bevor es zur nächsten Regel geht. Für alles, was auf keine
 Regel passt, gilt die Einstellung der Quelle (letzte Zeile der Liste, **Alles andere**). Ab 0.11.0 sind bis zu 5000 Regeln möglich, und sie lassen sich
@@ -196,12 +200,23 @@ Regeln für die Alarme, über die du nachgedacht hast, *Zur Freigabe vorhalten* 
 
 Unter dem Muster steht, auf wie viele der letzten Ereignisse im [Eingangsprotokoll](#eingangsprotokoll) die Regel
 gepasst hätte und wie viele davon schon eine Regel weiter oben abfängt. Verglichen wird mit bis zu 1000 Problemen,
-genau so, wie Notiflag im Ernstfall entscheidet.
+genau so, wie Notiflag im Ernstfall entscheidet. Bei einer Regel für eine Quelle zählen nur deren Ereignisse.
+
+### Regeln für eine Quelle
+
+Ab 0.14 gilt eine Regel für **Alle Quellen** oder für genau eine. Regeln von vor dem Update gelten weiter für alle.
+
+- **Quelle** über der Liste zeigt, was für eine Quelle greifen kann: ihre eigenen Regeln und die für alle Quellen.
+- Quelle und Ordner sind getrennt: Die Quelle bestimmt, für wen die Regel gilt. Der Ordner sortiert nur.
+- **Löschst du eine Quelle**, bleiben ihre eigenen Regeln stehen, sind mit *Quelle fehlt* markiert und greifen nicht. Sie
+  gelten nie von selbst für alle Quellen. Wähle an der Regel eine andere Quelle, dann greift sie wieder.
+
+Gehst du auf eine Version vor 0.14 zurück, kennt sie die Quelle nicht: Dort gelten alle Regeln für alle Quellen.
 
 ### Regel daraus machen
 
 Ab 0.12. Aus einem Eintrag im Eingangsprotokoll oder aus einer Meldung, die zur Freigabe wartet, wird mit
-**Regel daraus machen** eine Regel. Das Formular ist dann vorausgefüllt: Muster, Titel und Dringlichkeit aus dem Alarm,
+**Regel daraus machen** eine Regel. Das Formular ist dann vorausgefüllt: Quelle, Muster, Titel und Dringlichkeit aus dem Alarm,
 als Nachricht `{message}`. Für das Muster wählst du:
 
 | Auswahl | Muster | passt auf |

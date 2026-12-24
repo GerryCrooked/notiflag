@@ -774,10 +774,6 @@
  "inbound_col_rule": "规则",
  "inbound_make_rule": "创建规则",
  "inbound_keep_off_confirm": "设为 0 天后不再记录，且所有条目都会被删除。是否继续？",
- "rules_all_sources": "文件夹仅用于整理列表：规则适用于所有来源。",
- "rules_only_folder": "仅文件夹“{folder}”",
- "rules_new_folder": "新规则将放入文件夹“{folder}”",
- "rules_only_clear": "显示所有规则",
  "pc_all": "全部",
  "pc_on": "已连接",
  "pc_overdue": "无响应",
@@ -989,5 +985,15 @@
  "template_printer_message": "部分打印机没有响应。请勿重复发送打印任务。",
  "template_maintenance_name": "维护",
  "template_maintenance_title": "今晚进行维护",
- "template_maintenance_message": "离开前请保存工作并注销。"
+ "template_maintenance_message": "离开前请保存工作并注销。",
+ "rule_name": "规则名称",
+ "rule_name_hint": "留空时，列表显示标题。",
+ "rule_folder_sorts": "仅用于整理列表。层级用 / 分隔，最多 3 级。",
+ "rule_source_all": "所有来源",
+ "rule_source_gone": "来源缺失",
+ "rule_source_gone_hint": "该规则不生效。",
+ "source_rules": "规则：仅此来源 {own} 条，所有来源 {all} 条",
+ "err_rule_source": "没有此名称的来源",
+ "err_rule_source_twice": "有多个来源使用此名称。请先重命名其中一个",
+ "source_delete_rules": "有 {count} 条规则仅用于此来源。它们会保留，但不再生效。"
 }

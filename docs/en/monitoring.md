@@ -101,7 +101,7 @@ see the Atera guide.
 ```
 
 - **One source per monitoring system** (or per instance). Keys are only compared within one source.
-- **Rules apply to all sources**, in the order they were created; the first match wins.
+- **A rule is for all sources or for exactly one** (from 0.14 on). They are tried from top to bottom; the first match wins.
 - **Delay**: a published message only appears after this time. If the recovery comes first, it is deleted and nobody
   saw it.
 - **Recipients**: a rule's recipients win; without a rule those of the source apply. Empty =
@@ -127,9 +127,10 @@ you through three steps:
 Everything but the webhook URL can be changed later with **Connection** at the source. The change applies to new alerts.
 The Microsoft 365 source is found by its name: when renaming it, change `M365_INTEGRATION` too. **Delete** is there as
 well: alerts of the source are refused from then on, and you end its open messages by hand.
+Rules for this source only [stay, but no longer apply](#rules-for-one-source).
 
-**Rules** at the source opens the [rules](#rules). If there is a folder with the name of the source, only that one is
-shown, and **New rule** suggests this folder. The folder only sorts the list: rules apply to all sources.
+From 0.14 on the source shows how many rules are for it only and how many are for all sources. **Rules** opens the
+[rules](#rules), filtered to these two. **New rule** then starts with the source and a folder with its name.
 
 Treat the URL like a password: whoever has it can put messages on every screen. *Last event* is the quickest way to see
 whether anything arrives at all.
@@ -173,15 +174,17 @@ read from left to right: *When this comes in* → *Show this* → *To these peop
 
 | Field | Meaning |
 |---|---|
+| **Name of the rule** | Optional, from 0.14 on. Shown in the list; without a name the list shows the title. Names may occur twice |
+| **Source** | From 0.14 on: **All sources** or exactly one, see [Rules for one source](#rules-for-one-source) |
 | **Host/service** | Pattern with `*` (any text) and `?` (one character), case-insensitive. Compared with `host/service`, the key and the title; any of the three may match. The pattern must match the **whole** text: `mail01` does not match `mail01/SMTP`, `mail01/*` does. `*` also spans `/` |
 | **Title** / **Message** | What users read. Placeholders: `{host}` `{service}` `{title}` `{message}` |
 | **Severity** | *As reported* keeps the alert's severity |
 | **Recipients** | Who sees it. A new rule has none yet: choose recipients, or **Everyone** on purpose; without them it cannot be saved |
-| **Folder** | Optional, see [Folders](rules-import-export.md#folders) |
+| **Folder** | Optional, only sorts the list, see [Folders](rules-import-export.md#folders) |
 | **Keywords** | Optional, to find rules again: filter the list with `tag:keyword` |
 | **Active** | Switched off, the rule stays in the list but does not apply |
 
-Rules apply to all sources and are tried from top to bottom: the first that fits wins. Change the order with **↑ Up**
+Rules are tried from top to bottom: the first that fits wins. Change the order with **↑ Up**
 and **↓ Down** at the chosen rule. To change a rule, click it and save at the bottom; with changes not saved yet,
 Notiflag asks before it opens the next one. For whatever fits no rule, the setting of the source applies (last row
 of the list, **Everything else**). From 0.11.0 there can be up to 5000 rules, and they can be
@@ -193,12 +196,23 @@ alerts you have thought about, *Hold for approval* for everything else.
 
 Below the pattern you see how many of the latest events in the [inbound log](#inbound-log) the rule would have fitted,
 and how many of them a rule further up takes first. It compares with up to 1000 problems, exactly the way Notiflag
-decides when it counts.
+decides when it counts. For a rule for one source, only the events of that source count.
+
+### Rules for one source
+
+From 0.14 on a rule is for **All sources** or for exactly one. Rules from before the update stay for all of them.
+
+- **Source** above the list shows what can apply to a source: its own rules and those for all sources.
+- Source and folder are separate: the source decides what the rule is for. The folder only sorts.
+- **If you delete a source**, its own rules stay, are marked *Source missing* and do not apply. They never become rules for
+  all sources by themselves. Choose another source at the rule, and it applies again.
+
+A version before 0.14 does not know the source: if you go back to one, all rules are for all sources there.
 
 ### Make a rule from it
 
 From 0.12. **Make a rule from it** turns an entry of the inbound log, or a message waiting for approval, into a rule.
-The form is filled in: pattern, title and severity from the alert, `{message}` as the message. For the pattern you
+The form is filled in: source, pattern, title and severity from the alert, `{message}` as the message. For the pattern you
 choose:
 
 | Choice | Pattern | fits |

@@ -774,10 +774,6 @@
  "inbound_col_rule": "Regra",
  "inbound_make_rule": "Criar uma regra",
  "inbound_keep_off_confirm": "Com 0 dias nada mais é registrado e todas as entradas são excluídas. Continuar?",
- "rules_all_sources": "A pasta só organiza a lista: as regras valem para todas as fontes.",
- "rules_only_folder": "Só a pasta “{folder}”",
- "rules_new_folder": "Novas regras vão para a pasta “{folder}”",
- "rules_only_clear": "Mostrar todas as regras",
  "pc_all": "Todos",
  "pc_on": "Conectado",
  "pc_overdue": "Sem contato",
@@ -989,5 +985,15 @@
  "template_printer_message": "Algumas impressoras não respondem. Não enviem a impressão várias vezes.",
  "template_maintenance_name": "Manutenção",
  "template_maintenance_title": "Manutenção hoje à noite",
- "template_maintenance_message": "Salvem o trabalho e saiam da conta antes de ir embora."
+ "template_maintenance_message": "Salvem o trabalho e saiam da conta antes de ir embora.",
+ "rule_name": "Nome da regra",
+ "rule_name_hint": "Se ficar vazio, a lista mostra o título.",
+ "rule_folder_sorts": "Só organiza a lista. Níveis separados por /, no máximo 3.",
+ "rule_source_all": "Todas as fontes",
+ "rule_source_gone": "Fonte ausente",
+ "rule_source_gone_hint": "A regra não se aplica.",
+ "source_rules": "Regras: {own} só para esta fonte, {all} para todas",
+ "err_rule_source": "Não há fonte com este nome",
+ "err_rule_source_twice": "Várias fontes têm este nome. Primeiro renomeie uma delas",
+ "source_delete_rules": {"one": "{count} regra vale só para esta fonte. Ela fica, mas deixa de se aplicar.", "other": "{count} regras valem só para esta fonte. Elas ficam, mas deixam de se aplicar."}
 }

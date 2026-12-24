@@ -774,10 +774,6 @@
  "inbound_col_rule": "규칙",
  "inbound_make_rule": "규칙 만들기",
  "inbound_keep_off_confirm": "0일이면 더 이상 기록하지 않으며 모든 항목이 삭제됩니다. 계속할까요?",
- "rules_all_sources": "폴더는 목록 정리용입니다. 규칙은 모든 소스에 적용됩니다.",
- "rules_only_folder": "폴더 “{folder}”만",
- "rules_new_folder": "새 규칙은 “{folder}” 폴더에 들어갑니다",
- "rules_only_clear": "모든 규칙 표시",
  "pc_all": "전체",
  "pc_on": "연결됨",
  "pc_overdue": "응답 없음",
@@ -989,5 +985,15 @@
  "template_printer_message": "일부 프린터가 응답하지 않습니다. 인쇄 작업을 여러 번 보내지 마세요.",
  "template_maintenance_name": "점검",
  "template_maintenance_title": "오늘 저녁 점검이 있습니다",
- "template_maintenance_message": "퇴근 전에 작업을 저장하고 로그아웃해 주세요."
+ "template_maintenance_message": "퇴근 전에 작업을 저장하고 로그아웃해 주세요.",
+ "rule_name": "규칙 이름",
+ "rule_name_hint": "비워 두면 목록에 제목이 표시됩니다.",
+ "rule_folder_sorts": "목록 정리용입니다. 단계는 /로 구분, 최대 3개.",
+ "rule_source_all": "모든 소스",
+ "rule_source_gone": "소스 없음",
+ "rule_source_gone_hint": "이 규칙은 적용되지 않습니다.",
+ "source_rules": "규칙: 이 소스 전용 {own}개, 모든 소스 {all}개",
+ "err_rule_source": "이 이름의 소스가 없습니다",
+ "err_rule_source_twice": "이 이름의 소스가 여러 개 있습니다. 먼저 하나의 이름을 바꾸세요",
+ "source_delete_rules": "이 소스 전용 규칙이 {count}개 있습니다. 남아 있지만 더 이상 적용되지 않습니다."
 }

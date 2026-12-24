@@ -774,10 +774,6 @@
  "inbound_col_rule": "Kural",
  "inbound_make_rule": "Kural oluştur",
  "inbound_keep_off_confirm": "0 gün ile artık hiçbir şey kaydedilmez ve tüm kayıtlar silinir. Devam edilsin mi?",
- "rules_all_sources": "Klasör yalnızca listeyi düzenler: Kurallar tüm kaynaklar için geçerlidir.",
- "rules_only_folder": "Yalnızca “{folder}” klasörü",
- "rules_new_folder": "Yeni kurallar “{folder}” klasörüne eklenir",
- "rules_only_clear": "Tüm kuralları göster",
  "pc_all": "Tümü",
  "pc_on": "Bağlı",
  "pc_overdue": "Yanıt vermiyor",
@@ -989,5 +985,15 @@
  "template_printer_message": "Bazı yazıcılar yanıt vermiyor. Lütfen aynı işi birden çok kez göndermeyin.",
  "template_maintenance_name": "Bakım",
  "template_maintenance_title": "Bu akşam bakım var",
- "template_maintenance_message": "Lütfen çıkmadan önce işinizi kaydedin ve oturumu kapatın."
+ "template_maintenance_message": "Lütfen çıkmadan önce işinizi kaydedin ve oturumu kapatın.",
+ "rule_name": "Kuralın adı",
+ "rule_name_hint": "Boş bırakılırsa listede başlık görünür.",
+ "rule_folder_sorts": "Yalnızca listeyi düzenler. Düzeyler / ile ayrılır, en fazla 3.",
+ "rule_source_all": "Tüm kaynaklar",
+ "rule_source_gone": "Kaynak yok",
+ "rule_source_gone_hint": "Kural uygulanmaz.",
+ "source_rules": "Kurallar: yalnızca bu kaynak için {own}, tüm kaynaklar için {all}",
+ "err_rule_source": "Bu adda bir kaynak yok",
+ "err_rule_source_twice": "Bu adda birden çok kaynak var. Önce birini yeniden adlandır",
+ "source_delete_rules": "{count} kural yalnızca bu kaynak için geçerli. Silinmez ama artık uygulanmaz."
 }

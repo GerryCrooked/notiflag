@@ -93,9 +93,9 @@ provider, 404 if the message is over. The list adds `version`, `changed_by` and 
 | `GET /api/admin/inbound` | [Inbound log](monitoring.md#inbound-log) (from 0.12), last changed first: `{"entries","seq","days","max"}`. Filters: `integration`, `result` (comma-separated, e.g. `dropped,draft`), `q` (text), `limit` (up to 500); `since={seq}` returns only what changed since |
 | `GET /api/admin/inbound/{id}` | One entry with `format`, `path` (steps of the decision) and `payload` (received data, cleaned) |
 | `DELETE /api/admin/inbound` | Empty the inbound log: `{"deleted"}` |
-| `GET /api/admin/rules/suggest?inbound={id}` or `?incident={id}` | [Make a rule from it](monitoring.md#make-a-rule-from-it) (from 0.12): the alert (`host`, `service`, `title`, `key`, `severity`, `integration_name`) and `choices` with `kind` (`exact`, `host`, `service`, `title`) and `pattern`. Saves nothing |
-| `POST /api/admin/rules/check` | [Which rule applies?](monitoring.md#which-rule-applies) (from 0.12): `{"integration","host","service","title","message","severity"}` or `{"inbound":id,"integration"?}`. Answer: `event`, `integration`, `result`, `rule` (`position`, `pattern`), `path`, `incident` (`title`, `message`, `severity`, `targets`, `status`, `delay_seconds`; `null` when dropped), `open`. The same evaluation as a real alert; stores and sends nothing |
-| `POST /api/admin/rules/trial` | `{"pattern","id"?}`: how many of the latest (up to 1000) problems in the inbound log the pattern would have fitted: `{"checked","matched","earlier","position","days"}`. A rule further up takes `earlier` of them first; with `id` at the place of that rule, else at the end. Saves and sends nothing |
+| `GET /api/admin/rules/suggest?inbound={id}` or `?incident={id}` | [Make a rule from it](monitoring.md#make-a-rule-from-it) (from 0.12): the alert (`host`, `service`, `title`, `key`, `severity`, `integration_name`, from 0.14 on `source`) and `choices` with `kind` (`exact`, `host`, `service`, `title`) and `pattern`. Saves nothing |
+| `POST /api/admin/rules/check` | [Which rule applies?](monitoring.md#which-rule-applies) (from 0.12): `{"integration","host","service","title","message","severity"}` or `{"inbound":id,"integration"?}`. Answer: `event`, `integration`, `result`, `rule` (`position`, `pattern`, from 0.14 on `name`), `path`, `incident` (`title`, `message`, `severity`, `targets`, `status`, `delay_seconds`; `null` when dropped), `open`. The same evaluation as a real alert; stores and sends nothing |
+| `POST /api/admin/rules/trial` | `{"pattern","id"?,"source"?}`: how many of the latest (up to 1000) problems in the inbound log the pattern would have fitted: `{"checked","matched","earlier","position","days"}`. A rule further up takes `earlier` of them first; with `id` at the place of that rule, else at the end. With `source` (from 0.14 on) only events of that source count. Saves and sends nothing |
 | `GET /api/admin/m365` | State of Microsoft 365 service health |
 
 ## Settings, groups, sounds
@@ -124,6 +124,11 @@ From 0.11.0 both kinds of rules have the same calls. `{base}` is `/api/admin/ala
 [rules of the silent alarm](silent-alarm.md#rules-other-recipients-depending-on-who-raises-it) and `/api/admin/rules` for
 [monitoring rules](monitoring.md#rules). Fields: see [Import and export rules](rules-import-export.md#file-format).
 At most 5000 rules of each kind; every change applies at once.
+
+From 0.14 on monitoring rules have `name` and `source`: the `id` of the one source, empty or missing = all. In files
+(`export`, `import`) it holds the name of the source. An unknown source is refused with 400. If one of the two fields is
+missing in a `PUT`, the old value stays: an older script does not turn a rule for one source into one for all.
+`GET /api/admin/rules` lists under `gone_sources` the names of deleted sources that rules still name.
 
 | Call | Effect |
 |---|---|

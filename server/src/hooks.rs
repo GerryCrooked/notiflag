@@ -489,14 +489,14 @@ pub fn parse(v: &Value) -> Vec<Event> {
 
 #[cfg(test)]
 pub fn find_rule<'a>(rules: &'a [Rule], e: &Event) -> Option<&'a Rule> {
-    find_rule_at(rules, e).map(|(at, _)| &rules[at])
+    find_rule_at(rules, "", e).map(|(at, _)| &rules[at])
 }
 
-/// The first rule that fits, with its place in the list and what its pattern fitted:
-/// `subject` (host/service), `key` or `title`.
-pub fn find_rule_at(rules: &[Rule], e: &Event) -> Option<(usize, &'static str)> {
+/// The first rule that fits an event of this integration (its id), with its place in the list and
+/// what its pattern fitted: `subject` (host/service), `key` or `title`.
+pub fn find_rule_at(rules: &[Rule], integration: &str, e: &Event) -> Option<(usize, &'static str)> {
     let subject = format!("{}/{}", e.host, e.service);
-    rules.iter().enumerate().filter(|(_, r)| r.enabled).find_map(|(at, r)| {
+    rules.iter().enumerate().filter(|(_, r)| r.enabled && r.is_for(integration)).find_map(|(at, r)| {
         if glob::matches(&r.pattern, &subject) {
             Some((at, "subject"))
         } else if glob::matches(&r.pattern, &e.key) {
@@ -590,14 +590,17 @@ pub fn decide(
             Action::None,
         );
     }
-    let found = find_rule_at(rules, e);
+    let found = find_rule_at(rules, &integration.id, e);
     match found {
         Some((at, on)) => {
             let r = &rules[at];
-            path.push(json!({"step": "rule", "position": at + 1, "id": r.id, "pattern": r.pattern, "on": on}))
+            path.push(
+                json!({"step": "rule", "position": at + 1, "id": r.id, "name": r.name, "pattern": r.pattern, "on": on}),
+            )
         }
         None => {
-            path.push(json!({"step": "no_rule", "checked": rules.len()}));
+            let checked = rules.iter().filter(|r| r.is_for(&integration.id)).count();
+            path.push(json!({"step": "no_rule", "checked": checked}));
             path.push(json!({"step": "unmatched", "setting": integration.unmatched}));
         }
     }
@@ -852,5 +855,21 @@ mod tests {
         assert_eq!(render(&r.message, &e), "We are working on it (MAIL01).");
         let other = parse(&json!({"status":"down","host":"db1","service":"SMTP"})).remove(0);
         assert!(find_rule(&rules, &other).is_none());
+    }
+
+    #[test]
+    fn a_rule_for_one_integration_leaves_the_others_alone() {
+        let rule = |id: &str, source: &str| Rule {
+            id: id.into(),
+            pattern: "mail*/*".into(),
+            source: source.into(),
+            ..Default::default()
+        };
+        let rules = [rule("gone", "deleted"), rule("own", "a"), rule("all", "")];
+        let e = parse(&json!({"status":"down","host":"mail01","service":"SMTP"})).remove(0);
+        let found = |rules: &[Rule], from: &str| find_rule_at(rules, from, &e).map(|(at, _)| rules[at].id.clone());
+        assert_eq!(found(&rules, "a").as_deref(), Some("own"));
+        assert_eq!(found(&rules, "b").as_deref(), Some("all"));
+        assert_eq!(found(&rules[..2], "b"), None, "neither the other source's rule nor the one without its source");
     }
 }

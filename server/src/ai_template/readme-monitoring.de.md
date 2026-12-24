@@ -4,15 +4,15 @@ Mit dieser Vorlage lässt du einen KI-Assistenten eine Importdatei für Notiflag
 
 ## Inhalt
 
-- `prompt.md`: Text für die KI. Unten deine Unterlagen einfügen. Er nennt schon die Empfängerarten und Benachrichtigungsgruppen deines Notiflag-Servers zum Zeitpunkt des Herunterladens.
-- `notiflag-monitoring-rules.v1.schema.json`: das genaue Dateiformat. Der KI mitgeben.
+- `prompt.md`: Text für die KI. Unten deine Unterlagen einfügen. Er nennt schon die Empfängerarten, Benachrichtigungsgruppen und Quellen deines Notiflag-Servers zum Zeitpunkt des Herunterladens.
+- `notiflag-monitoring-rules.v2.schema.json`: das genaue Dateiformat. Der KI mitgeben.
 - `beispiel.json`: typische Regeln. Der KI mitgeben.
 
 ## Datenschutz
 
 - Gib nur Server- und Dienstnamen, Gruppennamen und Objekt-IDs weiter. **Keine Benutzer- oder Mitgliederlisten**, keine E-Mail-Adressen, keine Telefonnummern.
 - Nutze nur einen KI-Dienst, den deine Firma für solche Daten zugelassen hat.
-- Diese Vorlage enthält aus deinem Notiflag nur die Namen der Benachrichtigungsgruppen und welche Empfängerarten eingeschaltet sind.
+- Diese Vorlage enthält aus deinem Notiflag nur die Namen der Benachrichtigungsgruppen und Quellen und welche Empfängerarten eingeschaltet sind.
 
 ## Danach
 

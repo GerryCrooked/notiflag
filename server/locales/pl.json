@@ -774,10 +774,6 @@
  "inbound_col_rule": "Reguła",
  "inbound_make_rule": "Utwórz regułę",
  "inbound_keep_off_confirm": "Przy 0 dniach nic nie będzie zapisywane, a wszystkie wpisy zostaną usunięte. Kontynuować?",
- "rules_all_sources": "Folder tylko porządkuje listę: reguły dotyczą wszystkich źródeł.",
- "rules_only_folder": "Tylko folder „{folder}”",
- "rules_new_folder": "Nowe reguły trafiają do folderu „{folder}”",
- "rules_only_clear": "Pokaż wszystkie reguły",
  "pc_all": "Wszystkie",
  "pc_on": "Połączony",
  "pc_overdue": "Nie zgłasza się",
@@ -989,5 +985,15 @@
  "template_printer_message": "Niektóre drukarki nie odpowiadają. Prosimy nie wysyłać wydruków wielokrotnie.",
  "template_maintenance_name": "Konserwacja",
  "template_maintenance_title": "Konserwacja dziś wieczorem",
- "template_maintenance_message": "Przed wyjściem prosimy zapisać pracę i się wylogować."
+ "template_maintenance_message": "Przed wyjściem prosimy zapisać pracę i się wylogować.",
+ "rule_name": "Nazwa reguły",
+ "rule_name_hint": "Jeśli puste, lista pokazuje tytuł.",
+ "rule_folder_sorts": "Tylko porządkuje listę. Poziomy oddzielone /, najwyżej 3.",
+ "rule_source_all": "Wszystkie źródła",
+ "rule_source_gone": "Brak źródła",
+ "rule_source_gone_hint": "Reguła nie działa.",
+ "source_rules": "Reguły: {own} tylko dla tego źródła, {all} dla wszystkich",
+ "err_rule_source": "Nie ma źródła o tej nazwie",
+ "err_rule_source_twice": "Kilka źródeł ma tę nazwę. Najpierw zmień nazwę jednego z nich",
+ "source_delete_rules": "Reguły tylko dla tego źródła: {count}. Zostaną, ale przestaną działać."
 }

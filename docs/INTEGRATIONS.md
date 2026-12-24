@@ -66,7 +66,7 @@ replays all sample payloads from `integrations/` against your own server.
 
 * **One source per monitoring system** (or per instance). Keys are only compared within one
   source, so two Zabbix servers with the same event IDs do not collide if each has its own source.
-* **Rules apply to all sources.** They are checked in the order they were created; the first match wins.
+* **A rule is for all sources or for one of them** (from 0.14 on). They are checked from top to bottom; the first match wins.
 * **Delay** ("Wait before showing", default 60 s in the form): a published message only reaches screens after
   this time. If the recovery arrives first, the message is deleted and nobody ever saw it.
   Set it to `0` while you test.

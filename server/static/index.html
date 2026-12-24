@@ -247,7 +247,7 @@ details{margin-top:14px}
 .sources>.empty{grid-column:1/-1;margin:0;padding:18px 22px}.sources .empty .btn{margin-left:8px}
 #sourcesMsg:empty{display:none}.pagename{flex:1 1 auto;margin:0;padding-bottom:10px;font-size:1.3rem}
 .guide{margin:12px 0 0}.guide a{color:inherit}.arrival{margin:8px 0 0}#tokenBox strong{display:block;margin-top:10px}#tokenBox .btn{margin-top:8px}#tokenBox details{margin-top:10px}
-.onlyfolder{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:8px 0 0;font-size:.87rem}.onlyfolder[hidden]{display:none}
+.sourcepick{margin:0 0 10px}.sourcepick[hidden]{display:none}.sourcepick label{margin-top:0}
 .ibkeep{margin-top:14px}
 .ibkeep summary{cursor:pointer}
 .problems{margin:6px 0 0;padding-left:20px;max-height:260px;overflow:auto;font-size:.87rem}
@@ -689,10 +689,11 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
         <button type="button" class="btn small ghost tolist" id="ruleToList">‹ <span data-i18n="rules_to_list">Back to the list</span></button>
         <h2 id="ruleHeading" data-i18n="rule_new">New rule</h2>
         <form id="ruleForm">
+          <label for="rName" data-i18n="rule_name">Name of the rule</label><input id="rName" maxlength="60" autocomplete="off" aria-describedby="rNameHint">
+          <p class="hint" id="rNameHint" data-i18n="rule_name_hint">Left empty, the list shows the title.</p>
           <div class="row ruletop">
             <div><label for="rFolder" data-i18n="rule_folder">Folder</label><input id="rFolder" maxlength="185" autocomplete="off" list="rFolders" placeholder="Server/Mail" aria-describedby="rFolderHint"><datalist id="rFolders"></datalist>
-              <p class="hint" id="rFolderHint" data-i18n="rule_folder_short">Levels separated by /, at most 3.</p>
-              <p class="hint" data-i18n="rules_all_sources">It only sorts the list: rules apply to all sources.</p></div>
+              <p class="hint" id="rFolderHint" data-i18n="rule_folder_sorts">Only sorts the list. Levels separated by /, at most 3.</p></div>
             <div><label for="rTags" data-i18n="rule_tags">Keywords</label><input id="rTags" maxlength="440" autocomplete="off" placeholder="mail exchange" aria-describedby="rTagsHint">
               <p class="hint" id="rTagsHint" data-i18n="rule_tags_short">Separated by spaces, at most 10.</p></div>
             <label class="check active"><input id="rEnabled" type="checkbox" checked><span data-i18n="rule_active">Active</span></label>
@@ -704,6 +705,7 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
           <div class="flow">
             <div class="flowstep" role="group" aria-labelledby="rStep1">
               <h3 id="rStep1"><span class="num">1</span><span data-i18n="rule_step_when">When this comes in</span></h3>
+              <label for="rSource" data-i18n="inbound_integration">Source</label><select id="rSource"></select>
               <label for="rPattern" data-i18n="rule_host_service">Host/service</label><input id="rPattern" maxlength="200" placeholder="mail*/*" required aria-describedby="rPatternHint rTrial">
               <p class="hint" id="rPatternHint" data-i18n="pattern_hint">Must fit as a whole, e.g. mail01/* instead of mail01; * and ? are wildcards.</p>
               <p class="hint trial" id="rTrial" role="status" aria-live="polite"></p>

@@ -774,10 +774,6 @@
  "inbound_col_rule": "Regla",
  "inbound_make_rule": "Crear una regla",
  "inbound_keep_off_confirm": "Con 0 días ya no se registra nada y se eliminan todas las entradas. ¿Continuar?",
- "rules_all_sources": "La carpeta solo ordena la lista: las reglas valen para todas las fuentes.",
- "rules_only_folder": "Solo la carpeta «{folder}»",
- "rules_new_folder": "Las reglas nuevas van a la carpeta «{folder}»",
- "rules_only_clear": "Mostrar todas las reglas",
  "pc_all": "Todos",
  "pc_on": "Conectado",
  "pc_overdue": "No responde",
@@ -989,5 +985,15 @@
  "template_printer_message": "Algunas impresoras no responden. No enviéis los trabajos varias veces.",
  "template_maintenance_name": "Mantenimiento",
  "template_maintenance_title": "Mantenimiento esta tarde",
- "template_maintenance_message": "Guardad vuestro trabajo y cerrad sesión antes de iros."
+ "template_maintenance_message": "Guardad vuestro trabajo y cerrad sesión antes de iros.",
+ "rule_name": "Nombre de la regla",
+ "rule_name_hint": "Si queda vacío, la lista muestra el título.",
+ "rule_folder_sorts": "Solo ordena la lista. Niveles separados por /, máximo 3.",
+ "rule_source_all": "Todas las fuentes",
+ "rule_source_gone": "Falta la fuente",
+ "rule_source_gone_hint": "La regla no se aplica.",
+ "source_rules": "Reglas: {own} solo para esta fuente, {all} para todas",
+ "err_rule_source": "No hay ninguna fuente con este nombre",
+ "err_rule_source_twice": "Varias fuentes tienen este nombre. Cambia primero el nombre de una",
+ "source_delete_rules": {"one": "{count} regla vale solo para esta fuente. Se conserva, pero deja de aplicarse.", "other": "{count} reglas valen solo para esta fuente. Se conservan, pero dejan de aplicarse."}
 }

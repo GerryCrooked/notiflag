@@ -774,10 +774,6 @@
  "inbound_col_rule": "Regola",
  "inbound_make_rule": "Crea una regola",
  "inbound_keep_off_confirm": "Con 0 giorni non viene più registrato nulla e tutte le voci vengono eliminate. Continuare?",
- "rules_all_sources": "La cartella ordina solo l’elenco: le regole valgono per tutte le sorgenti.",
- "rules_only_folder": "Solo la cartella “{folder}”",
- "rules_new_folder": "Le nuove regole vanno nella cartella “{folder}”",
- "rules_only_clear": "Mostra tutte le regole",
  "pc_all": "Tutti",
  "pc_on": "Connesso",
  "pc_overdue": "Non risponde",
@@ -989,5 +985,15 @@
  "template_printer_message": "Alcune stampanti non rispondono. Non inviate le stampe più volte.",
  "template_maintenance_name": "Manutenzione",
  "template_maintenance_title": "Manutenzione stasera",
- "template_maintenance_message": "Salvate il lavoro e disconnettetevi prima di uscire."
+ "template_maintenance_message": "Salvate il lavoro e disconnettetevi prima di uscire.",
+ "rule_name": "Nome della regola",
+ "rule_name_hint": "Se vuoto, l’elenco mostra il titolo.",
+ "rule_folder_sorts": "Ordina solo l’elenco. Livelli separati da /, al massimo 3.",
+ "rule_source_all": "Tutte le sorgenti",
+ "rule_source_gone": "Sorgente mancante",
+ "rule_source_gone_hint": "La regola non si applica.",
+ "source_rules": "Regole: {own} solo per questa sorgente, {all} per tutte",
+ "err_rule_source": "Non esiste una sorgente con questo nome",
+ "err_rule_source_twice": "Più sorgenti hanno questo nome. Prima rinominane una",
+ "source_delete_rules": {"one": "{count} regola vale solo per questa sorgente. Resta, ma non si applica più.", "other": "{count} regole valgono solo per questa sorgente. Restano, ma non si applicano più."}
 }

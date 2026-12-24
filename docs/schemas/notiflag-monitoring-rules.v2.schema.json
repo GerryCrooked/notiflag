@@ -1,0 +1,123 @@
+{
+  "$defs": {
+    "rule": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Left out, the rule is switched on.",
+          "type": "boolean"
+        },
+        "folder": {
+          "description": "Optional folder, levels separated by / (\"Site North/IT\"), at most 3 levels of at most 60 characters. Left out or \"\": no folder. The rules of a folder always stand together: a rule that names a folder joins it at its end. When an import updates rules (sync), a rule whose entry leaves the field out stays in its folder.",
+          "maxLength": 183,
+          "type": "string"
+        },
+        "id": {
+          "description": "Optional. Kept when the import replaces all rules.",
+          "maxLength": 40,
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 1500,
+          "type": "string"
+        },
+        "name": {
+          "description": "Optional: what the rule is called in the web UI. Left out or \"\": it goes by its title. Need not be unique. When an import updates rules (sync), a rule whose entry leaves the field out keeps its name.",
+          "maxLength": 60,
+          "type": "string"
+        },
+        "pattern": {
+          "description": "Wildcards * (any text, also across /) and ? (one character), case-insensitive. Compared with \"host/service\", the event key and its title; it must match the whole text.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "severity": {
+          "default": "",
+          "description": "\"\" = as reported by the monitoring.",
+          "enum": [
+            "",
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "source": {
+          "description": "Optional: the name of the one integration (source) the rule is for, as shown on the page Monitoring, case-insensitive. It must exist. Left out or \"\": all integrations.",
+          "maxLength": 60,
+          "type": "string"
+        },
+        "tags": {
+          "description": "Keywords to find rules again (filter tag:keyword).",
+          "items": {
+            "pattern": "^[a-z0-9._-]{1,40}$",
+            "type": "string"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "targets": {
+          "description": "Who sees the message. Empty = every computer.",
+          "items": {
+            "maxLength": 412,
+            "pattern": "^(host|user|group|ou|team|entra-group|entra-user):.+$",
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "title": {
+          "description": "What users read. Placeholders {host} {service} {title} {message}.",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "pattern",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/GerryCrooked/notiflag/main/docs/schemas/notiflag-monitoring-rules.v2.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Rules are tried from top to bottom for every event; the first whose pattern fits, and which is for all integrations or for the one the event came from, decides title, message, severity and recipients, and the message is published without approval. Notiflag also accepts the bare list of rules instead of this object.",
+  "properties": {
+    "exported_at": {
+      "description": "Informative, ignored on import.",
+      "type": "string"
+    },
+    "exported_by": {
+      "description": "Informative, ignored on import.",
+      "type": "string"
+    },
+    "format": {
+      "const": "notiflag-monitoring-rules"
+    },
+    "names": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Display names of Entra ID recipients (\"entra-group:<guid>\": \"HR\"). Informative, ignored on import: only the GUID counts.",
+      "type": "object"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/rule"
+      },
+      "maxItems": 5000,
+      "type": "array"
+    },
+    "version": {
+      "const": 2
+    }
+  },
+  "required": [
+    "rules"
+  ],
+  "title": "Notiflag: rules for monitoring events (export/import file, version 2)",
+  "type": "object"
+}

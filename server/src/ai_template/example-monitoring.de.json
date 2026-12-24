@@ -1,8 +1,9 @@
 {
   "format": "notiflag-monitoring-rules",
-  "version": 1,
+  "version": 2,
   "rules": [
     {
+      "name": "Domänencontroller",
       "pattern": "srv-dc*/*",
       "folder": "Server",
       "title": "Anmeldung gestört ({host})",
@@ -15,6 +16,7 @@
       ]
     },
     {
+      "name": "Datensicherung",
       "pattern": "*/backup*",
       "folder": "Server",
       "title": "Datensicherung auf {host} fehlgeschlagen",

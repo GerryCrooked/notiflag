@@ -774,10 +774,6 @@
  "inbound_col_rule": "Regel",
  "inbound_make_rule": "Regel anlegen",
  "inbound_keep_off_confirm": "Mit 0 Tagen wird nichts mehr protokolliert, und alle Einträge werden gelöscht. Fortfahren?",
- "rules_all_sources": "Der Ordner ordnet nur die Liste: Regeln gelten für alle Quellen.",
- "rules_only_folder": "Nur Ordner „{folder}“",
- "rules_new_folder": "Neue Regeln kommen in den Ordner „{folder}“",
- "rules_only_clear": "Alle Regeln zeigen",
  "pc_all": "Alle",
  "pc_on": "Verbunden",
  "pc_overdue": "Meldet sich nicht",
@@ -989,5 +985,15 @@
  "template_printer_message": "Einige Drucker reagieren nicht. Schickt Druckaufträge bitte nicht mehrfach.",
  "template_maintenance_name": "Wartung",
  "template_maintenance_title": "Wartung heute Abend",
- "template_maintenance_message": "Speichert bitte eure Arbeit und meldet euch ab, bevor ihr geht."
+ "template_maintenance_message": "Speichert bitte eure Arbeit und meldet euch ab, bevor ihr geht.",
+ "rule_name": "Name der Regel",
+ "rule_name_hint": "Leer: In der Liste steht der Titel.",
+ "rule_folder_sorts": "Sortiert nur die Liste. Ebenen mit / trennen, höchstens 3.",
+ "rule_source_all": "Alle Quellen",
+ "rule_source_gone": "Quelle fehlt",
+ "rule_source_gone_hint": "Die Regel greift nicht.",
+ "source_rules": "Regeln: {own} nur für diese Quelle, {all} für alle Quellen",
+ "err_rule_source": "Eine Quelle mit diesem Namen gibt es nicht",
+ "err_rule_source_twice": "Mehrere Quellen heißen so. Benenne zuerst eine davon um",
+ "source_delete_rules": {"one": "{count} Regel gilt nur für diese Quelle. Sie bleibt, greift aber nicht mehr.", "other": "{count} Regeln gelten nur für diese Quelle. Sie bleiben, greifen aber nicht mehr."}
 }

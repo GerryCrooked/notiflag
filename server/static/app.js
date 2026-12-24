@@ -1162,11 +1162,19 @@ const sources = (() => {
     return h('p', {}, m365.last_ok ? fill(t('m365_ok', 'Microsoft 365 checked {when}, {count} open issues', m365.open.length), { when: when(m365.last_ok), count: m365.open.length })
       : t('m365_connecting', 'Microsoft 365: connecting…'));
   }
+  // How many rules its alerts meet: those for it alone, and those for all sources.
+  function rulesOf(g) {
+    if (!ruleSource.ready()) return null;
+    const all = monitoringRules.all();
+    return h('p', { class: 'rulecount' }, fill(t('source_rules', 'Rules: {own} for this source, {all} for all sources'),
+      { own: all.filter((r) => r.source === g.id).length, all: all.filter((r) => !r.source).length }));
+  }
   const draw1 = (g) => h('div', { class: 'panel source' + (g.id === id && !$('sourceBox').hidden ? ' chosen' : ''), 'data-source': g.id },
     h('h3', {}, g.name),
     g.last_seen ? h('p', {}, lastText(g)) : h('p', { class: 'waits' }, t('source_waiting', 'Waiting for the first event')),
     h('p', {}, fill(t('source_rest', 'Without a rule: {what}'), { what: t('unmatched_' + g.unmatched, g.unmatched) })
       + (g.unmatched === 'ignore' ? '' : ' → ' + (g.targets.length ? g.targets.map(targetLabel).join(', ') : everyone()))),
+    rulesOf(g),
     g.delay_seconds ? h('p', {}, fill(t('source_delay', 'Waits {seconds} s before showing'), { seconds: g.delay_seconds })) : null,
     m365Line(g),
     (g.missing_teams || []).map((name) => h('p', { class: 'warn' }, fill(t('integration_team_missing', 'Group “{name}” no longer exists: alerts without a rule reach nobody through it'), { name }))),
@@ -1278,10 +1286,10 @@ const sources = (() => {
     return d.integrations;
   }
 
-  // The rules, narrowed to the folder with the name of the source; a new rule goes into that folder.
+  // The rules its alerts meet; a new rule is for this source and goes into the folder with its name.
   function toRules(x) {
     const g = find(x);
-    if (g && go('rules/monitoring')) monitoringRules.only(folderName(g.name));
+    if (g && go('rules/monitoring')) monitoringRules.only(g.id);
   }
 
   function init() {
@@ -1328,9 +1336,13 @@ const sources = (() => {
   }
   async function remove() {
     const g = find(id);
-    if (!g || !confirm(fill(t('source_delete_confirm', 'Delete the source “{name}”?'), { name: g.name }) + '\n'
+    if (!g) return;
+    await monitoringRules.load(); // somebody else may have added some
+    const own = monitoringRules.all().filter((r) => r.source === g.id).length;
+    if (!confirm(fill(t('source_delete_confirm', 'Delete the source “{name}”?'), { name: g.name }) + '\n'
       + (g.last_seen ? lastText(g) : t('source_never', 'Nothing has arrived from it yet.')) + '\n\n'
-      + t('source_delete_effect', 'Its alerts will be refused from then on. You end open messages from it by hand.'))) return;
+      + t('source_delete_effect', 'Its alerts will be refused from then on. You end open messages from it by hand.')
+      + (own ? '\n\n' + fill(t('source_delete_rules', '{count} rules are for this source only. They stay, but no longer apply.', own), { count: own }) : ''))) return;
     try { await api('DELETE', '/api/admin/integrations/' + g.id); } catch (e) { if (e.status !== 404) return say('integrationMsg', e.message); }
     list = list.filter((x) => x.id !== g.id);
     shut(); say('sourcesMsg', fill(t('source_deleted', 'Source “{name}” deleted.'), { name: g.name }), true);
@@ -1338,12 +1350,33 @@ const sources = (() => {
   }
   // From another page: the connection of a source.
   async function visit(x) { await load(); const g = find(x); if (g && mayLeaveForm()) open(g); }
-  return { init, load, refresh, bar, visit, copied: () => { if (secret) secret.safe = true; }, redraw: () => { systems(); draw(); bar(); } };
+  return { init, load, refresh, bar, visit, all: () => list, redrawCards: draw, copied: () => { if (secret) secret.safe = true; }, redraw: () => { systems(); draw(); bar(); } };
+})();
+
+// The source of a rule: one integration by its id, or all of them (''). The id of a deleted one stays
+// in its rules, which then fit nothing; the server still knows the name of most.
+const ruleSource = (() => {
+  let gone = null;
+  const find = (id) => sources.all().find((g) => g.id === id);
+  const missing = (id) => !!id && !find(id);
+  const name = (id) => (find(id) || {}).name || (gone || {})[id] || '';
+  const goneText = (id) => t('rule_source_gone', 'Source missing') + (name(id) ? ': ' + name(id) : '');
+  const label = (id) => (!id ? t('rule_source_all', 'All sources') : missing(id) ? goneText(id) : name(id));
+  const option = (value, text) => h('option', { value }, text);
+  // The choices of a select, keeping the one made; the source of a rule stays one, even when it is gone.
+  function options(pick, value = pick.value, more = []) {
+    const next = [option('', t('rule_source_all', 'All sources')), ...sources.all().map((g) => option(g.id, g.name)), ...more];
+    if (value && !next.some((x) => x.value === value)) next.push(option(value, label(value)));
+    if (next.length !== pick.options.length || next.some((x, n) => x.value !== pick.options[n].value || x.text !== pick.options[n].text)) pick.replaceChildren(...next);
+    pick.value = value;
+  }
+  return { missing, name, label, goneText, option, options, ready: () => gone !== null, loaded: (d) => { gone = d.gone_sources || {}; } };
 })();
 
 async function loadMonitoring() {
   const list = await sources.load();
   if (!list) return;
+  ruleSource.options($('rSource'));
   await monitoringRules.load();
   inbound.start(list);
   ruleCheck.integrations(list);
@@ -1368,7 +1401,7 @@ const inbound = (() => {
   };
   const ruleName = (id) => {
     const all = monitoringRules.all(), at = all.findIndex((r) => r.id === id);
-    return at < 0 ? null : { n: at + 1, title: all[at].title };
+    return at < 0 ? null : { n: at + 1, title: all[at].name || all[at].title };
   };
   const query = (since) => {
     const p = new URLSearchParams({ limit: '200' });
@@ -1384,7 +1417,7 @@ const inbound = (() => {
       case 'problem': case 'recovery': return fill(t('inbound_step_' + s.step, s.step + ' ({key})'), { key: s.key });
       case 'open': return t('inbound_step_open_' + s.status, s.status);
       case 'none_open': return t('inbound_step_none_open', 'No open message for it');
-      case 'rule': return fill(t('inbound_step_rule', 'Rule {n} “{rule}” fits the {on}'), { n: s.position, rule: s.pattern, on: t('inbound_on_' + s.on, s.on) });
+      case 'rule': return fill(t('inbound_step_rule', 'Rule {n} “{rule}” fits the {on}'), { n: s.position, rule: s.name || s.pattern, on: t('inbound_on_' + s.on, s.on) });
       case 'no_rule': return s.checked ? fill(t('inbound_step_no_rule', 'None of the {count} rules fits.', s.checked), { count: s.checked }) : t('inbound_step_no_rules', 'There are no rules.');
       case 'unmatched': return fill(t('inbound_step_unmatched', 'Set for alerts without a matching rule: {setting}'), { setting: t('unmatched_' + s.setting, s.setting) });
       case 'delay': return fill(t('inbound_step_delay', 'Shown after waiting {seconds} s'), { seconds: s.seconds });
@@ -2032,7 +2065,7 @@ function ruleList(o) {
   // base: fingerprint of the list as shown, sent with an undo; lang: language of the last load.
   // The list stands beside its editor: o.show(id) opens a rule there, o.changed() is called after every
   // change of the list. io: a box above both for import and export, opened with ioButton.
-  const st = { rules: [], never: new Map(), base: '', lang: null, max: 5000, filter: '', only: '', page: 0 };
+  const st = { rules: [], never: new Map(), base: '', lang: null, max: 5000, filter: '', source: '', page: 0 };
   // Closed folders (by their name in lower case), kept in this browser.
   const closedKey = 'notiflag.closed.' + o.base;
   try { st.closed = new Set(JSON.parse(localStorage.getItem(closedKey) || '[]')); } catch { st.closed = new Set(); }
@@ -2069,10 +2102,16 @@ function ruleList(o) {
   ioPanel.append(h('div', { class: 'rtools' }, exportButton, importButton, templateButton, historyButton, file), importBox, historyBox);
   o.io.replaceChildren(msg, ioPanel); // an answer stands above what it is about
   o.ioButton.addEventListener('click', () => showIo(ioPanel.hidden));
-  o.tools.replaceChildren(filter, orderHint, h('div', { class: 'rtools' }, count, openAll, closeAll),
+  // Which source's alerts the list is for: rules for all sources are among them (monitoring only).
+  const GONE = '!'; // rules whose source is missing
+  const sourcePick = h('select', { id: 'rulesSource', onchange: () => { st.source = sourcePick.value; st.page = 0; draw(); } });
+  const sourceLabel = h('label', { for: 'rulesSource' });
+  const sourceBox = h('div', { class: 'sourcepick', hidden: '' }, sourceLabel, sourcePick);
+  o.tools.replaceChildren(...(o.sources ? [sourceBox] : []), filter, orderHint, h('div', { class: 'rtools' }, count, openAll, closeAll),
     h('div', { class: 'rtools' }, shownOn, shownOff, shownTag, shownExport, deleteShown), askBox);
   // The list is built before the language is loaded: its texts are set with every load.
   const label = () => {
+    sourceLabel.textContent = t('inbound_integration', 'Source');
     filter.placeholder = t('rules_filter', 'Filter: words or tag:keyword');
     filter.setAttribute('aria-label', filter.placeholder);
     exportButton.textContent = t('rules_export', 'Export');
@@ -2091,15 +2130,17 @@ function ruleList(o) {
   };
   o.box.after(pager);
 
-  // Coming from a source: only its folder, as long as there is one; new rules go into it.
-  const onlyFolder = () => (st.only && st.rules.some((r) => within(r.folder, st.only)) ? st.only : '');
-  const filtered = () => !!st.filter.trim() || !!onlyFolder();
-  const onlyText = h('span', {});
-  const onlyClear = h('button', { type: 'button', class: 'btn small ghost', onclick: () => { st.only = ''; st.page = 0; draw(); filter.focus(); } });
-  const onlyBox = h('div', { class: 'onlyfolder', hidden: '' }, onlyText, onlyClear);
-  filter.after(onlyBox);
+  const filtered = () => !!st.filter.trim() || !!st.source;
+  const ofSource = (r) => !st.source || (st.source === GONE ? ruleSource.missing(r.source) : !r.source || r.source === st.source);
+  // The choices follow the sources; without any there is nothing to choose.
+  function drawSources() {
+    const gone = st.rules.some((r) => ruleSource.missing(r.source)), some = sources.all();
+    if (st.source === GONE ? !gone : st.source && !some.some((g) => g.id === st.source)) st.source = '';
+    sourceBox.hidden = !some.length && !gone;
+    ruleSource.options(sourcePick, st.source, gone ? [ruleSource.option(GONE, t('rule_source_gone', 'Source missing'))] : []);
+  }
   const fits = (r) => {
-    if (!within(r.folder, onlyFolder())) return false;
+    if (!ofSource(r)) return false;
     const words = st.filter.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return true;
     const text = [o.text(r), ...(r.tags || [])].join(' ').toLowerCase();
@@ -2119,7 +2160,7 @@ function ruleList(o) {
   function jump(id) {
     const at = st.rules.findIndex((r) => r.id === id);
     if (at < 0) return;
-    filter.value = st.filter = st.only = '';
+    filter.value = st.filter = st.source = '';
     for (const f of prefixes(st.rules[at].folder)) st.closed.delete(lc(f));
     keepClosed();
     st.flash = id;
@@ -2139,6 +2180,8 @@ function ruleList(o) {
     el.dataset.rule = r.id;
     if (st.flash === r.id) el.classList.add('flash');
     if (row) { el.style.setProperty('--depth', row.depth); draggable(el, row); }
+    if (o.sources && ruleSource.missing(r.source)) el.querySelector('.body').append(h('div', { class: 'never' },
+      ruleSource.goneText(r.source) + '. ' + t('rule_source_gone_hint', 'The rule does not apply.')));
     const x = st.never.get(r.id);
     if (x) el.querySelector('.body').append(h('div', { class: 'never' }, neverText(x), ' ',
       h('button', { type: 'button', class: 'btn small ghost', onclick: () => jump(x.by_id) },
@@ -2512,6 +2555,7 @@ function ruleList(o) {
   }
 
   function draw() {
+    if (o.sources) drawSources();
     const list = shown();
     const all = rows();
     const pages = Math.max(1, Math.ceil(all.length / RULES_PAGE));
@@ -2529,10 +2573,6 @@ function ruleList(o) {
     for (const b of [shownOn, shownOff, shownTag, shownExport]) b.hidden = deleteShown.hidden;
     const anyFolder = st.rules.some((r) => r.folder);
     openAll.hidden = closeAll.hidden = !anyFolder || filtered();
-    onlyBox.hidden = !st.only;
-    onlyText.textContent = fill(onlyFolder() ? t('rules_only_folder', 'Only folder “{folder}”') : t('rules_new_folder', 'New rules go into the folder “{folder}”'), { folder: st.only });
-    onlyClear.textContent = '×';
-    onlyClear.setAttribute('aria-label', t('rules_only_clear', 'Show all rules')); onlyClear.title = t('rules_only_clear', 'Show all rules');
     if (o.folderList) $(o.folderList).replaceChildren(...folders().map((f) => h('option', { value: f })));
     pager.replaceChildren(...(pages > 1 ? [
       turnOnDrag(h('button', { type: 'button', class: 'btn small ghost', disabled: st.page === 0 ? '' : null, onclick: () => { st.page--; draw(); } }, '‹'), -1),
@@ -2548,7 +2588,7 @@ function ruleList(o) {
       importBox.hidden = true; importBox.replaceChildren(); say(msg, '');
     }
     st.lang = meta.language;
-    try { const d = await api('GET', o.base); st.max = d.max || st.max; set(d.rules, d.never, d.base); } catch (e) { alertError(e); }
+    try { const d = await api('GET', o.base); st.max = d.max || st.max; if (o.sources) ruleSource.loaded(d); set(d.rules, d.never, d.base); } catch (e) { alertError(e); }
     if (!historyBox.hidden) showHistory();
   }
   // Returns the rule's id, and a warning when it never applies (it is saved all the same).
@@ -2635,6 +2675,7 @@ function ruleList(o) {
   }
 
   // A value of a rule as the import preview shows it.
+  const sourceText = (f, v) => (o.sources && f.field === 'source' ? ruleSource.label(v || '') : valueText(v));
   const valueText = (v) => (v == null || v === '' || (Array.isArray(v) && !v.length) ? '–' : typeof v === 'string' ? v : JSON.stringify(v));
 
   // Import: read the file here, let the server check it, store only after "Apply".
@@ -2698,7 +2739,7 @@ function ruleList(o) {
           d.changed.length ? h('details', { class: 'changes' }, h('summary', {}, t('rules_import_changes', 'What changes')),
             h('ul', {}, ...d.changed.slice(0, 200).map((c) => h('li', {},
               fill(t('rules_import_at', 'Rule {n}'), { n: c.index + 1 }) + ' (' + c.rule + ')',
-              h('ul', {}, ...c.fields.map((f) => h('li', {}, h('code', {}, f.field), ': ', valueText(f.old), ' → ', valueText(f.new)))))))) : null,
+              h('ul', {}, ...c.fields.map((f) => h('li', {}, h('code', {}, f.field), ': ', sourceText(f, f.old), ' → ', sourceText(f, f.new)))))))) : null,
           d.missing.length ? h('details', { class: 'changes' }, h('summary', {}, t('rules_import_missing', 'Not in the file:') + ' ' + d.missing.length),
             h('ul', {}, ...d.missing.slice(0, 200).map((m) => h('li', {}, m)))) : null,
         ].filter(Boolean) : [];
@@ -2745,16 +2786,16 @@ function ruleList(o) {
         title: fill(t('rules_filter_tag', 'Show rules with the keyword {tag}'), { tag }),
         onclick: () => { filter.value = st.filter = 'tag:' + tag; st.page = 0; draw(); } }, tag))) : null),
   };
-  // Narrowed to a folder, and its first rule opened beside the list.
-  function only(folder) {
-    filter.value = st.filter = ''; st.only = folder; st.page = 0;
-    const first = shown()[0];
-    if (first && onlyFolder()) o.show(first[0].id);
+  // Narrowed to a source, and the first rule for it (or for all) opened beside the list.
+  function only(source) {
+    filter.value = st.filter = ''; st.source = source; st.page = 0;
+    const list = shown(), first = list.find(([r]) => r.source) || list[0];
+    if (first) o.show(first[0].id);
     draw();
   }
-  // A rule just saved is to be seen, whatever folder it went into.
-  const reveal = (id) => { const r = st.rules.find((x) => x.id === id); if (r && st.only && !within(r.folder, st.only)) { st.only = ''; draw(); } };
-  return { load, store, jump, only, reveal, newFolder: () => st.only, redraw: draw, focus: focusRule, remove: removeRule, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules, folders };
+  // A rule just saved is to be seen, whatever source it is for.
+  const reveal = (id) => { const r = st.rules.find((x) => x.id === id); if (r && !ofSource(r)) { st.source = ''; draw(); } };
+  return { load, store, jump, only, reveal, source: () => (st.source === GONE ? '' : st.source), redraw: draw, focus: focusRule, remove: removeRule, find: (id) => st.rules.find((r) => r.id === id), all: () => st.rules, folders };
 }
 
 // The editor beside a rule list. Without a choice the first rule is shown; id: the rule open, null for a new one.
@@ -2873,22 +2914,25 @@ function ruleRow(desk, r, n, list, { look, name, detail }) {
 
 // Rules for monitoring events: the first whose pattern fits decides text, severity and recipients.
 // Title and message are templates: {host} and the like are filled in per event.
-const drawMonitoringRule = (r, n, list) => ruleRow(monitoringDesk, r, n, list, { look: r.severity, name: h('span', { 'data-template': '' }, r.title),
-  detail: [h('code', {}, r.pattern), h('span', {}, '→ ' + labelList(r.targets))] });
+const drawMonitoringRule = (r, n, list) => ruleRow(monitoringDesk, r, n, list, { look: r.severity, name: r.name ? h('span', {}, r.name) : h('span', { 'data-template': '' }, r.title),
+  detail: [h('code', {}, r.pattern), r.source && !ruleSource.missing(r.source) ? h('span', { class: 'src' }, ruleSource.name(r.source)) : null, h('span', {}, '→ ' + labelList(r.targets))] });
 
 // Fills the editor; null: an empty rule.
 function fillRule(r) {
   $('ruleForm').reset(); pickers.rule.clear();
+  // Coming from a source, a new rule is for it and goes into the folder with its name.
+  const from = monitoringRules.source();
+  ruleSource.options($('rSource'), r ? r.source || '' : from);
   if (r) {
-    $('rPattern').value = r.pattern; $('rTitle').value = r.title; $('rMessage').value = r.message;
+    $('rName').value = r.name || ''; $('rPattern').value = r.pattern; $('rTitle').value = r.title; $('rMessage').value = r.message;
     $('rSeverity').value = r.severity || ''; $('rTags').value = (r.tags || []).join(' '); $('rFolder').value = r.folder || '';
     $('rEnabled').checked = r.enabled !== false;
     pickers.rule.set(r.targets);
-  } else $('rFolder').value = monitoringRules.newFolder(); // coming from a source
+  } else $('rFolder').value = from ? folderName(ruleSource.name(from)) : '';
   ruleFrom.close();
   if (r) ruleTrial.run(); else ruleTrial.clear();
 }
-const readRule = () => ({ pattern: $('rPattern').value, title: $('rTitle').value, message: $('rMessage').value, severity: $('rSeverity').value,
+const readRule = () => ({ name: $('rName').value, source: $('rSource').value, pattern: $('rPattern').value, title: $('rTitle').value, message: $('rMessage').value, severity: $('rSeverity').value,
   targets: pickers.rule.get(), tags: parseTags($('rTags').value), folder: $('rFolder').value, enabled: $('rEnabled').checked });
 
 function ruleBar() {
@@ -2923,7 +2967,7 @@ const ruleTrial = (() => {
     const pattern = $('rPattern').value.trim(), n = ++asked;
     if (!pattern) { last = null; return draw(); }
     try {
-      const r = await api('POST', '/api/admin/rules/trial', { pattern, id: monitoringDesk.id() || '' });
+      const r = await api('POST', '/api/admin/rules/trial', { pattern, id: monitoringDesk.id() || '', source: $('rSource').value });
       if (n === asked) { last = r; draw(); }
     } catch { if (n === asked) { last = null; draw(); } }
   }
@@ -2969,6 +3013,7 @@ const ruleFrom = (() => {
     if (!drafts.mayDrop('rule') || !go('rules/monitoring')) return;
     monitoringDesk.start(null);
     $('rFolder').value = '';
+    ruleSource.options($('rSource'), d.source || '');
     ev = d;
     $('rSeverity').value = ['error', 'warning', 'info'].includes(d.severity) ? d.severity : '';
     $('rMessage').value = '{message}';
@@ -2986,7 +3031,7 @@ const ruleFrom = (() => {
 const ruleCheck = (() => {
   let last = null;
   const RESULTS = {
-    rule: (r) => fill(t('check_result_rule', 'Rule {n} “{rule}” applies: the message would be published without approval.'), { n: r.rule.position, rule: r.rule.pattern }),
+    rule: (r) => fill(t('check_result_rule', 'Rule {n} “{rule}” applies: the message would be published without approval.'), { n: r.rule.position, rule: r.rule.name || r.rule.pattern }),
     published: () => t('check_result_published', 'No rule applies: the message would be published as received.'),
     draft: () => t('check_result_draft', 'No rule applies: the message would be held for approval.'),
     dropped: () => t('check_result_dropped', 'No rule applies: the alert would be dropped, nobody sees it.'),
@@ -3214,7 +3259,7 @@ const teams = (() => {
     note([...s.alarm_targets, ...s.alarm_fallback_targets, ...steps(s.alarm_escalation)], t('alarm', 'Silent alarm'), t('alarm_rest', 'For everyone else'),
       () => { if (go('rules/alarm')) alarmDesk.choose(alarmRest()); });
     for (const r of alarm.rules) note(alarmRuleTargets(r), t('alarm', 'Silent alarm'), r.name, async () => { if (!go('rules/alarm')) return; await alarmRules.load(); alarmRules.jump(r.id); });
-    for (const r of monitoring.rules) note(r.targets, t('team_place_rule', 'Rule, monitoring'), r.title || r.pattern, async () => { if (!go('rules/monitoring')) return; await monitoringRules.load(); monitoringRules.jump(r.id); });
+    for (const r of monitoring.rules) note(r.targets, t('team_place_rule', 'Rule, monitoring'), r.name || r.title || r.pattern, async () => { if (!go('rules/monitoring')) return; await monitoringRules.load(); monitoringRules.jump(r.id); });
     for (const g of srcs.integrations) note(g.targets, t('team_place_source', 'Source, alerts without a rule'), g.name, () => { if (go('monitoring')) sources.visit(g.id); });
     note(s.offline_admin_recipients || [], t('team_place_offline', 'Server not reachable'), t('offline_admins', 'Admin recipients'), () => { if (go('settings/offline')) { offline.choose('server_only'); $('sOfflineAdmins').scrollIntoView({ block: 'center' }); } });
     for (const x of texts.templates) note(x.targets, t('template', 'Template'), x.name, () => compose.template(x));
@@ -3747,7 +3792,7 @@ async function boot(keepTab) {
   }
   applyBrand();
   drawSeverity();
-  if (before && before !== meta.language) { sources.redraw(); compose.find(); compose.bar(); ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); computers.redraw(); teams.redraw(); teamBar(); teams.lookUp(); }
+  if (before && before !== meta.language) { sources.redraw(); ruleSource.options($('rSource')); compose.find(); compose.bar(); ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); computers.redraw(); teams.redraw(); teamBar(); teams.lookUp(); }
   if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(); }
   if (meta.signed_in) await enter(); else showLogin();
 }
@@ -3766,8 +3811,8 @@ document.addEventListener('DOMContentLoaded', () => {
     name: (r) => r.name, editing: () => alarmDesk.id(), reset: () => alarmDesk.reset(), changed: () => alarmDesk.follow(), show: (id) => alarmDesk.show(id) });
   monitoringRules = ruleList({ box: $('rules'), tools: $('rulesTools'), io: $('rulesIo'), ioButton: $('rulesIoOpen'), base: '/api/admin/rules', draw: drawMonitoringRule, folderList: 'rFolders',
     empty: () => t('no_rules', 'No rules yet. “New rule” creates the first one.'),
-    text: (r) => [r.pattern, r.folder || '', r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
-    name: (r) => r.pattern, editing: () => monitoringDesk.id(), reset: () => monitoringDesk.reset(), changed: () => monitoringDesk.follow(), show: (id) => monitoringDesk.show(id) });
+    sources: true, text: (r) => [r.name || '', ruleSource.name(r.source), r.pattern, r.folder || '', r.title, r.message, ...r.targets, ...r.targets.map(targetLabel)].join(' '),
+    name: (r) => r.name || r.pattern, editing: () => monitoringDesk.id(), reset: () => monitoringDesk.reset(), changed: () => { monitoringDesk.follow(); sources.redrawCards(); }, show: (id) => monitoringDesk.show(id) });
   ruleSteps = stepsEditor($('arSteps'), $('arStepAdd'), alarmBar);
   drafts.mark('alarmRule', 'rule', 'integration', 'team', 'incident');
   monitoringDesk = ruleDesk({ desk: 'ruleDesk', list: () => monitoringRules, msg: 'ruleMsg', draft: () => 'rule', newButton: 'ruleNew', field: 'rPattern',
@@ -3829,6 +3874,7 @@ document.addEventListener('DOMContentLoaded', () => {
   sources.init();
 
   $('rPattern').addEventListener('input', ruleTrial.later);
+  $('rSource').addEventListener('change', ruleTrial.later);
 
   document.addEventListener('click', async (e) => {
     const id = e.target.dataset && e.target.dataset.copy;
