@@ -9,6 +9,7 @@ mod ad;
 mod ai_template;
 pub mod alarm;
 mod backup;
+mod edit;
 mod entra;
 mod favourites;
 pub mod glob;
@@ -27,6 +28,7 @@ mod shadow;
 pub mod sound;
 pub mod store;
 mod suggest;
+mod templates;
 mod tree;
 mod update;
 mod uplink;
@@ -897,6 +899,7 @@ async fn list_incidents(State(app): State<App>, headers: HeaderMap) -> Api {
         let db = app.db.lock().unwrap();
         reach::flush(&app, &db);
         let reached = store::reached(&db).map_err(internal)?;
+        let mut changed = store::all_changed(&db).map_err(internal)?;
         store::recent_incidents(&db, 200)
             .map_err(internal)?
             .into_iter()
@@ -905,6 +908,7 @@ async fn list_incidents(State(app): State<App>, headers: HeaderMap) -> Api {
                 // On how many desks it arrived; null where nobody counted.
                 let begun = matches!(i.status.as_str(), "active" | "resolved") && i.starts_at <= t;
                 v["reached"] = json!(reached.get(&i.id).filter(|_| begun));
+                changed.remove(&i.id).unwrap_or_default().add_to(&mut v);
                 if let Some(ext) = &app.ext {
                     (ext.decorate)(&db, &i, &mut v);
                 }
@@ -1451,6 +1455,9 @@ async fn delete_team(State(app): State<App>, headers: HeaderMap, Path(id): Path<
             let integrations = store::integrations(&db).map_err(internal)?;
             used = alarm::team_used_now(&integrations, &store::open_incidents(&db).map_err(internal)?, &name);
         }
+        if let Some(template) = templates::naming(&db, &name).map_err(internal)?.filter(|_| used.is_none()) {
+            return Err((StatusCode::CONFLICT, format!("{}: {template}", i18n::en("err_team_in_template"))));
+        }
         if let Some(place) = used {
             // Deleting it would leave an alarm or a message without recipients, or a rule that never applies.
             let (key, what) = match place {
@@ -1866,6 +1873,10 @@ pub async fn run(ext: Option<Extension>) {
     if let Some(e) = ext.as_ref().filter(|e| !e.schema.is_empty()) {
         conn.execute_batch(e.schema).expect("extension schema");
     }
+    // A database without settings is a new one: every start stores them.
+    if store::load_settings_raw(&conn).expect("load settings").is_none() {
+        templates::start(&conn).expect("store the first templates");
+    }
     let settings = sanitize(initial_settings(&conn)).unwrap_or_default();
     store::save_settings(&conn, &settings).expect("store settings");
     let live = store::live_incidents(&conn, settings.resolved_seconds).expect("load incidents");
@@ -1946,7 +1957,7 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/hooks", post(hook_header))
         .route("/api/hooks/{token}", post(hook_path))
         .route("/api/admin/incidents", get(list_incidents).post(create_incident))
-        .route("/api/admin/incidents/{id}", delete(delete_incident))
+        .route("/api/admin/incidents/{id}", put(edit::change).delete(delete_incident))
         .route("/api/admin/incidents/{id}/resolve", post(resolve_incident))
         .route("/api/admin/incidents/{id}/publish", post(publish_incident))
         .route("/api/admin/incidents/{id}/claim", post(alarm::claim_from_admin))
@@ -1976,6 +1987,11 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/sounds/{kind}", get(sound::download))
         .route("/api/admin/targets", get(targets))
         .route("/api/admin/favourites", get(favourites::get).post(favourites::change))
+        .route("/api/admin/targets/check", post(favourites::check))
+        .route("/api/admin/templates", get(templates::get).post(templates::create))
+        .route("/api/admin/templates/examples", post(templates::add))
+        .route("/api/admin/templates/{id}", put(templates::update).delete(templates::remove))
+        .route("/api/admin/templates/{id}/move", post(templates::shift))
         .route("/api/admin/reach", post(reach::ask))
         .route("/api/admin/teams", get(list_teams).post(create_team))
         .route("/api/admin/teams/{id}", put(update_team).delete(delete_team))

@@ -123,6 +123,25 @@ admin -X DELETE "$BASE/api/admin/teams/$starred" >/dev/null
 refuse "a deleted group takes its star along" "$(admin "$BASE/api/admin/favourites")" 'Smoke moon'
 expect "asking needs the admin token" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLIENT_TOKEN" -H 'Content-Type: application/json' -X POST "$BASE/api/admin/reach" -d '{"recipients":[[]]}')" '401'
 
+# A message gets another text, templates, and which recipients are gone (0.14).
+code() { curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' "$@"; }
+hook '{"status":"DOWN","host":"smoke-mail09","service":"SMTP"}' >/dev/null
+wrong=$(admin "$BASE/api/admin/incidents" | jq -r '[.incidents[]|select(.status=="active" and (.ext_key//""|contains("smoke-mail09")))][0].id')
+expect "a message on screen gets another text" "$(admin -X PUT "$BASE/api/admin/incidents/$wrong" -d '{"title":"Smoke changed","version":0}')" '"version":1'
+expect "a change based on an older state is refused" "$(code -X PUT "$BASE/api/admin/incidents/$wrong" -d '{"title":"Smoke late","version":0}')" '409'
+expect "other recipients are refused" "$(code -X PUT "$BASE/api/admin/incidents/$wrong" -d '{"targets":["host:PC1"]}')" '400'
+expect "a repeated alert keeps the changed text" "$(hook '{"status":"DOWN","host":"smoke-mail09","service":"SMTP"}'; client)" 'Smoke changed'
+expect "desktops know it as the same message" "$(client | jq -r '.incidents[]|select(.title=="Smoke changed")|"\(.id) \(.status)"')" "^$wrong active$"
+expect "monitoring still ends it" "$(hook '{"status":"UP","host":"smoke-mail09","service":"SMTP"}')" 'resolved'
+expect "what is over cannot be changed" "$(code -X PUT "$BASE/api/admin/incidents/$wrong" -d '{"title":"x"}')" '404'
+template=$(admin -X POST "$BASE/api/admin/templates" -d '{"name":"Smoke template","title":"Smoke"}' | jq -c '.templates[]|select(.name=="Smoke template")')
+expect "a template without recipients does not mean everyone" "$template" '"recipients":"choose"'
+expect "a list of nobody is refused" "$(code -X POST "$BASE/api/admin/templates" -d '{"name":"Smoke none","title":"x","recipients":"list"}')" '400'
+expect "examples are added when asked" "$(admin -X POST "$BASE/api/admin/templates/examples" | jq '.templates|length')" '^[6-9]$'
+admin -X DELETE "$BASE/api/admin/templates/$(printf %s "$template" | jq -r .id)" >/dev/null
+expect "recipients that are gone are named" "$(admin -X POST "$BASE/api/admin/targets/check" -d '{"targets":["team:Smoke moon","host:PC1"]}')" '^{"gone":\["team:Smoke moon"\]}$'
+expect "templates need the admin token" "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLIENT_TOKEN" "$BASE/api/admin/templates")" '401'
+
 start=$(date +%s); rev=$(client | sed -n 's/.*"rev":\([0-9]*\).*/\1/p')
 curl -fsS -H "Authorization: Bearer $CLIENT_TOKEN" "$BASE/api/client/state?rev=$rev&wait=3" >/dev/null
 [ $(( $(date +%s) - start )) -ge 2 ] && echo "ok   long-poll waits when nothing changed" || { echo "FAIL long-poll returned immediately"; exit 1; }

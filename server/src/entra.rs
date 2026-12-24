@@ -419,6 +419,7 @@ pub fn recipients_in_use(app: &App) -> Result<Vec<String>, String> {
         }
         // Read as well, so that their tiles can say how many desks they reach.
         all.extend(store::favourites(&db).map_err(|e| e.to_string())?);
+        all.extend(crate::templates::targets(&db).map_err(|e| e.to_string())?);
     }
     Ok(all)
 }
