@@ -2848,11 +2848,14 @@ async function loadEntra() {
     : t('entra_waiting', 'Not synced yet.');
   $('sEntraStatus').style.color = d.last_error || d.stale ? 'var(--red)' : '';
   $('sEntraTable').hidden = !count;
-  $('sEntraTargets').replaceChildren(...d.targets.map((x) => h('tr', {},
+  // Loaded again while somebody is in the list: the focus stays at its recipient.
+  const list = $('sEntraTargets'), at = list.contains(document.activeElement) && document.activeElement.closest('tr').dataset.target;
+  list.replaceChildren(...d.targets.map((x) => h('tr', { 'data-target': x.target },
     h('td', { title: x.target, style: 'white-space:normal' }, targetLabel(x.target),
       x.error ? h('div', { class: 'msg bad', style: 'margin:0' }, x.error) : null),
     h('td', {}, fill(t('entra_n_members', '{n} members', x.members), { n: x.members })),
     h('td', {}, h('button', { type: 'button', class: 'btn small ghost', onclick: () => showEntraMembers(x.target) }, t('entra_members', 'Members'))))));
+  if (at) [...list.children].find((row) => row.dataset.target === at)?.querySelector('button').focus({ preventScroll: true });
 }
 
 async function showEntraMembers(target) {

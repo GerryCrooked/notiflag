@@ -259,6 +259,26 @@ test.describe('settings', () => {
     await page.locator('#setSearch').fill('entra');
     await page.locator('#setHits .hit').filter({ hasText: 'Entra ID' }).first().click();
     await expect(page.locator('#sEntraTargets button')).toBeFocused();
+    // The list is loaded again after the test of the connection: whoever is in it by then stays there,
+    // with the same rows and with changed ones.
+    for (const members of [2, 3]) {
+      let answer;
+      const asked = new Promise((resolve) => {
+        page.route('**/api/admin/entra', async (r) => {
+          await new Promise((go) => { answer = go; resolve(); });
+          await r.fulfill({ json: { enabled: true, last_sync: 1790000000 + members, stale: false, last_error: null, targets: [{ target, members }] } });
+        }, { times: 1 });
+      });
+      await page.locator('#sEntraTest').click();
+      await asked;
+      await page.locator('#sEntraTargets button').focus();
+      const loaded = page.waitForResponse('**/api/admin/entra');
+      answer();
+      await loaded;
+      await expect(page.locator('#sEntraTargets')).toContainText(`${members} Mitglieder`);
+      await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+      await expect(page.locator('#sEntraTargets button')).toBeFocused();
+    }
   });
 
   // The same decision as in the client (cause in client/src/offline.rs).
