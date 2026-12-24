@@ -74,7 +74,7 @@ To remove a customer: *Delete* in the hub. Its server can then no longer connect
 
 ## What the customer controls
 
-*Settings → General → Messages from your service provider*:
+*Settings → Connections → Messages from your service provider*:
 
 | Setting | Effect |
 |---|---|

@@ -50,7 +50,7 @@ LICENSE_KEY=SBL-…
 docker compose up -d
 ```
 
-**Settings → General → License** then shows "Licensed to …", the number of licensed and connected computers and the expiry date.
+**Settings → Connections → License** then shows "Licensed to …", the number of licensed and connected computers and the expiry date.
 
 ## States and notices
 

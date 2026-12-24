@@ -279,4 +279,4 @@ docker compose logs notiflag | grep "monitoring event"  # eingehende Monitoring-
 ```
 
 `GET /health` antwortet `ok`, `GET /api/meta` liefert Version und Namen. Den Zustand von Lizenz und Hub-Verbindung
-zeigt die Weboberfläche unter **Einstellungen → Allgemein**, den von Microsoft 365 unter **Monitoring**.
+zeigt die Weboberfläche unter **Einstellungen → Verbindungen**, den von Microsoft 365 unter **Monitoring**.

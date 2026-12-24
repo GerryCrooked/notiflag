@@ -11,13 +11,13 @@ async function layoutProblems(page) {
     const out = [];
     const shown = (el) => el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
     const name = (el) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${(el.innerText || el.value || '').trim().slice(0, 40)}"`;
-    for (const el of document.querySelectorAll('main button, main .chip, main label, main h2, main h3, main th, main select, #nav button, .subtabs button')) {
+    for (const el of document.querySelectorAll('main button, main .chip, main label, main h2, main h3, main th, main select, #nav button, .subtabs button, .topics button')) {
       if (!shown(el)) continue;
       const style = getComputedStyle(el);
       const clips = style.overflow !== 'visible' || style.textOverflow === 'ellipsis' || el.tagName === 'SELECT' || el.tagName === 'BUTTON';
       if (clips && el.scrollWidth > el.clientWidth + 2) out.push(`cut off: ${name(el)} (${el.scrollWidth} > ${el.clientWidth})`);
     }
-    for (const row of document.querySelectorAll('main .rtools, main .acts, main .row, main .ibtools, #nav, .subtabs')) {
+    for (const row of document.querySelectorAll('main .rtools, main .acts, main .row, main .ibtools, main .set, .setbar, .topics, .checkrow, #nav, .subtabs')) {
       if (!shown(row)) continue;
       const kids = [...row.children].filter(shown).map((el) => [el, el.getBoundingClientRect()]);
       for (let i = 0; i < kids.length; i++) {
@@ -143,10 +143,18 @@ test.describe('rule pages in every language', () => {
         await testInfo.attach(`${lang}-${sub}.png`, { path: shot, contentType: 'image/png' });
       }
       // The other pages: menu, tabs, headings and buttons fit as well.
-      for (const at of ['deploy/overview', 'deploy/groups', 'deploy/install', 'settings/general', 'settings/alarm']) {
+      for (const at of ['deploy/overview', 'deploy/groups', 'deploy/install', 'settings/look', 'settings/bar', 'settings/offline', 'settings/alarm', 'settings/links', 'settings/backup']) {
         await page.goto('/#' + at);
         await expect(page.locator('#tab-' + at.split('/')[0])).toBeVisible();
+        if (at.startsWith('settings/')) {
+          // With everything rarely needed, and the bar with its longest text.
+          for (const d of await page.locator('.setpage:visible .rare').all()) await d.evaluate((el) => { el.open = true; });
+          if (at === 'settings/look') await page.locator('#sName').fill('');
+          if (at === 'settings/look') await page.locator('#setSave').click();
+          await checkPage(page, request, `${lang} ${at}`, { english: lang === 'de' && at !== 'settings/bar' });
+        }
         problems.push(...(await layoutProblems(page)).map((p) => `${at}: ${p}`));
+        if (at === 'settings/look') await page.locator('#setDiscard').click();
       }
       // "Sign out" on one line and inside the side bar (click test rc.2: Japanese broke it inside the word).
       const out = await page.locator('#logout').evaluate((el) => {

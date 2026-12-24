@@ -487,17 +487,17 @@ test('a change of language takes away the messages written in the old one', asyn
   page.expectRefused();
   await page.locator('#teamSave').click();
   await expect(page.locator('#teamMsg')).not.toHaveText('');
-  await openPage(page, 'settings', 'general');
+  await openPage(page, 'settings', 'look');
   await page.locator('#sLanguage').selectOption('en');
   try {
-    await page.locator('#settingsForm button[data-msg="brandingMsg"]').click();
-    await expect(page.locator('#brandingMsg')).toHaveText('Saved.');
+    await page.locator('#setSave').click();
+    await expect(page.locator('#settingsMsg')).toHaveText('Saved.');
     await openPage(page, 'deploy', 'groups');
     await expect(page.locator('#teamMsg')).toHaveText('');
   } finally {
-    await openPage(page, 'settings', 'general');
+    await openPage(page, 'settings', 'look');
     await page.locator('#sLanguage').selectOption('de');
-    await page.locator('#settingsForm button[data-msg="brandingMsg"]').click();
-    await expect(page.locator('#brandingMsg')).toHaveText('Gespeichert.');
+    await page.locator('#setSave').click();
+    await expect(page.locator('#settingsMsg')).toHaveText('Gespeichert.');
   }
 });

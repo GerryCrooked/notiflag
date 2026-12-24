@@ -54,8 +54,8 @@ Datenschutz](sicherheit-und-datenschutz.md)).
 | **Behoben** | Grün | Wird automatisch angezeigt, wenn eine Meldung behoben ist |
 | **Stiller Alarm** | Violett | Nur für [stille Alarme](stiller-alarm.md) |
 
-Die Bezeichnungen vor dem Titel („Störung“, „Hinweis“ …) kannst du unter *Einstellungen → Leiste auf den
-Arbeitsplätzen → Bezeichnungen vor dem Titel* ändern.
+Die Bezeichnungen vor dem Titel („Störung“, „Hinweis“ …) kannst du unter *Einstellungen → Leiste und Töne →
+Selten gebraucht → Bezeichnungen vor dem Titel* ändern.
 
 ## Planen
 

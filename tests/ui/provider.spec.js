@@ -2,7 +2,7 @@
 const { test, expect, signIn, checkPage } = require('./fixtures');
 
 const PAGES = ['incidents', 'monitoring', 'rules/monitoring', 'rules/alarm', 'deploy/overview', 'deploy/groups', 'deploy/install',
-  ...['general', 'bar', 'alarm', 'sounds', 'backup'].map((s) => 'settings/' + s)];
+  ...['look', 'bar', 'offline', 'alarm', 'links', 'backup'].map((s) => 'settings/' + s)];
 const HINTS = ['teams_hint', 'drafts_hint', 'alarm_fallback_hint'];
 
 test('without a hub nothing mentions the service provider', async ({ page }) => {
@@ -34,7 +34,9 @@ test('with a hub the choices and hints about the service provider are there', as
   for (const key of HINTS) await expect(page.locator(`[data-i18n="${key}"]`)).toContainText('Dienstleister');
   await checkPage(page, request, 'groups with a hub');
   await page.locator('#nav [data-tab="settings"]').click();
-  await page.locator('#settingsNav [data-sub="general"]').click();
+  await page.locator('#settingsNav [data-sub="links"]').click();
+  await expect(page.locator('#settingsNav [data-sub="links"]')).toContainText('Dienstleister');
+  await expect(page.locator('#sHubMessages')).toBeVisible();
   await expect(page.locator('#sHubStatus')).toHaveText('Keine Verbindung zum Dienstleister: timeout');
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

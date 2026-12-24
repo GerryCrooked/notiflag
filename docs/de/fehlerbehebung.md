@@ -65,7 +65,7 @@ Lösung unter [Monitoring anbinden → Fehlersuche](monitoring.md#fehlersuche).
 | Server startet nicht, Log: `ENTRA_CERT_PATH … is the key mounted?` | Die Schlüsseldatei fehlt im Container: `docker compose config \| grep entra.pem` |
 | *Verbindung testen* zeigt `AADSTS…` | Siehe [Entra ID → Server einrichten](entra-id.md#server-einrichten) |
 | **Computer** zeigt *keine Entra-Anmeldung* | PC nicht in Entra eingebunden oder ohne Primary Refresh Token (`dsregcmd /status`). Auf dem PC [testen](entra-id.md#anmeldung-der-clients-testen) |
-| Gruppen-Meldung erreicht jemanden nicht | **Einstellungen → Allgemein → Entra ID → Mitglieder**: Gehört das Konto dazu, und ist ein Computer dafür geprüft? |
+| Gruppen-Meldung erreicht jemanden nicht | **Einstellungen → Verbindungen → Entra ID → Mitglieder**: Gehört das Konto dazu, und ist ein Computer dafür geprüft? |
 
 ## Lizenz und Hub
 

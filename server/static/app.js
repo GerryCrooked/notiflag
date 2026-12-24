@@ -12,10 +12,10 @@ let timer = null;
 let onScreen = [];
 // The pages of the menu, some split into sub-pages. The address names both: #rules/alarm.
 const PAGES = { incidents: [], monitoring: [], rules: ['monitoring', 'alarm'], deploy: ['overview', 'groups', 'install'],
-  settings: ['general', 'bar', 'alarm', 'sounds', 'backup'] };
+  settings: ['look', 'bar', 'offline', 'alarm', 'links', 'backup'] };
 const TABS = Object.keys(PAGES);
 // Addresses from before 0.14 whose content moved.
-const MOVED = { 'settings/monitoring': 'monitoring', 'settings/groups': 'deploy/groups' };
+const MOVED = { 'settings/monitoring': 'monitoring', 'settings/groups': 'deploy/groups', 'settings/general': 'settings/look', 'settings/sounds': 'settings/bar' };
 // The page on screen, and the sub-page last seen of every page.
 const here = { tab: '', sub: '', address: () => '#' + here.tab + (here.sub ? '/' + here.sub : '') };
 const lastSub = {};
@@ -355,19 +355,15 @@ function picker(host, members, must, source, nobody, changed) {
 let pickers = {};
 
 // ---- entries not saved yet ----------------------------------------------------------
-// Every form, and what it held when it was last filled or saved. The forms of the settings are filled
-// from the server again when their page is opened: leaving it with changes asks first. A new message
+// Every form, and what it held when it was last filled or saved; the settings keep that per page (setPages).
+// They are filled from the server again when their page is opened: leaving them with changes asks first. A new message
 // or a rule being written just stays in its form while another page is looked at.
 const drafts = (() => {
   // Fields with an id; those that only choose what to show, or are saved some other way, do not count.
-  const IGNORED = ['gSystem', 'sOfflinePreviewCause', 'sTestComputer', 'langFile', 'langCode'];
-  const fields = (form) => [...$(form).elements].filter((el) => el.id && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)
-    && !IGNORED.includes(el.id) && !/^sound(File)?-/.test(el.id))
-    .map((el) => [el.id, el.type === 'file' ? el.files.length : el.type === 'checkbox' ? el.checked : el.value]);
-  const soundsChanged = () => (soundInfo.kinds || []).some((k) => $('sound-' + k)
-    && ($('sound-' + k).value !== (settings['sound_' + k] || '') || $('soundFile-' + k).files.length > 0));
+  const IGNORED = ['gSystem'];
+  const fields = (form) => [...$(form).elements].filter((el) => el.id && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !IGNORED.includes(el.id))
+    .map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]);
   const forms = {
-    settings: () => [fields('settingsForm'), offline.typed(), pickers.offlineAdmins.peek()],
     standard: () => [fields('alarmStandardForm'), pickers.alarm.peek(), pickers.alarmFallback.peek(), alarmSteps.peek()],
     alarmRule: () => [fields('alarmRuleForm'), pickers.ruleSources.peek(), pickers.ruleTargets.peek(), pickers.ruleFallback.peek(), ruleSteps.peek()],
     rule: () => [fields('ruleForm'), pickers.rule.peek()],
@@ -377,12 +373,12 @@ const drafts = (() => {
   };
   const base = {};
   const mark = (...names) => { for (const n of names) base[n] = JSON.stringify(forms[n]()); };
-  const changed = (n) => n in base && (base[n] !== JSON.stringify(forms[n]()) || (n === 'settings' && soundsChanged()));
+  const changed = (n) => (n === 'settings' ? setPages.changed() : n in base && base[n] !== JSON.stringify(forms[n]()));
   const mayDrop = (...names) => !names.some(changed)
     || confirm(t('unsaved_confirm', 'Your changes are not saved yet and will be lost. Continue anyway?'));
   // A notification group got a new name everywhere: that is no change made in a form.
-  const rename = (from, to) => { for (const n of Object.keys(base)) base[n] = base[n].replaceAll(JSON.stringify(from), JSON.stringify(to)); };
-  return { mark, changed, mayDrop, rename, state: base, any: () => Object.keys(base).some(changed) };
+  const rename = (from, to) => { for (const n of Object.keys(base)) base[n] = base[n].replaceAll(JSON.stringify(from), JSON.stringify(to)); setPages.rename(from, to); };
+  return { mark, changed, mayDrop, rename, state: base, any: () => [...Object.keys(base), 'settings'].some(changed) };
 })();
 window.addEventListener('beforeunload', (ev) => { if (!$('side').hidden && drafts.any()) ev.preventDefault(); });
 
@@ -1218,6 +1214,7 @@ async function loadDeploy() {
 
 // ---- settings --------------------------------------------------------------------
 
+// Field -> setting. A field belongs to the page it stands on.
 const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguage: 'language', sPosition: 'position',
   sResolved: 'resolved_seconds', sHeight: 'height_px', sInitialHeight: 'initial_height_px', sInitialSeconds: 'initial_seconds',
   sRdpMode: 'rdp_mode', sHubMessages: 'hub_messages', sLabelError: 'label_error', sLabelWarning: 'label_warning', sLabelInfo: 'label_info', sLabelResolved: 'label_resolved', sLabelAlarm: 'label_alarm',
@@ -1231,7 +1228,256 @@ const FIELDS = { sName: 'name', sSubtitle: 'subtitle', sColor: 'color', sLanguag
   sOfflineNoNetworkTitle: 'offline_no_network_title', sOfflineNoNetworkMessage: 'offline_no_network_message',
   sOfflineDnsTitle: 'offline_dns_title', sOfflineDnsMessage: 'offline_dns_message',
   sOfflineLocalNetworkTitle: 'offline_local_network_title', sOfflineLocalNetworkMessage: 'offline_local_network_message',
-  sOfflineInternetTitle: 'offline_internet_title', sOfflineInternetMessage: 'offline_internet_message' };
+  sOfflineInternetTitle: 'offline_internet_title', sOfflineInternetMessage: 'offline_internet_message',
+  sAllMonitors: 'all_monitors', sFullscreen: 'over_fullscreen', sOfflineEnabled: 'offline_enabled', sOfflineDismiss: 'offline_dismiss',
+  sOfflineQuietAway: 'offline_quiet_away', sAlarmEnabled: 'alarm_enabled', sAlarmDouble: 'alarm_double_press', bkKeep: 'backup_keep' };
+
+// The pages of the settings. Each knows what it held when it was filled, counts what is changed and saves
+// only that; the bar at the bottom stands for the page on screen.
+const setPages = (() => {
+  const box = $('tab-settings'), SUBS = PAGES.settings;
+  const base = {}; // page -> what is on it -> its value as JSON
+  let last = null, saving = false, timer = 0; // last: the field used last, to give the focus back
+  const pageOf = (sub) => box.querySelector(`.setpage[data-sub="${sub}"]`);
+  const ids = Object.fromEntries(SUBS.map((sub) => [sub, Object.keys(FIELDS).filter((id) => pageOf(sub).contains($(id)))]));
+  const read = (el) => (el.type === 'checkbox' ? el.checked : el.type === 'number' && el.value !== '' ? Number(el.value) : el.value);
+  const write = (el, value) => { if (el.type === 'checkbox') el.checked = !!value; else el.value = value ?? ''; };
+  const kinds = () => (soundInfo.kinds || []).filter((k) => $('sound-' + k));
+  // Everything on a page that can be saved, by setting. Files count while one is chosen.
+  function values(sub) {
+    const v = Object.fromEntries(ids[sub].map((id) => [FIELDS[id], read($(id))]));
+    if (sub === 'look') v['file:logo'] = $('sLogo').files.length;
+    if (sub === 'bar') for (const k of kinds()) { v['sound_' + k] = $('sound-' + k).value; v['file:' + k] = $('soundFile-' + k).files.length; }
+    if (sub === 'offline') {
+      for (const [cause, off] of offline.causes()) v['off:' + cause] = off;
+      v.offline_checks = offline.typed();
+      v.offline_admin_recipients = pickers.offlineAdmins.peek();
+    }
+    return v;
+  }
+  const changes = (sub) => {
+    if (!base[sub]) return [];
+    const v = values(sub);
+    return Object.keys(v).filter((k) => k in base[sub] && base[sub][k] !== JSON.stringify(v[k]));
+  };
+  const mark = (sub) => { base[sub] = Object.fromEntries(Object.entries(values(sub)).map(([k, v]) => [k, JSON.stringify(v)])); };
+  const changed = () => SUBS.some((sub) => changes(sub).length);
+
+  function fill(sub) {
+    if (sub === 'look') { $('sLogo').value = ''; drawLanguages(); }
+    for (const id of ids[sub]) { write($(id), settings[FIELDS[id]]); problem($(id), ''); }
+    if (sub === 'offline') {
+      offline.setOff(settings.offline_off || []);
+      offline.setChecks(settings.offline_checks || []);
+      pickers.offlineAdmins.set(settings.offline_admin_recipients || []);
+      offline.draw();
+    }
+    if (sub === 'bar') for (const k of kinds()) { $('sound-' + k).value = settings['sound_' + k] || ''; $('soundFile-' + k).value = ''; $('sound-' + k).dispatchEvent(new Event('change')); }
+    mark(sub);
+  }
+  // Pages with changes not saved yet keep them, unless all are to be filled again.
+  function fillAll(all) {
+    for (const sub of SUBS) if (all || !changes(sub).length) fill(sub);
+    drawLanguages();
+    loadSounds();
+    bar();
+  }
+  // The languages to choose from may have changed; the one chosen stays.
+  function drawLanguages() {
+    const chosen = $('sLanguage').value;
+    $('sLanguage').replaceChildren(...(meta.languages || [{ code: 'en', name: 'English' }])
+      .map((l) => h('option', { value: l.code }, l.name === l.code ? l.code : l.name + ' (' + l.code + ')')));
+    if (chosen) $('sLanguage').value = chosen;
+  }
+
+  // What is wrong stands right below the field, until something else is entered.
+  function problem(el, text) {
+    let note = $(el.id + 'Err');
+    if (!note && !text) return;
+    if (!note) {
+      note = h('p', { class: 'msg bad fielderr', id: el.id + 'Err' });
+      (el.closest('.row') || el).after(note);
+    }
+    note.textContent = text; note.hidden = !text;
+    const others = (el.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && x !== note.id);
+    if (text) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+    const about = text ? [...others, note.id] : others;
+    if (about.length) el.setAttribute('aria-describedby', about.join(' ')); else el.removeAttribute('aria-describedby');
+  }
+  function wrong(el) {
+    const v = el.validity;
+    if (v.valid) return '';
+    if (el.type === 'number') return fill_(t('field_range', 'Enter a whole number from {min} to {max}.'), { min: el.min, max: el.max });
+    return t('field_required', 'This field must not be empty.');
+  }
+  const fill_ = (text, v) => text.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+  // Shows a field wherever it stands: folded away, or below a cause not chosen.
+  function reveal(el) {
+    for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+    const cause = el.closest('[data-cause-box]');
+    if (cause) offline.choose(cause.dataset.causeBox);
+  }
+  function jump(el) { reveal(el); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); }
+  // Marks everything wrong on the page and goes to the first; false when there is something.
+  function check(sub) {
+    const bad = [];
+    for (const id of ids[sub]) {
+      const el = $(id), text = el.type === 'checkbox' ? '' : wrong(el) || (el.required && !String(el.value).trim() ? t('field_required', 'This field must not be empty.') : '');
+      problem(el, text);
+      if (text) bad.push(el);
+    }
+    if (sub === 'offline') bad.push(...offline.check());
+    if (!bad.length) return true;
+    bad.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    jump(bad[0]);
+    return false;
+  }
+
+  async function save(sub) {
+    const list = changes(sub);
+    if (saving || !list.length) return;
+    tell('');
+    if (!check(sub)) return tell(t('fields_check', 'Not saved: please check the marked entries.'));
+    const now = values(sub), data = {};
+    try {
+      for (const k of list) {
+        if (k.startsWith('off:')) data.offline_off = offline.off();
+        else if (k === 'offline_admin_recipients') data[k] = pickers.offlineAdmins.get();
+        else if (!k.startsWith('file:')) data[k] = now[k];
+      }
+    } catch (e) { reveal($('sOfflineAdmins')); return tell(e.message); }
+    saving = true;
+    let at = null;
+    try {
+      for (const k of list.filter((x) => x.startsWith('file:'))) {
+        const kind = k.slice(5);
+        at = $(kind === 'logo' ? 'sLogo' : 'soundFile-' + kind);
+        await api('PUT', kind === 'logo' ? '/api/admin/logo' : '/api/admin/sounds/' + kind, at.files[0]);
+        at.value = '';
+      }
+      at = 'alarm_hotkey' in data ? $('sAlarmHotkey') : null;
+      if (Object.keys(data).length) await api('PUT', '/api/admin/settings', data);
+      // Saved as sent; what was typed meanwhile still counts as a change.
+      for (const k of list) base[sub][k] = JSON.stringify(k.startsWith('file:') ? 0 : now[k]);
+      saving = false;
+      await boot(true);
+      done();
+      tell(t('saved', 'Saved.'), true);
+    } catch (e) {
+      // The server names one thing: a file, or the key combination.
+      if (e.status === 400 && at && (at.type === 'file' || e.message === t('err_hotkey', ''))) { problem(at, e.message); jump(at); }
+      tell(e.message);
+    } finally { saving = false; }
+  }
+  function discard() { fill(here.sub); tell(''); done(); }
+  // The buttons of the bar go away: the focus returns to where it was.
+  function done() {
+    bar();
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement.checkVisibility()) return;
+    const el = last && (last.isConnected ? last : last.id && $(last.id));
+    const target = el && pageOf(here.sub)?.contains(el) && el.checkVisibility() && !el.disabled ? el : pageOf(here.sub)?.querySelector('h2');
+    if (target) target.focus({ preventScroll: true });
+  }
+  function tell(text, good) {
+    clearTimeout(timer);
+    say('settingsMsg', text, good);
+    if (good) timer = setTimeout(() => { say('settingsMsg', ''); bar(); }, 6000);
+    bar();
+  }
+  const countText = (n) => fill_(t('set_changes', '{n} changes not saved', n), { n });
+  function bar() {
+    if (here.tab !== 'settings') return;
+    const n = changes(here.sub).length;
+    if (n && $('settingsMsg').classList.contains('good')) { clearTimeout(timer); say('settingsMsg', ''); }
+    if ($('setCount').textContent !== (n ? countText(n) : '')) $('setCount').textContent = n ? countText(n) : '';
+    for (const id of ['setSave', 'setDiscard']) $(id).hidden = !n;
+    $('settingsBar').hidden = searching() || (!n && !$('settingsMsg').textContent);
+    // The list says which other pages hold changes.
+    for (const b of $('settingsNav').children) {
+      const open = changes(b.dataset.sub).length;
+      let note = b.querySelector('.open');
+      if (!open) { if (note) note.remove(); continue; }
+      if (!note) { note = h('small', { class: 'open' }); b.append(note); }
+      if (note.textContent !== countText(open)) note.textContent = countText(open);
+    }
+  }
+
+  // ---- search over all pages
+  const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const searching = () => !!$('setSearch').value.trim();
+  function hits() {
+    const words = plain($('setSearch').value).split(/\s+/).filter(Boolean), found = [];
+    for (const el of box.querySelectorAll('.set, .setfind, .setwide:not(.set)')) {
+      const page = el.closest('.setpage');
+      let away = false; // not there on this server, such as Entra ID
+      for (let n = el; n !== page; n = n.parentElement) if (n.hidden && !n.dataset.causeBox) away = true;
+      if (away) continue;
+      const name = el.querySelector('h3, h4, label, strong').cloneNode(true);
+      for (const x of name.querySelectorAll('.now, .num')) x.remove();
+      const tab = $('settingsNav').querySelector(`[data-sub="${page.dataset.sub}"] strong`).textContent;
+      const label = (el.classList.contains('sound') ? t('sounds', 'Sounds') + ': ' : '') + name.textContent.trim(), more = [el.textContent, ...[...el.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label'))].join(' ');
+      const rank = words.every((w) => plain(label).includes(w)) ? 0 : words.every((w) => plain(more).includes(w)) ? 1 : 2;
+      if (rank < 2) found.push({ el, sub: page.dataset.sub, tab, label, rank });
+    }
+    return found.sort((a, b) => a.rank - b.rank);
+  }
+  function search() {
+    const on = searching(), list = on ? hits() : [];
+    $('setFound').hidden = !on;
+    for (const sub of SUBS) pageOf(sub).hidden = on || sub !== here.sub;
+    if (on) {
+      $('setFoundTitle').textContent = list.length ? fill_(t('set_found', 'Results for “{text}”: {n}'), { text: $('setSearch').value.trim(), n: list.length })
+        : t('set_found_none', 'No setting fits.');
+      $('setHits').replaceChildren(...list.map((x) => h('button', { type: 'button', class: 'hit', onclick: () => show(x) }, h('strong', {}, x.label), h('small', {}, x.tab))));
+    }
+    bar();
+  }
+  // Opens the page of a hit and points at it.
+  function show({ el, sub }) {
+    $('setSearch').value = '';
+    go('settings/' + sub);
+    search();
+    reveal(el);
+    for (const x of box.querySelectorAll('.flashed')) x.classList.remove('flashed');
+    el.classList.add('flashed');
+    setTimeout(() => el.classList.remove('flashed'), 4000);
+    const field = [...el.querySelectorAll('input, select, textarea, button, a[href]')].find((x) => x.checkVisibility() && !x.matches(':disabled'));
+    if (!field) el.tabIndex = -1;
+    (field || el).focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'center' });
+  }
+
+  function init() {
+    for (const sub of SUBS) {
+      const form = pageOf(sub).querySelector('form');
+      // The button to save stands outside the form, so the browser does not send it on Enter. Only fields
+      // that belong to the page save it, not the filter of the recipients.
+      if (form) form.addEventListener('submit', (ev) => ev.preventDefault());
+      if (form) form.addEventListener('keydown', (ev) => {
+        const el = ev.target;
+        if (ev.key !== 'Enter' || ev.isComposing || el.tagName !== 'INPUT' || el.type === 'file') return;
+        ev.preventDefault();
+        if (ids[sub].includes(el.id) || el.closest('.checkrow')) save(sub);
+      });
+      for (const type of ['input', 'change', 'click']) pageOf(sub).addEventListener(type, () => setTimeout(bar));
+      pageOf(sub).addEventListener('input', (ev) => { if (ids[sub].includes(ev.target.id) || ev.target.type === 'file') problem(ev.target, ''); });
+      pageOf(sub).addEventListener('focusin', (ev) => { last = ev.target; });
+    }
+    $('setSave').addEventListener('click', () => save(here.sub));
+    $('setDiscard').addEventListener('click', discard);
+    $('setSearch').addEventListener('input', search);
+    $('setSearch').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') { ev.preventDefault(); if (searching()) $('setHits').querySelector('button')?.click(); }
+      if (ev.key === 'Escape' && searching()) { ev.preventDefault(); $('setSearch').value = ''; search(); }
+    });
+  }
+  // Another page of the settings, or the settings opened: no search, nothing said yet.
+  function shown() { $('setSearch').value = ''; tell(''); search(); }
+  // The sounds are drawn again: choices not saved stay, new ones count from what the server has.
+  const markSounds = () => { for (const k of kinds()) Object.assign(base.bar, { ['sound_' + k]: JSON.stringify(settings['sound_' + k] || ''), ['file:' + k]: '0' }); };
+  const rename = (from, to) => { for (const page of Object.values(base)) for (const k of Object.keys(page)) page[k] = page[k].replaceAll(JSON.stringify(from), JSON.stringify(to)); };
+  return { init, fillAll, changed, bar, shown, rename, markSounds };
+})();
 
 // ---- escalation steps of the silent alarm -------------------------------------------------
 
@@ -2470,7 +2716,7 @@ const teams = (() => {
     for (const r of alarm.rules) note(alarmRuleTargets(r), t('alarm', 'Silent alarm'), r.name, async () => { if (!go('rules/alarm')) return; await alarmRules.load(); alarmRules.jump(r.id); });
     for (const r of monitoring.rules) note(r.targets, t('team_place_rule', 'Rule, monitoring'), r.title || r.pattern, async () => { if (!go('rules/monitoring')) return; await monitoringRules.load(); monitoringRules.jump(r.id); });
     for (const g of srcs.integrations) note(g.targets, t('team_place_source', 'Source, alerts without a rule'), g.name, () => { if (go('monitoring')) sources.visit(g.id); });
-    note(s.offline_admin_recipients || [], t('team_place_offline', 'Server not reachable'), t('offline_admins', 'Admin recipients'), () => { if (go('settings/bar')) $('sOfflineAdmins').scrollIntoView({ block: 'center' }); });
+    note(s.offline_admin_recipients || [], t('team_place_offline', 'Server not reachable'), t('offline_admins', 'Admin recipients'), () => { if (go('settings/offline')) { offline.choose('server_only'); $('sOfflineAdmins').scrollIntoView({ block: 'center' }); } });
     for (const i of open.incidents.filter((x) => x.status === 'active' || x.status === 'draft')) {
       const plan = (i.alarm && i.alarm.plan) || {};
       note([...i.targets, ...(plan.targets || []), ...(plan.fallback_targets || []), ...steps(plan.escalation || [])], t('team_place_message', 'Open message'), i.title, () => go('incidents'));
@@ -2540,17 +2786,17 @@ function teamBar() {
   if (teamDesk) teamDesk.bar({ heading: 'teamHeading', save: 'teamSave', cancel: 'teamCancel', remove: 'teamDelete' });
 }
 
-// The forms are filled from the server, except one with changes not saved yet. force: fill it all the same.
+// The forms are filled from the server, except those with changes not saved yet. force: fill them all the same.
 async function loadSettings(force) {
   try { settings = await api('GET', '/api/admin/settings'); } catch (e) { return alertError(e); }
-  if (force || !drafts.changed('settings')) fillSettings();
+  setPages.fillAll(force);
   if (force || !drafts.changed('standard')) fillStandard();
   $('alarmRulesOff').hidden = !!settings.alarm_enabled;
   alarmRules.load();
   drawNotifyState();
   loadTestMode();
   $('sTestComputerList').replaceChildren(...(directory.computers || []).slice(0, 2000).map((c) => h('option', { value: c })));
-  $('logoRemove').hidden = !meta.has_logo;
+  $('logoBox').hidden = !meta.has_logo;
   loadLanguages();
   teams.load();
   $('sHubBox').hidden = !meta.uplink;
@@ -2567,26 +2813,6 @@ async function loadSettings(force) {
   loadEntra();
   loadLicense();
   drawPreview();
-}
-
-function fillSettings() {
-  $('sLanguage').replaceChildren(...(meta.languages || [{ code: 'en', name: 'English' }])
-    .map((l) => h('option', { value: l.code }, l.name === l.code ? l.code : l.name + ' (' + l.code + ')')));
-  for (const [id, key] of Object.entries(FIELDS)) $(id).value = settings[key];
-  $('sAllMonitors').checked = settings.all_monitors;
-  $('sFullscreen').checked = settings.over_fullscreen;
-  $('sOfflineEnabled').checked = !!settings.offline_enabled;
-  $('sOfflineDismiss').checked = settings.offline_dismiss;
-  $('sOfflineQuietAway').checked = settings.offline_quiet_away;
-  offline.setOff(settings.offline_off || []);
-  pickers.offlineAdmins.set(settings.offline_admin_recipients || []);
-  offline.setChecks(settings.offline_checks || []);
-  offline.draw();
-  $('sLogo').value = '';
-  $('sAlarmEnabled').checked = settings.alarm_enabled;
-  $('sAlarmDouble').checked = settings.alarm_double_press;
-  drafts.mark('settings');
-  loadSounds();
 }
 
 // The standard settings of the silent alarm: they stand with its rules.
@@ -2663,30 +2889,42 @@ const SOUND_NAMES = { SystemAsterisk: 'Asterisk', SystemExclamation: 'Exclamatio
   'Notification.IM': 'Instant Message', 'Notification.Mail': 'New Mail', 'Notification.Reminder': 'Reminder',
   'Notification.SMS': 'New Text Message' };
 
+let soundsDrawn = '';
 async function loadSounds() {
   try { soundInfo = await api('GET', '/api/admin/sounds'); } catch { return; }
   const kindName = (k) => settings['label_' + k] || t('sev_' + k, k);
-  $('sSounds').replaceChildren(...soundInfo.kinds.map((kind) => {
-    const choice = h('select', { id: 'sound-' + kind, 'aria-label': kindName(kind) },
-      h('option', { value: '' }, t('sound_none', 'No sound')),
-      ...soundInfo.aliases.map((a) => h('option', { value: a }, 'Windows: ' + (SOUND_NAMES[a] || a))),
-      h('option', { value: 'custom' }, t('sound_custom', 'Own sound (WAV)')));
-    choice.value = settings['sound_' + kind] || '';
-    const file = h('input', { type: 'file', id: 'soundFile-' + kind, accept: 'audio/wav,.wav' });
-    const has = soundInfo.uploaded[kind];
-    const listen = h('button', { type: 'button', class: 'btn small ghost', onclick: () => new Audio('/api/sounds/' + kind + '?' + has).play() },
-      t('sound_play', 'Listen'));
-    const drop = h('button', { type: 'button', class: 'btn small ghost', onclick: async () => {
-      try { await api('DELETE', '/api/admin/sounds/' + kind); } catch (e) { say('soundsMsg', e.message); }
-      loadSounds();
-    } }, t('sound_remove', 'Remove file'));
-    const own = h('div', {}, h('div', { class: 'row' }, file, ...(has ? [listen, drop] : [])),
-      has ? null : h('p', { class: 'hint' }, t('sound_missing', 'No file uploaded yet – this kind stays silent until you add one.')));
-    const toggle = () => { own.hidden = choice.value !== 'custom'; };
-    choice.addEventListener('change', toggle); toggle();
-    return h('div', { class: 'sound' }, h('label', { for: 'sound-' + kind }, h('span', { class: 'dot ' + kind }), kindName(kind)),
-      choice, own);
-  }));
+  // Drawn again only when something is different: a list opened or a field in use stays as it is.
+  const state = JSON.stringify([soundInfo, meta.language, soundInfo.kinds.map(kindName)]);
+  if (state !== soundsDrawn) {
+    const at = document.activeElement, focus = $('sSounds').contains(at) && at.id;
+    $('sSounds').replaceChildren(...soundInfo.kinds.map((kind) => {
+      const before = $('sound-' + kind);
+      const choice = h('select', { id: 'sound-' + kind },
+        h('option', { value: '' }, t('sound_none', 'No sound')),
+        ...soundInfo.aliases.map((a) => h('option', { value: a }, 'Windows: ' + (SOUND_NAMES[a] || a))),
+        h('option', { value: 'custom' }, t('sound_custom', 'Own sound (WAV)')));
+      choice.value = before ? before.value : settings['sound_' + kind] || '';
+      const file = $('soundFile-' + kind) || h('input', { type: 'file', id: 'soundFile-' + kind, accept: 'audio/wav,.wav' }); // a file chosen stays chosen
+      file.setAttribute('aria-label', kindName(kind) + ': ' + t('sound_custom', 'Own sound (WAV)'));
+      const has = soundInfo.uploaded[kind];
+      const listen = h('button', { type: 'button', class: 'btn small ghost', onclick: () => new Audio('/api/sounds/' + kind + '?' + has).play() },
+        t('sound_play', 'Listen'));
+      const drop = h('button', { type: 'button', class: 'btn small ghost', onclick: async () => {
+        try { await api('DELETE', '/api/admin/sounds/' + kind); say('soundsMsg', ''); } catch (e) { say('soundsMsg', e.message); }
+        await loadSounds(); choice.isConnected || $('sound-' + kind).focus();
+      } }, t('sound_remove', 'Remove file'));
+      const own = h('div', { class: 'own' }, file, has ? h('div', { class: 'nowrow' }, listen, drop, h('span', { class: 'now' }, t('set_now', 'Takes effect right away'))) : null,
+        has ? null : h('p', { class: 'hint' }, t('sound_missing', 'No file uploaded yet – this kind stays silent until you add one.')));
+      const toggle = () => { own.hidden = choice.value !== 'custom'; };
+      choice.addEventListener('change', toggle); toggle();
+      return h('div', { class: 'set sound' }, h('div', { class: 'about' }, h('label', { for: 'sound-' + kind }, h('span', { class: 'dot ' + kind }), kindName(kind))),
+        h('div', { class: 'ctl' }, choice, own));
+    }));
+    soundsDrawn = state;
+    if (focus && $(focus)) $(focus).focus({ preventScroll: true });
+  }
+  setPages.markSounds();
+  setPages.bar();
 }
 
 // ---- license: only ever a notice, nothing is blocked ----------------------------------
@@ -2730,33 +2968,6 @@ async function loadLicense() {
   } else status = fill(t('license_problem', 'License: {state}'), v);
   if (l.last_error) status += ' – ' + l.last_error;
   $('sLicense').textContent = status;
-}
-
-async function saveSettings(ev) {
-  ev.preventDefault();
-  // Both panels have a save button; answer next to the one that was used.
-  const msg = (ev.submitter && ev.submitter.dataset.msg) || 'settingsMsg';
-  for (const other of ['brandingMsg', 'settingsMsg', 'offlineMsg', 'alarmMsg', 'soundsMsg']) if (other !== msg) say(other, '');
-  const next = { all_monitors: $('sAllMonitors').checked, over_fullscreen: $('sFullscreen').checked, offline_enabled: $('sOfflineEnabled').checked,
-    offline_dismiss: $('sOfflineDismiss').checked, offline_quiet_away: $('sOfflineQuietAway').checked, offline_off: offline.off(),
-    alarm_enabled: $('sAlarmEnabled').checked, alarm_double_press: $('sAlarmDouble').checked };
-  try {
-    Object.assign(next, { offline_admin_recipients: pickers.offlineAdmins.get(), offline_checks: offline.checks() });
-  } catch (e) { return say(msg, e.message); }
-  for (const [id, key] of Object.entries(FIELDS)) next[key] = $(id).type === 'number' ? Number($(id).value) : $(id).value;
-  for (const kind of soundInfo.kinds || []) next['sound_' + kind] = $('sound-' + kind).value;
-  try {
-    for (const kind of soundInfo.kinds || []) {
-      const upload = $('soundFile-' + kind).files[0];
-      if (upload) await api('PUT', '/api/admin/sounds/' + kind, upload);
-    }
-    const file = $('sLogo').files[0];
-    if (file) await api('PUT', '/api/admin/logo', file);
-    await api('PUT', '/api/admin/settings', next);
-    $('sLogo').value = '';
-    await boot(true, true);
-    say(msg, t('saved', 'Saved.'), true);
-  } catch (e) { say(msg, e.message); }
 }
 
 // ---- languages ---------------------------------------------------------------------
@@ -2833,6 +3044,10 @@ function applyBrand() {
   });
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder, el.placeholder); });
   document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria, el.getAttribute('aria-label'))); });
+  document.querySelectorAll('[data-guide]').forEach((el) => {
+    const [de, en] = el.dataset.guide.split('|');
+    el.href = 'https://notiflag.de/' + (meta.language === 'de' ? 'doku/' + de : 'en/docs/' + en);
+  });
   const standalone = meta.mode !== 'directory';
   $('userField').hidden = standalone;
   $('passLabel').textContent = standalone ? t('admin_token', 'Administrator token') : t('password', 'Password');
@@ -2888,17 +3103,18 @@ function go(address, fromUrl) {
   setHash(here.address(), fromUrl);
   if (!fromUrl) window.scrollTo(0, 0); // a new page starts at its top; Back and Forward keep the place
   say('teamMsg', '');
+  if (tab === 'settings') setPages.shown();
   loadPage();
   return true;
 }
 
-// The settings share one form over their sub-pages, the standard settings of the silent alarm have one.
+// Changes on a page of the settings stay while another one of them is looked at. The standard settings of the silent alarm have their own page.
 function mayLeave(tab, sub) {
   const left = [];
   if (tab !== 'settings') left.push('settings');
   if (tab !== 'rules' || sub !== 'alarm') left.push('standard');
   if (!drafts.mayDrop(...left)) return false;
-  if (left.includes('settings') && drafts.changed('settings')) fillSettings();
+  if (left.includes('settings') && drafts.changed('settings')) setPages.fillAll(true);
   if (left.includes('standard') && drafts.changed('standard')) fillStandard();
   return true;
 }
@@ -2961,8 +3177,8 @@ async function enter() {
   watchAlarms();
 }
 
-// keepTab: stay on the page. saved: the settings were just saved, fill their form from the server.
-async function boot(keepTab, saved) {
+// keepTab: stay on the page.
+async function boot(keepTab) {
   const before = meta && meta.language;
   meta = await api('GET', '/api/meta');
   noteNewPage(meta);
@@ -2985,7 +3201,7 @@ async function boot(keepTab, saved) {
   applyBrand();
   drawSeverity();
   if (before && before !== meta.language) { sources.redraw(); ruleFrom.redraw(); ruleTrial.redraw(); ruleCheck.redraw(); ruleBar(); alarmDesk.refill(); alarmBar(); computers.redraw(); teams.redraw(); teamBar(); teams.lookUp(); }
-  if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(saved); }
+  if (keepTab) { for (const p of Object.values(pickers)) p.refresh(); return loadSettings(); }
   if (meta.signed_in) await enter(); else showLogin();
 }
 
@@ -2993,7 +3209,7 @@ document.addEventListener('DOMContentLoaded', () => {
   pickers = { incident: picker($('iTargets'), false, true), integration: picker($('gTargets'), false, true),
     rule: picker($('rTargets'), false, 'choose', false, null, () => ruleBar()),
     team: picker($('tTargets'), true, false, false, null, () => teamBar()), alarm: picker($('sAlarmTargets'), false, 'choose', false, null, () => alarmBar()),
-    alarmFallback: picker($('sAlarmFallbackTargets'), false, false, false, () => {}, () => alarmBar()), offlineAdmins: picker($('sOfflineAdmins'), false, false, false, (empty) => offline.noAdmins(empty)),
+    alarmFallback: picker($('sAlarmFallbackTargets'), false, false, false, () => {}, () => alarmBar()), offlineAdmins: picker($('sOfflineAdmins'), false, false, false, (empty) => offline.noAdmins(empty), () => { offline.draw(); setTimeout(setPages.bar); }),
     ruleSources: picker($('arSources'), false, false, true, null, () => alarmBar()), ruleTargets: picker($('arTargets'), false, 'choose', false, null, () => alarmBar()),
     ruleFallback: picker($('arFallbackTargets'), false, false, false, () => {}, () => alarmBar()) };
   alarmSteps = stepsEditor($('sAlarmSteps'), $('sAlarmStepAdd'), alarmBar);
@@ -3036,6 +3252,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('sTestModeOn').addEventListener('click', () => setTestMode(60));
   $('sTestModeOff').addEventListener('click', () => setTestMode(0));
   $('sTestRaise').addEventListener('click', () => raiseTest('testMsg', $('sTestComputer').value.trim()));
+  $('sTestComputer').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('sTestRaise').click(); } });
   $('testBannerEnd').addEventListener('click', async () => {
     await setTestMode(0, 'testBannerMsg');
     if ($('testBanner').hidden) $('nav').querySelector('[aria-current]').focus(); // the button is gone
@@ -3047,7 +3264,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault(); go(link.getAttribute('href').slice(1));
   });
   $('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
-  for (const bar of document.querySelectorAll('.subtabs')) bar.addEventListener('click', (e) => { if (e.target.dataset.sub) go(here.tab + '/' + e.target.dataset.sub); });
+  for (const bar of document.querySelectorAll('.subtabs, .topics')) bar.addEventListener('click', (e) => { const b = e.target.closest('[data-sub]'); if (b) go(here.tab + '/' + b.dataset.sub); });
   $('iTitle').addEventListener('input', drawPreview);
   $('iMessage').addEventListener('input', drawPreview);
 
@@ -3093,10 +3310,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (id.startsWith('token')) sources.copied();
   });
   $('sEntraTest').addEventListener('click', testEntra);
-  $('settingsForm').addEventListener('submit', saveSettings);
+  setPages.init();
   $('langUpload').addEventListener('click', uploadLanguage);
   $('logoRemove').addEventListener('click', async () => {
-    try { await api('DELETE', '/api/admin/logo'); await boot(true); } catch (e) { say('settingsMsg', e.message); }
+    try { await api('DELETE', '/api/admin/logo'); await boot(true); say('logoMsg', ''); $('sLogo').focus(); } catch (e) { say('logoMsg', e.message); }
   });
 
   boot().catch((e) => { document.body.append(h('pre', {}, String(e))); });
@@ -3118,36 +3335,78 @@ const offline = (() => {
   // may take up to 45 s more when the network swallows it.
   const untilAttempt = (n) => { let s = 0; for (let i = 1; i < n; i += 1) s += Math.min(i * 5, 60); return s; };
   const hhmm = () => new Date().toLocaleTimeString(meta.language || undefined, { hour: '2-digit', minute: '2-digit' });
+  let chosen = 'no_network'; // the cause whose texts are open
+  function choose(cause) { chosen = cause; draw(); }
+
+  // What the causes need to be told apart, as the client decides it (client/src/offline.rs, cause):
+  // DNS a target by address and one by name, the networks a target there, "only the server" any target.
+  // Without targets there is only "no network" and "unknown".
+  const byAddress = (target) => {
+    const host = target.replace(/^https?:\/\//i, '').split(/[/?#]/)[0].split('@').pop();
+    return host.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(host);
+  };
+  function needs() {
+    const good = typed().filter((c) => validTarget(c.target));
+    const address = good.some((c) => byAddress(c.target)), name = good.some((c) => !byAddress(c.target));
+    return {
+      no_network: '',
+      dns: address && name ? '' : t('offline_needs_dns', 'Needs a target with an IP address and one with a name'),
+      local_network: good.some((c) => c.scope === 'local') ? '' : t('offline_needs_local', 'Needs a local target'),
+      internet: good.some((c) => c.scope === 'external') ? '' : t('offline_needs_external', 'Needs an external target'),
+      server_only: good.length ? '' : t('offline_needs_any', 'Needs at least one target'),
+      unknown: good.length ? t('offline_never_unknown', 'Does not occur, as there are targets') : '',
+    };
+  }
+
   function draw() {
-    const on = $('sOfflineEnabled').checked, unit = $('sOfflineUnit').value;
+    const on = $('sOfflineEnabled').checked, unit = $('sOfflineUnit').value, value = $('sOfflineValue');
     $('sOfflineBox').disabled = !on;
-    const n = Number($('sOfflineValue').value) || 0;
-    $('sOfflineValue').min = unit === 'attempts' ? 2 : 1;
-    $('sOfflineValue').max = unit === 'attempts' ? 100 : 60;
-    const hint = $('sOfflineAttempts');
-    hint.hidden = unit !== 'attempts';
-    if (!hint.hidden) {
-      const seconds = untilAttempt(Math.max(2, Math.min(100, n)));
+    value.min = unit === 'attempts' ? 2 : 1;
+    value.max = unit === 'attempts' ? 100 : 60;
+    const n = Math.max(Number(value.min), Math.min(Number(value.max), Number(value.value) || 0));
+    if (unit === 'attempts') {
+      const seconds = untilAttempt(n);
       const time = seconds < 120 ? fill(t('offline_seconds', '{n} seconds'), { n: seconds }) : fill(t('offline_minutes', '{n} minutes'), { n: Math.round(seconds / 60) });
-      hint.textContent = fill(t('offline_attempts_hint', 'The client waits longer between attempts (5 s, 10 s, … up to 60 s): {count} attempts ≈ {time}, longer when each attempt only fails after waiting for an answer.'), { count: Math.max(2, Math.min(100, n)), time });
+      $('sOfflineEta').textContent = fill(t('offline_attempts_hint', '{count} attempts take at least {time}.'), { count: n, time });
+    } else {
+      // It can take a computer up to 45 seconds to notice the outage.
+      $('sOfflineEta').textContent = fill(t('offline_eta_minutes', 'Appears about {from} to {to} minutes after the outage.'), { from: n, to: n + 1 });
     }
-    const sev = $('sOfflineSeverity').value;
-    // The text of the cause chosen for the preview: own text, else the standard one of that cause.
-    const cause = $('sOfflinePreviewCause').value;
-    const [titleId, messageId, key] = CAUSES[cause];
-    // {since} becomes a time in the title and in the text, as on the desktops.
-    const since = hhmm();
-    const title = ($(titleId).value.trim() || t(key + '_title_default', '')).replaceAll('{since}', since);
-    const message = ($(messageId).value.trim() || t(key + '_message_default', '')).replaceAll('{since}', since);
-    const bar = $('sOfflinePreview');
-    bar.className = 'bar ' + sev;
-    bar.replaceChildren(h('span', { class: 'text' }, barText(barLabel(sev), title, message)));
-    if ($('sOfflineDismiss').checked) bar.append(h('span', { class: 'dismiss' }, '× ' + t('offline_dismiss_label', 'Hide')));
-    for (const box of causeBoxes) box.closest('details').classList.toggle('off', !box.checked);
+
+    const missing = needs(), switchedOff = off();
+    const unseen = Object.keys(CAUSES).filter((c) => c !== 'unknown' && missing[c]);
+    const causeName = (c) => $('sOfflineCauses').querySelector(`[data-cause="${c}"] strong`).textContent;
+    const tip = unseen.length ? fill(t('offline_missing', 'Cannot be recognised yet: {causes}.'), { causes: unseen.map(causeName).join(', ') })
+      : t('offline_all_found', 'With these targets every cause can be recognised.');
+    if ($('sOfflineTip').textContent !== tip) $('sOfflineTip').textContent = tip;
+    $('sOfflineTip').classList.toggle('good', !unseen.length);
+    const admins = pickers.offlineAdmins ? pickers.offlineAdmins.peek() : [];
+    for (const b of $('sOfflineCauses').children) {
+      const c = b.dataset.cause;
+      b.setAttribute('aria-pressed', String(c === chosen));
+      b.querySelector('small').textContent = missing[c] || (switchedOff.includes(c) ? t('offline_sees_off', 'Off: shows nothing')
+        : c !== 'server_only' ? t('offline_sees_all', 'All affected computers')
+        : admins.length ? fill(t('offline_sees_admins', 'Only {names}'), { names: admins.map(targetLabel).join(', ') }) : '');
+    }
+    for (const el of document.querySelectorAll('[data-cause-box]')) el.hidden = el.dataset.causeBox !== chosen;
+
+    // The bar for the cause chosen: own text, else the standard one of that cause.
+    const sev = $('sOfflineSeverity').value, bar = $('sOfflinePreview');
+    if (switchedOff.includes(chosen)) {
+      bar.className = 'bar off';
+      bar.replaceChildren(h('span', { class: 'text' }, t('offline_sees_off', 'Off: shows nothing')));
+    } else {
+      const [titleId, messageId, key] = CAUSES[chosen];
+      // {since} becomes a time in the title and in the text, as on the desktops.
+      const text = (id, part) => ($(id).value.trim() || t(key + part, '')).replaceAll('{since}', hhmm());
+      bar.className = 'bar ' + sev;
+      bar.replaceChildren(h('span', { class: 'text' }, barText(barLabel(sev), text(titleId, '_title_default'), text(messageId, '_message_default'))));
+      if ($('sOfflineDismiss').checked) bar.append(h('span', { class: 'dismiss' }, '× ' + t('offline_dismiss_label', 'Hide')));
+    }
     drawNobody();
   }
-  // Without admin recipients nobody hears that only this server is down: said at the field and, as
-  // the section may be closed, in its heading. Saving stays possible, the form holds other settings too.
+  // Without admin recipients nobody hears that only this server is down: said at the field and in the
+  // list of causes. Saving stays possible.
   let nobody = false;
   function drawNobody() {
     const shown = nobody && $('sOfflineEnabled').checked && !off().includes('server_only');
@@ -3156,42 +3415,58 @@ const offline = (() => {
   const noAdmins = (empty) => { nobody = empty; drawNobody(); };
   // One box per cause; the settings keep the ones switched off.
   const causeBoxes = [...document.querySelectorAll('[data-offline-cause]')];
-  const off = () => causeBoxes.filter((b) => !b.checked).map((b) => b.dataset.offlineCause);
+  const causes = () => causeBoxes.map((b) => [b.dataset.offlineCause, !b.checked]);
+  const off = () => causes().filter(([, isOff]) => isOff).map(([c]) => c);
   const setOff = (list) => { for (const b of causeBoxes) b.checked = !list.includes(b.dataset.offlineCause); };
-  for (const box of causeBoxes) box.addEventListener('change', draw);
-  for (const id of ['sOfflineEnabled', 'sOfflineUnit', 'sOfflineSeverity', 'sOfflinePreviewCause', 'sOfflineDismiss']) $(id).addEventListener('change', draw);
-  $('sOfflineValue').addEventListener('input', draw);
-  // Typing in the texts of a cause shows that cause in the preview.
-  for (const [cause, [titleId, messageId]] of Object.entries(CAUSES)) {
-    for (const id of [titleId, messageId]) $(id).addEventListener('input', () => { $('sOfflinePreviewCause').value = cause; draw(); });
-  }
-  // Five rows of name and target for the cross-check; empty rows are not saved. Made on first use,
-  // when the texts of the page language are there.
-  let rows = null;
-  // What is wrong stands right below the row: the message next to the save button is far away.
+
+  // The targets: as many rows as there are, at most five; empty rows are not saved.
+  let rows = [], drawnIn = '';
+  const names = (r, i) => {
+    const say_ = (el, key, text) => el.setAttribute('aria-label', fill(t(key, text), { n: i + 1 }));
+    say_(r.name, 'offline_check_name', 'Name of target {n}'); say_(r.target, 'offline_check_target', 'Target {n}');
+    say_(r.scope, 'offline_scope', 'Kind of target {n}'); say_(r.drop, 'offline_check_remove', 'Remove target {n}');
+  };
+  // What is wrong stands right below the row.
   const markRow = (r, text) => {
     r.error.textContent = text;
     r.error.hidden = !text;
     if (text) { r.target.setAttribute('aria-invalid', 'true'); r.target.setAttribute('aria-describedby', r.error.id); }
     else { r.target.removeAttribute('aria-invalid'); r.target.removeAttribute('aria-describedby'); }
   };
-  const makeRows = () => Array.from({ length: 5 }, (_, i) => {
-    const name = h('input', { maxlength: 40, 'aria-label': fill(t('offline_check_name', 'Name of target {n}'), { n: i + 1 }), placeholder: i === 0 ? t('offline_check_name_ph', 'Name, e.g. domain controller') : i === 1 ? t('offline_check_name_ph2', 'Name, e.g. Internet') : '' });
-    const target = h('input', { maxlength: 300, 'aria-label': fill(t('offline_check_target', 'Target {n}'), { n: i + 1 }), placeholder: i === 0 ? 'dc01.example.local:445' : i === 1 ? '8.8.8.8:443' : '' });
-    const scope = h('select', { 'aria-label': fill(t('offline_scope', 'Kind of target {n}'), { n: i + 1 }) },
-      h('option', { value: 'local' }, t('offline_scope_local', 'local')), h('option', { value: 'external' }, t('offline_scope_external', 'external')));
-    if (i === 1) scope.value = 'external';
-    const error = h('p', { class: 'msg bad', id: 'offlineCheckError' + i, hidden: true });
-    const row = { name, target, scope, error };
+  let seq = 0;
+  function addRow(c) {
+    const local = c.scope !== 'external';
+    const name = h('input', { maxlength: 40, placeholder: local ? t('offline_check_name_ph', 'Name, e.g. domain controller') : t('offline_check_name_ph2', 'Name, e.g. Internet') });
+    const target = h('input', { maxlength: 300, placeholder: local ? 'dc01.example.local:445' : '8.8.8.8:443' });
+    const scope = h('select', {}, h('option', { value: 'local' }, t('offline_scope_local', 'local')), h('option', { value: 'external' }, t('offline_scope_external', 'external')));
+    const drop = h('button', { type: 'button', class: 'btn small ghost', onclick: () => {
+      const at = rows.indexOf(row);
+      rows.splice(at, 1); row.el.remove(); shape();
+      (rows[at] || rows[at - 1] ? (rows[at] || rows[at - 1]).target : $('sOfflineAdd')).focus();
+    } }, '×');
+    const error = h('p', { class: 'msg bad', id: 'offlineCheckError' + (seq += 1), hidden: '' });
+    name.value = c.name || ''; target.value = c.target || ''; scope.value = local ? 'local' : 'external';
+    const row = { name, target, scope, drop, error, el: h('div', { class: 'checkrow' }, name, target, scope, drop, error) };
     for (const el of [name, target]) el.addEventListener('input', () => markRow(row, ''));
-    $('sOfflineChecks').append(h('div', { class: 'checkrow' }, name, target, scope, error));
+    rows.push(row);
+    $('sOfflineChecks').append(row.el);
     return row;
-  });
-  // Rows without an entry keep the suggestion local / external / local …; saved targets bring their own.
-  const setChecks = (list) => {
-    rows = rows || makeRows();
-    rows.forEach((r, i) => { markRow(r, ''); r.name.value = list[i]?.name || ''; r.target.value = list[i]?.target || ''; r.scope.value = list[i]?.scope || (i === 1 ? 'external' : 'local'); });
-  };
+  }
+  function shape() {
+    rows.forEach(names);
+    $('sOfflineAdd').hidden = rows.length >= 5;
+    draw();
+  }
+  function setChecks(list) {
+    // Nothing new: the rows stay, and with them the focus.
+    if (drawnIn === meta.language && rows.length === list.length && JSON.stringify(typed()) === JSON.stringify(list.map(({ name, target, scope }) => ({ name, target, scope })))) {
+      return rows.forEach((r) => markRow(r, ''));
+    }
+    drawnIn = meta.language; rows = [];
+    $('sOfflineChecks').replaceChildren();
+    list.forEach(addRow);
+    shape();
+  }
   // The same rule as the server (offline_target in lib.rs): host:port, [IPv6]:port or a web address.
   const validTarget = (raw) => {
     if (!raw || raw.length > 300 || /\s/.test(raw)) return false;
@@ -3202,25 +3477,25 @@ const offline = (() => {
     const v6 = m[1].match(/^\[([0-9a-f:.]+)\]$/i);
     return v6 ? v6[1].includes(':') : /^[a-z0-9_][a-z0-9._-]*$/i.test(m[1]);
   };
-  // Throws with the number and name of the first wrong row, and marks that field.
-  // Without rows (the settings never loaded) undefined: not sent, so the server keeps its targets.
-  const checks = () => {
-    if (!rows) return undefined;
-    const list = [];
-    rows.forEach((r, i) => {
-      const c = { name: r.name.value.trim(), target: r.target.value.trim(), scope: r.scope.value };
-      const bad = (c.name || c.target) && !validTarget(c.target);
-      const text = bad ? fill(t('offline_check_row', 'Target {n} ("{name}"): {error}'), { n: i + 1, name: c.name || c.target, error: t('err_offline_check_target', 'A cross-check target must be host:port or a web address starting with http:// or https://') }) : '';
-      markRow(r, text);
-      if (bad && !list.error) list.error = { field: r.target, text };
-      if (c.name || c.target) list.push(c);
-    });
-    if (list.error) { list.error.field.focus(); throw new Error(list.error.text); }
-    return list;
-  };
-  // The rows as they stand, also wrong ones (drafts).
-  const typed = () => [(rows || []).map((r) => [r.name.value, r.target.value, r.scope.value]), off()];
-  return { draw, untilAttempt, typed, setChecks, checks, setOff, off, noAdmins };
+  const entered = (r) => ({ name: r.name.value.trim(), target: r.target.value.trim(), scope: r.scope.value });
+  // The targets as they stand, also wrong ones, without empty rows.
+  const typed = () => rows.map(entered).filter((c) => c.name || c.target);
+  // Marks every wrong target and returns their fields.
+  const check = () => rows.filter((r) => {
+    const c = entered(r), bad = (c.name || c.target) && !validTarget(c.target);
+    markRow(r, bad ? t('err_offline_check_target', 'A cross-check target must be host:port or a web address starting with http:// or https://') : '');
+    return bad;
+  }).map((r) => r.target);
+
+  for (const type of ['input', 'change']) $('sOfflineEnabled').form.addEventListener(type, draw);
+  $('sOfflineCauses').addEventListener('click', (e) => { const b = e.target.closest('[data-cause]'); if (b) choose(b.dataset.cause); });
+  // The first target is a local one, the second an external one, unless there is one already.
+  $('sOfflineAdd').addEventListener('click', () => {
+    const has = (scope) => rows.some((r) => r.scope.value === scope);
+    const row = addRow({ scope: has('local') && !has('external') ? 'external' : 'local' });
+    shape(); row.name.focus();
+  });
+  return { draw, choose, untilAttempt, typed, check, setChecks, setOff, off, causes, noAdmins };
 })();
 
 // ---- computers that stopped reporting -----------------------------------------------------
@@ -3301,7 +3576,6 @@ const backups = (() => {
   }
   async function load() {
     try { info = await api('GET', '/api/admin/backups'); } catch (e) { alertError(e); return say('bkListMsg', e.message); }
-    $('bkKeep').value = info.keep;
     $('bkPasswordHint').textContent = fill(t('backup_password_hint', 'At least {min} characters. The password cannot be recovered: without it the backup is useless.'), { min: info.min_password });
     // The folder as code: a path, not text to translate.
     const [before, after] = t('backup_auto_hint', 'Once a day the server saves a backup in {dir}, not encrypted, like the database next to it. Before every restore the state at that moment is saved as well.').split('{dir}');
@@ -3381,13 +3655,6 @@ const backups = (() => {
       say('bkListMsg', fill(t('backup_saved', 'Backup saved on the server ({size}).'), { size: size(d.file.size) }), true);
     } catch (e) { alertError(e); say('bkListMsg', e.message); }
     load();
-  });
-  $('bkKeepSave').addEventListener('click', async () => {
-    try {
-      settings = await api('PUT', '/api/admin/settings', { backup_keep: Number($('bkKeep').value) });
-      $('bkKeep').value = settings.backup_keep;
-      say('bkListMsg', t('saved', 'Saved.'), true);
-    } catch (e) { alertError(e); say('bkListMsg', e.message); }
   });
   return { load };
 })();

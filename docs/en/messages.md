@@ -53,8 +53,8 @@ the client token could read it (see [Security and privacy](security-and-privacy.
 | **Resolved** | Green | Shown automatically when a message is resolved |
 | **Silent alarm** | Violet | Only for [silent alarms](silent-alarm.md) |
 
-The labels in front of the title ("Outage", "Notice" …) can be changed under *Settings → Bar on the desktops →
-Labels in front of the title*.
+The labels in front of the title ("Outage", "Notice" …) can be changed under *Settings → Bar and sounds →
+Rarely needed → Labels in front of the title*.
 
 ## Schedule
 

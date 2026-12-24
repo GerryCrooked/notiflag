@@ -13,7 +13,9 @@ order: 10
 Everything users see and hear is set under **Settings**. After **Save** it applies to all clients immediately – no
 redeployment.
 
-## Branding
+## Name, logo and colour
+
+**Settings → Appearance**:
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -25,40 +27,41 @@ redeployment.
 
 ## The bar
 
-**Settings → Bar**:
+**Settings → Bar and sounds**; what is marked with ° stands under *Rarely needed*:
 
 | Setting | Default | Range | Notes |
 |---|---|---|---|
 | *Position* | Top | Top, Bottom | |
 | *Height (px)* | 44 | 24–160 | Normal height, scaled per monitor DPI |
-| *Height when new (px)* | 88 | height – 300 | A new message first appears taller … |
-| *…for (s)* | 5 | | … and shrinks after this time |
+| *Height when new (px)* ° | 88 | height – 300 | A new message first appears taller … |
+| *Height when new: for how long (s)* ° | 5 | 0–60 | … and shrinks after this time |
 | *Show "Resolved" for (s)* | 90 | 0–3600 | How long the green "Resolved" bar stays |
 | *Show on every monitor* | on | | Off = primary monitor only |
-| *Stay visible above full-screen windows* | on | | See [Windows client](windows-client.md#full-screen-windows-and-remote-desktop) |
-| *When a Remote Desktop session fills a monitor* | Hide | | Hide, show on top, or (experimental) take out of full screen |
-| *Labels in front of the title* | standard text of the language | | The label in front of the title per kind. Empty: “Outage”, “Degraded”, “Notice”, “Resolved”, “Silent alarm” in the server language |
+| *Stay visible above full-screen windows* ° | on | | See [Windows client](windows-client.md#full-screen-windows-and-remote-desktop) |
+| *When a Remote Desktop session fills a monitor* ° | Hide | | Hide, show on top, or (experimental) take out of full screen |
+| *Labels in front of the title* ° | standard text of the language | | The label in front of the title per kind. Empty: “Outage”, “Degraded”, “Notice”, “Resolved”, “Silent alarm” in the server language |
 
 The preview at the top of the **Messages** page shows the bar with these settings.
 
 ## Server not reachable
 
 Without this setting, clients that lose the server keep showing the last known state – and nothing else;
-`server unreachable` only appears in the [client log](windows-client.md#log). Under **Settings → Bar → Server not
-reachable** you can have them show a message of your own after a while.
+`server unreachable` only appears in the [client log](windows-client.md#log). Under **Settings → Server not
+reachable** you can have them show a message of your own after a while. The page follows what the computer does:
+*When to show it?*, *What does the computer check then?*, *Who sees what?*
 
 | Setting | Default | Range | Notes |
 |---|---|---|---|
 | *Show a message when the server cannot be reached* | off | | Off = everything as before. The fields below are greyed out then |
 | *Show it after* | 3 minutes | 1–60 minutes or 2–100 failed connection attempts | The server limits values outside |
 | *Kind of message* | Warning | Info, warning, outage | Colour and label as for normal messages |
-| *Targets* | none | up to 5, each local or external | see [Finding the cause](#finding-the-cause) |
+| *Add target* | no targets | up to 5, each local or external | see [Finding the cause](#finding-the-cause) |
 | *Users may hide the message* | on | | See [Laptops and on the road](#laptops-and-on-the-road) |
 | *Show nothing when away* | on | | See [Laptops and on the road](#laptops-and-on-the-road) |
 | *Show a message for this cause* | on, per cause | | Off = the bar stays as it is for this cause |
 | *Title and text per cause* | standard texts, see below | title up to 120, text up to 1500 characters | Empty: standard text in the server language. `{since}` becomes the time (HH:MM) of the first failed attempt |
 
-A preview below the fields shows for each cause how the message looks in the bar. The kind of message applies to all
+Under *Who sees what?* you choose a cause; its texts are beside it, the preview of the bar below. The kind of message applies to all
 causes alike.
 
 How the client behaves:
@@ -114,7 +117,8 @@ does "Network problem" appear; every other computer still reaches the server and
 not needed for this.
 
 For this you enter up to 5 **targets**, each with a name for the log and the kind **local** (in your own network:
-domain controller, file server) or **external** (outside: a DNS server on the internet, a website):
+domain controller, file server) or **external** (outside: a DNS server on the internet, a website). Below the targets
+stands which causes cannot be recognised with them yet:
 
 - `host:port` for a TCP connection, e.g. `dc01.example.local:445` or `8.8.8.8:443`
 - a web address, e.g. `https://notiflag.de`. Any answer counts as reachable, 4xx and 5xx too; only a timeout,
@@ -174,7 +178,7 @@ report.
 
 You choose **admin recipients** like the recipients of a message: computers, AD users, groups and OUs, Entra ID,
 notification groups. The server decides for each computer and user whether they belong to them and sends only this
-yes or no with *Title for admins* and *Text for admins*. So groups are not resolved on the computers, and no computer
+yes or no with *Title* and *Text* of this cause. So groups are not resolved on the computers, and no computer
 gets a list of people. As the client keeps the answer in `offline.json`, it also applies after a restart without the
 server. When a group changes, that applies from the server's next answer.
 
@@ -188,7 +192,7 @@ clients only notice an outage while they are running. Which computers stopped co
 
 ## Sounds
 
-**Settings → Sounds**: for each kind – silent alarm, outage, degraded, notice, resolved – choose
+**Settings → Bar and sounds**: for each kind – silent alarm, outage, degraded, notice, resolved – choose
 
 - *No sound* (default),
 - a Windows sound (`SystemHand`, `SystemExclamation`, `SystemAsterisk`, `SystemNotification`, `SystemDefault`,
@@ -206,7 +210,7 @@ How it sounds on the desks:
 
 ## Language
 
-*Settings → Branding → Language* sets the language of the web UI **and** of every standard text the desktops show:
+*Settings → Appearance → Language* sets the language of the web UI **and** of every standard text the desktops show:
 labels, the silent alarm's title and message, the texts for taking care of an alarm, and the TEST ALARM prefix.
 Whatever you type into those fields yourself stays as it is; empty fields follow the language.
 
@@ -226,7 +230,7 @@ list – corrections are welcome (see below).
 
 ### Adding or changing a language
 
-The panel **Languages** under *Settings → General* lists every language with how many texts are still missing.
+The panel **Languages** under *Settings → Appearance → Rarely needed* lists every language with how many texts are still missing.
 
 - **Change texts of a built-in language:** *Download* it, edit the texts you want, upload the file with the same code.
   Only what is in your file replaces the built-in texts; *Remove own file* goes back to them.
