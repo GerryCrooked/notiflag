@@ -1,6 +1,6 @@
 //! SQLite persistence. One connection, WAL mode, integer unix timestamps.
 
-use crate::alarm;
+use crate::{alarm, templates};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -477,6 +477,9 @@ pub fn migrate(conn: &mut Connection, hub: bool) -> DbResult<()> {
         ("incidents", "alarm", "TEXT"),
         ("incidents", "former_targets", "TEXT NOT NULL DEFAULT '[]'"),
         ("incidents", "reached", "INTEGER"),
+        ("incidents", "version", "INTEGER NOT NULL DEFAULT 0"),
+        ("incidents", "changed_by", "TEXT NOT NULL DEFAULT ''"),
+        ("incidents", "changed_at", "INTEGER"),
         ("clients", "entra_oid", "TEXT NOT NULL DEFAULT ''"),
         ("clients", "signed_off_at", "INTEGER NOT NULL DEFAULT 0"),
         ("teams", "shared", "INTEGER NOT NULL DEFAULT 0"),
@@ -661,6 +664,48 @@ pub fn reached(conn: &Connection) -> DbResult<HashMap<String, i64>> {
     )?;
     let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
     rows.collect()
+}
+
+/// Who changed the text of a message last. The version counts its changes, so that of two admins
+/// changing it at the same time the second one is told.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Changed {
+    pub version: i64,
+    pub by: String,
+    pub at: Option<i64>,
+}
+
+impl Changed {
+    /// Adds it to a message for the web UI; never changed: version 0 and nobody.
+    pub fn add_to(&self, message: &mut serde_json::Value) {
+        message["version"] = self.version.into();
+        message["changed_by"] = (self.version > 0).then_some(self.by.as_str()).into();
+        message["changed_at"] = self.at.into();
+    }
+}
+
+/// The messages that were changed.
+pub fn all_changed(conn: &Connection) -> DbResult<HashMap<String, Changed>> {
+    let mut st = conn.prepare("SELECT id,version,changed_by,changed_at FROM incidents WHERE version>0")?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, Changed { version: r.get(1)?, by: r.get(2)?, at: r.get(3)? })))?;
+    rows.collect()
+}
+pub fn changed(conn: &Connection, id: &str) -> DbResult<Changed> {
+    let found = conn
+        .query_row("SELECT version,changed_by,changed_at FROM incidents WHERE id=?1", [id], |r| {
+            Ok(Changed { version: r.get(0)?, by: r.get(1)?, at: r.get(2)? })
+        })
+        .optional()?;
+    Ok(found.unwrap_or_default())
+}
+
+/// Stores the new text, severity and times of a message that is not over. Nothing else changes.
+pub fn change_incident(conn: &Connection, i: &Incident, by: &str) -> DbResult<usize> {
+    conn.execute(
+        "UPDATE incidents SET title=?1, message=?2, severity=?3, starts_at=?4, ends_at=?5,
+           version=version+1, changed_by=?6, changed_at=?7 WHERE id=?8 AND status='active'",
+        params![i.title, i.message, i.severity, i.starts_at, i.ends_at, by, now(), i.id],
+    )
 }
 
 /// Stores who a silent alarm goes to now and how it got there.
@@ -1088,6 +1133,7 @@ pub fn save_team_everywhere(
         if alarm::rename_in([&mut starred], old, &team.name) {
             set_favourites(&tx, &starred)?;
         }
+        templates::rename_team(&tx, old, &team.name)?;
         for mut i in integrations(&tx)? {
             if alarm::rename_team_in_integration(&mut i, old, &team.name) {
                 update_integration(&tx, &i)?;

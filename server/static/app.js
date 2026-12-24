@@ -424,7 +424,7 @@ const stars = (() => {
 // or a rule being written just stays in its form while another page is looked at.
 const drafts = (() => {
   // Fields with an id; those that only choose what to show, or are saved some other way, do not count.
-  const IGNORED = ['gSystem', 'iSearch'];
+  const IGNORED = ['gSystem', 'iSearch', 'iTplMore'];
   const fields = (form) => [...$(form).elements].filter((el) => el.id && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !IGNORED.includes(el.id))
     .map((el) => [el.id, el.type === 'checkbox' ? el.checked : el.value]);
   const forms = {
@@ -442,7 +442,7 @@ const drafts = (() => {
     || confirm(t('unsaved_confirm', 'Your changes are not saved yet and will be lost. Continue anyway?'));
   // A notification group got a new name everywhere: that is no change made in a form.
   const rename = (from, to) => { for (const n of Object.keys(base)) base[n] = base[n].replaceAll(JSON.stringify(from), JSON.stringify(to)); setPages.rename(from, to); };
-  return { mark, changed, mayDrop, rename, state: base, any: () => [...Object.keys(base), 'settings'].some(changed) };
+  return { mark, changed, mayDrop, rename, state: base, any: () => [...Object.keys(base), 'settings'].some(changed) || compose.waiting() };
 })();
 window.addEventListener('beforeunload', (ev) => { if (!$('side').hidden && drafts.any()) ev.preventDefault(); });
 
@@ -504,6 +504,7 @@ function incidentRow(i, now) {
   const metaLine = [when(i.created_at) + by(i.created_by),
     t('to', 'to') + ' ' + (i.targets.length ? i.targets.map(targetLabel).join(', ') : everyone()),
     i.approved_by ? t('approved', 'approved') + by(i.approved_by) : null,
+    i.changed_at ? t('changed_at', 'changed') + ' ' + when(i.changed_at) + by(i.changed_by) : null,
     live && i.starts_at - i.created_at > 60 ? fill(t('on_screen_since', 'on screen since {when}'), { when: when(i.starts_at) }) : null,
     waiting ? t('starts', 'Show from') + ' ' + when(i.starts_at) : null,
     i.ends_at && !done ? t('until', 'until') + ' ' + when(i.ends_at) : null,
@@ -530,20 +531,24 @@ function incidentRow(i, now) {
     }));
   } else if (!done) {
     if (alarm && i.alarm && !i.alarm.claimed_by) acts.push(act('claim', t('claim', "I'll take care of it"), '', () => change('POST', i.id + '/claim')));
+    // What an add-on has handed on to other servers does not change with it.
+    const shared = live && i.targets.some((x) => extKind(x.slice(0, x.indexOf(':'))));
+    if (!['alarm', 'hub'].includes(i.source) && !shared) acts.push(act('edit', t('message_change', 'Change'), 'ghost', () => compose.change(i, waiting)));
     // A silent alarm ends with the all-clear, a planned message is called off, any other one is resolved.
     acts.push(act('end', i.source === 'alarm' ? t('alarm_clear', 'Give the all-clear') : waiting ? t('call_off', 'Call off') : t('resolve', 'Resolve'),
       alarm || waiting ? 'ghost' : '', () => change('POST', i.id + '/resolve')));
   }
+  else if (!discarded && i.source !== 'alarm') acts.push(act('reuse', t('message_reuse', 'Use again'), 'ghost', () => compose.reuse(i)));
   const text = i.message && i.message !== i.title ? i.message : '';
   if (live && !alarm) {
     const label = barLabel(i.severity), source = endsWith(i);
-    return h('div', { class: 'item live ' + i.severity, 'data-key': i.id },
+    return h('div', { class: 'item live ' + i.severity, 'data-key': i.id, 'data-version': i.version },
       h('div', { class: 'bar ' + i.severity }, h('strong', {}, (label ? label + ': ' : '') + i.title), text ? ' \u2013 ' + text : null),
       h('div', { class: 'under' }, h('div', { class: 'body' }, h('div', { class: 'meta' }, metaLine),
         source ? h('p', { class: 'self' }, fill(t('ends_itself', 'Ends on its own as soon as {source} reports that it is over.'), { source })) : null),
       h('div', { class: 'acts' }, acts)));
   }
-  return h('div', { 'data-key': i.id, class: 'item ' + (alarm ? 'alarmcard' : draft ? 'draft' : discarded ? 'done discarded ' + i.severity + (i.ends_at ? ' over' : '') : done ? 'done ' + i.severity : i.severity) },
+  return h('div', { 'data-key': i.id, 'data-version': i.version, class: 'item ' + (alarm ? 'alarmcard' : draft ? 'draft' : discarded ? 'done discarded ' + i.severity + (i.ends_at ? ' over' : '') : done ? 'done ' + i.severity : i.severity) },
     h('div', { class: 'body' }, h('strong', {}, i.title), text ? h('p', {}, text) : null,
       h('div', { class: 'meta' }, metaLine)),
     acts.length ? h('div', { class: 'acts' }, acts) : null);
@@ -551,7 +556,7 @@ function incidentRow(i, now) {
 
 // Puts rows into a list that is brought up to date every few seconds: only a row that reads differently is
 // replaced, and the button in use keeps the focus. A row that is gone gives it to the heading of the page.
-function drawRows(id, rows) {
+function drawRows(id, rows, heading = 'homeTitle') {
   const box = $(id), at = document.activeElement;
   const focus = box.contains(at) && at.dataset.act ? [at.closest('[data-key]').dataset.key, at.dataset.act] : null;
   const old = new Map([...box.children].map((el) => [el.dataset.key, el]));
@@ -560,7 +565,7 @@ function drawRows(id, rows) {
   next.forEach((el, n) => { if (box.children[n] !== el) box.insertBefore(el, box.children[n] || null); });
   if (!focus || box.contains(document.activeElement)) return;
   const row = next.find((el) => el.dataset.key === focus[0]);
-  ((row && row.querySelector(`[data-act=${focus[1]}]`)) || $('homeTitle')).focus({ preventScroll: true });
+  ((row && row.querySelector(`[data-act=${focus[1]}]`)) || $(heading)).focus({ preventScroll: true });
 }
 
 // ---- the start page: in words what is going on, and the first steps of a new server ----------------
@@ -753,10 +758,14 @@ function drawNotifyState() {
 }
 
 // ---- a message by hand: recipients as tiles, a search over every kind, and when it can be sent ----------
+// The same form changes a message that is on screen or planned, and holds a template while that is written.
 const compose = (() => {
   const TILES = 8, HITS = 50;
   let entra = { q: '', rows: [], problem: '' }, wait = null, sending = false;
   const toggle = (target) => pickers.incident.toggle(target);
+  // kind: 'new', 'change' (item, was: what it holds, planned) or 'template' (id). kept: a message begun before.
+  let mode = { kind: 'new' }, kept = null, applied = { state: '', id: '' };
+  let templates = [], managing = false;
 
   // Everyone, and the recipients with a star; without stars the first groups.
   function tiles() {
@@ -838,35 +847,190 @@ const compose = (() => {
     }, 300);
   }
 
+  // ---- what the form holds
+  const local = (ts) => { if (!ts) return ''; const d = new Date(ts * 1000); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); };
+  const read = () => ({ name: $('iName').value, title: $('iTitle').value, message: $('iMessage').value, severity, targets: pickers.incident.peek(), start: $('iStart').value, end: $('iEnd').value });
+  function put(x = {}) {
+    $('incidentForm').reset(); severity = x.severity || 'error'; drawSeverity();
+    for (const [id, key] of [['iName', 'name'], ['iTitle', 'title'], ['iMessage', 'message'], ['iStart', 'start'], ['iEnd', 'end']]) $(id).value = x[key] || '';
+    // Nobody left is nobody chosen, never everyone.
+    pickers.incident.clear(); if (x.targets && x.targets.length) pickers.incident.set(x.targets);
+    $('iSchedule').open = !!(x.start || x.end);
+    $('iGone').hidden = true; $('iConflict').hidden = true;
+    find(); say('incidentMsg', ''); drawPreview();
+  }
+  const touched = () => drafts.changed('incident') && JSON.stringify(read()) !== applied.state;
+  function back() {
+    mode = { kind: 'new' }; applied = { state: '', id: '' };
+    put(); drafts.mark('incident');
+    if (kept) { put(kept.entry); applied = kept.applied; kept = null; }
+    bar();
+  }
+  // Leaves a change or a template that is being written; false when somebody chose to stay.
+  function leave() {
+    if (mode.kind === 'new') return true;
+    if (!drafts.mayDrop('incident')) return false;
+    back();
+    return true;
+  }
+  function enter(next, entry) {
+    if (!leave()) return false;
+    if (drafts.changed('incident')) kept = { entry: read(), applied };
+    mode = next; managing = false;
+    put(entry); drafts.mark('incident'); mode.was = read(); bar();
+    return true;
+  }
+  const holds = (i, planned) => ({ title: i.title, message: i.message, severity: i.severity, targets: i.targets.length ? i.targets : [LOCAL], start: planned ? local(i.starts_at) : '', end: local(i.ends_at) });
+  function change(i, planned) { if (enter({ kind: 'change', item: i, planned }, holds(i, planned))) go('incidents/new'); }
+
+  // Fills in the form from a template or a message that is over. Recipients that are gone are left out and named.
+  async function take(x, question) {
+    let gone = [];
+    try { if (x.targets.length) gone = (await api('POST', '/api/admin/targets/check', { targets: x.targets })).gone; } catch (e) { refused(e); return false; }
+    if (!leave() || (touched() && !confirm(question))) return false;
+    put({ ...x, targets: x.all ? [LOCAL] : x.targets.filter((target) => !gone.includes(target)) });
+    applied = { state: JSON.stringify(read()), id: x.id || '' };
+    if (gone.length) {
+      $('iGone').textContent = fill(t('recipients_gone', 'No longer there: {names}.'), { names: gone.map(targetLabel).join(', ') })
+        + (gone.length === x.targets.length ? ' ' + t('recipients_gone_all', 'Choose who should see it.') : '');
+      $('iGone').hidden = false;
+    }
+    managing = false; bar();
+    return true;
+  }
+  const useTemplate = (x) => take({ id: x.id, title: x.title, message: x.message, severity: x.severity, targets: x.targets, all: x.recipients === 'all' },
+    fill(t('template_replace', 'Replace what you have entered with the template “{name}”?'), { name: x.name }));
+  async function reuse(i) {
+    if (await take({ title: i.title, message: i.message, severity: i.severity, targets: i.targets, all: !i.targets.length },
+      fill(t('reuse_replace', 'Replace what you have entered with “{title}”?'), { title: i.title }))) go('incidents/new');
+  }
+
+  // ---- templates: the first ones as buttons, the others in a list, and the page to manage them
+  const PILLS = 8;
+  function pills() {
+    const box = $('iTpls'), key = JSON.stringify([templates.map((x) => [x.id, x.name]), meta.language]);
+    if (box.dataset.key !== key) {
+      const at = box.contains(document.activeElement) ? document.activeElement.dataset.template : null;
+      const pick = (id) => { const x = templates.find((one) => one.id === id); if (x) useTemplate(x); };
+      box.dataset.key = key;
+      box.replaceChildren(...templates.slice(0, PILLS).map((x) => h('button', { type: 'button', 'data-template': x.id, onclick: () => pick(x.id) }, x.name)));
+      if (templates.length > PILLS) {
+        const more = h('select', { id: 'iTplMore', 'aria-label': t('templates_more', 'More templates'), onchange: () => { const id = more.value; more.value = ''; pick(id); } },
+          h('option', { value: '' }, t('templates_more', 'More templates')), ...templates.slice(PILLS).map((x) => h('option', { value: x.id, translate: 'no' }, x.name)));
+        box.append(more);
+      }
+      if (at) [...box.children].find((el) => el.dataset.template === at)?.focus({ preventScroll: true });
+    }
+    const on = applied.id && !touched() ? applied.id : '';
+    for (const el of box.querySelectorAll('button')) el.setAttribute('aria-pressed', String(el.dataset.template === on));
+  }
+  const toWhom = (x) => (x.recipients === 'all' ? everyone() : x.targets.length ? x.targets.map(targetLabel).join(', ') : t('template_choose', 'recipients are chosen when sending'));
+  function drawTemplates() {
+    const act = (name, label, fn, x, off) => h('button', { type: 'button', class: 'btn small ghost', 'data-act': name, 'aria-disabled': off ? 'true' : null,
+      'aria-label': label + ': ' + x.name, title: name === 'up' || name === 'down' ? label : null, onclick: () => { if (!off) fn(); } }, name === 'up' ? '\u2191' : name === 'down' ? '\u2193' : label);
+    drawRows('tplList', templates.length ? templates.map((x, n) => h('div', { class: 'item ' + x.severity, 'data-key': x.id, 'data-state': JSON.stringify(x) },
+      h('div', { class: 'body' }, h('strong', {}, x.name), h('p', {}, x.title + (x.message ? ' \u2013 ' + x.message : '')), h('div', { class: 'meta' }, h('span', {}, t('sev_' + x.severity, x.severity)), h('span', {}, toWhom(x)))),
+      h('div', { class: 'acts' }, act('up', t('rule_up', 'Up'), () => ask('POST', x.id + '/move', { by: -1 }), x, !n), act('down', t('rule_down', 'Down'), () => ask('POST', x.id + '/move', { by: 1 }), x, n === templates.length - 1),
+        act('edit', t('message_change', 'Change'), () => writeTemplate(x), x),
+        act('delete', t('delete', 'Delete'), () => { if (confirm(fill(t('template_delete_confirm', 'Delete the template “{name}”?'), { name: x.name }))) ask('DELETE', x.id); }, x))))
+      : [h('div', { class: 'empty', 'data-key': 'none' }, t('templates_none', 'Your templates are listed here.'))], 'tplTitle');
+  }
+  // Every change answers with the list. Returns what was refused.
+  async function ask(method, path, body) {
+    say('tplMsg', '');
+    try { templates = (await api(method, '/api/admin/templates' + (path ? '/' + path : ''), body)).templates; } catch (e) {
+      alertError(e); say('tplMsg', e.message);
+      if (method !== 'GET' && e.status === 404) try { templates = (await api('GET', '/api/admin/templates')).templates; } catch { /* the next time */ }
+      bar();
+      return e;
+    }
+    bar();
+    return null;
+  }
+  async function addExamples() {
+    const before = templates.length;
+    if (await ask('POST', 'examples')) return;
+    say('tplMsg', templates.length > before ? t('examples_added', 'Examples added.') : t('examples_there', 'All examples are there already.'), true);
+  }
+  function manage(on) { if (!leave()) return; managing = on; say('tplMsg', ''); bar(); $(on ? 'tplTitle' : 'iTitle').focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  function writeTemplate(x) {
+    if (!enter({ kind: 'template', id: x ? x.id : '' }, x ? { ...x, targets: x.recipients === 'all' ? [LOCAL] : x.targets } : {})) return;
+    if (here.sub !== 'new' || here.tab !== 'incidents') go('incidents/new');
+    window.scrollTo(0, 0); $('iName').focus({ preventScroll: true });
+  }
+  async function saveTemplate() {
+    const now = read(), id = mode.id;
+    let targets = [], recipients = 'choose';
+    if (pickers.incident.chosen()) { targets = pickers.incident.get(); recipients = targets.length ? 'list' : 'all'; }
+    const known = new Set(templates.map((x) => x.id));
+    const e = await ask(id ? 'PUT' : 'POST', id, { name: now.name, title: now.title, message: now.message, severity, recipients, targets });
+    if (e) throw e;
+    const saved = id || (templates.find((x) => !known.has(x.id)) || {}).id;
+    back(); managing = true; bar(); say('tplMsg', t('saved', 'Saved.'), true);
+    ([...$('tplList').children].find((el) => el.dataset.key === saved)?.querySelector('[data-act=edit]') || $('tplTitle')).focus();
+  }
+
+  // ---- changing a message
+  async function saveChange() {
+    const now = read(), was = mode.was, body = { version: mode.item.version };
+    for (const key of ['title', 'message', 'severity']) if (now[key] !== was[key]) body[key] = now[key];
+    if (now.start !== was.start) body.starts_at = toUnix(now.start);
+    if (now.end !== was.end) body.ends_at = toUnix(now.end);
+    try { await api('PUT', '/api/admin/incidents/' + mode.item.id, body); } catch (e) { if (e.status === 409) await conflict(); throw e; }
+    back(); home(t('message_changed', 'Changed.'));
+  }
+  // Somebody else was faster: what the message says now stands above the form, what was entered stays.
+  async function conflict() {
+    const data = await api('GET', '/api/admin/incidents'), i = data.incidents.find((x) => x.id === mode.item.id);
+    if (!i || i.status !== 'active') return;
+    mode.item = i; mode.planned = i.starts_at > data.now;
+    const entry = read(), fields = holds(i, mode.planned);
+    mode.was = { ...entry, ...fields };
+    $('iConflict').replaceChildren(h('p', {}, fill(t('change_conflict', '{name} changed this message meanwhile. It now says:'), { name: actorLabel(i.changed_by) })),
+      h('p', {}, h('strong', {}, t('sev_' + i.severity, i.severity) + ': ' + i.title), i.message ? ' \u2013 ' + i.message : '',
+        mode.planned ? ' \u00b7 ' + t('starts', 'Show from') + ' ' + when(i.starts_at) : '', i.ends_at ? ' \u00b7 ' + t('until', 'until') + ' ' + when(i.ends_at) : ''),
+      h('p', { class: 'hint' }, t('change_conflict_hint', 'Saving replaces this with what you have entered.')),
+      h('button', { type: 'button', class: 'btn small ghost', onclick: () => { put(fields); drafts.mark('incident'); mode.was = read(); bar(); $('iTitle').focus(); } }, t('change_take', 'Take over this state')));
+    $('iConflict').hidden = false; $('iConflict').scrollIntoView({ block: 'nearest' });
+  }
+
   // What is still missing, and the field for it.
   function missing() {
+    if (mode.kind === 'template' && !$('iName').value.trim()) return [t('template_name_missing', 'Give the template a name first.'), $('iName')];
     if (!$('iTitle').value.trim()) return [t('title_missing', 'Enter a title first.'), $('iTitle')];
-    if (!pickers.incident.chosen()) return [t('recipient_required', 'Choose a recipient first.'), $('iTiles').firstChild];
+    if (mode.kind === 'change' && JSON.stringify(read()) === JSON.stringify(mode.was)) return [t('change_none', 'Nothing changed yet.'), $('iTitle')];
+    if (mode.kind === 'new' && !pickers.incident.chosen()) return [t('recipient_required', 'Choose a recipient first.'), $('iTiles').firstChild];
     return null;
   }
   function bar() {
     if (!pickers.incident || !$('iTiles')) return; // still starting
-    tiles(); checks(); numbers(); button(); count();
+    shape(); pills(); drawTemplates(); tiles(); checks(); numbers(); button(); count();
+  }
+  // Which parts of the page belong to what the form is for.
+  function shape() {
+    const { kind } = mode, show = (id, yes) => { $(id).hidden = !yes; }, text = (id, what) => { if ($(id).textContent !== what) $(id).textContent = what; };
+    show('tplDesk', managing); show('iDesk', !managing);
+    show('iTplBox', kind === 'new'); show('iNameBox', kind === 'template'); show('iSchedule', kind !== 'template');
+    show('iWhoBox', kind !== 'change'); show('iFixed', kind === 'change'); show('iStartBox', kind !== 'change' || mode.planned);
+    text('iHeading', kind === 'change' ? t('message_change_title', 'Change message') : kind === 'template' ? (mode.id ? t('template_change', 'Change template') : t('template_new', 'New template')) : t('message_new', 'Send a message by hand'));
+    text('stageNote', kind === 'change' ? t('stage_change_note', 'Nobody sees the change before you save it.') : kind === 'template' ? t('templates_hint', 'A template fills in the form. It never sends anything by itself.') : t('stage_draft_note', 'Nobody sees it before you send it.'));
+    if (kind === 'change') text('iFixedTo', mode.item.targets.length ? mode.item.targets.map(targetLabel).join(', ') : everyone());
   }
   function button() {
-    const lack = missing(), now = pickers.incident.chosen(), at = startsLater();
+    const lack = missing(), now = mode.kind === 'change' ? null : pickers.incident.chosen(), at = startsLater();
     $('iSend').setAttribute('aria-disabled', String(!!lack || sending));
     // Sending is possible all the same: they see it once they are there.
     const n = now ? reach.count(now) : null, unknown = now ? reach.unknown(now) : [];
     const why = lack ? lack[0] : unknown.length ? fill(t('reach_unknown_who', 'How many this reaches is unknown: {names}'), { names: unknown.map((x) => shortLabel(x)[0]).join(', ') })
+      : mode.kind === 'template' ? (now ? '' : t('template_choose_hint', 'Without recipients you choose them when sending.'))
       : n === 0 ? t('reach_nobody', 'None of them is connected right now.') : '';
     if ($('iWhy').textContent !== why) $('iWhy').textContent = why;
-    const text = n ? fill(at ? t('plan_for_desks', 'Schedule for {n} desks', n) : t('send_to_desks', 'Send to {n} desks', n), { n }) : at ? t('send_planned', 'Schedule') : t('send', 'Send');
+    const text = mode.kind !== 'new' ? t('save', 'Save') : n ? fill(at ? t('plan_for_desks', 'Schedule for {n} desks', n) : t('send_to_desks', 'Send to {n} desks', n), { n }) : at ? t('send_planned', 'Schedule') : t('send', 'Send');
     if ($('iSend').textContent !== text) $('iSend').textContent = text;
-    $('iHint').textContent = at ? fill(t('new_incident_planned', 'Appears on the chosen screens from {when}.'), { when: when(at) })
+    $('iHint').textContent = mode.kind === 'template' ? '' : mode.kind === 'change' && !mode.planned ? t('message_change_hint', 'The new text appears at once, without another sound.') : at ? fill(t('new_incident_planned', 'Appears on the chosen screens from {when}.'), { when: when(at) })
       : t('new_incident_hint', 'Appears on the chosen screens within a second.');
   }
   const startsLater = () => { const at = toUnix($('iStart').value); return at > Date.now() / 1000 ? at : 0; };
-  function empty() {
-    $('iStart').closest('details').open = false;
-    $('incidentForm').reset(); severity = 'error'; drawSeverity();
-    pickers.incident.clear(); find(); say('incidentMsg', ''); drafts.mark('incident'); drawPreview(); bar();
-  }
   function home(text) {
     go('incidents');
     if (text) say('homeMsg', text, true);
@@ -876,6 +1040,11 @@ const compose = (() => {
     if (sending) return;
     const lack = missing();
     if (lack) { lack[1].focus(); return; }
+    if (mode.kind !== 'new') {
+      sending = true; say('incidentMsg', ''); bar();
+      try { await (mode.kind === 'change' ? saveChange() : saveTemplate()); } catch (e) { say('incidentMsg', e.message); } finally { sending = false; bar(); }
+      return;
+    }
     let targets;
     try { targets = pickers.incident.get(); } catch (e) { return say('incidentMsg', e.message); }
     // With an add-on an empty list is only this server's own computers, not everyone.
@@ -886,15 +1055,19 @@ const compose = (() => {
       const later = startsLater();
       await api('POST', '/api/admin/incidents', { title: $('iTitle').value, message: $('iMessage').value, severity, targets, starts_at: toUnix($('iStart').value), ends_at: toUnix($('iEnd').value) });
       sending = false;
-      empty();
+      back();
       home(later ? t('message_planned', 'Planned.') : t('message_sent', 'Sent.'));
     } catch (e) { say('incidentMsg', e.message); } finally { sending = false; bar(); }
   }
 
   function init() {
     $('incidentForm').addEventListener('submit', (ev) => { ev.preventDefault(); send(); });
-    for (const id of ['iTitle', 'iMessage']) $(id).addEventListener('input', () => { drawPreview(); say('incidentMsg', ''); bar(); });
-    $('iStart').addEventListener('input', bar);
+    for (const id of ['iTitle', 'iMessage', 'iName']) $(id).addEventListener('input', () => { drawPreview(); say('incidentMsg', ''); bar(); });
+    for (const id of ['iStart', 'iEnd']) $(id).addEventListener('input', bar);
+    $('iTplManage').addEventListener('click', () => manage(true));
+    $('tplDone').addEventListener('click', () => manage(false));
+    $('tplNew').addEventListener('click', () => writeTemplate(null));
+    $('tplExamples').addEventListener('click', addExamples);
     $('iSearch').addEventListener('input', typed);
     $('iSearch').addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape' && $('iSearch').value) { ev.preventDefault(); $('iSearch').value = ''; find(); }
@@ -903,16 +1076,29 @@ const compose = (() => {
       $('iFound').querySelector('input')?.focus();
     });
     $('iFound').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.click(); } });
-    $('iCancel').addEventListener('click', () => { if (!drafts.mayDrop('incident')) return; empty(); home(); });
+    $('iCancel').addEventListener('click', () => {
+      const { kind } = mode;
+      if (kind !== 'new') { if (!leave()) return; if (kind === 'change') return home(); managing = true; bar(); return $('tplTitle').focus(); }
+      if (touched() && !drafts.mayDrop('incident')) return;
+      back(); home();
+    });
     setInterval(() => { if (here.sub === 'new' && !document.hidden) count(true); }, 15000);
   }
   // On the hub the recipients have fields of their own: they are open from the start.
   async function shown() {
     if (ext.kinds.length) pickers.incident.open();
-    bar(); count(true);
+    bar(); count(true); ask('GET');
     await refreshDirectory(); stars.draw(); bar(); // stars and groups of other admins
   }
-  return { init, bar, find, shown };
+  // The button for a new message: a change or a template being written is left, a message begun stays.
+  const fresh = () => { if (!leave()) return; managing = false; go('incidents/new'); };
+  function rename(from, to) {
+    const swap = (text) => text.replaceAll(JSON.stringify(from), JSON.stringify(to));
+    for (const x of [applied, ...(kept ? [kept.applied] : [])]) x.state = swap(x.state);
+    if (kept) kept.entry = JSON.parse(swap(JSON.stringify(kept.entry)));
+    mode = JSON.parse(swap(JSON.stringify(mode)));
+  }
+  return { init, bar, find, shown, change, reuse, fresh, rename, template: writeTemplate, waiting: () => !!kept };
 })();
 
 let incidentsAsked = 0;
@@ -2983,7 +3169,7 @@ async function whichAlarmRule() {
 // Do the same in what is open here, also in forms not saved yet, without loading the page again.
 async function teamRenamed(from, to) {
   for (const p of [...Object.values(pickers), alarmSteps, ruleSteps]) p.rename('team:' + from, 'team:' + to);
-  drafts.rename('team:' + from, 'team:' + to);
+  drafts.rename('team:' + from, 'team:' + to); compose.rename('team:' + from, 'team:' + to);
   try {
     const now = await api('GET', '/api/admin/settings');
     for (const key of ALARM_FIELDS) settings[key] = now[key];
@@ -3017,8 +3203,8 @@ const teams = (() => {
   async function lookUp() {
     const n = ++asked;
     const get = (path) => api('GET', '/api/admin/' + path);
-    let s, monitoring, alarm, srcs, open;
-    try { [s, monitoring, alarm, srcs, open] = await Promise.all([get('settings'), get('rules'), get('alarm/rules'), get('integrations'), get('incidents')]); } catch (e) { return alertError(e); }
+    let s, monitoring, alarm, srcs, open, texts;
+    try { [s, monitoring, alarm, srcs, open, texts] = await Promise.all([get('settings'), get('rules'), get('alarm/rules'), get('integrations'), get('incidents'), get('templates')]); } catch (e) { return alertError(e); }
     if (n !== asked) return;
     const found = new Map();
     const note = (targets, kind, name, visit) => {
@@ -3031,6 +3217,7 @@ const teams = (() => {
     for (const r of monitoring.rules) note(r.targets, t('team_place_rule', 'Rule, monitoring'), r.title || r.pattern, async () => { if (!go('rules/monitoring')) return; await monitoringRules.load(); monitoringRules.jump(r.id); });
     for (const g of srcs.integrations) note(g.targets, t('team_place_source', 'Source, alerts without a rule'), g.name, () => { if (go('monitoring')) sources.visit(g.id); });
     note(s.offline_admin_recipients || [], t('team_place_offline', 'Server not reachable'), t('offline_admins', 'Admin recipients'), () => { if (go('settings/offline')) { offline.choose('server_only'); $('sOfflineAdmins').scrollIntoView({ block: 'center' }); } });
+    for (const x of texts.templates) note(x.targets, t('template', 'Template'), x.name, () => compose.template(x));
     for (const i of open.incidents.filter((x) => x.status === 'active' || x.status === 'draft')) {
       const plan = (i.alarm && i.alarm.plan) || {};
       note([...i.targets, ...(plan.targets || []), ...(plan.fallback_targets || []), ...steps(plan.escalation || [])], t('team_place_message', 'Open message'), i.title, () => go('incidents'));
@@ -3625,7 +3812,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('nav').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
   for (const bar of document.querySelectorAll('.subtabs, .topics')) bar.addEventListener('click', (e) => { const b = e.target.closest('[data-sub]'); if (b) go(here.tab + '/' + b.dataset.sub); });
-  $('messageNew').addEventListener('click', () => go('incidents/new'));
+  $('messageNew').addEventListener('click', compose.fresh);
   compose.init();
 
   $('loginForm').addEventListener('submit', async (ev) => {

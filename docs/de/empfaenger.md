@@ -57,9 +57,9 @@ Warum Gruppen?
   entscheidest du.
 - Der [stille Alarm](stiller-alarm.md) geht typischerweise an eine Gruppe wie *Empfang und Haustechnik*.
 
-Neben den Mitgliedern steht, **wo die Gruppe benutzt wird**, mit dem Weg zu jeder Regel, Quelle, Einstellung und offenen
-Meldung. Löschen lässt sich eine Gruppe erst, wenn sie nirgends mehr verwendet wird: nicht in den Einstellungen, in keiner
-Regel, keiner Quelle und keiner offenen Meldung. Sonst nennt die Fehlermeldung die Stelle. Steht bei einer
+Neben den Mitgliedern steht, **wo die Gruppe benutzt wird**, mit dem Weg zu jeder Regel, Quelle, Einstellung, Vorlage und
+offenen Meldung. Löschen lässt sich eine Gruppe erst, wenn sie nirgends mehr verwendet wird: nicht in den Einstellungen, in keiner
+Regel, keiner Quelle, keiner [Vorlage](meldungen.md#vorlagen) und keiner offenen Meldung. Sonst nennt die Fehlermeldung die Stelle. Steht bei einer
 Quelle aus einer älteren Version noch eine Gruppe, die es nicht mehr gibt, zeigt die Karte der Quelle
 eine Warnung; wähle dann die Empfänger neu.
 

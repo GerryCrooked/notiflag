@@ -29,6 +29,7 @@ Fehler antworten mit einem HTTP-Status und einem kurzen Text, z. B. `400 Title r
 |---|---|
 | `GET /api/admin/incidents` | Die letzten 200 Meldungen |
 | `POST /api/admin/incidents` | Meldung veröffentlichen |
+| `PUT /api/admin/incidents/{id}` | Ab 0.14: laufende oder geplante Meldung [ändern](#eine-meldung-ändern) |
 | `POST /api/admin/incidents/{id}/resolve` | Als behoben markieren (stiller Alarm: entwarnen) |
 | `POST /api/admin/incidents/{id}/publish` | Wartende Meldung freigeben |
 | `DELETE /api/admin/incidents/{id}` | Löschen bzw. wartende Meldung verwerfen |
@@ -65,6 +66,21 @@ wurde (noch nicht begonnen, stiller Alarm, ältere Version). `status`: `draft` (
 sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<Quelle>`, `hub:<Hub>`,
 `alarm:<benutzer>@<computer>` oder `schedule`.
 
+### Eine Meldung ändern
+
+`PUT /api/admin/incidents/{id}` (ab 0.14) nimmt `title`, `message`, `severity`, `starts_at` und `ends_at`. Was fehlt, bleibt.
+`"ends_at": null` nimmt das Ende weg. `starts_at` geht nur, solange die Meldung geplant ist; `null` heißt sofort.
+
+```bash
+curl -X PUT https://status.example.com/api/admin/incidents/6f1c… \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"message":"Ab 15 Uhr wieder da.","version":0}'
+```
+
+`version` ist wahlweise: Steht dort nicht die `version` aus der Liste, hat jemand die Meldung inzwischen geändert, und die
+Antwort ist 409. Ohne das Feld gilt die letzte Änderung. 400 bei anderen `targets`, stillen Alarmen und Meldungen vom
+Dienstleister, 404, wenn die Meldung beendet ist. Die Liste nennt dazu `version`, `changed_by` und `changed_at`.
+
 ## Monitoring
 
 | Aufruf | Wirkung |
@@ -96,6 +112,11 @@ sein. `created_by` / `resolved_by`: Benutzername, `admin`, `api`, `monitoring:<Q
 | `POST /api/admin/reach` `{"recipients":[["team:Buchhaltung"],["host:PC-*","user:anna"],[]]}` | Ab 0.14: [wie viele Arbeitsplätze](empfaenger.md#wie-viele-arbeitsplätze) jede Liste gerade erreicht, niemand doppelt: `{"reach":[{"count":12,"unknown":[]},…]}`. Leere Liste = alle. `unknown` nennt Empfänger, deren Mitglieder der Server nicht kennt; `count` zählt dann nur den Rest. Höchstens 200 Listen mit je 50 Empfängern |
 | `GET /api/admin/favourites` | Ab 0.14: [Favoriten](empfaenger.md#favoriten) in ihrer Reihenfolge: `{"favourites":[{"target","found"}],"max":8}`. `found: false` = gibt es nicht mehr |
 | `POST /api/admin/favourites` `{"target","star":true}`, `{"target","star":false}` oder `{"target","move":-1}` | Stern geben, wegnehmen oder verschieben (negativ = nach vorn). Antwort: die neue Liste; 409, wenn alle 8 vergeben sind |
+| `POST /api/admin/targets/check` `{"targets":["team:Buchhaltung"]}` | Ab 0.14: welche dieser Empfänger es nicht mehr gibt: `{"gone":[…]}`. Computer gelten immer als vorhanden |
+| `GET /api/admin/templates` | Ab 0.14: [Vorlagen](meldungen.md#vorlagen) in ihrer Reihenfolge: `{"templates":[{"id","name","title","message","severity","recipients","targets"}],"max":50}` |
+| `POST /api/admin/templates`, `PUT /api/admin/templates/{id}`, `DELETE /api/admin/templates/{id}` | Vorlage anlegen, ersetzen, löschen. `recipients`: `choose` (beim Senden wählen), `all` oder `list` (die in `targets`); ohne das Feld entscheidet, ob `targets` leer ist – leer heißt hier `choose`, nicht alle. Antwort: die neue Liste; 409 bei doppeltem Namen oder wenn schon 50 da sind |
+| `POST /api/admin/templates/{id}/move` `{"by":-1}` | Verschieben (negativ = nach vorn) |
+| `POST /api/admin/templates/examples` | Die Beispiele hinzufügen, deren Namen noch frei sind |
 
 ## Regeln
 
