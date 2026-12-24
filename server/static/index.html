@@ -407,6 +407,12 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
 .compose input,.compose textarea,.compose select,.compose button,.compose summary{scroll-margin:20px 0 110px}.compose input:not([type=checkbox]),.compose select,.compose .seg button,.compose .btn{min-height:40px}
 .compose .lead{font-weight:600;font-size:.87rem;margin:16px 0 5px}
 @media(max-width:1100px){.grid.writing{grid-template-columns:minmax(0,1fr)}.writing>.stage{position:static;order:-1;display:flex;gap:18px;margin-bottom:16px}.writing .screen{flex:0 0 230px;border-width:4px}.writing .stage-text{margin:0}.writing .stage-text p{margin-top:4px}}
+.tplhead{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;justify-content:space-between}.tplhead .lead{margin:0}
+.linkbtn{font:inherit;font-size:.93rem;color:inherit;background:none;border:0;padding:0 2px;min-height:40px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.linkbtn:focus-visible,.pills button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}.pills button{font:inherit;font-size:.92rem;font-weight:600;color:inherit;min-height:40px;padding:6px 15px;border:1px solid var(--field);border-radius:20px;background:var(--surface);cursor:pointer;overflow-wrap:anywhere}
+.pills button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--sunk)}.pills select{width:auto;max-width:100%}
+#iFixedTo{margin:0;font-weight:600;overflow-wrap:anywhere}#iConflict{margin:12px 0 4px}#iConflict p{margin:0 0 6px;overflow-wrap:anywhere}#iConflict .btn{margin:0}#iGone{margin:0 0 10px}
+#tplDesk .rtools{margin:14px 0 6px}#tplDesk .btn{min-height:40px;margin:0}#tplDesk #tplMsg{margin:0;min-height:0}#tplTitle:focus{outline:none}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:8px}
 .tiles button{font:inherit;font-size:.92rem;font-weight:600;color:inherit;text-align:left;min-height:44px;padding:9px 12px;border:1px solid var(--field);border-radius:8px;background:var(--surface);cursor:pointer;overflow-wrap:anywhere;hyphens:auto}
 .tiles button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--sunk)}.tiles button[aria-pressed=true] span::after{content:" \2713"}
@@ -507,25 +513,46 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
     </div>
   </div>
   <div data-sub="new" hidden>
-    <div class="grid writing">
+    <div class="panel" id="tplDesk" hidden>
+      <h2 class="pagename" id="tplTitle" tabindex="-1" data-i18n="templates_manage">Manage templates</h2>
+      <p class="hint" data-i18n="templates_hint">A template fills in the form. It never sends anything by itself.</p>
+      <div class="rtools">
+        <button type="button" class="btn" id="tplNew" data-i18n="template_new">New template</button>
+        <button type="button" class="btn ghost" id="tplExamples" data-i18n="templates_examples">Add examples</button>
+        <button type="button" class="btn ghost" id="tplDone" data-i18n="templates_done">Back to the message</button>
+      </div>
+      <div class="msg" id="tplMsg" role="status"></div>
+      <div id="tplList"></div>
+    </div>
+    <div class="grid writing" id="iDesk">
       <div class="panel">
-        <h2 class="pagename" data-i18n="message_new">Send a message by hand</h2>
+        <h2 class="pagename" id="iHeading" data-i18n="message_new">Send a message by hand</h2>
         <p class="hint" id="iHint" data-i18n="new_incident_hint">Appears on the chosen screens within a second.</p>
         <form id="incidentForm" class="compose" novalidate>
+          <div class="note" id="iConflict" role="alert" hidden></div>
+          <div id="iTplBox">
+            <div class="tplhead"><div class="lead" id="iTplLabel" data-i18n="template">Template</div><button type="button" class="linkbtn" id="iTplManage" data-i18n="templates_manage">Manage templates</button></div>
+            <div class="pills" id="iTpls" role="group" aria-labelledby="iTplLabel"></div>
+          </div>
+          <div id="iNameBox" hidden><label for="iName" data-i18n="template_name">Name of the template</label><input id="iName" maxlength="60" aria-describedby="iWhy"></div>
           <label for="iTitle" data-i18n="title">Title</label><input id="iTitle" maxlength="120" required aria-describedby="iWhy">
           <label for="iMessage" data-i18n="message">Message</label><textarea id="iMessage" maxlength="1500"></textarea>
           <div class="lead" id="iSeverityLabel" data-i18n="severity">Severity</div>
           <div class="seg" id="iSeverity" role="group" aria-labelledby="iSeverityLabel"></div>
+          <div id="iFixed" hidden><div class="lead" data-i18n="recipients_fixed">Goes to</div><p id="iFixedTo"></p><p class="hint" data-i18n="recipients_fixed_hint">Recipients cannot be changed: end the message and send a new one.</p></div>
+          <div id="iWhoBox">
           <div class="lead" id="iWhoLabel" data-i18n="who_sees">Who should see it?</div>
+          <p class="tip" id="iGone" role="status" hidden></p>
           <div class="tiles" id="iTiles" role="group" aria-labelledby="iWhoLabel"></div>
           <input type="search" id="iSearch" autocomplete="off" data-i18n-placeholder="recipient_search" placeholder="Search for more, e.g. a group, a user or PC-*" data-i18n-aria="recipient_search" aria-label="Search for more, e.g. a group, a user or PC-*">
           <div class="checklist" id="iFound" hidden></div>
           <p class="hint starnote" id="iStars" role="status" hidden></p>
           <div id="iTargets" class="fold shut"></div>
-          <details>
+          </div>
+          <details id="iSchedule">
             <summary data-i18n="schedule">Schedule (optional)</summary>
             <div class="row">
-              <div><label for="iStart" data-i18n="starts">Show from</label><input id="iStart" type="datetime-local"></div>
+              <div id="iStartBox"><label for="iStart" data-i18n="starts">Show from</label><input id="iStart" type="datetime-local"></div>
               <div><label for="iEnd" data-i18n="ends">Resolve automatically at</label><input id="iEnd" type="datetime-local"></div>
             </div>
           </details>

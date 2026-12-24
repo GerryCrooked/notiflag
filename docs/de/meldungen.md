@@ -81,6 +81,41 @@ Selten gebraucht → Bezeichnungen vor dem Titel* ändern.
 Beispiel Wartungsfenster: Titel „ERP heute 20–21 Uhr nicht verfügbar“, Hinweis, *Anzeigen ab* 08:00,
 *Automatisch beenden um* 21:00.
 
+## Eine laufende Meldung ändern
+
+Ab 0.14 änderst du mit **Ändern** Titel, Nachricht, Dringlichkeit und Ende einer laufenden oder geplanten Meldung, bei
+einer geplanten auch den Beginn. Der neue Text erscheint sofort auf den Bildschirmen, ohne „Behoben“ und ohne neuen Ton.
+An der Meldung steht, wer sie zuletzt wann geändert hat.
+
+- **Empfänger** lassen sich nicht ändern. Beende die Meldung und sende eine neue.
+- Eine Meldung aus dem **Monitoring** endet weiter mit dessen Entwarnung. Wiederholte Alarme überschreiben deinen Text
+  nicht.
+- **Stille Alarme** und Meldungen vom **Dienstleister** lassen sich nicht ändern. Auf einem Hub gilt das auch für
+  Meldungen, die schon an Kunden gingen.
+- Hat inzwischen ein anderer Admin dieselbe Meldung geändert, siehst du beim Speichern den aktuellen Stand. Du
+  übernimmst ihn oder ersetzt ihn mit deinen Eingaben.
+
+Hattest du gerade eine andere Meldung angefangen, ist sie danach wieder im Formular.
+
+## Vorlagen
+
+Ab 0.14 stehen über dem Titel **Vorlagen** für Meldungen, die immer wieder vorkommen. Ein Klick füllt Titel, Nachricht,
+Dringlichkeit und Empfänger aus. Gesendet wird erst, wenn du auf **Senden** klickst. Hast du schon etwas getippt, fragt
+Notiflag vor dem Ersetzen.
+
+Unter **Vorlagen verwalten** legst du sie an, änderst, sortierst und löschst sie:
+
+- Höchstens 50, gleich für alle Admins. Die ersten 8 sind Knöpfe, die übrigen stehen in einer Liste daneben.
+- Eine Vorlage **ohne Empfänger** heißt „beim Senden wählen“, nicht „alle“.
+- Neue Server starten mit fünf Beispielen: E-Mail, Internet, Telefon, Drucker und Wartung. Auf bestehenden Servern holst
+  du sie mit **Beispiele hinzufügen**.
+
+## Erneut verwenden
+
+**Erneut verwenden** an einer beendeten Meldung (ab 0.14) füllt das Formular mit ihrem Text, ihrer Dringlichkeit und
+ihren Empfängern, ohne Zeitplan. Gibt es einen Empfänger nicht mehr, fehlt er, und das Formular nennt ihn. Ist keiner
+mehr übrig, wählst du neu. Das gilt auch für Vorlagen.
+
 ## Freigeben und verwerfen
 
 Meldungen aus dem Monitoring ohne passende Regel – je nach Einstellung der Quelle – und Meldungen vom

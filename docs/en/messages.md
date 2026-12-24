@@ -79,6 +79,41 @@ Rarely needed → Labels in front of the title*.
 Example maintenance window: title "ERP unavailable today 8–9 pm", Notice, *Show from* 8:00 am, *Resolve
 automatically at* 9:00 pm.
 
+## Change a message on screen
+
+From 0.14 on **Change** alters the title, message, severity and end of a message that is on screen or planned, and for a
+planned one also the start. The new text appears on the screens at once, without "Resolved" and without another sound.
+The message says who changed it last, and when.
+
+- **Recipients** cannot be changed. End the message and send a new one.
+- A message from **monitoring** still ends when monitoring reports the recovery. Repeated alerts do not overwrite your
+  text.
+- **Silent alarms** and messages from the **service provider** cannot be changed. On a hub the same goes for messages that
+  have already gone to customers.
+- If another admin has changed the same message meanwhile, saving shows you what it says now. Take that over, or replace
+  it with what you have entered.
+
+If you had begun another message, it is back in the form afterwards.
+
+## Templates
+
+From 0.14 on there are **templates** above the title for messages that come up again and again. A click fills in title,
+message, severity and recipients. Nothing is sent until you click **Send**. If you have already typed something, Notiflag
+asks before replacing it.
+
+**Manage templates** is where you create, change, sort and delete them:
+
+- At most 50, the same for every admin. The first 8 are buttons, the others are in a list beside them.
+- A template **without recipients** means "choose when sending", not "everyone".
+- New servers start with five examples: email, internet, telephone, printers and maintenance. On existing servers
+  **Add examples** brings them in.
+
+## Use a message again
+
+**Use again** on a message that is over (from 0.14 on) fills the form with its text, severity and recipients, without
+the schedule. A recipient that no longer exists is left out, and the form names it. If nobody is left, you choose again.
+The same goes for templates.
+
 ## Approve and discard
 
 Messages from monitoring without a matching rule – depending on the source's setting – and messages from the

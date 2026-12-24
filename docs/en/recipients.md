@@ -57,9 +57,9 @@ Why groups?
   [share](service-provider-hub.md#share-groups-with-the-provider) and can address them – who is in them is your decision.
 - The [silent alarm](silent-alarm.md) typically goes to a group such as *Reception and facilities*.
 
-Beside the members you see **where the group is used**, with the way to every rule, source, setting and open message.
-A group can only be deleted once it is not used anywhere: not in the settings, in no rule, no source and no open
-message. Otherwise the error names the place. If a source from an older version still names a group that no
+Beside the members you see **where the group is used**, with the way to every rule, source, setting, template and open message.
+A group can only be deleted once it is not used anywhere: not in the settings, in no rule, no source, no
+[template](messages.md#templates) and no open message. Otherwise the error names the place. If a source from an older version still names a group that no
 longer exists, the card of the source shows a warning; choose its recipients again.
 
 ## How many desks?

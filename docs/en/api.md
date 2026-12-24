@@ -29,6 +29,7 @@ Errors answer with an HTTP status and a short text, e.g. `400 Title required (ma
 |---|---|
 | `GET /api/admin/incidents` | The latest 200 messages |
 | `POST /api/admin/incidents` | Publish a message |
+| `PUT /api/admin/incidents/{id}` | From 0.14 on: [change a message](#change-a-message) that is on screen or planned |
 | `POST /api/admin/incidents/{id}/resolve` | Resolve |
 | `POST /api/admin/incidents/{id}/publish` | Approve a waiting message |
 | `DELETE /api/admin/incidents/{id}` | Delete, or discard a waiting message |
@@ -65,6 +66,21 @@ silent alarm, older version). `status`: `draft` (waiting for approval), `active`
 `created_by` / `resolved_by`: user name, `admin`, `api`, `monitoring:<source>`, `hub:<hub>`,
 `alarm:<user>@<computer>` or `schedule`.
 
+### Change a message
+
+`PUT /api/admin/incidents/{id}` (from 0.14 on) takes `title`, `message`, `severity`, `starts_at` and `ends_at`. What is left
+out stays. `"ends_at": null` removes the end. `starts_at` works only while the message is planned; `null` means now.
+
+```bash
+curl -X PUT https://status.example.com/api/admin/incidents/6f1c… \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"message":"Back from 3 pm.","version":0}'
+```
+
+`version` is optional: if it is not the `version` from the list, somebody has changed the message meanwhile and the answer
+is 409. Without the field the last change wins. 400 for other `targets`, silent alarms and messages from the service
+provider, 404 if the message is over. The list adds `version`, `changed_by` and `changed_at`.
+
 ## Monitoring
 
 | Call | Effect |
@@ -96,6 +112,11 @@ silent alarm, older version). `status`: `draft` (waiting for approval), `active`
 | `POST /api/admin/reach` `{"recipients":[["team:Finance"],["host:PC-*","user:anna"],[]]}` | From 0.14 on: [how many desks](recipients.md#how-many-desks) each list reaches right now, nobody twice: `{"reach":[{"count":12,"unknown":[]},…]}`. Empty list = everyone. `unknown` names recipients whose members the server does not know; `count` then covers only the rest. At most 200 lists of 50 recipients each |
 | `GET /api/admin/favourites` | From 0.14 on: [favourites](recipients.md#favourites) in their order: `{"favourites":[{"target","found"}],"max":8}`. `found: false` = no longer exists |
 | `POST /api/admin/favourites` `{"target","star":true}`, `{"target","star":false}` or `{"target","move":-1}` | Give or take a star, or move it (negative = to the front). Answers with the new list; 409 when all 8 are taken |
+| `POST /api/admin/targets/check` `{"targets":["team:Finance"]}` | From 0.14 on: which of these recipients no longer exist: `{"gone":[…]}`. Computers always count as existing |
+| `GET /api/admin/templates` | From 0.14 on: [templates](messages.md#templates) in their order: `{"templates":[{"id","name","title","message","severity","recipients","targets"}],"max":50}` |
+| `POST /api/admin/templates`, `PUT /api/admin/templates/{id}`, `DELETE /api/admin/templates/{id}` | Create, replace, delete a template. `recipients`: `choose` (when sending), `all` or `list` (those in `targets`); without the field it depends on whether `targets` is empty – empty means `choose` here, not everyone. Answers with the new list; 409 for a name in use or when there are 50 already |
+| `POST /api/admin/templates/{id}/move` `{"by":-1}` | Move it (negative = to the front) |
+| `POST /api/admin/templates/examples` | Add the examples whose names are not taken |
 
 ## Rules
 

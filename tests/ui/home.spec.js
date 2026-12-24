@@ -77,7 +77,7 @@ test('the page brings itself up to date and keeps the focus', async ({ page, api
   try {
     await signIn(page);
     await page.goto('/#incidents');
-    const button = page.locator('#active .item', { hasText: 'Klicktest eins' }).getByRole('button');
+    const button = page.locator('#active .item', { hasText: 'Klicktest eins' }).getByRole('button', { name: 'Als behoben markieren' });
     await button.focus();
     await send(api, { title: 'Klicktest zwei', severity: 'error' });
     await expect(page.locator('#active .item')).toHaveCount(2, { timeout: 10_000 });
