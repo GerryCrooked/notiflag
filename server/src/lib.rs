@@ -10,6 +10,7 @@ mod ai_template;
 pub mod alarm;
 mod backup;
 mod entra;
+mod favourites;
 pub mod glob;
 mod graph;
 mod hooks;
@@ -20,6 +21,7 @@ mod m365;
 mod mst;
 mod overdue;
 mod probe;
+mod reach;
 pub mod rulesets;
 mod shadow;
 pub mod sound;
@@ -130,6 +132,8 @@ pub struct Inner {
     identities: Mutex<entra::Identities>,
     /// Signalled when a new Entra ID recipient is chosen, so it is read at once.
     entra_wake: Notify,
+    /// Desks that have been given a running message.
+    delivered: Mutex<reach::Delivered>,
     ext: Option<Extension>,
 }
 pub type App = Arc<Inner>;
@@ -544,12 +548,21 @@ pub(crate) fn visible_with(i: &Incident, d: &Desk, teams: &[store::Team]) -> boo
 
 /// Whether one of these recipients is this desk; an empty list is nobody.
 pub(crate) fn matches_any(targets: &[String], d: &Desk, teams: &[store::Team]) -> bool {
-    targets.iter().any(|t| match t.split_once(':') {
-        Some(("team", name)) => teams
-            .iter()
-            .find(|team| team.name.eq_ignore_ascii_case(name.trim()))
-            .is_some_and(|team| team.targets.iter().any(|m| matches_target(m, d))),
-        _ => matches_target(t, d),
+    plain_targets(targets, teams).any(|t| matches_target(t, d))
+}
+
+/// These recipients, with the members in the place of each notification group. A group that does
+/// not exist has none.
+pub(crate) fn plain_targets<'a>(targets: &'a [String], teams: &'a [store::Team]) -> impl Iterator<Item = &'a str> {
+    targets.iter().flat_map(|t| {
+        let members: &[String] = match t.split_once(':') {
+            Some(("team", name)) => teams
+                .iter()
+                .find(|team| team.name.eq_ignore_ascii_case(name.trim()))
+                .map_or(&[], |team| team.targets.as_slice()),
+            _ => std::slice::from_ref(t),
+        };
+        members.iter().map(String::as_str)
     })
 }
 
@@ -683,9 +696,13 @@ async fn client_state(State(app): State<App>, headers: HeaderMap, Query(q): Quer
         entra: who.as_ref(),
         snapshot: Some(&snapshot),
     };
-    let incidents: Vec<Value> = live
+    let shown: Vec<&Incident> =
+        live.iter().filter(|i| visible_with(i, &desk, &teams) && !alarm::hidden_for(i, &user, &computer)).collect();
+    if !shown.is_empty() {
+        app.delivered.lock().unwrap().note(shown.iter().copied(), &computer, &user);
+    }
+    let incidents: Vec<Value> = shown
         .iter()
-        .filter(|i| visible_with(i, &desk, &teams) && !alarm::hidden_for(i, &user, &computer))
         .map(|i| {
             let mut v =
                 json!({"id": i.id, "title": i.title, "message": i.message, "severity": i.severity, "status": i.status});
@@ -875,13 +892,19 @@ async fn create_incident(State(app): State<App>, headers: HeaderMap, Json(form):
 
 async fn list_incidents(State(app): State<App>, headers: HeaderMap) -> Api {
     admin(&app, &headers)?;
+    let t = now();
     let list: Vec<Value> = {
         let db = app.db.lock().unwrap();
+        reach::flush(&app, &db);
+        let reached = store::reached(&db).map_err(internal)?;
         store::recent_incidents(&db, 200)
             .map_err(internal)?
             .into_iter()
             .map(|i| {
                 let mut v = json!(i);
+                // On how many desks it arrived; null where nobody counted.
+                let begun = matches!(i.status.as_str(), "active" | "resolved") && i.starts_at <= t;
+                v["reached"] = json!(reached.get(&i.id).filter(|_| begun));
                 if let Some(ext) = &app.ext {
                     (ext.decorate)(&db, &i, &mut v);
                 }
@@ -889,7 +912,7 @@ async fn list_incidents(State(app): State<App>, headers: HeaderMap) -> Api {
             })
             .collect()
     };
-    Ok(Json(json!({"incidents": list, "now": now()})))
+    Ok(Json(json!({"incidents": list, "now": t})))
 }
 
 fn change(app: &App, result: store::DbResult<usize>) -> Api {
@@ -1258,6 +1281,7 @@ async fn targets(State(app): State<App>, headers: HeaderMap) -> Api {
         .collect();
     computers.sort();
     let extra = app.ext.as_ref().map(|e| (e.targets)(&app));
+    let favourites = favourites::list(&app, &app.db.lock().unwrap())?;
     let dir = app.directory.read().unwrap();
     let mut users: Vec<&String> = dir.users.keys().collect();
     users.sort();
@@ -1268,7 +1292,7 @@ async fn targets(State(app): State<App>, headers: HeaderMap) -> Api {
     let mut out = json!({
         "entra": entra_names.map(|names| json!({"names": names, "stale": entra::stale(&app)})),
         "directory": app.cfg.ad.is_some(),
-        "teams": teams, "computers": computers,
+        "teams": teams, "computers": computers, "favourites": favourites, "favourites_max": favourites::MAX,
         "groups": dir.groups, "ous": dir.ous, "users": users,
         "last_sync": dir.last_sync, "last_error": dir.last_error,
     });
@@ -1299,6 +1323,7 @@ pub(crate) fn reload_after_restore(app: &App) -> Result<(), HttpError> {
         let db = app.db.lock().unwrap();
         let settings = sanitize(initial_settings(&db)).unwrap_or_default();
         store::save_settings(&db, &settings).map_err(internal)?;
+        *app.delivered.lock().unwrap() = reach::Delivered::load(&db).map_err(internal)?;
         (
             settings,
             store::teams(&db).map_err(internal)?,
@@ -1778,6 +1803,7 @@ async fn housekeeping_loop(app: App) {
         let result = {
             let db = app.db.lock().unwrap();
             let seen = take_seen(&db, &app.seen, None);
+            reach::flush(&app, &db);
             store::record_clients(&db, &seen).and_then(|_| store::housekeeping(&db, app.cfg.retention_days)).and_then(
                 |_| {
                     // The inbound log once a minute: after a change of the settings, at the latest then.
@@ -1848,6 +1874,7 @@ pub async fn run(ext: Option<Extension>) {
     let monitoring_rules = store::rules(&conn).expect("load monitoring rules");
     let ad_cfg = cfg.ad.clone();
     let entra_snapshot = entra::load(&conn).expect("load Entra ID recipients");
+    let delivered = reach::Delivered::load(&conn).expect("load where messages arrived");
     let entra_graph = cfg.entra.as_ref().map(|c| Arc::new(entra::connect(c)));
     i18n::init(&cfg.locales_dir);
     let app: App = Arc::new(Inner {
@@ -1874,6 +1901,7 @@ pub async fn run(ext: Option<Extension>) {
         entra: RwLock::new(entra_snapshot),
         identities: Mutex::new(entra::Identities::default()),
         entra_wake: Notify::new(),
+        delivered: Mutex::new(delivered),
         ext,
     });
     if let Some(adc) = ad_cfg {
@@ -1947,6 +1975,8 @@ pub async fn run(ext: Option<Extension>) {
         .route("/api/admin/sounds/{kind}", put(sound::upload).delete(sound::remove))
         .route("/api/sounds/{kind}", get(sound::download))
         .route("/api/admin/targets", get(targets))
+        .route("/api/admin/favourites", get(favourites::get).post(favourites::change))
+        .route("/api/admin/reach", post(reach::ask))
         .route("/api/admin/teams", get(list_teams).post(create_team))
         .route("/api/admin/teams/{id}", put(update_team).delete(delete_team))
         .route("/api/admin/deploy", get(deploy))

@@ -29,7 +29,9 @@ Eingang je Quelle.
 Auf einem neuen Server führt die Seite in drei Schritten zur ersten Meldung aus dem Monitoring: Computer anbinden, Quelle
 verbinden, Regel anlegen. Ist alles erledigt, verschwindet der Kasten.
 
-Jede Zeile zeigt, wer die Meldung angelegt, freigegeben und beendet hat und an wen sie geht.
+Jede Zeile zeigt, wer die Meldung angelegt, freigegeben und beendet hat und an wen sie geht. Ab 0.14 steht dort auch, an
+wie vielen Arbeitsplätzen sie **angekommen** ist: Der Server hat sie dorthin ausgeliefert. Ob jemand sie gelesen hat,
+weiß Notiflag nicht. Bei stillen Alarmen und bei Meldungen aus älteren Versionen fehlt die Zahl.
 
 ## Eine Meldung schreiben
 
@@ -40,14 +42,18 @@ Jede Zeile zeigt, wer die Meldung angelegt, freigegeben und beendet hat und an w
 | **Titel** | Höchstens 120 Zeichen. Steht groß auf der Leiste – kurz und für Anwender verständlich: „E-Mail ist gestört“ |
 | **Nachricht** | Optional, höchstens 1500 Zeichen. Was Anwender wissen oder tun sollen: „Wir arbeiten daran. Bitte keine Tickets dazu.“ |
 | **Dringlichkeit** | Störung, Einschränkung oder Hinweis (siehe unten) |
-| **Wer soll es sehen?** | **Alle**, eine Benachrichtigungsgruppe als Kachel oder über die Suche: weitere Benachrichtigungsgruppen, Computer und Muster wie `PC-LAGER-*`, mit Active Directory oder Entra ID auch Gruppen, OUs und Benutzer. Siehe [Empfänger](empfaenger.md) |
+| **Wer soll es sehen?** | **Alle**, ein [Favorit](empfaenger.md#favoriten) oder eine Benachrichtigungsgruppe als Kachel oder über die Suche: weitere Benachrichtigungsgruppen, Computer und Muster wie `PC-LAGER-*`, mit Active Directory oder Entra ID auch Gruppen, OUs und Benutzer. Siehe [Empfänger](empfaenger.md) |
 | **Zeitplan** (optional) | *Anzeigen ab* und *Automatisch beenden um* |
 
 Daneben siehst du, wie die Meldung auf der Leiste aussehen wird.
 
 **Senden** – die Meldung ist in etwa einer Sekunde auf den Bildschirmen. Es ist niemand vorausgewählt: Solange Titel oder
-Empfänger fehlen, ist der Knopf gesperrt und sagt, was fehlt. Bei **Alle** fragt Notiflag nach. Sagst du eine geplante
+Empfänger fehlen, ist der Knopf gesperrt und sagt, was fehlt. Bei **Alle** fragt Notiflag nach. Liegt *Anzeigen ab* in
+der Zukunft, heißt der Knopf **Einplanen**. Sagst du eine geplante
 Meldung ab, bevor sie beginnt, erscheint sie auf keinem Bildschirm, auch nicht als „Behoben“.
+
+Ab 0.14 steht am Knopf, wie viele das gerade erreicht: „An 38 Arbeitsplätze senden“ (siehe
+[Wie viele Arbeitsplätze?](empfaenger.md#wie-viele-arbeitsplätze)).
 
 Schreib nichts Vertrauliches in Meldungen: Welche Meldung ein Computer anzeigt, bestimmt die Auswahl der
 Empfänger – lesen könnte sie jeder mit dem Client-Token (siehe [Sicherheit und

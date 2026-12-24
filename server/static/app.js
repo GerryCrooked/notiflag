@@ -356,6 +356,68 @@ function picker(host, members, must, source, nobody, changed) {
 
 let pickers = {};
 
+// ---- how many desks, and stars ---------------------------------------------------------
+// The server counts: a desk is a user at a connected computer, and nobody counts twice.
+const reach = (() => {
+  const known = new Map(), key = (list) => JSON.stringify(list.map((x) => x.toLowerCase()).sort());
+  // Asks for lists of recipients; fresh: also for those it has a number for.
+  async function ask(lists, fresh) {
+    const want = [...new Map(lists.filter((l) => l.length <= 50).map((l) => [key(l), l]))].filter(([k]) => fresh || !known.has(k));
+    for (let n = 0; n < want.length; n += 200) {
+      const part = want.slice(n, n + 200);
+      let got = [];
+      try { got = (await api('POST', '/api/admin/reach', { recipients: part.map(([, l]) => l) })).reach; } catch { /* no number then */ }
+      part.forEach(([k], i) => (got[i] ? known.set(k, got[i]) : known.delete(k)));
+    }
+  }
+  const of = (list) => known.get(key(list));
+  const ofAddon = (target) => !!extKind(target.slice(0, target.indexOf(':')));
+  // Recipients nobody can count yet; those of an add-on are its own matter.
+  const unknown = (list) => ((of(list) || {}).unknown || []).filter((x) => !ofAddon(x));
+  const count = (list) => { const got = of(list); return got && !got.unknown.length ? got.count : null; };
+  const text = (list) => { const n = count(list); return unknown(list).length ? t('reach_unknown', 'Number unknown') : n === null ? '' : desks(n); };
+  const desks = (n) => fill(t('desks', '{n} desks', n), { n });
+  // Asks a moment after the last change, then draws. lists(): what is on the page.
+  function watch(lists, draw) {
+    let wait = null, asked = 0, all = false;
+    return (fresh) => {
+      all = all || !!fresh; clearTimeout(wait);
+      wait = setTimeout(async () => { if ($('side').hidden) return; /* signed out */ const n = ++asked, now = all; all = false; await ask(lists(), now); if (n === asked) draw(); }, 150);
+    };
+  }
+  return { count, unknown, text, watch };
+})();
+
+// What stands behind the kind in the label of a recipient.
+const shortLabel = (target) => { const label = targetLabel(target), cut = target === LOCAL ? -1 : label.indexOf(': '); return cut < 0 ? [label, ''] : [label.slice(cut + 2), label.slice(0, cut)]; };
+
+// Recipients with a star are the tiles above the search; the server keeps them for all admins.
+const stars = (() => {
+  const all = () => directory.favourites || [], max = () => directory.favourites_max || 8;
+  const at = (target) => all().findIndex((x) => x.target.toLowerCase() === target.toLowerCase());
+  const can = (target) => /^(team|group|ou|entra-group):/.test(target);
+  const note = (error) => { for (const el of document.querySelectorAll('.starnote')) {
+    el.textContent = error || t('star_hint', 'Stars show up as tiles when sending.') + ' ' + fill(t('star_count', '{n} of {max} used.'), { n: all().length, max: max() });
+    el.classList.toggle('bad', !!error);
+  } };
+  function draw() {
+    for (const el of document.querySelectorAll('[data-star]')) { const on = at(el.dataset.star) >= 0; el.setAttribute('aria-pressed', String(on)); el.textContent = on ? '\u2605' : '\u2606'; }
+    note();
+  }
+  async function change(target, what) {
+    let got;
+    try { got = await api('POST', '/api/admin/favourites', { target, ...what }); } catch (e) { return note(e.message); }
+    directory.favourites = got.favourites;
+    draw(); compose.bar(); teams.redraw();
+  }
+  const button = (target) => {
+    const on = at(target) >= 0, label = fill(t('star_give', 'Show {name} as a tile'), { name: shortLabel(target)[0] });
+    return h('button', { type: 'button', class: 'star', 'data-star': target, 'aria-pressed': String(on), 'aria-label': label, title: label,
+      onclick: () => change(target, { star: at(target) < 0 }) }, on ? '\u2605' : '\u2606');
+  };
+  return { all, at, can, button, draw, move: (target, by) => change(target, { move: by }) };
+})();
+
 // ---- entries not saved yet ----------------------------------------------------------
 // Every form, and what it held when it was last filled or saved; the settings keep that per page (setPages).
 // They are filled from the server again when their page is opened: leaving them with changes asks first. A new message
@@ -450,6 +512,9 @@ function incidentRow(i, now) {
       + by(i.resolved_by) : null,
     // For a discarded hub message, ends_at is when the provider resolved it too.
     discarded && i.ends_at ? t('provider_resolved', 'resolved by the service provider') + ' ' + when(i.ends_at) : null,
+    // Whether it arrived; messages for others than this server's own computers are counted there.
+    typeof i.reached === 'number' && !waiting && !calledOff && !i.targets.some((x) => extKind(x.slice(0, x.indexOf(':'))))
+      ? fill(t('arrived_at', 'arrived on {n} desks', i.reached), { n: i.reached }) : null,
     ...alarmMeta(i, done),
     ...ext.meta.flatMap((fn) => fn(i) || []),
   ].filter(Boolean).map((p) => (p instanceof Node ? p : h('span', {}, p)));
@@ -693,16 +758,34 @@ const compose = (() => {
   let entra = { q: '', rows: [], problem: '' }, wait = null, sending = false;
   const toggle = (target) => pickers.incident.toggle(target);
 
+  // Everyone, and the recipients with a star; without stars the first groups.
   function tiles() {
-    const box = $('iTiles'), list = [[LOCAL, everyone()], ...(directory.teams || []).slice(0, TILES).map((n) => ['team:' + n, n])];
+    const box = $('iTiles'), starred = stars.all();
+    const list = [[LOCAL, true], ...(starred.length ? starred.map((x) => [x.target, x.found]) : (directory.teams || []).slice(0, TILES).map((n) => ['team:' + n, true]))]
+      .map(([target, found]) => [target, target === LOCAL ? everyone() : shortLabel(target)[0], found]);
     const key = JSON.stringify([list, meta.language]);
     if (box.dataset.key !== key) {
       const at = box.contains(document.activeElement) ? document.activeElement.dataset.target : null;
       box.dataset.key = key;
-      box.replaceChildren(...list.map(([target, name]) => h('button', { type: 'button', 'data-target': target, onclick: () => toggle(target) }, name)));
+      box.replaceChildren(...list.map(([target, name, found]) => h('button', { type: 'button', 'data-target': target, disabled: found ? null : '', title: target === LOCAL ? null : targetLabel(target), onclick: () => toggle(target) },
+        h('span', {}, name), found ? h('small', { 'data-count': target }) : h('small', {}, t('favourite_gone', 'not found')))));
       if (at) [...box.children].find((b) => b.dataset.target === at)?.focus({ preventScroll: true });
     }
     for (const b of box.children) b.setAttribute('aria-pressed', String(pickers.incident.has(b.dataset.target)));
+  }
+
+  // How many desks: beside every recipient offered, and on the button for those chosen together.
+  const listOf = (target) => (target === LOCAL ? [] : [target]);
+  const offered = () => [...document.querySelectorAll('#incidentForm [data-count]')];
+  const count = reach.watch(() => { const now = pickers.incident.chosen(); return [...offered().map((el) => listOf(el.dataset.count)), ...(now ? [now] : [])]; }, () => { numbers(); button(); });
+  function numbers() { for (const el of offered()) { const list = listOf(el.dataset.count), text = (reach.count(list) === 0 && strange(el.dataset.count)) || reach.text(list); if (el.textContent !== text) el.textContent = text; } }
+  // A computer or a pattern typed that reaches nobody and fits none of the computers known: often a typing mistake.
+  function strange(target) {
+    const all = directory.computers;
+    if (!target.startsWith('host:') || !all || all.length >= 5000) return ''; // the server names no more than that
+    const name = target.slice(5), pattern = /[*?]/.test(name);
+    const fits = new RegExp('^' + name.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.') + '$', 'i');
+    return all.some((c) => fits.test(c)) ? '' : pattern ? t('pattern_no_match', 'fits no computer at present') : t('computer_unknown', 'not known');
   }
 
   // Everything known that fits, a name of a computer as typed (also with * and ?), and Entra ID.
@@ -718,15 +801,18 @@ const compose = (() => {
   }
   function find() {
     const q = $('iSearch').value.trim(), box = $('iFound');
-    box.hidden = !q;
+    box.hidden = !q; $('iStars').hidden = true;
     if (!q) return box.replaceChildren();
     const rows = matches(q);
     box.replaceChildren(...rows.map((target) => {
       const input = h('input', { type: 'checkbox', 'data-target': target, onchange: () => toggle(target) });
-      const label = targetLabel(target), cut = target === LOCAL ? -1 : label.indexOf(': ');
-      return h('label', { class: 'check', title: target === LOCAL ? null : target.slice(target.indexOf(':') + 1) }, input,
-        h('span', {}, cut < 0 ? label : label.slice(cut + 2), cut < 0 ? null : h('small', { class: 'hint' }, ' ' + label.slice(0, cut))));
+      const [name, kind] = shortLabel(target);
+      return h('div', { class: 'hit' }, h('label', { class: 'check', title: target === LOCAL ? null : target.slice(target.indexOf(':') + 1) }, input,
+        h('span', {}, name, kind ? h('small', { class: 'hint' }, ' ' + kind) : null), h('small', { class: 'hint', 'data-count': target })),
+      stars.can(target) ? stars.button(target) : null);
     }));
+    $('iStars').hidden = !box.querySelector('.star');
+    numbers(); count();
     if (!rows.length) box.append(h('div', { class: 'empty' }, t('no_match', 'No match.')));
     if (entra.q === q && entra.problem) box.append(h('div', { class: 'empty' }, 'Entra ID: ' + entra.problem));
     checks();
@@ -760,13 +846,18 @@ const compose = (() => {
   }
   function bar() {
     if (!pickers.incident || !$('iTiles')) return; // still starting
-    tiles(); checks();
-    const lack = missing();
+    tiles(); checks(); numbers(); button(); count();
+  }
+  function button() {
+    const lack = missing(), now = pickers.incident.chosen(), at = startsLater();
     $('iSend').setAttribute('aria-disabled', String(!!lack || sending));
-    const why = lack ? lack[0] : '';
+    // Sending is possible all the same: they see it once they are there.
+    const n = now ? reach.count(now) : null, unknown = now ? reach.unknown(now) : [];
+    const why = lack ? lack[0] : unknown.length ? fill(t('reach_unknown_who', 'How many this reaches is unknown: {names}'), { names: unknown.map((x) => shortLabel(x)[0]).join(', ') })
+      : n === 0 ? t('reach_nobody', 'None of them is connected right now.') : '';
     if ($('iWhy').textContent !== why) $('iWhy').textContent = why;
-    const at = startsLater();
-    $('iSend').textContent = at ? t('send_planned', 'Schedule') : t('send', 'Send');
+    const text = n ? fill(at ? t('plan_for_desks', 'Schedule for {n} desks', n) : t('send_to_desks', 'Send to {n} desks', n), { n }) : at ? t('send_planned', 'Schedule') : t('send', 'Send');
+    if ($('iSend').textContent !== text) $('iSend').textContent = text;
     $('iHint').textContent = at ? fill(t('new_incident_planned', 'Appears on the chosen screens from {when}.'), { when: when(at) })
       : t('new_incident_hint', 'Appears on the chosen screens within a second.');
   }
@@ -813,9 +904,14 @@ const compose = (() => {
     });
     $('iFound').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.click(); } });
     $('iCancel').addEventListener('click', () => { if (!drafts.mayDrop('incident')) return; empty(); home(); });
+    setInterval(() => { if (here.sub === 'new' && !document.hidden) count(true); }, 15000);
   }
   // On the hub the recipients have fields of their own: they are open from the start.
-  function shown() { if (ext.kinds.length) pickers.incident.open(); bar(); }
+  async function shown() {
+    if (ext.kinds.length) pickers.incident.open();
+    bar(); count(true);
+    await refreshDirectory(); stars.draw(); bar(); // stars and groups of other admins
+  }
   return { init, bar, find, shown };
 })();
 
@@ -2904,8 +3000,19 @@ async function refreshDirectory() {
 // The groups: a list, and beside it the group chosen. Has what the editor of the rules asks of a rule list.
 const teams = (() => {
   let list = [], places = null, asked = 0;
-  const find = (id) => list.find((x) => x.id === id);
   const lc = (x) => x.toLowerCase();
+  // A group or OU of the directory stands in the list like one of one's own, but only to look at.
+  const foreign = (target) => ({ id: target, foreign: true, name: shortLabel(target)[0], targets: [target] });
+  const find = (id) => list.find((x) => x.id === id) || (id && stars.can(id) ? foreign(id) : undefined);
+  const targetOf = (team) => (team.foreign ? team.id : 'team:' + team.name);
+  // Those with a star; the search finds all others.
+  function fromDirectory(text) {
+    const known = [...(directory.groups || []).map((x) => 'group:' + x), ...(directory.ous || []).map((x) => 'ou:' + x),
+      ...Object.keys((directory.entra || {}).names || {}).filter((x) => x.startsWith('entra-group:'))];
+    const starred = stars.all().map((x) => x.target).filter((x) => !x.startsWith('team:'));
+    return [...new Map([...starred, ...(text ? known : [])].map((x) => [lc(x), x])).values()].map(foreign)
+      .filter((x) => !text || lc(x.name).includes(text)).slice(0, 50);
+  }
   // Where groups are named: both kinds of rules, sources, settings, and messages that are not over.
   async function lookUp() {
     const n = ++asked;
@@ -2915,7 +3022,7 @@ const teams = (() => {
     if (n !== asked) return;
     const found = new Map();
     const note = (targets, kind, name, visit) => {
-      for (const x of new Set(targets.filter((y) => y.startsWith('team:')).map(lc))) (found.get(x) || found.set(x, []).get(x)).push({ kind, name, visit });
+      for (const x of new Set(targets.filter(stars.can).map(lc))) (found.get(x) || found.set(x, []).get(x)).push({ kind, name, visit });
     };
     const steps = (x) => x.flatMap((step) => step.targets || []);
     note([...s.alarm_targets, ...s.alarm_fallback_targets, ...steps(s.alarm_escalation)], t('alarm', 'Silent alarm'), t('alarm_rest', 'For everyone else'),
@@ -2931,8 +3038,26 @@ const teams = (() => {
     places = found;
     draw(); drawPlaces();
   }
-  const placesOf = (team) => places.get(lc('team:' + team.name)) || [];
-  const usedText = (team) => { const n = placesOf(team).length; return n ? fill(t('team_used', 'Used: {count}'), { count: n }) : t('team_unused', 'Not used'); };
+  const placesOf = (team) => places.get(lc(targetOf(team))) || [];
+  const usedText = (team) => { const n = placesOf(team).length; return n ? fill(t('used_times', 'used {n} times', n), { n }) : t('not_used', 'Not used'); };
+  // Numbers: beside every group in the list, and for what is entered in the form.
+  const entered = () => { const team = find(teamDesk.id()); return team && team.foreign ? team.targets : pickers.team.peek(); };
+  const count = reach.watch(() => [...shownRows().map((x) => [targetOf(x)]), ...(entered().length ? [entered()] : [])], () => { draw(); drawReach(); });
+  function drawReach() {
+    const now = entered(), n = now.length ? reach.count(now) : null, unknown = now.length ? reach.unknown(now) : [];
+    $('tReach').replaceChildren(...(!now.length ? [h('p', { class: 'hint' }, t('team_reach_new', 'The number appears here once somebody belongs to it.'))]
+      : unknown.length ? [h('p', {}, fill(t('reach_unknown_who', 'How many this reaches is unknown: {names}'), { names: unknown.map((x) => shortLabel(x)[0]).join(', ') }))]
+      : n === null ? [h('p', { class: 'hint' }, '…')] : [h('p', { class: 'big' }, h('strong', {}, String(n)), ' ' + t('desks_word', 'desks', n)), h('p', { class: 'hint' }, t('team_reach_hint', 'On a terminal server every user signed in counts. Nobody counts twice.'))]));
+    drawTile();
+  }
+  // The place of its tile, for a group with a star.
+  function drawTile() {
+    const team = find(teamDesk.id()), at = team ? stars.at(targetOf(team)) : -1, all = stars.all().length;
+    $('tTile').hidden = at < 0 || all < 2;
+    $('tFront').setAttribute('aria-disabled', String(at <= 0)); $('tBack').setAttribute('aria-disabled', String(at >= all - 1));
+    $('tTileAt').textContent = fill(t('tile_at', 'Tile {n} of {all}'), { n: at + 1, all });
+  }
+  function move(by, button) { if (button.getAttribute('aria-disabled') !== 'true') stars.move(targetOf(find(teamDesk.id())), by); }
   function drawPlaces() {
     const team = find(teamDesk.id()), box = $('tPlaces');
     if (!team || !places) return box.replaceChildren(h('p', { class: 'hint' }, team ? '…' : t('team_places_new', 'It is listed here once the group is used.')));
@@ -2941,22 +3066,32 @@ const teams = (() => {
       : [h('p', { class: 'hint' }, t('team_places_none', 'Nowhere yet: choose it as a recipient in a rule or a message.'))]),
       ...(at.length > SHOWN ? [h('p', { class: 'hint' }, fill(t('team_places_more', 'and {count} more'), { count: at.length - SHOWN }))] : []));
   }
-  function draw() {
-    const box = $('teams'), text = lc($('tFilter').value.trim());
-    const shown = list.filter((x) => !text || lc([x.name, ...x.targets.map(targetLabel)].join(' ')).includes(text));
-    const at = document.activeElement, focus = box.contains(at) && at.dataset.team;
-    box.replaceChildren(...(shown.length ? shown.map((x) => h('button', { type: 'button', class: 'team' + (x.id === teamDesk.id() ? ' chosen' : ''), 'data-team': x.id, 'aria-pressed': String(x.id === teamDesk.id()), onclick: () => teamDesk.choose(x) },
-      h('strong', {}, x.name), h('small', {}, x.targets.slice(0, 3).map(targetLabel).join(', ') + (x.targets.length > 3 ? ' +' + (x.targets.length - 3) : '')),
-      h('small', {}, [places ? usedText(x) : '', meta.uplink && x.shared ? t('team_shared', 'shared') : ''].filter(Boolean).join(' · '))))
-      : [h('div', { class: 'empty' }, list.length ? t('no_match', 'No match.') : t('no_teams', 'Your groups are listed here. “New group” creates the first one.'))]));
-    if (focus) focusOn(focus);
+  const wanted = () => lc($('tFilter').value.trim());
+  const ownRows = () => { const text = wanted(); return list.filter((x) => !text || lc([x.name, ...x.targets.map(targetLabel)].join(' ')).includes(text)); };
+  const shownRows = () => [...ownRows(), ...fromDirectory(wanted())];
+  function row(x) {
+    const target = targetOf(x), on = x.id === teamDesk.id(), gone = x.foreign && stars.all().some((s) => s.target === target && !s.found);
+    const members = x.foreign ? shortLabel(target)[1] : x.targets.slice(0, 3).map(targetLabel).join(', ') + (x.targets.length > 3 ? ' +' + (x.targets.length - 3) : '');
+    return h('div', { class: 'teamrow' + (on ? ' chosen' : '') },
+      h('button', { type: 'button', class: 'team', 'data-team': x.id, 'aria-pressed': String(on), onclick: () => teamDesk.choose(x) },
+        h('strong', {}, x.name), h('small', {}, members),
+        h('small', {}, [gone ? t('favourite_gone', 'not found') : reach.text([target]), places ? usedText(x) : '', meta.uplink && x.shared ? t('team_shared', 'shared') : ''].filter(Boolean).join(' · '))),
+      stars.button(target));
   }
-  const focusOn = (id) => [...$('teams').children].find((el) => el.dataset.team === id)?.focus({ preventScroll: true });
+  function draw() {
+    const box = $('teams'), own = ownRows(), others = fromDirectory(wanted()), at = document.activeElement;
+    const focus = box.contains(at) && (at.dataset.team ? ['team', at.dataset.team] : ['star', at.dataset.star]);
+    const head = (text) => h('h3', { class: 'teamsec' }, text);
+    box.replaceChildren(...(own.length || others.length ? [...(others.length && own.length ? [head(t('teams_own', 'Your groups'))] : []), ...own.map(row), ...(others.length ? [head(t('teams_directory', 'From the directory'))] : []), ...others.map(row)]
+      : [h('div', { class: 'empty' }, list.length ? t('no_match', 'No match.') : t('no_teams', 'Your groups are listed here. “New group” creates the first one.'))]));
+    if (focus) [...box.querySelectorAll('button')].find((el) => el.dataset[focus[0]] === focus[1])?.focus({ preventScroll: true });
+  }
+  const focusOn = (id) => [...$('teams').querySelectorAll('.team')].find((el) => el.dataset.team === id)?.focus({ preventScroll: true });
   async function load() {
     let d;
     try { d = await api('GET', '/api/admin/teams'); } catch (e) { return alertError(e); }
     list = d.teams;
-    draw(); teamDesk.follow(); drawPlaces();
+    draw(); teamDesk.follow(); drawPlaces(); drawReach(); count(true);
     const shared = list.filter((team) => team.shared).map((team) => team.name);
     $('sHubGroups').textContent = shared.length
       ? fill(t('hub_sees_groups', 'Your service provider sees these groups: {groups}'), { groups: shared.join(', ') })
@@ -2981,16 +3116,27 @@ const teams = (() => {
     say('teamMsg', fill(t('team_deleted', 'Group “{name}” deleted.'), { name: team.name }), true);
     return true;
   }
-  $('tFilter').addEventListener('input', draw);
-  return { load, lookUp, store, remove, find, all: () => list, redraw: () => { draw(); drawPlaces(); }, reveal: () => { $('tFilter').value = ''; }, focus: focusOn };
+  $('tFilter').addEventListener('input', () => { draw(); count(); });
+  $('tFront').addEventListener('click', (ev) => move(-1, ev.currentTarget));
+  $('tBack').addEventListener('click', (ev) => move(1, ev.currentTarget));
+  return { load, lookUp, store, remove, find, count, all: () => list, redraw: () => { draw(); drawPlaces(); drawReach(); count(); }, entered: () => { drawReach(); count(); }, reveal: () => { $('tFilter').value = ''; }, focus: focusOn };
 })();
 function fillTeam(team) {
   $('teamForm').reset(); pickers.team.clear();
-  if (team) { $('tName').value = team.name; pickers.team.set(team.targets); $('tShared').checked = team.shared; }
+  const foreign = !!(team && team.foreign);
+  $('teamForm').classList.toggle('foreign', foreign);
+  if (foreign) {
+    $('tForeign').textContent = shortLabel(team.id)[1] + '. ' + t('directory_members', 'Its members are kept in the directory, not here.');
+    $('tForeignWho').textContent = team.id.startsWith('ou:') ? t('directory_all_users', 'All users in it and below.') : t('directory_all_members', 'All members, also those of nested groups.');
+  } else if (team) { $('tName').value = team.name; pickers.team.set(team.targets); $('tShared').checked = team.shared; }
 }
 const readTeam = () => ({ name: $('tName').value, targets: pickers.team.get(), ...(meta.uplink ? { shared: $('tShared').checked } : {}) });
 function teamBar() {
-  if (teamDesk) teamDesk.bar({ heading: 'teamHeading', save: 'teamSave', cancel: 'teamCancel', remove: 'teamDelete' });
+  if (!teamDesk) return;
+  teamDesk.bar({ heading: 'teamHeading', save: 'teamSave', cancel: 'teamCancel', remove: 'teamDelete' });
+  const team = teams.find(teamDesk.id());
+  if (team && team.foreign) $('teamHeading').textContent = team.name;
+  teams.entered();
 }
 
 // The forms are filled from the server, except those with changes not saved yet. force: fill them all the same.
@@ -3344,7 +3490,7 @@ function loadPage() {
   if (tab === 'settings' || (tab === 'rules' && sub === 'alarm')) loadSettings();
   if (tab === 'settings' && sub === 'backup') backups.load();
   if (tab === 'deploy' && sub === 'overview') every(computers.load, 15);
-  if (tab === 'deploy' && sub === 'groups') { teams.load(); teams.lookUp(); refreshDirectory(); }
+  if (tab === 'deploy' && sub === 'groups') { teams.load(); teams.lookUp(); refreshDirectory().then(() => { stars.draw(); teams.redraw(); }); timer = setInterval(() => teams.count(true), 15000); }
   if (tab === 'deploy' && sub === 'install') loadDeploy();
   const added = ext.loaders[tab];
   if (added) { added.load(); if (added.every) timer = setInterval(added.load, added.every * 1000); }

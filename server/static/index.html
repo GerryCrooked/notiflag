@@ -331,8 +331,14 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
 #pcFacts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:14px 0 18px;font-size:.93rem}#pcFacts dt{color:var(--soft)}#pcFacts dd{margin:0;overflow-wrap:anywhere}#pcFacts .st{font-weight:600}
 #pcBox h2{overflow-wrap:anywhere}#pcBox h2:focus{outline:none}#pcBox .acts{display:flex;flex-wrap:wrap;gap:8px}
 /* Groups */
-.team{display:block;width:100%;padding:10px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
-.team:first-child{border-top:0}.team:focus-visible{outline-offset:-2px}.team.chosen{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
+.teamrow{display:flex;border-top:1px solid var(--line)}.teamrow:first-child{border-top:0}.teamrow.chosen{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
+.teamsec{margin:0;padding:9px 14px;border-top:1px solid var(--line);background:var(--sunk);font-size:.87rem}.teamsec:first-child{border-top:0}
+.star{flex:none;width:46px;min-height:44px;border:0;background:none;color:var(--soft);font:inherit;font-size:1.3rem;line-height:1;cursor:pointer}.star[aria-pressed=true]{color:var(--amber-text)}.star:hover{color:var(--ink)}.star:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.starnote.bad{color:var(--red)}
+form.foreign .own,form:not(.foreign) .theirs{display:none}
+#tReach .big{margin:10px 0 0}#tReach .big strong{font-size:2rem;line-height:1}#tTile{margin-top:14px}#tTile p{margin:0 0 6px}#tTile .btn{min-height:40px;margin:0 6px 6px 0}
+.team{flex:1;min-width:0;padding:10px 4px 10px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.team:focus-visible{outline-offset:-2px}
 .team strong{display:block}.team:hover strong{text-decoration:underline;text-underline-offset:3px}.team small{display:block;color:var(--soft)}
 #tSharedBox{margin-top:14px}
 .place{display:block;width:100%;margin-top:8px;padding:8px 12px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
@@ -403,7 +409,9 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
 @media(max-width:1100px){.grid.writing{grid-template-columns:minmax(0,1fr)}.writing>.stage{position:static;order:-1;display:flex;gap:18px;margin-bottom:16px}.writing .screen{flex:0 0 230px;border-width:4px}.writing .stage-text{margin:0}.writing .stage-text p{margin-top:4px}}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:8px}
 .tiles button{font:inherit;font-size:.92rem;font-weight:600;color:inherit;text-align:left;min-height:44px;padding:9px 12px;border:1px solid var(--field);border-radius:8px;background:var(--surface);cursor:pointer;overflow-wrap:anywhere;hyphens:auto}
-.tiles button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--sunk)}.tiles button[aria-pressed=true]::after{content:" \2713"}
+.tiles button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--sunk)}.tiles button[aria-pressed=true] span::after{content:" \2713"}
+.tiles small{display:block;font-weight:400;color:var(--soft);font-size:.87em}.tiles button:disabled{opacity:1;cursor:default;border-style:dashed;color:var(--soft)}
+.hit{display:flex;align-items:center}.hit .check{flex:1;min-width:0;align-items:center;min-height:40px}.hit .check span{flex:1;min-width:0;overflow-wrap:anywhere}.hit .check span small{display:inline;margin:0}.hit small[data-count]{flex:none;max-width:45%;margin:0;text-align:right}#iStars{margin:6px 0 0}
 .tiles button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 #iFound{max-height:240px;scroll-margin:20px 0 110px}#iTargets [data-all]{display:none}#iTargets .folded{margin-top:8px}#iTargets .chip{font-size:.87rem}
 .sendbar{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:20px -22px -22px;padding:14px 22px;background:var(--surface);border-top:1px solid var(--line);border-radius:0 0 12px 12px}
@@ -512,6 +520,7 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
           <div class="tiles" id="iTiles" role="group" aria-labelledby="iWhoLabel"></div>
           <input type="search" id="iSearch" autocomplete="off" data-i18n-placeholder="recipient_search" placeholder="Search for more, e.g. a group, a user or PC-*" data-i18n-aria="recipient_search" aria-label="Search for more, e.g. a group, a user or PC-*">
           <div class="checklist" id="iFound" hidden></div>
+          <p class="hint starnote" id="iStars" role="status" hidden></p>
           <div id="iTargets" class="fold shut"></div>
           <details>
             <summary data-i18n="schedule">Schedule (optional)</summary>
@@ -905,6 +914,7 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
         <div class="listtools">
           <input id="tFilter" type="search" data-i18n-placeholder="team_search" placeholder="Find a group" data-i18n-aria="team_search" aria-label="Find a group">
           <p class="hint" data-i18n="teams_hint" data-i18n-hub="teams_hint_hub">Computers and users under one name, to choose as a recipient.</p>
+          <p class="hint starnote" role="status"></p>
         </div>
         <div class="rules" id="teams"></div>
       </div>
@@ -912,22 +922,31 @@ td.old,#pcFacts .old{color:var(--amber-text);font-weight:600}
         <button type="button" class="btn small ghost tolist">‹ <span data-i18n="rules_to_list">Back to the list</span></button>
         <h2 id="teamHeading" data-i18n="team_new">New group</h2>
         <form id="teamForm">
-          <label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" autocomplete="off" required>
-          <div id="tSharedBox" hidden>
+          <div class="own"><label for="tName" data-i18n="name">Name</label><input id="tName" maxlength="60" autocomplete="off" required></div>
+          <p class="theirs" id="tForeign"></p>
+          <div id="tSharedBox" class="own" hidden>
             <label class="check"><input id="tShared" type="checkbox" aria-describedby="tSharedHint"><span data-i18n="team_share">Share with the service provider</span></label>
             <p class="hint" id="tSharedHint" data-i18n="team_share_hint">The service provider sees the name and can send messages to this group, but not who is in it.</p>
           </div>
           <div class="flow">
             <div class="flowstep" role="group" aria-labelledby="tStep1">
               <h3 id="tStep1"><span class="num">1</span><span data-i18n="team_step_who">Who belongs to it?</span></h3>
-              <div class="who" id="tTargets"></div>
+              <div class="who own" id="tTargets"></div>
+              <p class="theirs" id="tForeignWho"></p>
+            </div>
+            <div class="flowstep" role="group" aria-labelledby="tStep3">
+              <h3 id="tStep3"><span class="num">2</span><span data-i18n="team_step_reach">Who does it reach right now?</span></h3>
+              <div id="tReach"></div>
+              <div id="tTile" hidden><p id="tTileAt"></p>
+                <button type="button" class="btn small ghost" id="tFront" data-i18n="move_front">Further to the front</button>
+                <button type="button" class="btn small ghost" id="tBack" data-i18n="move_back">Further to the back</button></div>
             </div>
             <div class="flowstep" role="group" aria-labelledby="tStep2">
-              <h3 id="tStep2"><span class="num">2</span><span data-i18n="team_step_where">Where is it used?</span></h3>
+              <h3 id="tStep2"><span class="num">3</span><span data-i18n="team_step_where">Where is it used?</span></h3>
               <div id="tPlaces"></div>
             </div>
           </div>
-          <div class="savebar">
+          <div class="savebar own">
             <button class="btn" id="teamSave" data-i18n="create">Create</button>
             <button type="button" class="btn ghost" id="teamCancel" data-i18n="cancel" hidden>Cancel</button>
             <div class="msg" id="teamMsg" role="status"></div>

@@ -343,7 +343,7 @@ test('an add-on keeps its page, its recipients and its details', async ({ page, 
     // Its recipient kind, and nothing is sent without a chosen recipient.
     await page.locator('#messageNew').click();
     await expect(page.locator('#iTargets .chips')).toContainText('Noch niemand gewählt');
-    await expect(page.locator('#iTiles button').first()).toHaveText('Nur Rechner direkt an diesem Hub');
+    await expect(page.locator('#iTiles button span').first()).toHaveText('Nur Rechner direkt an diesem Hub');
     await page.locator('#iTitle').fill('Klicktest Kunde');
     await expect(page.locator('#iSend')).toHaveAttribute('aria-disabled', 'true');
     await page.locator('#iTargets select').selectOption('customer');

@@ -60,7 +60,8 @@ A message in the answer and in the list:
   "created_by": "api", "approved_by": null, "resolved_by": null }
 ```
 
-`status`: `draft` (waiting for approval), `active`, `resolved`, `discarded`. `severity` can also be `alarm` for alarms.
+`reached` (from 0.14 on, only in the list): on how many desks the message arrived; `null` if nobody counted (not begun yet,
+silent alarm, older version). `status`: `draft` (waiting for approval), `active`, `resolved`, `discarded`. `severity` can also be `alarm` for alarms.
 `created_by` / `resolved_by`: user name, `admin`, `api`, `monitoring:<source>`, `hub:<hub>`,
 `alarm:<user>@<computer>` or `schedule`.
 
@@ -92,6 +93,9 @@ A message in the answer and in the list:
 | `GET /api/admin/sounds`, `PUT /api/admin/sounds/{kind}` (WAV), `DELETE /api/admin/sounds/{kind}` | Own sounds; `{kind}` = `alarm`, `error`, `warning`, `info`, `resolved` |
 | `GET /api/admin/teams`, `POST /api/admin/teams` `{"name","targets","shared"}`, `PUT/DELETE /api/admin/teams/{id}` | Notification groups. `shared`: shared with the service provider; left out, it is `false` for a new group and unchanged for an existing one. `DELETE` answers 409 while settings, a rule, a source or an open message uses the group. A new name applies in all of them at once |
 | `GET /api/admin/targets` | Recipient suggestions: computers, groups, OUs, users, notification groups |
+| `POST /api/admin/reach` `{"recipients":[["team:Finance"],["host:PC-*","user:anna"],[]]}` | From 0.14 on: [how many desks](recipients.md#how-many-desks) each list reaches right now, nobody twice: `{"reach":[{"count":12,"unknown":[]},…]}`. Empty list = everyone. `unknown` names recipients whose members the server does not know; `count` then covers only the rest. At most 200 lists of 50 recipients each |
+| `GET /api/admin/favourites` | From 0.14 on: [favourites](recipients.md#favourites) in their order: `{"favourites":[{"target","found"}],"max":8}`. `found: false` = no longer exists |
+| `POST /api/admin/favourites` `{"target","star":true}`, `{"target","star":false}` or `{"target","move":-1}` | Give or take a star, or move it (negative = to the front). Answers with the new list; 409 when all 8 are taken |
 
 ## Rules
 

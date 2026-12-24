@@ -4,7 +4,8 @@ const { test, expect, signIn, checkPage } = require('./fixtures');
 
 const clear = async (api) => { for (const i of (await (await api.get('/api/admin/incidents')).json()).incidents) await api.delete('/api/admin/incidents/' + i.id); };
 const active = async (api, title) => (await (await api.get('/api/admin/incidents')).json()).incidents.find((i) => i.title === title);
-const tile = (page, name) => page.locator('#iTiles').getByRole('button', { name, exact: true });
+// A tile has the name and, below it, how many desks it reaches.
+const tile = (page, name) => page.locator('#iTiles button', { has: page.locator('span', { hasText: new RegExp(`^${name}$`) }) });
 
 test.describe('a message by hand', () => {
   const teams = [];
@@ -29,7 +30,7 @@ test.describe('a message by hand', () => {
     await expect(page.locator('#iTitle')).toBeFocused();
     const send = page.locator('#iSend'), why = page.locator('#iWhy');
     await expect(page.locator('#iTiles [aria-pressed="true"]')).toHaveCount(0);
-    await expect(page.locator('#iTiles button').first()).toHaveText('Alle');
+    await expect(page.locator('#iTiles button span').first()).toHaveText('Alle');
     expect(await page.locator('#iTiles button').count()).toBeLessThanOrEqual(9); // everyone and at most eight groups
     await expect(send).toHaveAttribute('aria-disabled', 'true');
     await expect(why).toHaveText('Gib zuerst einen Titel ein.');
@@ -47,7 +48,8 @@ test.describe('a message by hand', () => {
     await tile(page, 'Klicktest 2').click();
     await expect(tile(page, 'Alle')).toHaveAttribute('aria-pressed', 'false');
     await expect(send).toHaveAttribute('aria-disabled', 'false');
-    await expect(why).toHaveText('');
+    await expect(why).toHaveText('Gerade ist niemand davon verbunden.'); // no reason not to send
+    await expect(send).toHaveText('Senden');
     await page.locator('#iSeverity [data-v="info"]').click();
     await expect(page.locator('#iSeverity [data-v="info"]')).toBeFocused();
     await send.click();
@@ -132,6 +134,87 @@ test.describe('a message by hand', () => {
     await page.locator('#messageNew').click();
     await expect(page.locator('#iTitle')).toHaveValue('');
     await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  const desk = (request, user, computer) => request.get(`/api/client/state?user=${user}&computer=${computer}`, { headers: { Authorization: 'Bearer ' + process.env.UI_TEST_CLIENT } });
+
+  test('how many desks it goes to, and on how many it arrived', async ({ page, api, request }) => {
+    const seats = () => Promise.all([['anna', 'PC-K1-1'], ['anna', 'TS-KLICK'], ['ben', 'TS-KLICK'], ['cem', 'PC-K2-1']].map(([u, c]) => desk(request, u, c)));
+    await seats();
+    await signIn(page);
+    await page.goto('/#incidents/new');
+    await page.locator('#iTitle').fill('Klicktest gezählt');
+    const send = page.locator('#iSend'), hit = (name) => page.locator('#iFound .hit', { hasText: name });
+    await expect(tile(page, 'Klicktest 1').locator('small')).toHaveText('1 Arbeitsplatz');
+    await expect(tile(page, 'Klicktest 3').locator('small')).toHaveText('0 Arbeitsplätze');
+    await tile(page, 'Klicktest 1').click();
+    await expect(send).toHaveText('An 1 Arbeitsplatz senden');
+    // Nobody counts twice: the pattern is the same computer again, the terminal server has two users.
+    await page.locator('#iSearch').fill('PC-K1-*');
+    await expect(hit('PC-K1-*').locator('[data-count]')).toHaveText('1 Arbeitsplatz');
+    await hit('PC-K1-*').getByRole('checkbox').check();
+    await page.locator('#iSearch').fill('ts-klick');
+    await hit('TS-KLICK').getByRole('checkbox').check();
+    await expect(send).toHaveText('An 3 Arbeitsplätze senden');
+    await expect(page.locator('#iWhy')).toHaveText('');
+    // What fits no computer known is said where it is chosen; it can be chosen all the same.
+    await page.locator('#iSearch').fill('PC-KLICKTEST-99');
+    await expect(hit('PC-KLICKTEST-99')).toContainText('nicht bekannt');
+    await page.locator('#iSearch').fill('PC-KLIKTEST-*');
+    await expect(hit('PC-KLIKTEST-*')).toContainText('passt zurzeit auf keinen Computer');
+    await checkPage(page, request, 'how many desks');
+    await page.locator('#iSearch').fill('');
+    await page.locator('#incidentForm > details summary').click();
+    const d = new Date(Date.now() + 7200e3);
+    await page.locator('#iStart').fill(new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16));
+    await expect(send).toHaveText('Für 3 Arbeitsplätze einplanen');
+    await page.locator('#iStart').fill('');
+    await send.click();
+    const item = page.locator('#active .item', { hasText: 'Klicktest gezählt' });
+    await expect(item).toContainText('an 0 Arbeitsplätzen angekommen');
+    await seats(); await seats();
+    await expect(item).toContainText('an 3 Arbeitsplätzen angekommen', { timeout: 10000 });
+    await item.getByRole('button', { name: 'Als behoben markieren' }).click();
+    await expect(page.locator('#history .item', { hasText: 'Klicktest gezählt' })).toContainText('an 3 Arbeitsplätzen angekommen');
+  });
+
+  test('stars are the tiles, for every admin; a group that is gone cannot be chosen', async ({ page, api, request }) => {
+    let entra = false;
+    await page.route('**/api/admin/targets', async (r) => {
+      const known = await (await r.fetch()).json();
+      if (entra) known.favourites.push({ target: 'group:CN=Klicktest Alt,DC=firma', found: false });
+      await r.fulfill({ json: known });
+    });
+    await signIn(page);
+    await page.goto('/#incidents/new');
+    const search = page.locator('#iSearch'), star = (name) => page.locator('#iFound').getByRole('button', { name: `${name} als Kachel zeigen` });
+    await expect(tile(page, 'Klicktest 1')).toBeVisible(); // without stars: the first groups
+    await search.fill('klicktest');
+    await star('Klicktest 9').focus();
+    await page.keyboard.press('Enter');
+    await expect(star('Klicktest 9')).toHaveAttribute('aria-pressed', 'true');
+    await expect(star('Klicktest 9')).toBeFocused();
+    await expect(page.locator('#iTiles button')).toHaveCount(2);
+    await expect(page.locator('#iStars')).toHaveText('Sterne erscheinen beim Senden als Kacheln. 1 von 8 vergeben.');
+    await expect(page.locator('#iTiles [aria-pressed="true"]')).toHaveCount(0); // a star chooses nobody
+    for (let n = 1; n <= 7; n += 1) await star(`Klicktest ${n}`).click();
+    await expect(page.locator('#iStars')).toContainText('8 von 8');
+    page.expectRefused();
+    await star('Klicktest 8').click();
+    await expect(page.locator('#iStars')).toHaveText('Alle 8 Kacheln sind vergeben. Nimm zuerst einen Stern weg.');
+    await expect(star('Klicktest 8')).toHaveAttribute('aria-pressed', 'false');
+    // Kept on the server.
+    entra = true;
+    await page.reload();
+    await expect(page.locator('#iTiles button span').nth(1)).toHaveText('Klicktest 9');
+    await expect(tile(page, 'Klicktest Alt')).toBeDisabled();
+    await expect(tile(page, 'Klicktest Alt')).toContainText('nicht gefunden');
+    await checkPage(page, request, 'tiles from stars');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    // Deleted with its group; the message form does not offer it any more.
+    const nine = (await (await api.get('/api/admin/teams')).json()).teams.find((x) => x.name === 'Klicktest 9');
+    await api.delete('/api/admin/teams/' + nine.id);
+    expect((await (await api.get('/api/admin/favourites')).json()).favourites).toHaveLength(7);
   });
 
   test('the button to send stays in reach and covers no field', async ({ page }) => {

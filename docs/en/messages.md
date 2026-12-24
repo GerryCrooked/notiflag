@@ -29,7 +29,9 @@ of every source.
 On a new server the page leads to the first message from your monitoring in three steps: connect a computer, connect a
 source, create a rule. Once all three are done, the box disappears.
 
-Every row shows who created, approved and resolved the message and whom it is for.
+Every row shows who created, approved and resolved the message and whom it is for. From 0.14 on it also says on how many
+desks it **arrived**: the server has delivered it there. Notiflag does not know whether anyone has read it. Silent alarms
+and messages from older versions have no number.
 
 ## Write a message
 
@@ -40,15 +42,17 @@ Every row shows who created, approved and resolved the message and whom it is fo
 | **Title** | At most 120 characters. Large on the bar – short and clear to users: "E-mail is disrupted" |
 | **Message** | Optional, at most 1500 characters. What users should know or do: "We are working on it. No need to open tickets." |
 | **Severity** | Outage, Degraded or Notice (see below) |
-| **Who should see it?** | **Everyone**, a notification group as a tile, or through the search: more notification groups, computers and patterns such as `PC-WAREHOUSE-*`, with Active Directory or Entra ID also groups, OUs and users. See [Recipients](recipients.md) |
+| **Who should see it?** | **Everyone**, a [favourite](recipients.md#favourites) or a notification group as a tile, or through the search: more notification groups, computers and patterns such as `PC-WAREHOUSE-*`, with Active Directory or Entra ID also groups, OUs and users. See [Recipients](recipients.md) |
 | **Schedule** (optional) | *Show from* and *Resolve automatically at* |
 
 Beside the form you see what the message will look like on the bar.
 
 **Send** – the message is on the screens in about a second. Nobody is chosen in advance: while the title or a recipient is
-missing, the button is locked and says what is missing. For **Everyone** Notiflag asks first. If you call off a planned
-message before it begins, it
-appears on no screen, not even as "Resolved".
+missing, the button is locked and says what is missing. For **Everyone** Notiflag asks first. With *Show from* in the future the button
+says **Schedule**. If you call off a planned message before it begins, it appears on no screen, not even as "Resolved".
+
+From 0.14 on the button says how many this reaches right now: "Send to 38 desks" (see
+[How many desks?](recipients.md#how-many-desks)).
 
 Do not put confidential information in messages: the recipients decide which computers show a message – anyone with
 the client token could read it (see [Security and privacy](security-and-privacy.md)).

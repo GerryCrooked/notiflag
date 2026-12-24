@@ -63,6 +63,34 @@ Regel, keiner Quelle und keiner offenen Meldung. Sonst nennt die Fehlermeldung d
 Quelle aus einer älteren Version noch eine Gruppe, die es nicht mehr gibt, zeigt die Karte der Quelle
 eine Warnung; wähle dann die Empfänger neu.
 
+## Wie viele Arbeitsplätze?
+
+Ab 0.14 zeigt Notiflag, wie viele Arbeitsplätze ein Empfänger gerade erreicht: auf den Kacheln, in der Suche, am Knopf
+zum Senden und bei jeder Gruppe.
+
+- Ein **Arbeitsplatz** ist ein Benutzer an einem verbundenen Computer. Ein PC zählt einmal, ein Terminalserver einmal je
+  angemeldetem Benutzer. Wer in mehreren Gruppen ist, zählt trotzdem nur einmal.
+- **Verbunden** heißt: in den letzten 90 Sekunden gemeldet und nicht abgemeldet. Wer später dazukommt, sieht eine
+  laufende Meldung trotzdem.
+- **Zahl unbekannt** steht bei Entra-Gruppen, die noch nirgends verwendet werden: Notiflag liest nur die Mitglieder
+  verwendeter Gruppen. Senden geht trotzdem. Mit einem Stern oder der ersten Meldung wird die Gruppe gelesen.
+- **Nicht bekannt** oder **passt zurzeit auf keinen Computer** steht in der Suche bei einem Namen oder Muster, zu dem
+  sich in den letzten 30 Tagen kein Computer gemeldet hat. Oft ist das ein Tippfehler.
+
+## Favoriten
+
+Der **Stern** (ab 0.14) legt einen Empfänger als Kachel über die Suche in *Von Hand melden*. Du findest ihn in der Suche
+dort und unter **Computer → Gruppen**.
+
+- Einen Stern bekommen Benachrichtigungsgruppen, AD-Gruppen, OUs und Entra-Gruppen, höchstens 8 zusammen. **Alle** hat
+  immer eine eigene Kachel und zählt nicht mit.
+- Die Sterne liegen auf dem Server und gelten für alle Admins.
+- Die Reihenfolge änderst du unter **Computer → Gruppen**: Gruppe wählen, dann **Weiter nach vorn** oder **Weiter nach
+  hinten**.
+- Ohne Sterne stehen dort die ersten 8 Benachrichtigungsgruppen.
+- Gibt es eine AD- oder Entra-Gruppe nicht mehr, ist ihre Kachel als „nicht gefunden“ markiert und nicht wählbar. Löschst
+  du eine Benachrichtigungsgruppe, verschwindet ihr Stern mit.
+
 ## Wo Empfänger gesetzt werden
 
 | Ort | Wirkung |
