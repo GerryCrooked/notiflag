@@ -284,7 +284,7 @@
  "rules_delete_shown_confirm": {"one": "{count} regel verwijderen? Je kunt dit daarna ongedaan maken onder ‘Eerdere versies’.", "other": "{count} regels verwijderen? Je kunt dit daarna ongedaan maken onder ‘Eerdere versies’."},
  "rules_deleted": {"one": "{count} regel verwijderd.", "other": "{count} regels verwijderd."},
  "rules_export": "Exporteren",
- "rules_filter": "Filter: woorden of tag:trefwoord",
+ "rules_filter": "Filter of tag:woord",
  "rules_filter_tag": "Regels met het trefwoord {tag} tonen",
  "rules_import": "Importeren…",
  "rules_ai_template": "AI-sjabloon",
@@ -416,11 +416,7 @@
  "sounds_hint": "Klinkt één keer bij een nieuwe melding, voor de dringendste nieuwe; eigen geluiden: WAV tot 1 MB.",
  "stage_draft": "Zo komt het eruit te zien",
  "stage_draft_note": "Niemand ziet het voordat je verzendt.",
- "stage_live_note": "Werkplekken tonen deze balk nu. Meerdere meldingen wisselen elkaar af.",
- "stage_many": "{count} meldingen op het scherm",
- "stage_one": "Eén melding op het scherm",
  "stage_quiet": "Alles rustig",
- "stage_quiet_note": "Op geen enkele werkplek staat een balk. Publiceer een melding of laat je monitoring dat doen.",
  "starts": "Tonen vanaf",
  "sub_groups": "Groepen",
  "sub_overview": "Overzicht",
@@ -535,7 +531,6 @@
  "err_team_in_message": "Deze groep is ontvanger van een melding die nog open is",
  "alarm_rules_off": "Het stille alarm is uitgeschakeld: regels werken pas als het is ingeschakeld.",
  "alarm_rules_off_link": "Naar de instelling",
- "stage_unseen_note": "Ontvangers krijgen deze balk zodra een van hen online is.",
  "alarm_test_as": "gecontroleerd als {user}",
  "rule_from": "Regel maken op basis hiervan",
  "rule_from_scope": "De regel geldt voor",
@@ -906,5 +901,7 @@
  "recipients_by_kind": "Kiezen op soort",
  "send": "Verzenden",
  "title_missing": "Voer eerst een titel in.",
- "send_all_confirm": "“{title}” naar alle computers verzenden?"
+ "send_all_confirm": "“{title}” naar alle computers verzenden?",
+ "send_planned": "Inplannen",
+ "new_incident_planned": "Verschijnt vanaf {when} op de gekozen schermen."
 }

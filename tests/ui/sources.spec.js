@@ -31,7 +31,8 @@ test('a source is connected in three steps; its address is there only once', asy
   await open(page);
   await expect(page.locator('#integrations')).toContainText('Hier steht jede Quelle mit ihrem letzten Eingang.');
   await checkPage(page, request, 'no source yet');
-  await page.locator('#integrations').getByRole('button', { name: 'Quelle verbinden' }).click();
+  await expect(page.locator('#tab-monitoring').getByRole('button', { name: 'Quelle verbinden' })).toHaveCount(1); // once is enough
+  await page.locator('#sourceNew').click();
   await expect(page.locator('#gSystem')).toBeFocused();
   await expect(page.locator('#gAddressHint')).toHaveText('Die Adresse erscheint hier nach „Anlegen“, nur dieses eine Mal.');
 

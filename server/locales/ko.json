@@ -284,7 +284,7 @@
  "rules_delete_shown_confirm": "규칙 {count}개를 삭제하시겠습니까? 나중에 '이전 상태'에서 되돌릴 수 있습니다.",
  "rules_deleted": "규칙 {count}개를 삭제했습니다.",
  "rules_export": "내보내기",
- "rules_filter": "필터: 단어 또는 tag:키워드",
+ "rules_filter": "필터 또는 tag:단어",
  "rules_filter_tag": "키워드가 {tag}인 규칙 표시",
  "rules_import": "가져오기…",
  "rules_ai_template": "AI 템플릿",
@@ -416,11 +416,7 @@
  "sounds_hint": "새 메시지가 나타나면 가장 긴급한 것에 대해 한 번 울립니다. 자체 소리는 1MB 이하 WAV.",
  "stage_draft": "이렇게 표시됩니다",
  "stage_draft_note": "보내기 전에는 아무도 볼 수 없습니다.",
- "stage_live_note": "지금 사용자 화면에 이 표시줄이 보입니다. 메시지가 여러 개면 번갈아 표시됩니다.",
- "stage_many": "메시지 {count}개가 화면에 있습니다",
- "stage_one": "메시지 1개가 화면에 있습니다",
  "stage_quiet": "표시 중인 메시지 없음",
- "stage_quiet_note": "어느 사용자 화면에도 표시줄이 없습니다. 메시지를 게시하거나 모니터링에 맡기세요.",
  "starts": "표시 시작",
  "sub_groups": "그룹",
  "sub_overview": "개요",
@@ -535,7 +531,6 @@
  "err_team_in_message": "이 그룹은 아직 열려 있는 메시지의 수신자입니다",
  "alarm_rules_off": "무음 경보가 꺼져 있습니다. 켜야 규칙이 적용됩니다.",
  "alarm_rules_off_link": "설정으로 이동",
- "stage_unseen_note": "수신자 중 한 명이 온라인이 되면 이 표시줄이 나타납니다.",
  "alarm_test_as": "{user}(으)로 확인됨",
  "rule_from": "이 항목으로 규칙 만들기",
  "rule_from_scope": "규칙 적용 대상",
@@ -906,5 +901,7 @@
  "recipients_by_kind": "유형별로 선택",
  "send": "보내기",
  "title_missing": "먼저 제목을 입력하세요.",
- "send_all_confirm": "“{title}”을(를) 모든 컴퓨터에 보낼까요?"
+ "send_all_confirm": "“{title}”을(를) 모든 컴퓨터에 보낼까요?",
+ "send_planned": "예약",
+ "new_incident_planned": "{when}부터 대상 화면에 나타납니다."
 }

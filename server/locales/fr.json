@@ -284,7 +284,7 @@
  "rules_delete_shown_confirm": {"one": "Supprimer {count} règle ? Vous pourrez l’annuler ensuite sous « Versions précédentes ».", "other": "Supprimer {count} règles ? Vous pourrez l’annuler ensuite sous « Versions précédentes »."},
  "rules_deleted": {"one": "{count} règle supprimée.", "other": "{count} règles supprimées."},
  "rules_export": "Exporter",
- "rules_filter": "Filtre : mots ou tag:mot-clé",
+ "rules_filter": "Filtre ou tag:mot",
  "rules_filter_tag": "Afficher les règles avec le mot-clé {tag}",
  "rules_import": "Importer…",
  "rules_ai_template": "Modèle pour l’IA",
@@ -416,11 +416,7 @@
  "sounds_hint": "Joué une fois à l’arrivée d’un nouveau message, pour le plus urgent ; vos propres sons : WAV jusqu’à 1 Mo.",
  "stage_draft": "Voici à quoi cela ressemblera",
  "stage_draft_note": "Personne ne le voit avant l’envoi.",
- "stage_live_note": "Les postes affichent cette barre en ce moment. Plusieurs messages s’affichent à tour de rôle.",
- "stage_many": "{count} messages à l’écran",
- "stage_one": "Un message à l’écran",
  "stage_quiet": "Tout est calme",
- "stage_quiet_note": "Aucune barre n’est affichée sur les postes. Publiez un message ou laissez votre supervision le faire.",
  "starts": "Afficher à partir du",
  "sub_groups": "Groupes",
  "sub_overview": "Vue d’ensemble",
@@ -535,7 +531,6 @@
  "err_team_in_message": "Ce groupe est destinataire d’un message encore ouvert",
  "alarm_rules_off": "L’alarme silencieuse est désactivée : les règles ne prennent effet qu’une fois l’alarme activée.",
  "alarm_rules_off_link": "Ouvrir le paramètre",
- "stage_unseen_note": "Les destinataires reçoivent cette barre dès que l’un d’eux est en ligne.",
  "alarm_test_as": "vérifiée en tant que {user}",
  "rule_from": "Créer une règle à partir de cette entrée",
  "rule_from_scope": "La règle s’applique à",
@@ -906,5 +901,7 @@
  "recipients_by_kind": "Choisir par type",
  "send": "Envoyer",
  "title_missing": "Saisissez d’abord un titre.",
- "send_all_confirm": "Envoyer « {title} » à tous les ordinateurs ?"
+ "send_all_confirm": "Envoyer « {title} » à tous les ordinateurs ?",
+ "send_planned": "Planifier",
+ "new_incident_planned": "Apparaît sur les écrans visés à partir du {when}."
 }

@@ -32,9 +32,9 @@ test('a message is resolved, a silent alarm gets the all-clear', async ({ page, 
   await checkPage(page, request, 'after resolving');
 });
 
-// Click test of 0.11.0-rc.2: after the all-clear the preview said "Behoben", as the desktops did.
-test('the bar preview names a silent alarm after the all-clear "Entwarnung"', async ({ page, api, playwright, request }) => {
-  // Only this alarm on screen: messages of other tests would take turns in the preview.
+// Click tests of 0.11.0-rc.2 and of the new web UI: the desktops say "Entwarnung" after the all-clear, and the
+// preview beside the form shows the message being written, never what is or was on the desks.
+test('after the all-clear: the word for the desktops, and nothing of it in the preview', async ({ page, api, playwright, request }) => {
   for (const i of (await (await api.get('/api/admin/incidents')).json()).incidents) await api.delete('/api/admin/incidents/' + i.id);
   const client = await playwright.request.newContext({
     baseURL: process.env.UI_TEST_BASE,
@@ -51,9 +51,10 @@ test('the bar preview names a silent alarm after the all-clear "Entwarnung"', as
   await page.reload();
   const alarm = page.locator('#tab-incidents .item', { hasText: 'vorschau' });
   await alarm.getByRole('button', { name: 'Entwarnen' }).click();
-  await page.locator('#messageNew').click(); // the preview stands beside the form
-  await expect(page.locator('#preview')).toContainText('Entwarnung: ');
-  await expect(page.locator('#preview')).not.toContainText('Behoben: ');
+  await expect(page.locator('#history .item', { hasText: 'vorschau' })).toContainText('entwarnt');
+  await page.locator('#messageNew').click();
+  await expect(page.locator('#preview')).toHaveText('Störung: Titel');
+  await expect(page.locator('#stage')).toContainText('Niemand sieht es, bevor du sendest.');
   await checkPage(page, request, 'preview after the all-clear');
 });
 
@@ -73,7 +74,5 @@ test('a planned message that is called off never appears on the bar', async ({ p
   await expect(page.locator('#history .item.done', { hasText: 'Klicktest Wartung' })).toContainText('abgesagt');
   await expect(page.locator('#history .item.done', { hasText: 'Klicktest Wartung' })).not.toContainText('behoben');
   await expect(page.locator('#plannedCard')).toBeHidden();
-  await page.locator('#messageNew').click();
-  await expect(page.locator('#preview')).toBeHidden();
-  await expect(page.locator('#stageTitle')).toHaveText('Alles ruhig');
+  await expect(page.locator('#homeTitle')).toHaveText('Alles ruhig');
 });

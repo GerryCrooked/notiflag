@@ -103,6 +103,8 @@ test.describe('a message by hand', () => {
     await page.locator('#incidentForm > details summary').click();
     const local = (hours) => { const d = new Date(Date.now() + hours * 3600e3); return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); };
     await page.locator('#iStart').fill(local(2));
+    await expect(page.locator('#iSend')).toHaveText('Einplanen');
+    await expect(page.locator('#iHint')).toContainText(/^Erscheint ab .*\d auf den ausgewählten Bildschirmen\.$/);
     await page.locator('#iEnd').fill(local(1));
     page.expectRefused();
     await page.locator('#iSend').click();
@@ -113,6 +115,14 @@ test.describe('a message by hand', () => {
     await expect(page.locator('#homeMsg')).toHaveText('Eingeplant.');
     await expect(page.locator('#planned .item', { hasText: 'Klicktest geplant' })).toBeVisible();
     expect((await active(api, 'Klicktest geplant')).targets).toEqual(['team:Klicktest 9', 'host:PC-LAGER-*']);
+    // What was said about it goes with the next step, and the next form starts folded and with "Senden".
+    await page.locator('#planned .item', { hasText: 'Klicktest geplant' }).getByRole('button', { name: 'Absagen' }).click();
+    await expect(page.locator('#homeMsg')).toBeEmpty();
+    await page.locator('#messageNew').click();
+    await expect(page.locator('#iStart')).toBeHidden();
+    await expect(page.locator('#iSend')).toHaveText('Senden');
+    await expect(page.locator('#iHint')).toContainText('innerhalb einer Sekunde');
+    await page.goto('/#incidents');
     // Cancelled: asks, and the form is empty the next time.
     await page.locator('#messageNew').click();
     await page.locator('#iTitle').fill('Doch nicht');

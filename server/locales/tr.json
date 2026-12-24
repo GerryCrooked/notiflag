@@ -284,7 +284,7 @@
  "rules_delete_shown_confirm": "{count} kural silinsin mi? Bunu daha sonra “Önceki sürümler” altında geri alabilirsiniz.",
  "rules_deleted": "{count} kural silindi.",
  "rules_export": "Dışa aktar",
- "rules_filter": "Filtre: kelimeler veya tag:kelime",
+ "rules_filter": "Filtre veya tag:kelime",
  "rules_filter_tag": "{tag} anahtar kelimesine sahip kuralları göster",
  "rules_import": "İçe aktar…",
  "rules_ai_template": "Yapay zekâ şablonu",
@@ -416,11 +416,7 @@
  "sounds_hint": "Yeni bir bildirim göründüğünde en acil olanı için bir kez çalar; kendi sesleriniz: en fazla 1 MB WAV.",
  "stage_draft": "Böyle görünecek",
  "stage_draft_note": "Siz göndermeden kimse görmez.",
- "stage_live_note": "Masaüstleri şu anda bu çubuğu gösteriyor. Birden çok bildirim sırayla gösterilir.",
- "stage_many": "{count} bildirim ekranda",
- "stage_one": "Ekranda bir bildirim var",
  "stage_quiet": "Her şey sakin",
- "stage_quiet_note": "Hiçbir masaüstünde çubuk yok. Bir bildirim yayınlayın veya bunu izleme sisteminize bırakın.",
  "starts": "Şu tarihten itibaren göster",
  "sub_groups": "Gruplar",
  "sub_overview": "Genel bakış",
@@ -535,7 +531,6 @@
  "err_team_in_message": "Bu grup hâlâ açık olan bir mesajın alıcısı",
  "alarm_rules_off": "Sessiz alarm kapalı: kurallar ancak açıldığında geçerli olur.",
  "alarm_rules_off_link": "Ayara git",
- "stage_unseen_note": "Alıcılardan biri çevrimiçi olur olmaz bu çubuğu görür.",
  "alarm_test_as": "{user} olarak denetlendi",
  "rule_from": "Bundan kural oluştur",
  "rule_from_scope": "Kuralın geçerli olduğu kapsam",
@@ -906,5 +901,7 @@
  "recipients_by_kind": "Türe göre seç",
  "send": "Gönder",
  "title_missing": "Önce bir başlık girin.",
- "send_all_confirm": "“{title}” tüm bilgisayarlara gönderilsin mi?"
+ "send_all_confirm": "“{title}” tüm bilgisayarlara gönderilsin mi?",
+ "send_planned": "Planla",
+ "new_incident_planned": "Seçilen ekranlarda {when} itibarıyla görünür."
 }

@@ -9,7 +9,6 @@ let meta = {};
 let settings = {};
 let directory = { directory: false, groups: [], ous: [], users: [] };
 let timer = null;
-let onScreen = [];
 // The pages of the menu, some split into sub-pages. The address names both: #rules/alarm.
 const PAGES = { incidents: ['home', 'new'], monitoring: [], rules: ['monitoring', 'alarm'], deploy: ['overview', 'groups', 'install'],
   settings: ['look', 'bar', 'offline', 'alarm', 'links', 'backup'] };
@@ -400,43 +399,11 @@ const barLabel = (kind) => settings['label_' + kind] || t('bar_label_' + kind, '
 const barText = (label, title, message) =>
   (label ? label + ': ' : '') + title + (message && message !== title ? '  \u2013  ' + message.replace(/\s+/g, ' ') : '');
 
-// The stage shows what desks see: the draft while you type, otherwise the live state.
+// The bar as it will look, from what is entered. What is on the desks now stands on the start page.
 function drawPreview() {
-  const title = $('iTitle').value.trim();
-  const bar = $('preview');
   $('stage').classList.toggle('bottom', settings.position === 'bottom');
-  bar.hidden = false;
-  if (title) {
-    bar.className = 'bar ' + severity;
-    bar.textContent = barText(barLabel(severity), title, $('iMessage').value.trim());
-    $('stageTitle').textContent = t('stage_draft', 'This is how it will look');
-    $('stageNote').textContent = t('stage_draft_note', 'Nobody sees it before you send it.');
-  } else if (onScreen.length) {
-    const kindOf = (i) => (i.status === 'resolved' ? 'resolved' : i.severity);
-    // A silent alarm after the all-clear: green like resolved, with its own word (as the desktops show it).
-    const labelOf = (i) => (i.status === 'resolved' && i.severity === 'alarm' ? t('bar_label_all_clear', 'All-clear') : barLabel(kindOf(i)));
-    const part = (i) => h('span', { class: 'part ' + kindOf(i) }, barText(labelOf(i), i.title, i.message));
-    // An active silent alarm keeps the left part of the bar while other messages take turns on the right.
-    const alarms = onScreen.filter((i) => i.status === 'active' && i.severity === 'alarm');
-    const others = onScreen.filter((i) => !alarms.includes(i));
-    if (alarms.length && others.length) {
-      bar.className = 'bar split';
-      bar.replaceChildren(part(alarms[0]), part(others[0]));
-    } else {
-      const i = alarms[0] || onScreen[0];
-      bar.className = 'bar ' + kindOf(i);
-      bar.textContent = barText(labelOf(i), i.title, i.message);
-    }
-    const unseen = onScreen.every((i) => i.status === 'active' && i.alarm && i.alarm.unseen && !i.alarm.claimed_by);
-    $('stageTitle').textContent = unseen ? t('alarm_unseen', 'Nobody online sees this alarm!') : onScreen.length === 1 ? t('stage_one', 'One message is on screen')
-      : fill(t('stage_many', '{count} messages are on screen', onScreen.length), { count: onScreen.length });
-    $('stageNote').textContent = unseen ? t('stage_unseen_note', 'Recipients get this bar as soon as one of them is online.')
-      : t('stage_live_note', 'Desks show this bar right now. Several messages take turns.');
-  } else {
-    bar.hidden = true;
-    $('stageTitle').textContent = t('stage_quiet', 'All quiet');
-    $('stageNote').textContent = t('stage_quiet_note', 'No bar on any desk. Publish a message or let your monitoring do it.');
-  }
+  $('preview').className = 'bar ' + severity;
+  $('preview').textContent = barText(barLabel(severity), $('iTitle').value.trim() || t('title', 'Title'), $('iMessage').value.trim());
 }
 
 // Silent alarms: whether anyone sees it and what was done to reach someone.
@@ -598,6 +565,7 @@ const home = (() => {
 })();
 
 async function change(method, path) {
+  say('homeMsg', ''); // "Sent." is about the message before
   try { await api(method, '/api/admin/incidents/' + path); } catch (e) { refused(e); }
   loadIncidents();
 }
@@ -797,8 +765,14 @@ const compose = (() => {
     $('iSend').setAttribute('aria-disabled', String(!!lack || sending));
     const why = lack ? lack[0] : '';
     if ($('iWhy').textContent !== why) $('iWhy').textContent = why;
+    const at = startsLater();
+    $('iSend').textContent = at ? t('send_planned', 'Schedule') : t('send', 'Send');
+    $('iHint').textContent = at ? fill(t('new_incident_planned', 'Appears on the chosen screens from {when}.'), { when: when(at) })
+      : t('new_incident_hint', 'Appears on the chosen screens within a second.');
   }
+  const startsLater = () => { const at = toUnix($('iStart').value); return at > Date.now() / 1000 ? at : 0; };
   function empty() {
+    $('iStart').closest('details').open = false;
     $('incidentForm').reset(); severity = 'error'; drawSeverity();
     pickers.incident.clear(); find(); say('incidentMsg', ''); drafts.mark('incident'); drawPreview(); bar();
   }
@@ -818,17 +792,18 @@ const compose = (() => {
       && !confirm(fill(t('send_all_confirm', 'Send “{title}” to every computer?'), { title: $('iTitle').value.trim() }))) return;
     sending = true; say('incidentMsg', ''); bar();
     try {
-      const starts_at = toUnix($('iStart').value);
-      await api('POST', '/api/admin/incidents', { title: $('iTitle').value, message: $('iMessage').value, severity, targets, starts_at, ends_at: toUnix($('iEnd').value) });
+      const later = startsLater();
+      await api('POST', '/api/admin/incidents', { title: $('iTitle').value, message: $('iMessage').value, severity, targets, starts_at: toUnix($('iStart').value), ends_at: toUnix($('iEnd').value) });
       sending = false;
       empty();
-      home(starts_at > Date.now() / 1000 ? t('message_planned', 'Planned.') : t('message_sent', 'Sent.'));
+      home(later ? t('message_planned', 'Planned.') : t('message_sent', 'Sent.'));
     } catch (e) { say('incidentMsg', e.message); } finally { sending = false; bar(); }
   }
 
   function init() {
     $('incidentForm').addEventListener('submit', (ev) => { ev.preventDefault(); send(); });
     for (const id of ['iTitle', 'iMessage']) $(id).addEventListener('input', () => { drawPreview(); say('incidentMsg', ''); bar(); });
+    $('iStart').addEventListener('input', bar);
     $('iSearch').addEventListener('input', typed);
     $('iSearch').addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape' && $('iSearch').value) { ev.preventDefault(); $('iSearch').value = ''; find(); }
@@ -866,12 +841,6 @@ async function loadIncidents() {
   // Declined hub messages stay in the history (marked black) so it shows what was turned down.
   show('history', part('resolved').concat(part('discarded')).sort((a, b) => b.resolved_at - a.resolved_at).slice(0, 15), t('history_none', 'Messages that are over are listed here.'));
   home.draw(data.incidents, data.now);
-  // Messages only for add-on recipients (e.g. other servers) are not on this server's desktops.
-  const local = (i) => !(i.targets.length && i.targets.every((x) => extKind(x.split(':')[0])));
-  onScreen = begun.filter(local)
-    // Called off before it began: never on a screen, so no all-clear either (as live_incidents in store.rs).
-    .concat(part('resolved').filter((i) => data.now - i.resolved_at < settings.resolved_seconds && i.resolved_at >= i.starts_at && local(i)));
-  drawPreview();
 }
 
 const toUnix = (value) => (value ? Math.floor(new Date(value).getTime() / 1000) : null);
@@ -926,8 +895,7 @@ const sources = (() => {
   function draw() {
     const box = $('integrations');
     if (!list.length) {
-      if (!box.querySelector('.empty') || box.dataset.lang !== meta.language) box.replaceChildren(h('div', { class: 'panel empty' }, t('no_integrations', 'Every source is listed here with its last event.'), ' ',
-        h('button', { type: 'button', class: 'btn small', onclick: () => $('sourceNew').click() }, t('source_connect', 'Connect a source'))));
+      if (!box.querySelector('.empty') || box.dataset.lang !== meta.language) box.replaceChildren(h('div', { class: 'panel empty' }, t('no_integrations', 'Every source is listed here with its last event.')));
       box.dataset.lang = meta.language;
       return;
     }

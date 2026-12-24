@@ -284,7 +284,7 @@
  "rules_delete_shown_confirm": {"one": "Excluir {count} regra? Você pode desfazer isso depois em “Versões anteriores”.", "other": "Excluir {count} regras? Você pode desfazer isso depois em “Versões anteriores”."},
  "rules_deleted": {"one": "{count} regra excluída.", "other": "{count} regras excluídas."},
  "rules_export": "Exportar",
- "rules_filter": "Filtro: palavras ou tag:palavra",
+ "rules_filter": "Filtro ou tag:palavra",
  "rules_filter_tag": "Mostrar regras com a palavra-chave {tag}",
  "rules_import": "Importar…",
  "rules_ai_template": "Modelo para IA",
@@ -416,11 +416,7 @@
  "sounds_hint": "Toca uma vez quando surge uma nova mensagem, para a mais urgente; sons próprios: WAV de até 1 MB.",
  "stage_draft": "É assim que vai ficar",
  "stage_draft_note": "Ninguém vê antes de você enviar.",
- "stage_live_note": "As estações mostram esta barra agora. Várias mensagens se alternam.",
- "stage_many": "{count} mensagens na tela",
- "stage_one": "Uma mensagem na tela",
  "stage_quiet": "Tudo tranquilo",
- "stage_quiet_note": "Nenhuma barra em nenhuma estação. Publique uma mensagem ou deixe o monitoramento fazer isso.",
  "starts": "Mostrar a partir de",
  "sub_groups": "Grupos",
  "sub_overview": "Visão geral",
@@ -535,7 +531,6 @@
  "err_team_in_message": "Este grupo é destinatário de uma mensagem que ainda está aberta",
  "alarm_rules_off": "O alarme silencioso está desativado: as regras só têm efeito depois de ativá-lo.",
  "alarm_rules_off_link": "Ir para a configuração",
- "stage_unseen_note": "Os destinatários recebem esta barra assim que um deles estiver online.",
  "alarm_test_as": "verificado como {user}",
  "rule_from": "Criar uma regra a partir desta entrada",
  "rule_from_scope": "A regra vale para",
@@ -906,5 +901,7 @@
  "recipients_by_kind": "Escolher por tipo",
  "send": "Enviar",
  "title_missing": "Digite primeiro um título.",
- "send_all_confirm": "Enviar “{title}” a todos os computadores?"
+ "send_all_confirm": "Enviar “{title}” a todos os computadores?",
+ "send_planned": "Agendar",
+ "new_incident_planned": "Aparece nas telas escolhidas a partir de {when}."
 }
