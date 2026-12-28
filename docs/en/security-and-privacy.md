@@ -87,7 +87,7 @@ Nothing else: no telemetry, no usage statistics, no external fonts or scripts in
 ## Logs
 
 - **Server log** (`docker compose logs`): starts, monitoring events (source, key, outcome), directory sync,
-  silent alarms with user, computer and sender address. Rotation through Docker's log settings.
+  silent alarms with user, computer, computer in front of the Remote Desktop session (from 0.14 on) and sender address. Rotation through Docker's log settings.
 - **Client log** `%LOCALAPPDATA%\Notiflag\client.log`: start, connection, display decisions, names of targets with
   reachable/not reachable, the cause found while the server is away. Never the token, never the title or text of a
   message.

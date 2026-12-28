@@ -63,6 +63,12 @@ pub struct AlarmState {
     /// Raised on a computer with several users at once (terminal server): hidden from the user
     /// who raised it, not from everyone on that computer.
     pub shared_host: bool,
+    /// The computer in front of the session that raised it, if that was a remote one: hidden there too.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub device: String,
+    /// Terminal servers on which the user who raised it has a session: hidden there from this user.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub own_sessions: Vec<String>,
 }
 
 /// Recipients, escalation and fallback of one alarm, fixed when it is raised.
@@ -1005,6 +1011,21 @@ pub fn others_signed_in(conn: &Connection, computer: &str, user: &str, since: i6
         params![computer, short_user(user), since],
         |r| r.get(0),
     )
+}
+
+/// Whether this computer (lower case) is a terminal server, as its client says.
+pub fn is_terminal(conn: &Connection, computer: &str) -> DbResult<bool> {
+    conn.query_row("SELECT EXISTS(SELECT 1 FROM clients WHERE computer=?1 AND terminal=1)", [computer], |r| r.get(0))
+}
+
+/// The terminal servers on which `user` is signed in.
+pub fn terminals_of(conn: &Connection, user: &str, since: i64) -> DbResult<Vec<String>> {
+    conn.prepare(
+        "SELECT s.computer FROM sessions s JOIN clients c ON c.computer=s.computer
+         WHERE s.user=?1 AND s.last_seen>=?2 AND c.terminal=1 ORDER BY s.computer",
+    )?
+    .query_map(params![short_user(user), since], |r| r.get(0))?
+    .collect()
 }
 
 /// The user seen last at this computer (lower case), and the Entra ID account they proved.

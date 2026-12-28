@@ -216,6 +216,6 @@ The Windows client uses these calls; they are listed for completeness.
 | Call | Effect |
 |---|---|
 | `GET /api/client/state?user=&computer=&version=&rev=&wait=&terminal=` | What a desktop should show; long-poll up to `wait` seconds (at most 55). `terminal` from 0.14: `1` on a terminal server, otherwise `0` |
-| `POST /api/client/alarm` `{"user","computer"}` | Silent alarm (only when switched on) |
+| `POST /api/client/alarm` `{"user","computer","device"}` | Silent alarm (only when switched on); `device` from 0.14, optional: the computer in front of a Remote Desktop session |
 | `POST /api/client/bye?user=&computer=&version=&reason=` | The session ends on purpose (sign-out, shutdown, sleep); from 0.13. The computer counts as signed off once no other session is left there. `reason` from 0.14: `signout`, `shutdown` or `sleep`; anything else counts as no reason |
 | `GET /api/sounds/{kind}` | An uploaded sound |

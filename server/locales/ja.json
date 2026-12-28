@@ -53,6 +53,7 @@
  "alarm_test_raise": "テストアラームを発報",
  "alarm_test_raised": "テストアラームを発報しました – 「メッセージ」タブで確認してください。",
  "alarm_title": "タイトル",
+ "alarm_device_via": "{device}（{computer} 経由）",
  "alarm_title_default": "{computer} の {user} からのサイレントアラーム",
  "alarm_unseen": "このアラームはオンラインの誰にも表示されていません！",
  "alarm_went_fallback": "受信者が誰もオンラインではありませんでした – 代替受信者に送信しました",

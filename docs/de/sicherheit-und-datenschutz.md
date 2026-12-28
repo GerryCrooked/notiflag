@@ -89,7 +89,7 @@ Sonst nichts: keine Telemetrie, keine Nutzungsstatistik, keine externen Schrifte
 ## Protokolle
 
 - **Server-Log** (`docker compose logs`): Starts, Monitoring-Ereignisse (Quelle, Schlüssel, Ergebnis),
-  Verzeichnisabgleich, stille Alarme mit Benutzer, Computer und Absenderadresse. Rotation über die Log-Einstellungen
+  Verzeichnisabgleich, stille Alarme mit Benutzer, Computer, Gerät vor der Remotedesktop-Sitzung (ab 0.14) und Absenderadresse. Rotation über die Log-Einstellungen
   von Docker.
 - **Client-Log** `%LOCALAPPDATA%\Notiflag\client.log`: Start, Verbindung, Entscheidungen zur Anzeige, Namen der
   Prüfziele mit erreichbar/nicht erreichbar, erkannte Ursache bei nicht erreichbarem Server. Nie der Token, nie Titel

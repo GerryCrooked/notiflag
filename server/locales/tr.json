@@ -53,6 +53,7 @@
  "alarm_test_raise": "Deneme alarmı ver",
  "alarm_test_raised": "Deneme alarmı verildi – bkz. Bildirimler.",
  "alarm_title": "Başlık",
+ "alarm_device_via": "{device} ({computer} üzerinden)",
  "alarm_title_default": "{user} kullanıcısından {computer} üzerinde sessiz alarm",
  "alarm_unseen": "Bu alarmı çevrimiçi hiç kimse görmüyor!",
  "alarm_went_fallback": "alıcılardan hiçbiri çevrimiçi değildi – yedek alıcılara gönderildi",

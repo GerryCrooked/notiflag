@@ -187,7 +187,13 @@ Beispiel: schon von einem anderen Programm belegt, oder das Zeichen fehlt im Tas
 ## Besonderheiten
 
 - **Remotedesktop im Vollbild:** Tasten gehen an die Remotesitzung. Ist der Client auf dem Terminalserver
-  installiert, löst er dort aus – mit dem Namen des Terminalservers als Computer.
+  installiert, löst er dort aus.
+- **Wo ist die Person?** Löst sie in einer Remotedesktop-Sitzung aus, nennt der Alarm ab 0.14 das Gerät **davor**, denn dort
+  wird Hilfe gebraucht: „LAPTOP-7 (über TS-01)“. Den Namen meldet Windows. Ist er nicht bekannt (manche Zugänge über den
+  Browser) oder ist der Client älter, steht dort nur der Terminalserver.
+- **Der eigene Bildschirm bleibt still**, ab 0.14 auch das Gerät vor der Sitzung. Fängt das Gerät die Tastenkombination selbst
+  ab, bleibt umgekehrt die Terminalserver-Sitzung desselben Benutzers still. Grenze: Ist er dort mit einem anderen Konto
+  angemeldet und dieses Konto Empfänger, sieht er den Alarm in der Sitzung.
 - **Terminalserver:** Sind mehrere Benutzer gleichzeitig an einem Computer angemeldet, bleibt der Alarm nur bei der
   auslösenden Person unsichtbar, und zwar auf allen ihren Geräten. Kollegen auf demselben Server sehen ihn, wenn sie
   Empfänger sind. Bis 0.9 sah ihn niemand auf diesem Server.

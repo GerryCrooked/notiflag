@@ -53,6 +53,7 @@
  "alarm_test_raise": "Probealarm auslösen",
  "alarm_test_raised": "Probealarm ausgelöst – siehe Meldungen.",
  "alarm_title": "Titel",
+ "alarm_device_via": "{device} (über {computer})",
  "alarm_title_default": "Stiller Alarm von {user} an {computer}",
  "alarm_unseen": "Niemand, der online ist, sieht diesen Alarm!",
  "alarm_went_fallback": "kein Empfänger war online – an die Ersatzempfänger gesendet",

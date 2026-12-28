@@ -113,14 +113,22 @@ pub fn origin(user: &str, computer: &str) -> String {
 /// On a terminal server the others have screens of their own and may be the ones to help. There
 /// it is hidden from the user who raised it instead, on every computer: their own PC, from which
 /// they work on the terminal server, must not show it either.
+///
+/// The other way round, the key combination may reach the PC although its user looks at a remote
+/// session: that session must not show it. Colleagues with the same account at other PCs do see it.
 pub fn hidden_for(i: &Incident, user: &str, computer: &str) -> bool {
     let Some((host, who)) = i.ext_key.as_deref().filter(|_| i.source == SOURCE).and_then(|k| k.split_once('/')) else {
         return false;
     };
-    if i.alarm.as_ref().is_some_and(|a| a.shared_host) {
-        who == store::short_user(user)
+    let (user, computer) = (store::short_user(user), computer.trim().to_lowercase());
+    let state = i.alarm.as_ref();
+    if state.is_some_and(|a| a.device == computer && !computer.is_empty()) {
+        return true;
+    }
+    if state.is_some_and(|a| a.shared_host) {
+        who == user
     } else {
-        host == computer.trim().to_lowercase()
+        host == computer || (who == user && state.is_some_and(|a| a.own_sessions.contains(&computer)))
     }
 }
 
@@ -294,6 +302,9 @@ pub struct Trigger {
     user: String,
     #[serde(default)]
     computer: String,
+    /// The computer in front of a remote session (clients from 0.14 on).
+    #[serde(default)]
+    device: String,
 }
 
 /// What happened to one trigger; also returned to the desktop, which only logs it.
@@ -334,6 +345,20 @@ pub fn raise_as(
     computer: &str,
     test_by: Option<&str>,
 ) -> store::DbResult<Outcome> {
+    raise_from(conn, s, rule, user, computer, "", test_by)
+}
+
+/// The same with `device`, the computer in front of a remote session: the message names it, because
+/// that is where help is needed. Empty if there is none or it is not known.
+pub fn raise_from(
+    conn: &rusqlite::Connection,
+    s: &store::Settings,
+    rule: Option<&AlarmRule>,
+    user: &str,
+    computer: &str,
+    device: &str,
+    test_by: Option<&str>,
+) -> store::DbResult<Outcome> {
     let key = origin(user, computer);
     let t = now();
     let test = test_by.is_some() || test_until(conn) > t;
@@ -357,7 +382,22 @@ pub fn raise_as(
         return Ok(Outcome::Limited);
     }
     let shown_computer = computer.to_uppercase();
-    let shared_host = store::others_signed_in(conn, &computer.trim().to_lowercase(), user, t - ONLINE_SECONDS)?;
+    let several = |computer: &str| -> store::DbResult<bool> {
+        Ok(store::is_terminal(conn, computer)? || store::others_signed_in(conn, computer, user, t - ONLINE_SECONDS)?)
+    };
+    let host = computer.trim().to_lowercase();
+    let shared_host = several(&host)?;
+    let own_sessions = store::terminals_of(conn, user, t - ONLINE_SECONDS)?;
+    let device = Some(device.trim().to_lowercase()).filter(|d| *d != host).unwrap_or_default();
+    let place = if device.is_empty() {
+        shown_computer.clone()
+    } else {
+        i18n::text(&s.language, "alarm_device_via")
+            .replace("{device}", &device.to_uppercase())
+            .replace("{computer}", &shown_computer)
+    };
+    // From one terminal server to the next: the colleagues on the first one do see the alarm.
+    let device = if several(&device)? { String::new() } else { device };
     let plan = plan_for(s, rule);
     let test_as = test_by.filter(|by| !by.eq_ignore_ascii_case(user)).map(|_| user.to_string()).unwrap_or_default();
     let user = test_by.unwrap_or(user); // named in the message and the history
@@ -368,8 +408,8 @@ pub fn raise_as(
     let message = i18n::or_standard(own_message, &s.language, "alarm_message_default");
     let incident = Incident {
         id: uuid::Uuid::new_v4().to_string(),
-        title: clean(&format!("{prefix}{}", fill(&title, user, &shown_computer)), 120).replace('\n', " "),
-        message: clean(&fill(&message, user, &shown_computer), 1500),
+        title: clean(&format!("{prefix}{}", fill(&title, user, &place)), 120).replace('\n', " "),
+        message: clean(&fill(&message, user, &place), 1500),
         severity: SOURCE.into(),
         targets: plan.targets.clone(),
         status: "active".into(),
@@ -382,7 +422,15 @@ pub fn raise_as(
         created_by: format!("{SOURCE}:{user}@{shown_computer}"),
         approved_by: None,
         resolved_by: None,
-        alarm: Some(store::AlarmState { test, test_as, shared_host, plan: Some(plan), ..Default::default() }),
+        alarm: Some(store::AlarmState {
+            test,
+            test_as,
+            shared_host,
+            device,
+            own_sessions,
+            plan: Some(plan),
+            ..Default::default()
+        }),
     };
     store::insert_incident(conn, &incident)?;
     Ok(Outcome::Created(Box::new(incident)))
@@ -867,6 +915,12 @@ pub fn check_reach(app: &App) {
             let origin = i.ext_key.as_deref().and_then(|k| k.split_once('/')).unwrap_or_default();
             started.shared_host |=
                 desks.iter().any(|d| d.computer == origin.0 && !d.user.is_empty() && d.user != origin.1);
+            // A session on a terminal server opened since then belongs to the same person.
+            for computer in store::terminals_of(&db, origin.1, now() - ONLINE_SECONDS).unwrap_or_default() {
+                if !started.own_sessions.contains(&computer) {
+                    started.own_sessions.push(computer);
+                }
+            }
             let reaches = |targets: &[String]| {
                 let probe = Incident { targets: targets.to_vec(), alarm: Some(started.clone()), ..i.clone() };
                 desks.iter().any(|d| !hidden_for(&probe, d.user, d.computer) && crate::visible_with(&probe, d, &teams))
@@ -921,6 +975,7 @@ pub async fn trigger(State(app): State<App>, headers: HeaderMap, Json(form): Jso
     if user.is_empty() || computer.is_empty() {
         return Err(bad("user and computer required"));
     }
+    let device = clean(&form.device, 64).replace('\n', "");
     // Where the request came from, for the log (the server usually sits behind a proxy).
     let via = headers
         .get("x-forwarded-for")
@@ -944,11 +999,12 @@ pub async fn trigger(State(app): State<App>, headers: HeaderMap, Json(form): Jso
     let account = tokio::time::timeout(ACCOUNT_TIMEOUT, crate::entra::identity(&app, token)).await.ok().flatten();
     // Whatever goes wrong with the rules, the alarm itself goes out.
     let rule = rule_for(&app, &user, &computer, account).map_or(None, |(rule, _)| rule);
-    let outcome = { raise_as(&app.db.lock().unwrap(), &s, rule.as_ref(), &user, &computer, None) }.map_err(internal)?;
+    let outcome = { raise_from(&app.db.lock().unwrap(), &s, rule.as_ref(), &user, &computer, &device, None) }
+        .map_err(internal)?;
     let result = match &outcome {
         Outcome::Created(i) => {
             let name = rule.as_ref().map_or("-", |r| r.name.as_str());
-            warn!(user = %user, computer = %computer, via = %via, id = %i.id, rule = %name, "SILENT ALARM raised");
+            warn!(user = %user, computer = %computer, device = %device, via = %via, id = %i.id, rule = %name, "SILENT ALARM raised");
             refresh(&app);
             check_reach(&app);
             app.uplink_wake.notify_one();
@@ -1437,6 +1493,56 @@ mod tests {
         assert_eq!(store::session_account(&conn, "ts-01", "ANNA").unwrap().as_deref(), Some("o1"));
         assert_eq!(store::session_account(&conn, "ts-01", "bob").unwrap().as_deref(), Some("o2"));
         assert_eq!(store::session_account(&conn, "ts-01", "eve").unwrap(), None, "never somebody else's");
+    }
+
+    #[test]
+    fn a_remote_session_names_the_computer_in_front_and_stays_silent_there() {
+        let conn = store::open(":memory:").unwrap();
+        let terminal = |computer: &str, user: &str| {
+            let contact = store::SeenClient {
+                computer: computer.into(),
+                user: user.into(),
+                version: "0.14".into(),
+                seen: now(),
+                entra_oid: String::new(),
+                terminal: Some(true),
+            };
+            store::record_clients(&conn, &[contact]).unwrap();
+        };
+        let from = |user: &str, computer: &str, device: &str| match raise_from(
+            &conn,
+            &settings(),
+            None,
+            user,
+            computer,
+            device,
+            None,
+        )
+        .unwrap()
+        {
+            Outcome::Created(i) => i,
+            other => panic!("{other:?}"),
+        };
+        // Alone on a terminal server, with another account than on the laptop in front of it.
+        terminal("ts-01", "adm-anna");
+        let i = from("adm-anna", "TS-01", "Laptop-7");
+        assert_eq!(i.title, "Help needed: adm-anna at LAPTOP-7 (via TS-01)");
+        assert!(hidden_for(&i, "anna", "LAPTOP-7") && hidden_for(&i, "adm-anna", "PC-07"));
+        assert!(!hidden_for(&i, "bob", "TS-01") && !hidden_for(&i, "bob", "PC-08"));
+        // The PC got the keys: silent in the session of the same user, seen by the others there.
+        terminal("ts-01", "carla");
+        let i = from("carla", "PC-09", "");
+        assert_eq!(i.title, "Help needed: carla at PC-09");
+        assert!(hidden_for(&i, "carla", "PC-09") && hidden_for(&i, "CORP\\Carla", "TS-01"));
+        assert!(!hidden_for(&i, "adm-anna", "TS-01"));
+        assert!(!hidden_for(&i, "carla", "PC-10"), "a colleague with the same account");
+        // From one terminal server to the next: named, but the colleagues on the first one see it.
+        terminal("ts-02", "dora");
+        let i = from("dora", "TS-02", "TS-01");
+        assert!(i.title.ends_with("at TS-01 (via TS-02)"));
+        assert!(!hidden_for(&i, "carla", "TS-01") && hidden_for(&i, "dora", "TS-01"));
+        // The same name twice says nothing new.
+        assert!(from("emil", "PC-11", "pc-11").title.ends_with("at PC-11"));
     }
 
     #[test]

@@ -53,6 +53,7 @@
  "alarm_test_raise": "Wywołaj alarm testowy",
  "alarm_test_raised": "Wywołano alarm testowy – zobacz Komunikaty.",
  "alarm_title": "Tytuł",
+ "alarm_device_via": "{device} (przez {computer})",
  "alarm_title_default": "Cichy alarm: {user}, komputer {computer}",
  "alarm_unseen": "Nikt online nie widzi tego alarmu!",
  "alarm_went_fallback": "żaden z odbiorców nie był online – wysłano do odbiorców zastępczych",

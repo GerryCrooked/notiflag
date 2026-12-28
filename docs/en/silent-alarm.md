@@ -184,7 +184,13 @@ used by another program, or the character is missing from the keyboard layout).
 ## Special cases
 
 - **Remote Desktop in full screen:** keys go to the remote session. If the client is installed on the session host, it
-  raises the alarm there – with the session host's name as computer.
+  raises the alarm there.
+- **Where is the person?** For an alarm from a Remote Desktop session, from 0.14 on the message names the computer **in front of
+  it**, because that is where help is needed: "LAPTOP-7 (via TS-01)". Windows reports the name. If it is not known (some
+  browser-based access) or the client is older, only the terminal server is named.
+- **Their own screen stays silent**, from 0.14 on also on the computer in front of the session. The other way round, if that
+  computer catches the key combination itself, the same user's session on the terminal server stays silent. Limit: if they are
+  signed in there with another account and that account is a recipient, they see the alarm in the session.
 - **Terminal servers:** when several users are signed in to one computer at the same time, the alarm stays hidden only from
   the person who raised it, on all their devices. Colleagues on the same server see it if they are recipients. Up to 0.9
   nobody on that server saw it.

@@ -1083,7 +1083,9 @@ mod win {
             else {
                 return;
             };
-            let body = serde_json::json!({"user": user, "computer": computer});
+            // In a remote session help is needed at the computer in front of it.
+            let device = session::device().unwrap_or_default();
+            let body = serde_json::json!({"user": user, "computer": computer, "device": device});
             // The rules of the silent alarm may depend on the Entra ID account.
             let token = IDENTITY.lock().unwrap_or_else(|p| p.into_inner()).clone();
             for attempt in 1..=6u32 {

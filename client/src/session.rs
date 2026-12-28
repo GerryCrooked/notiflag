@@ -63,9 +63,51 @@ pub fn terminal_server() -> bool {
     many_users(suite(VER_SUITE_TERMINAL), suite(VER_SUITE_SINGLEUSERTS), edition)
 }
 
+/// Name of the computer in front of this session, if it is a remote one. Asked when it is needed:
+/// a session can be continued from another computer. `None` at the computer itself, and for
+/// connections that do not name it.
+#[cfg(windows)]
+pub fn device() -> Option<String> {
+    use windows_sys::Win32::System::RemoteDesktop::{
+        WTSClientName, WTSClientProtocolType, WTSFreeMemory, WTSQuerySessionInformationW, WTS_CURRENT_SERVER_HANDLE,
+        WTS_CURRENT_SESSION, WTS_INFO_CLASS,
+    };
+    // The answer as 16-bit units; both questions are answered in these.
+    let ask = |what: WTS_INFO_CLASS| unsafe {
+        let mut data: *mut u16 = std::ptr::null_mut();
+        let mut bytes = 0u32;
+        let asked =
+            WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, what, &mut data, &mut bytes);
+        if asked == 0 || data.is_null() {
+            return Vec::new();
+        }
+        let units = std::slice::from_raw_parts(data, bytes as usize / 2).to_vec();
+        WTSFreeMemory(data.cast());
+        units
+    };
+    device_name(ask(WTSClientProtocolType).first().copied().unwrap_or(0), &ask(WTSClientName))
+}
+
+/// `protocol` is 0 at the computer itself; the name ends with a zero.
+#[cfg(any(windows, test))]
+fn device_name(protocol: u16, name: &[u16]) -> Option<String> {
+    let end = name.iter().position(|unit| *unit == 0).unwrap_or(name.len());
+    let name = String::from_utf16_lossy(&name[..end]).trim().to_string();
+    (protocol != 0 && !name.is_empty()).then_some(name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn which_computer_is_in_front() {
+        let name: Vec<u16> = "LAPTOP-7\0\0rest".encode_utf16().collect();
+        assert_eq!(device_name(2, &name).as_deref(), Some("LAPTOP-7"));
+        assert_eq!(device_name(0, &name), None, "at the computer itself");
+        assert_eq!(device_name(2, &[0]), None);
+        assert_eq!(device_name(2, &[]), None);
+    }
 
     #[test]
     fn why_a_session_ends() {

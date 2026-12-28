@@ -53,6 +53,7 @@
  "alarm_test_raise": "Activar alarma de prueba",
  "alarm_test_raised": "Alarma de prueba activada – ver Mensajes.",
  "alarm_title": "Título",
+ "alarm_device_via": "{device} (a través de {computer})",
  "alarm_title_default": "Alarma silenciosa de {user} en {computer}",
  "alarm_unseen": "¡Nadie en línea ve esta alarma!",
  "alarm_went_fallback": "ningún destinatario estaba en línea – enviada a los destinatarios de reserva",

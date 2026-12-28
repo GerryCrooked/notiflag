@@ -16,6 +16,8 @@ windows-sys = { version = "0.61.2", features = [
   "Win32_System_Power",
   # Whether the computer is a terminal server.
   "Win32_System_SystemInformation",
+  # The computer in front of a remote session.
+  "Win32_System_RemoteDesktop",
 ] }
 # Windows Runtime: Web Account Manager, for the Entra ID sign-in of the session without a prompt.
 windows = { version = "0.101", features = [
