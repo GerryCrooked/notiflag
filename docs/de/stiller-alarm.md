@@ -180,7 +180,7 @@ Beispiel: schon von einem anderen Programm belegt, oder das Zeichen fehlt im Tas
 - Solange ein Alarm einer Sitzung offen ist, ändert erneutes Drücken dort nichts.
 - Der Client ignoriert ein zweites Drücken innerhalb von 10 Sekunden.
 - Ab dem Auslösen ignoriert der Server weitere Alarme derselben Sitzung für die eingestellte Sperrzeit
-  (Standard 5 Minuten), auch wenn der erste schon beendet ist.
+  (Standard 5 Minuten), auch wenn der erste schon beendet ist. Für Probealarme gilt die Sperrzeit ab 0.14 nicht.
 - Höchstens 5 Alarme pro 10 Minuten pro Server; weitere werden abgelehnt und protokolliert.
 - Ist der Server nicht erreichbar, versucht der Client es etwa eine Minute lang.
 

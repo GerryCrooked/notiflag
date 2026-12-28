@@ -369,7 +369,7 @@ pub fn raise_from(
             store::resolve_incident(conn, &last.id, "alarm:real-alarm")?;
         } else if open {
             return Ok(Outcome::Open);
-        } else if last.created_at > t - s.alarm_cooldown_seconds && (test || !last_test) {
+        } else if !test && !last_test && last.created_at > t - s.alarm_cooldown_seconds {
             return Ok(Outcome::Cooldown);
         }
     }
@@ -1268,6 +1268,17 @@ mod tests {
         }
         assert_eq!(raise_as(&conn, &s, None, "u", "t-99", Some("u")).unwrap(), Outcome::Limited);
         assert!(matches!(raise(&conn, &s, "u", "pc-99").unwrap(), Outcome::Created(_)));
+        // In a drill nobody waits for the cooldown, neither after a real alarm nor after a test.
+        let conn = store::open(":memory:").unwrap();
+        let Outcome::Created(real) = raise(&conn, &s, "anna", "pc-07").unwrap() else { panic!() };
+        store::resolve_incident(&conn, &real.id, "maier").unwrap();
+        assert_eq!(raise(&conn, &s, "anna", "pc-07").unwrap(), Outcome::Cooldown);
+        for _ in 0..2 {
+            let Outcome::Created(drill) = raise_as(&conn, &s, None, "anna", "pc-07", Some("anna")).unwrap() else {
+                panic!("test alarm held up")
+            };
+            store::resolve_incident(&conn, &drill.id, "maier").unwrap();
+        }
         // Test mode makes hotkey alarms tests.
         let conn = store::open(":memory:").unwrap();
         store::kv_set(&conn, "alarm_test_until", &(now() + 600).to_string()).unwrap();
