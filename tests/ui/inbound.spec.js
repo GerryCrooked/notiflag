@@ -93,7 +93,8 @@ test('inbound log: a dropped alert is there within seconds, as text, with how it
     await expect(entries).toHaveCount(3);
     await log.getByRole('button', { name: 'Protokoll leeren' }).click();
     expect(page.dialogs.at(-1)).toBe('Alle Einträge des Eingangsprotokolls löschen?');
-    await expect(log.locator('#ibMsg')).toHaveText('3 Einträge gelöscht.');
+    // With 0 days the server deletes the entries itself, once a minute: it may have come first.
+    await expect(log.locator('#ibMsg')).toHaveText(/^[03] Einträge gelöscht\.$/);
     await expect(log.locator('#ibEmpty')).toHaveText('Das Eingangsprotokoll ist abgeschaltet.');
     await checkPage(page, request, 'inbound log switched off');
   } finally {
