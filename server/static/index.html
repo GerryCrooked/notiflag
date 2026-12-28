@@ -397,7 +397,7 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
 .pagehead.homehead{flex-wrap:nowrap;gap:16px;align-items:flex-start;justify-content:space-between;margin-bottom:18px;border-bottom:0}.homehead .pagename{padding:0}.homehead>div{min-width:0}.homehead .btn{margin:0;flex:none;min-height:40px}
 .homehead .pagename:focus-visible{outline-offset:4px}#homeSources{max-width:none}#homeSources span:not(:last-child)::after{content:" · "}
 #homeMsg{margin:0 0 12px;min-height:0}#homeMsg:empty{display:none}
-.home{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr);gap:28px;align-items:start}.home>div>h2,.home>div>div>h2{margin-bottom:8px}
+.home{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}.home>div>h2,.home>div>div>h2{margin-bottom:8px}
 .home .needs{margin-top:22px}.home .needs>.panel{border:2px solid var(--ink);padding:6px 22px;margin-top:8px}#plannedCard{margin-top:22px}#plannedCard>.panel{padding:6px 22px}
 .home .btn,#alarms .btn{min-height:40px}#active>.empty{padding:0 0 4px}
 .panel>.item:first-child{border-top:0}
@@ -410,12 +410,25 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
 .item.alarmcard .btn{background:#fff;color:#111;box-shadow:none}.item.alarmcard .btn.ghost{background:none;color:#fff;box-shadow:inset 0 0 0 1px #fff}.item.alarmcard .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .firststeps{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.firststeps li{background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:14px}
 .firststeps .btn{margin-top:10px}.firststeps .done{color:var(--green-text);font-weight:600}
-@media(max-width:1100px){.home,.firststeps{grid-template-columns:minmax(0,1fr)}}
+#history .item{padding:9px 0 9px 14px;align-items:center}#history .body{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}#history .item p{margin:0;font-size:.93rem}#history .meta{flex:1 1 100%;margin-top:2px}
+@media(max-width:1100px){.firststeps{grid-template-columns:minmax(0,1fr)}}
 /* A message by hand: the recipients as tiles, the button to send always in reach, the preview beside it. */
 .grid.writing{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}.writing .pagename{padding:0}.writing>.stage{display:block;position:sticky;top:28px}.writing .screen{width:100%}.writing .stage-text{margin-top:14px}.writing .stage-text h2{font-size:1.07rem;letter-spacing:0}
 .compose input,.compose textarea,.compose select,.compose button,.compose summary{scroll-margin:20px 0 110px}.compose input:not([type=checkbox]),.compose select,.compose .seg button,.compose .btn{min-height:40px}
 .compose .lead{font-weight:600;font-size:.87rem;margin:16px 0 5px}
 @media(max-width:1100px){.grid.writing{grid-template-columns:minmax(0,1fr)}.writing>.stage{position:static;order:-1;display:flex;gap:18px;margin-bottom:16px}.writing .screen{flex:0 0 230px;border-width:4px}.writing .stage-text{margin:0}.writing .stage-text p{margin-top:4px}}
+/* On the start page the form is one line, the title; a click unfolds the rest in place. The preview then is one bar over the full width. */
+.grid.writing.shut{grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:24px}.shut>.panel{padding:14px 18px;margin:0}.shut #iHeading,.shut #iHint,.shut #incidentForm>:not(.titleline),.shut .titleline label{display:none}
+.shut .titleline{display:flex;gap:12px;align-items:center}.shut .titleline input{flex:1;min-width:0}.shut .titleline .btn{margin:0;flex:none}
+.writing:not(.shut) #messageNew,.shut.busy #iTitle{display:none}
+.writing.shut>.stage{position:static;order:0;margin:0}.writing.shut .screen{display:block;flex:none;width:auto;aspect-ratio:auto;border:0;border-radius:8px;background:none}.shut .desk{display:none}
+@media(max-width:600px){.shut .titleline{flex-wrap:wrap}.shut .titleline input,.shut .titleline .btn{flex:1 1 100%}}
+.shut .bar{font-size:.95rem;line-height:1.3;padding:11px 18px}.shut .bar.warning{background:#8a5a00}
+.shut .stage-text{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline;margin:0 0 6px}.shut .stage-text p{margin:0;font-size:.87rem;max-width:none}
+.writing.shut>.stage{display:flex;flex-direction:column-reverse;align-items:stretch;gap:0}
+.shut .stage.none .screen{display:none}.shut .stage.none .stage-text{margin:0;padding:10px 18px;border:1px dashed var(--field);border-radius:8px}.shut .stage.none h2{display:none}
+.turns{display:flex;gap:4px 12px;align-items:center;font-size:.87rem;color:var(--soft);font-variant-numeric:tabular-nums}.shut .turns{margin-left:auto}.shut .turns .linkbtn{min-height:28px}
+#preview.turn{animation:turn .35s ease-out}@keyframes turn{from{opacity:.2;transform:translateY(5px)}}@media(prefers-reduced-motion:reduce){#preview.turn{animation:none}}
 .tplhead{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;justify-content:space-between}.tplhead .lead{margin:0}
 .linkbtn{font:inherit;font-size:.93rem;color:inherit;background:none;border:0;padding:0 2px;min-height:40px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.linkbtn:focus-visible,.pills button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .pills{display:flex;flex-wrap:wrap;gap:8px}.pills button{font:inherit;font-size:.92rem;font-weight:600;color:inherit;min-height:40px;padding:6px 15px;border:1px solid var(--field);border-radius:20px;background:var(--surface);cursor:pointer;overflow-wrap:anywhere}
@@ -489,10 +502,9 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
 </section>
 
 <section id="tab-incidents" hidden>
-  <div data-sub="home">
+  <div data-sub="home new" id="homeTop">
     <div class="pagehead homehead">
       <div><h2 class="pagename" id="homeTitle" tabindex="-1" aria-live="polite"></h2><p class="hint" id="homeSources"></p></div>
-      <button type="button" class="btn" id="messageNew" data-i18n="message_new">Send a message by hand</button>
     </div>
     <div class="msg" id="homeMsg" role="status"></div>
     <div class="note quiet" id="overdueNote" role="status" hidden></div>
@@ -501,27 +513,8 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
       <ol class="firststeps" id="firstList"></ol>
     </div>
     <div id="alarms"></div>
-    <div class="home">
-      <div>
-        <h2 data-i18n="running">On screen now</h2>
-        <div id="active"></div>
-        <div class="needs" id="draftCard" hidden>
-          <h2 data-i18n="needs_you">Needs you</h2>
-          <p class="hint" data-i18n="drafts_hint" data-i18n-hub="drafts_hint_hub">From monitoring, not shown to anyone yet.</p>
-          <div class="panel" id="drafts"></div>
-        </div>
-        <div id="plannedCard" hidden>
-          <h2 data-i18n="planned">Planned</h2>
-          <div class="panel" id="planned"></div>
-        </div>
-      </div>
-      <div class="panel">
-        <h2 data-i18n="history">Recently resolved</h2>
-        <div id="history"></div>
-      </div>
-    </div>
   </div>
-  <div data-sub="new" hidden>
+  <div data-sub="home new">
     <div class="panel" id="tplDesk" hidden>
       <h2 class="pagename" id="tplTitle" tabindex="-1" data-i18n="templates_manage">Manage templates</h2>
       <p class="hint" data-i18n="templates_hint">A template fills in the form. It never sends anything by itself.</p>
@@ -544,7 +537,7 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
             <div class="pills" id="iTpls" role="group" aria-labelledby="iTplLabel"></div>
           </div>
           <div id="iNameBox" hidden><label for="iName" data-i18n="template_name">Name of the template</label><input id="iName" maxlength="60" aria-describedby="iWhy"></div>
-          <label for="iTitle" data-i18n="title">Title</label><input id="iTitle" maxlength="120" required aria-describedby="iWhy">
+          <div class="titleline"><label for="iTitle" data-i18n="title">Title</label><input id="iTitle" maxlength="120" required aria-describedby="iWhy" data-i18n-placeholder="message_what" placeholder="What is going on?"><button type="button" class="btn" id="messageNew" data-i18n="message_new">Send a message by hand</button></div>
           <label for="iMessage" data-i18n="message">Message</label><textarea id="iMessage" maxlength="1500"></textarea>
           <div class="lead" id="iSeverityLabel" data-i18n="severity">Severity</div>
           <div class="seg" id="iSeverity" role="group" aria-labelledby="iSeverityLabel"></div>
@@ -586,10 +579,32 @@ form.foreign .own,form:not(.foreign) .theirs{display:none}
           <div class="desk"><i></i><i></i><i></i></div>
         </div>
         <div class="stage-text">
-          <h2 data-i18n="stage_draft">This is how it will look</h2>
-          <p id="stageNote" data-i18n="stage_draft_note">Nobody sees it before you send it.</p>
+          <h2 id="stageTitle"></h2>
+          <p id="stageNote"></p>
+          <div class="turns" id="stageTurns" hidden><span id="stageTurn"></span><button type="button" class="linkbtn" id="stagePause"></button></div>
         </div>
       </div>
+    </div>
+  </div>
+  <div class="home" id="homeLists" data-sub="home new">
+    <div>
+      <div id="activeCard">
+        <h2 data-i18n="running">On screen now</h2>
+        <div id="active"></div>
+      </div>
+      <div class="needs" id="draftCard" hidden>
+        <h2 data-i18n="needs_you">Needs you</h2>
+        <p class="hint" data-i18n="drafts_hint" data-i18n-hub="drafts_hint_hub">From monitoring, not shown to anyone yet.</p>
+        <div class="panel" id="drafts"></div>
+      </div>
+      <div id="plannedCard" hidden>
+        <h2 data-i18n="planned">Planned</h2>
+        <div class="panel" id="planned"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="history">Recently resolved</h2>
+      <div id="history"></div>
     </div>
   </div>
 </section>

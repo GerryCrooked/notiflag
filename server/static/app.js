@@ -461,12 +461,51 @@ const barLabel = (kind) => settings['label_' + kind] || t('bar_label_' + kind, '
 const barText = (label, title, message) =>
   (label ? label + ': ' : '') + title + (message && message !== title ? '  \u2013  ' + message.replace(/\s+/g, ' ') : '');
 
-// The bar as it will look, from what is entered. What is on the desks now stands on the start page.
-function drawPreview() {
-  $('stage').classList.toggle('bottom', settings.position === 'bottom');
-  $('preview').className = 'bar ' + severity;
-  $('preview').textContent = barText(barLabel(severity), $('iTitle').value.trim() || t('title', 'Title'), $('iMessage').value.trim());
-}
+// The bar as the desks show it: the message being written, or else what is on them now. Several
+// messages take turns in one bar, at the pace of the desks. A silent alarm is not repeated here in large type.
+const stage = (() => {
+  const SECONDS = 7;
+  let list = [], at = '', paused = false, since = Date.now();
+  const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+  function draw(turned) {
+    const note = compose.writing(), i = list.find((x) => x.id === at) || list[0], bar = $('preview');
+    $('stage').classList.toggle('bottom', settings.position === 'bottom');
+    $('stage').classList.toggle('none', !note && !i);
+    bar.hidden = !note && !i;
+    $('stageTurns').hidden = !!note || list.length < 2;
+    put('stageTitle', note ? t('stage_draft', 'This is how it will look') : i ? t('stage_live', 'This is how it looks right now') : t('stage_quiet', 'All quiet'));
+    put('stageNote', note || (i ? t('stage_live_note', 'Every computer only shows what is meant for it.') : t('stage_none', 'Nothing is running, no desk shows a bar.')));
+    if (note) {
+      bar.className = 'bar ' + severity;
+      return put('preview', barText(barLabel(severity), $('iTitle').value.trim() || t('title', 'Title'), $('iMessage').value.trim()));
+    }
+    if (!i) return;
+    at = i.id;
+    if (turned) { bar.classList.remove('turn'); void bar.offsetWidth; }
+    bar.className = 'bar ' + i.severity + (turned ? ' turn' : '');
+    put('preview', barText(barLabel(i.severity), i.title, i.message));
+    put('stageTurn', fill(t('stage_turn', '{n} of {total}'), { n: list.indexOf(i) + 1, total: list.length }));
+    put('stagePause', paused ? t('stage_resume', 'Continue') : t('stage_pause', 'Pause'));
+  }
+  function show(next) {
+    list = next;
+    if (!list.some((x) => x.id === at)) { at = ''; since = Date.now(); }
+    draw();
+  }
+  function turn() {
+    if (paused || document.hidden || list.length < 2 || compose.writing() || $('preview').matches(':hover')) { since = Date.now(); return; }
+    if (Date.now() - since < SECONDS * 1000) return;
+    since = Date.now();
+    at = list[(list.findIndex((x) => x.id === at) + 1) % list.length].id;
+    draw(true);
+  }
+  function init() {
+    $('stagePause').addEventListener('click', () => { paused = !paused; since = Date.now(); draw(); });
+    setInterval(turn, 500);
+  }
+  return { draw, show, init };
+})();
+const drawPreview = () => stage.draw();
 
 // Silent alarms: whether anyone sees it and what was done to reach someone.
 function alarmMeta(i, done) {
@@ -1053,7 +1092,7 @@ const compose = (() => {
   // Which parts of the page belong to what the form is for.
   function shape() {
     const { kind } = mode, show = (id, yes) => { $(id).hidden = !yes; }, text = (id, what) => { if ($(id).textContent !== what) $(id).textContent = what; };
-    show('tplDesk', managing); show('iDesk', !managing);
+    show('tplDesk', managing && here.sub === 'new'); show('iDesk', !managing || here.sub !== 'new');
     show('iTplBox', kind === 'new' || kind === 'approve'); show('iNameBox', kind === 'template'); show('iSchedule', kind === 'new' || kind === 'change');
     show('iTplManage', kind === 'new'); show('iRuleBox', withRule()); show('iOnce', withRule());
     const covered = kind === 'approve' && mode.from && mode.from.covered;
@@ -1069,8 +1108,19 @@ const compose = (() => {
     }
     show('iWhoBox', kind !== 'change'); show('iFixed', kind === 'change'); show('iStartBox', kind !== 'change' || mode.planned);
     text('iHeading', kind === 'approve' ? t('approve_title', 'Approve an alert') : kind === 'change' ? t('message_change_title', 'Change message') : kind === 'template' ? (mode.id ? t('template_change', 'Change template') : t('template_new', 'New template')) : t('message_new', 'Send a message by hand'));
-    text('stageNote', kind === 'change' ? t('stage_change_note', 'Nobody sees the change before you save it.') : kind === 'template' ? t('templates_hint', 'A template fills in the form. It never sends anything by itself.') : t('stage_draft_note', 'Nobody sees it before you send it.'));
+    // On the start page only the title shows. What is changed or approved takes the whole page.
+    const shut = here.sub !== 'new', alone = !shut && (managing || kind !== 'new');
+    $('iDesk').classList.toggle('shut', shut); $('iDesk').classList.toggle('busy', kind !== 'new');
+    if (shut) $('iTitle').setAttribute('aria-label', t('title', 'Title')); else $('iTitle').removeAttribute('aria-label'); // its label is folded away
+    show('homeTop', !alone); show('homeLists', !alone);
+    drawPreview();
     if (kind === 'change') text('iFixedTo', mode.item.targets.length ? mode.item.targets.map(targetLabel).join(', ') : everyone());
+  }
+  // What to say beside the preview while something is being written; empty when the live messages belong there.
+  function writing() {
+    if (mode.kind === 'new') return $('iTitle').value.trim() || $('iMessage').value.trim() ? t('stage_draft_note', 'Nobody sees it before you send it.') : '';
+    if (here.sub !== 'new') return '';
+    return mode.kind === 'change' ? t('stage_change_note', 'Nobody sees the change before you save it.') : mode.kind === 'template' ? t('templates_hint', 'A template fills in the form. It never sends anything by itself.') : t('stage_draft_note', 'Nobody sees it before you send it.');
   }
   function button() {
     const lack = missing(), now = mode.kind === 'change' ? null : pickers.incident.chosen(), at = startsLater();
@@ -1122,7 +1172,10 @@ const compose = (() => {
   }
 
   function init() {
-    $('incidentForm').addEventListener('submit', (ev) => { ev.preventDefault(); send(); });
+    // Folded, nothing is sent: a click, Enter and the first letter unfold the form.
+    const unfold = () => { if (here.sub !== 'new') { fresh(); $('iTitle').scrollIntoView({ block: 'nearest' }); return true; } return false; };
+    $('incidentForm').addEventListener('submit', (ev) => { ev.preventDefault(); if (!unfold()) send(); });
+    $('iTitle').addEventListener('click', unfold); $('iTitle').addEventListener('input', unfold);
     $('iOnce').addEventListener('click', () => send(true));
     $('iScope').addEventListener('change', bar);
     for (const id of ['iTitle', 'iMessage', 'iName']) $(id).addEventListener('input', () => { drawPreview(); say('incidentMsg', ''); bar(); });
@@ -1161,7 +1214,7 @@ const compose = (() => {
     if (kept) kept.entry = JSON.parse(swap(JSON.stringify(kept.entry)));
     mode = JSON.parse(swap(JSON.stringify(mode)));
   }
-  return { init, bar, find, shown, change, approve, seen, reuse, fresh, rename, template: writeTemplate, waiting: () => !!kept };
+  return { init, bar, find, shown, change, approve, seen, reuse, fresh, rename, writing, template: writeTemplate, waiting: () => !!kept };
 })();
 
 let incidentsAsked = 0;
@@ -1178,8 +1231,10 @@ async function loadIncidents() {
   const begun = part('active').filter((i) => i.starts_at <= data.now), planned = part('active').filter((i) => i.starts_at > data.now);
   const waiting = part('draft');
   $('draftCard').hidden = !waiting.length;
+  $('activeCard').hidden = !begun.some((i) => i.source !== 'alarm'); // that nothing runs is said above
   $('plannedCard').hidden = !planned.length;
   show('alarms', begun.filter((i) => i.source === 'alarm'));
+  stage.show(begun.filter((i) => i.source !== 'alarm' && i.severity !== 'alarm'));
   show('active', begun.filter((i) => i.source !== 'alarm'), t('running_none', 'No message is on screen.'));
   show('drafts', waiting);
   show('planned', planned.sort((a, b) => a.starts_at - b.starts_at));
@@ -3933,14 +3988,14 @@ function go(address, fromUrl) {
   }
   for (const id of TABS) $('tab-' + id).hidden = id !== tab;
   if (subs.length) for (const el of $('tab-' + tab).querySelectorAll('[data-sub]')) {
-    if (el.getAttribute('role') !== 'tab') { el.hidden = el.dataset.sub !== sub; continue; }
+    if (el.getAttribute('role') !== 'tab') { el.hidden = !el.dataset.sub.split(' ').includes(sub); continue; }
     el.classList.toggle('on', el.dataset.sub === sub);
     el.setAttribute('aria-selected', String(el.dataset.sub === sub));
   }
   setHash(here.address(), fromUrl);
   if (!fromUrl) window.scrollTo(0, 0); // a new page starts at its top; Back and Forward keep the place
   say('teamMsg', ''); say('homeMsg', '');
-  if (sub === 'new') { compose.shown(); $('iTitle').focus({ preventScroll: true }); }
+  if (sub === 'new') { compose.shown(); $('iTitle').focus({ preventScroll: true }); } else if (tab === 'incidents') compose.bar();
   if (tab === 'settings') setPages.shown();
   loadPage();
   return true;
@@ -4105,6 +4160,7 @@ document.addEventListener('DOMContentLoaded', () => {
   for (const bar of document.querySelectorAll('.subtabs, .topics')) bar.addEventListener('click', (e) => { const b = e.target.closest('[data-sub]'); if (b) go(here.tab + '/' + b.dataset.sub); });
   $('messageNew').addEventListener('click', compose.fresh);
   compose.init();
+  stage.init();
 
   $('loginForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();

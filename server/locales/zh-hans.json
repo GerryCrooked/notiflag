@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "计算机会列在其所属的每个组下。",
  "install_recent": "最近新增",
  "install_recent_none": "最近 30 天没有新计算机。",
- "pc_users": "{n} 位用户"
+ "pc_users": "{n} 位用户",
+ "message_what": "发生了什么？",
+ "stage_live": "当前显示效果",
+ "stage_live_note": "每台电脑只显示发给它的消息。",
+ "stage_none": "当前没有消息，所有电脑上都不显示横条。",
+ "stage_turn": "{n} / {total}",
+ "stage_pause": "暂停",
+ "stage_resume": "继续"
 }

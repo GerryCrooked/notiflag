@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "A computer is listed under every group it belongs to.",
  "install_recent": "Added last",
  "install_recent_none": "No new computer in the last 30 days.",
- "pc_users": {"one": "{n} user", "other": "{n} users"}
+ "pc_users": {"one": "{n} user", "other": "{n} users"},
+ "message_what": "What is going on?",
+ "stage_live": "This is how it looks right now",
+ "stage_live_note": "Every computer only shows what is meant for it.",
+ "stage_none": "Nothing is running, no desk shows a bar.",
+ "stage_turn": "{n} of {total}",
+ "stage_pause": "Pause",
+ "stage_resume": "Continue"
 }

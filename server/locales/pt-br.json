@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "Um computador aparece em cada grupo a que pertence.",
  "install_recent": "Adicionados recentemente",
  "install_recent_none": "Nenhum computador novo nos últimos 30 dias.",
- "pc_users": {"one": "{n} usuário", "other": "{n} usuários"}
+ "pc_users": {"one": "{n} usuário", "other": "{n} usuários"},
+ "message_what": "O que está acontecendo?",
+ "stage_live": "É assim que está agora",
+ "stage_live_note": "Cada computador mostra apenas o que é destinado a ele.",
+ "stage_none": "Nada em andamento, nenhum computador mostra uma barra.",
+ "stage_turn": "{n} de {total}",
+ "stage_pause": "Pausar",
+ "stage_resume": "Continuar"
 }

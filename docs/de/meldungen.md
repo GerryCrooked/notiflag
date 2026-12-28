@@ -21,6 +21,8 @@ Eingang je Quelle.
 | Bereich | Inhalt |
 |---|---|
 | **Stiller Alarm** | Offene [stille Alarme](stiller-alarm.md) stehen ganz oben |
+| **Was ist los?** | Hier meldest du von Hand: Ein Klick oder der erste Buchstabe klappt das Formular auf |
+| **So sieht es gerade aus** | Die Leiste, wie sie die PCs zeigen. Mehrere Meldungen wechseln sich ab, stille Alarme stehen nur in der Liste. Sobald du schreibst, siehst du dort deine Meldung |
 | **Läuft gerade** | Was gerade angezeigt wird, so wie auf der Leiste |
 | **Braucht dich** | Meldungen aus Monitoring oder vom Dienstleister, die auf eine Freigabe warten und die noch niemand sieht |
 | **Geplant** | Was erst zu einem späteren Zeitpunkt erscheint |
