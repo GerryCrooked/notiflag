@@ -1,18 +1,53 @@
 // Builds the notiflag.de pages of the docs (docs/{de,en}/*.md) or the integrations
 // (website/integrations/{de,en}/*.md) with the look from theme.mjs. upload.py publishes them.
-// `site` writes what is pasted by hand: shell/{de,en}.html (legal pages) and home/{de,en}/ (Brizy start pages).
-// Usage: node build.mjs [docs|int|site] [out-dir]
+// `alarm` builds the landing page of the silent alarm (alarm.mjs) as whole pages, for a local preview.
+// `site` writes what is pasted by hand: shell/{de,en}.html (legal pages), home/{de,en}/ (Brizy start pages)
+// and alarm/{de,en}/ (Brizy pages of the silent alarm, one embed block per file).
+// Usage: node build.mjs [docs|int|alarm|site] [out-dir]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import { flag, SAYS, flagWord, X, styles, header, footer } from './theme.mjs';
 import { homeBlocks, homeScript } from './home.mjs';
+import { alarmPages } from './alarm.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [coll = 'docs', outDir = path.join(here, 'out')] = process.argv.slice(2);
-if (!['docs', 'int', 'site'].includes(coll)) throw new Error('usage: node build.mjs [docs|int|site] [out-dir]');
+if (!['docs', 'int', 'alarm', 'site'].includes(coll)) throw new Error('usage: node build.mjs [docs|int|alarm|site] [out-dir]');
+if (coll === 'alarm') {
+  const built = alarmPages();
+  for (const { html, meta } of built) {
+    fs.mkdirSync(path.dirname(path.join(outDir, meta.file)), { recursive: true });
+    fs.writeFileSync(path.join(outDir, meta.file), html);
+  }
+  fs.writeFileSync(path.join(outDir, 'manifest-alarm.json'), JSON.stringify(built.map((b) => b.meta), null, 2));
+  console.log(`built ${built.length} pages`);
+  process.exit(0);
+}
+// Cuts a built page into Brizy embed blocks: head (styles, header), one per top-level element of <main>, tail.
+function embedBlocks(html) {
+  const a = html.indexOf('<main'), a2 = html.indexOf('>', a) + 1, b = html.indexOf('</main>');
+  const inner = html.slice(a2, b), cuts = [];
+  const VOID = new Set(['br', 'img', 'input', 'hr', 'meta', 'link', 'source', 'wbr', 'col', 'area', 'base', 'embed', 'track', 'param']);
+  let depth = 0;
+  for (const m of inner.matchAll(/<(\/)?([a-zA-Z][\w-]*)\b[^>]*?(\/)?>/g)) {
+    if (m[1]) { if (!VOID.has(m[2])) depth--; continue; }
+    if (depth === 0) cuts.push(m.index);
+    if (!m[3] && !VOID.has(m[2])) depth++;
+  }
+  if (depth !== 0 || a < 0 || b < 0) throw new Error('embedBlocks: unbalanced markup');
+  const secs = cuts.map((c, i) => inner.slice(c, cuts[i + 1] ?? inner.length).trim());
+  secs[0] = secs[0].replace(/^<div class="hero"/, '<div class="hero" id="top"');
+  return [html.slice(0, a).trim(), ...secs, html.slice(b + 7).trim()];
+}
 if (coll === 'site') {
+  for (const { html, meta } of alarmPages()) {
+    const dir = path.join(here, 'alarm', meta.lang);
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    embedBlocks(html).forEach((b, i) => fs.writeFileSync(path.join(dir, `${String(i).padStart(2, '0')}.html`), b + '\n'));
+  }
   for (const lang of ['de', 'en']) {
     const o = lang === 'de' ? 'en' : 'de', legal = (l) => X[l].legalLinks[0][0];
     fs.mkdirSync(path.join(here, 'home', lang), { recursive: true });
@@ -21,7 +56,7 @@ if (coll === 'site') {
     fs.writeFileSync(path.join(here, 'shell', `${lang}.html`), `${styles('text')}\n${header(lang, { here: legal(lang), alt: legal(o) })}\n<main class="legal" id="top"><div class="wrap">\n</div></main>\n${footer(lang)}\n`);
   }
   fs.writeFileSync(path.join(here, 'home', 'script.html'), homeScript + '\n');
-  console.log('built shell/ and home/');
+  console.log('built shell/, home/ and alarm/');
   process.exit(0);
 }
 const docsDir = coll === 'int' ? path.join(here, 'integrations') : path.join(here, '..', 'docs');

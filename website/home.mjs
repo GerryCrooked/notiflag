@@ -19,6 +19,7 @@ const T = {
     how: 'Monitoring rein, Klartext raus.', howP: 'Du legst den Satz einmal fest, danach läuft es von selbst. Unbekannte Alarme erscheinen erst, wenn du sie freigibst.',
     s3: 'Auf jedem PC, schneller als jeder Anruf', deskAria: 'Windows-Desktop mit Notiflag-Leiste, das maximierte Fenster ist darunter gerückt', win: 'Warenwirtschaft',
     toolsH: 'Zabbix, Checkmk, PRTG und über 20 weitere Systeme.', tools: [['zabbix', 'Zabbix', 'Medientyp zum Importieren'], ['checkmk', 'Checkmk', 'Benachrichtigungsskript'], ['prtg', 'PRTG', 'PowerShell-Skript oder HTTP-Aktion']], toolsAll: 'Alle Integrationen ansehen',
+    alarm: ['Neu: stiller Alarm per Tastendruck.', 'Wird es am Arbeitsplatz mal brenzlig, holt eine Tastenkombination unauffällig Hilfe. Die Kollegen sehen sofort, wer an welchem PC Hilfe braucht. Am auslösenden PC passiert nichts.', 'Stillen Alarm ansehen'],
     admH: 'Für den Admin im Haus', adm: ['Ein Docker-Container mit SQLite. Keine Cloud.', 'Ein MSI für alle PCs, per GPO oder Intune. Läuft auch auf Terminalservern.', 'Zielgruppen nach PC-Namen oder AD-Gruppe, OU und Benutzer.', 'Maximierte Fenster rücken zur Seite. Mehrere Monitore, hohe DPI.', 'Eigenes Logo, eigene Farben, eigene Texte.'], admB: 'Server installieren', admU: '/doku/server-installation/',
     mspH: 'Für <span class="nb">IT-Dienstleister</span>', mspL: ['Ein Hub für alle Kunden. Die Kundenserver verbinden sich ausgehend, ohne VPN oder Portfreigabe.', 'Status, PCs und aktive Meldungen aller Kunden auf einen Blick.', 'Eine Meldung an einen Kunden, an alle oder an <code>*/Buchhaltung</code>.', 'Jeder Kunde entscheidet selbst: sofort zeigen, erst freigeben oder ablehnen.'], partner: 'Partnerkonditionen anfragen', hub: 'Hub in der Doku', hubU: '/doku/dienstleister-hub/',
     priceH: 'Bis 10 PCs kostenlos.', calcQ: 'Wie viele PCs hast du?', calcA: 'Anzahl PCs',
@@ -44,6 +45,7 @@ const T = {
     how: 'Monitoring in, plain language out.', howP: 'You write the sentence once, then it runs on its own. Unknown alerts only show up after you approve them.',
     s3: 'On every PC, faster than speed dial', deskAria: 'Windows desktop with the Notiflag bar, the maximised window has moved down below it', win: 'ERP', video: true,
     toolsH: 'Zabbix, Checkmk, PRTG and more than 20 other systems.', tools: [['zabbix', 'Zabbix', 'Media type to import'], ['checkmk', 'Checkmk', 'Notification script'], ['prtg', 'PRTG', 'PowerShell script or HTTP action']], toolsAll: 'See all integrations',
+    alarm: ['New: a silent alarm at a keystroke.', 'When things turn tense at work, a key combination calls for help quietly. Colleagues see at once who needs help at which PC. Nothing happens on the PC where it was pressed.', 'See the silent alarm'],
     admH: 'For the <span class="nb">in-house</span> admin', adm: ['One Docker container with SQLite. No cloud.', 'One MSI for every PC, via GPO or Intune. Works on terminal servers too.', 'Target by computer name, or by AD group, OU and user.', 'Maximised windows move aside. Multiple monitors, high DPI.', 'Your logo, your colours, your wording.'], admB: 'Install the server', admU: '/en/docs/server-installation/',
     mspH: 'For IT service providers', mspL: ['One hub for all customers. Customer servers connect outbound, no VPN or port forwarding.', 'State, PCs and active messages of every customer at a glance.', 'One message to one customer, to all, or to <code>*/Accounting</code>.', 'Each customer decides: show right away, approve first, or refuse.'], partner: 'Ask for partner terms', hub: 'The hub in the docs', hubU: '/en/docs/service-provider-hub/',
     priceH: 'Free up to 10 PCs.', calcQ: 'How many PCs do you have?', calcA: 'Number of PCs',
@@ -116,7 +118,8 @@ ${header(lang, { here: x.home, alt: X[lang === 'de' ? 'en' : 'de'].home, bar })}
 <h2 class="h2" style="max-width:22ch">${t.toolsH}</h2>
 <div class="cards">${t.tools.map(([u, n, d]) => `<a class="card" href="${x.int}${u}/"><span class="big">${n}</span><small>${d}</small></a>`).join('')}</div>
 <div class="tools">${['Nagios', 'Icinga', 'Alertmanager', 'Grafana', 'Uptime Kuma', 'Azure Monitor', 'Datto RMM', 'Zammad', 'curl'].map((n) => `<span class="big">${n}</span>`).join('')}<a href="${x.int}">${t.toolsAll}</a></div>
-</div></div>`,
+</div></div>
+<div class="s band-alarm" id="alarm"><div class="wrap"><div class="half"><h2 class="h2">${t.alarm[0]}</h2><div style="display:grid;gap:1.6rem"><p class="lede">${t.alarm[1]}</p><div class="btns"><a class="btn btn-yel" href="${x.alarm}">${t.alarm[2]}</a></div></div></div></div></div>`,
     `<div class="aud">
 <div id="admin"><h2 class="h2">${t.admH}</h2><ul>${t.adm.map((l) => `<li>${l}</li>`).join('')}</ul><div class="btns"><a class="btn btn-ghost" href="${t.admU}">${t.admB}</a></div></div>
 <div id="msp" class="band-blue"><div class="top"><h2 class="h2" style="max-width:12ch">${t.mspH}</h2>${flag('H')}</div><ul>${t.mspL.map((l) => `<li>${l}</li>`).join('')}</ul><div class="btns"><a class="btn btn-yel" href="${par}" data-lead="partner">${t.partner}</a><a class="btn btn-white" href="${t.hubU}">${t.hub}</a></div></div>

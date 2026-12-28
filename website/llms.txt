@@ -10,10 +10,12 @@ The website is bilingual: German pages have no prefix, English pages are under /
 - [What is Notiflag?](https://notiflag.de/en/docs/): overview of the product and the documentation
 - [Quick start](https://notiflag.de/en/docs/quickstart/): Docker server, first Windows client and first message in about 15 minutes
 - [FAQ](https://notiflag.de/en/docs/faq/): supported operating systems, cloud, cost, privacy and deliberate limits
+- [Silent alarm](https://notiflag.de/en/silent-alarm/): call for help with a key combination; colleagues see it on their PCs, the PC that raised it shows nothing
 - [Notiflag (deutsche Startseite, Preise)](https://notiflag.de/): Produkt, Preise und Kauf
 - [Was ist Notiflag?](https://notiflag.de/doku/): Überblick über Produkt und Doku
 - [Schnellstart](https://notiflag.de/doku/schnellstart/): Server, erster Client und erste Meldung in etwa 15 Minuten
 - [Häufige Fragen](https://notiflag.de/doku/faq/)
+- [Stiller Alarm](https://notiflag.de/stiller-alarm/): per Tastenkombination unauffällig Hilfe holen
 
 ## Integrations
 

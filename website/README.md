@@ -60,6 +60,11 @@ through the REST API, so the workflow does not copy them: after a rebuild of the
 
 `node build.mjs site` writes what the workflow does not publish. It is pasted in WordPress by hand:
 
+- `alarm/<lang>/00.html` to `10.html`: the embed blocks of the silent alarm pages (`/stiller-alarm/`,
+  `/en/silent-alarm/`), texts in `alarm.mjs`. Both are Brizy pages like the start pages, one embed block per file,
+  in that order: styles and header, the sections, then data, script and footer. The subdomains `stilleralarm.`,
+  `stiller-alarm.`, `silentalarm.` and `silent-alarm.notiflag.de` redirect there, set up at the host.
+  `node build.mjs alarm` writes the same pages as whole files to `out/alarm/` for a local preview.
 - `home/<lang>/0.html` to `6.html`: the seven embed blocks of the Brizy start pages (`/`, `/en/`), texts in
   `home.mjs`. Block 0 keeps its two `application/ld+json` scripts at `<!--LD-->`. Block 6 is the footer, followed by
   the page script with the shop dialogs (only in Brizy) and `home/script.html`. That order matters.

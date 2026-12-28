@@ -89,9 +89,10 @@ def put_page(p, parent):
         res = api("POST", f"wp/v2/pages/{pid}" if pid else "wp/v2/pages", body, query={"lang": p["lang"]}, again=bool(pid))
         pid = res["id"]
         changed.append(SITE + p["url"])
+    og, og_id = p.get("og") or (OG[p["lang"]], {"de": 53, "en": 54}[p["lang"]])  # a page may bring its own share image
     api("POST", "rankmath/v1/updateMeta", {"objectType": "post", "objectID": pid, "meta": {
         "rank_math_title": p["seo_title"], "rank_math_description": p["description"],
-        "rank_math_facebook_image": OG[p["lang"]], "rank_math_facebook_image_id": {"de": 53, "en": 54}[p["lang"]], "rank_math_twitter_use_facebook": "on"}})
+        "rank_math_facebook_image": og, "rank_math_facebook_image_id": og_id, "rank_math_twitter_use_facebook": "on"}})
     print("unchanged" if same else ("updated" if existed else "created"), pid, res.get("link"), res.get("lang", "?"))
     return pid
 
@@ -102,7 +103,7 @@ for f in sorted(os.listdir(out)):
         manifest += json.load(open(os.path.join(out, f)))
 
 ids = {}
-for coll in ("docs", "int"):
+for coll in ("docs", "int"):  # the silent alarm pages are Brizy pages, see README
     for lang in ("de", "en"):
         pages = sorted([p for p in manifest if p["coll"] == coll and p["lang"] == lang], key=lambda p: p["order"])
         if not pages: continue
