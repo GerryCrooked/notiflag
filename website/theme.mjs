@@ -34,17 +34,17 @@ export const SAYS = {
 export const flagWord = { de: 'Flagge', en: 'Flag' };
 export const GH = 'https://github.com/GerryCrooked/notiflag';
 export const X = {
-  de: { home: '/', docs: '/doku/', int: '/integrationen/', quick: '/doku/schnellstart/', faq: '/doku/faq/', hint: ['/en/', 'en', 'English version →', 'Schließen'], nav: 'Seitenbereiche', lang: 'Sprache', menu: 'Menü', go: 'Kostenlos starten',
-    links: ['So geht’s', 'Integrationen', 'Für Dienstleister', 'Preise', 'Doku'], hoist: 'NOTIFLAG in Signalflaggen', abc: ['https://de.wikipedia.org/wiki/Flaggenalphabet', 'Was bedeuten die Flaggen? Das Flaggenalphabet bei Wikipedia'], by: 'Notiflag von IT-Klein',
+  de: { home: '/', docs: '/doku/', int: '/integrationen/', alarm: '/stiller-alarm/', quick: '/doku/schnellstart/', faq: '/doku/faq/', hint: ['/en/', 'en', 'English version →', 'Schließen'], nav: 'Seitenbereiche', lang: 'Sprache', menu: 'Menü', go: 'Kostenlos starten',
+    links: ['So geht’s', 'Integrationen', 'Stiller Alarm', 'Für Dienstleister', 'Preise', 'Doku'], hoist: 'NOTIFLAG in Signalflaggen', abc: ['https://de.wikipedia.org/wiki/Flaggenalphabet', 'Was bedeuten die Flaggen? Das Flaggenalphabet bei Wikipedia'], by: 'Notiflag von IT-Klein',
     product: 'Produkt', docsT: 'Doku', quickT: 'Schnellstart', all: 'Alle Kapitel', faqT: 'Häufige Fragen', legal: 'Rechtliches',
     legalLinks: [['/impressum/', 'Impressum'], ['/datenschutz/', 'Datenschutz'], ['/agb/', 'AGB']] },
-  en: { home: '/en/', docs: '/en/docs/', int: '/en/integrations/', quick: '/en/docs/quickstart/', faq: '/en/docs/faq/', hint: ['/', 'de', 'Deutsche Version →', 'Close'], nav: 'Sections', lang: 'Language', menu: 'Menu', go: 'Start for free',
-    links: ['How it works', 'Integrations', 'For MSPs', 'Pricing', 'Docs'], hoist: 'NOTIFLAG in signal flags', abc: ['https://en.wikipedia.org/wiki/International_maritime_signal_flags', 'What do the flags mean? Maritime signal flags on Wikipedia'], by: 'Notiflag by IT-Klein',
+  en: { home: '/en/', docs: '/en/docs/', int: '/en/integrations/', alarm: '/en/silent-alarm/', quick: '/en/docs/quickstart/', faq: '/en/docs/faq/', hint: ['/', 'de', 'Deutsche Version →', 'Close'], nav: 'Sections', lang: 'Language', menu: 'Menu', go: 'Start for free',
+    links: ['How it works', 'Integrations', 'Silent alarm', 'For MSPs', 'Pricing', 'Docs'], hoist: 'NOTIFLAG in signal flags', abc: ['https://en.wikipedia.org/wiki/International_maritime_signal_flags', 'What do the flags mean? Maritime signal flags on Wikipedia'], by: 'Notiflag by IT-Klein',
     product: 'Product', docsT: 'Docs', quickT: 'Quick start', all: 'All chapters', faqT: 'FAQ', legal: 'Legal',
     legalLinks: [['/en/legal-notice/', 'Legal notice'], ['/en/privacy/', 'Privacy'], ['/en/terms/', 'Terms']] },
 };
 const links = (lang, onHome) => { const x = X[lang], h = onHome ? '' : x.home;
-  return [[h + '#so', 'so'], [x.int, 'int'], [h + '#msp', 'msp'], [h + '#preise', 'preise'], [x.docs, 'docs']].map(([u, k], i) => [u, x.links[i], k]); };
+  return [[h + '#so', 'so'], [x.int, 'int'], [x.alarm, 'alarm'], [h + '#msp', 'msp'], [h + '#preise', 'preise'], [x.docs, 'docs']].map(([u, k], i) => [u, x.links[i], k]); };
 
 export const styles = (...extra) => `<link rel="preload" href="/wp-content/uploads/2026/11/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -100,7 +100,7 @@ export function footer(lang, onHome = false) {
   <p class="hoist-link"><a href="${x.abc[0]}" rel="noopener">${x.abc[1]}</a></p>
   <div class="foot-cols">
     <div><strong>${x.by}</strong>${a('mailto:vertrieb@notiflag.de', 'vertrieb@notiflag.de')}</div>
-    ${col(x.product, l.slice(0, 4))}
+    ${col(x.product, l.slice(0, 5))}
     ${col(x.docsT, [[x.quick, x.quickT], [x.docs, x.all], [x.faq, x.faqT], [GH, 'GitHub']])}
     ${col(x.legal, x.legalLinks)}
   </div></div>

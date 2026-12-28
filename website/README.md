@@ -2,6 +2,8 @@
 
 The docs (`docs/de`, `docs/en`) and the integration pages (`website/integrations/de`, `/en`) are published
 to notiflag.de as WordPress pages (`/doku/…`, `/en/docs/…`, `/integrationen/…`, `/en/integrations/…`).
+So is the landing page of the silent alarm (`alarm.mjs`: `/stiller-alarm/`, `/en/silent-alarm/`; the subdomains
+`stilleralarm.`, `stiller-alarm.`, `silentalarm.` and `silent-alarm.notiflag.de` redirect there, set up at the host).
 The workflow `.github/workflows/website.yml` does this on every push to `main` that touches them.
 
 - `theme.mjs` and `theme*.css` hold the look of the whole site: styles, signal flags, header, footer.
@@ -21,12 +23,12 @@ links the translations), `lang`.
 
 ```bash
 cd website && npm ci
-node build.mjs docs && node build.mjs int
+node build.mjs docs && node build.mjs int && node build.mjs alarm
 WP_USER=… WP_APP_PASSWORD=… python3 upload.py --status publish --finish
 python3 check-hreflang.py
 ```
 
-`--dry-run` shows what would be created or updated; `--only docs|int` limits it to one collection.
+`--dry-run` shows what would be created or updated; `--only docs|int|alarm` limits it to one collection.
 
 ## Secrets
 

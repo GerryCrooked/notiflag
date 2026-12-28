@@ -1,17 +1,29 @@
 // Builds the notiflag.de pages of the docs (docs/{de,en}/*.md) or the integrations
 // (website/integrations/{de,en}/*.md) with the look from theme.mjs. upload.py publishes them.
+// `alarm` builds the landing page of the silent alarm (alarm.mjs), published by upload.py like the others.
 // `site` writes what is pasted by hand: shell/{de,en}.html (legal pages) and home/{de,en}/ (Brizy start pages).
-// Usage: node build.mjs [docs|int|site] [out-dir]
+// Usage: node build.mjs [docs|int|alarm|site] [out-dir]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import { flag, SAYS, flagWord, X, styles, header, footer } from './theme.mjs';
 import { homeBlocks, homeScript } from './home.mjs';
+import { alarmPages } from './alarm.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [coll = 'docs', outDir = path.join(here, 'out')] = process.argv.slice(2);
-if (!['docs', 'int', 'site'].includes(coll)) throw new Error('usage: node build.mjs [docs|int|site] [out-dir]');
+if (!['docs', 'int', 'alarm', 'site'].includes(coll)) throw new Error('usage: node build.mjs [docs|int|alarm|site] [out-dir]');
+if (coll === 'alarm') {
+  const built = alarmPages();
+  for (const { html, meta } of built) {
+    fs.mkdirSync(path.dirname(path.join(outDir, meta.file)), { recursive: true });
+    fs.writeFileSync(path.join(outDir, meta.file), html);
+  }
+  fs.writeFileSync(path.join(outDir, 'manifest-alarm.json'), JSON.stringify(built.map((b) => b.meta), null, 2));
+  console.log(`built ${built.length} pages`);
+  process.exit(0);
+}
 if (coll === 'site') {
   for (const lang of ['de', 'en']) {
     const o = lang === 'de' ? 'en' : 'de', legal = (l) => X[l].legalLinks[0][0];

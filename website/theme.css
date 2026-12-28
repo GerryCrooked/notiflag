@@ -2,7 +2,7 @@
 @font-face{font-family:'IBM Plex Sans';font-style:normal;font-weight:400 600;font-display:swap;src:url(/wp-content/uploads/2026/11/plexsans-var-latin.woff2) format('woff2')}
 @font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url(/wp-content/uploads/2026/11/plexmono-400-latin.woff2) format('woff2')}
 /* Signal yellow, ink, and the colours of the International Code of Signals. Square edges like flag cloth. */
-:root { color-scheme: light; --ink: #0b1d33; --yel: #ffc20e; --blue: #1d4e89; --red: #c8202f; --green: #157347; --amber: #e9a21b; --violet: #5b3a8c; --sea: #edf1f5; --rule: #c9d2dc; --mut: #46566b; --fg: #e4ebf2;
+:root { color-scheme: light; --ink: #0b1d33; --yel: #ffc20e; --blue: #1d4e89; --red: #c8202f; --green: #157347; --amber: #e9a21b; --violet: #5b3a8c; --alarm: #6b2c8e; --alarm-calm: #7b5a99; --sea: #edf1f5; --rule: #c9d2dc; --mut: #46566b; --fg: #e4ebf2;
   --flag-blue: #1d4e89; --flag-red: #d7263d; --flag-yellow: #f4b400; --flag-white: #fff; --flag-black: #111418;
   --disp: Archivo, "Arial Narrow", Arial, sans-serif; --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; }
 * { box-sizing: border-box; }
@@ -37,7 +37,7 @@ svg { display: block; }
 .nav a { color: var(--ink); text-decoration: none; }
 .brand { display: flex; align-items: center; gap: .75rem; min-height: 44px; font: 800 1.55rem/1 var(--disp); font-stretch: 92%; letter-spacing: -.025em; }
 .brand svg { width: 36px; outline: 2px solid var(--ink); }
-.nav-links { display: flex; gap: 1.8rem; margin-left: auto; }
+.nav-links { display: flex; gap: 1.5rem; margin-left: auto; }
 .nav-links a { display: flex; align-items: center; min-height: 44px; font-size: 1rem; font-weight: 600; }
 .nav-links a:hover, .nav-links a[aria-current] { box-shadow: inset 0 -3px 0 var(--ink); }
 .lang { display: flex; border: 2px solid var(--ink); }
@@ -47,7 +47,7 @@ svg { display: block; }
 .menu { display: none; margin-left: auto; }
 .menu summary, .chap summary { display: flex; align-items: center; min-height: 44px; padding-inline: 1rem; border: 2px solid var(--ink); font-weight: 600; cursor: pointer; list-style: none; }
 .menu summary::-webkit-details-marker, .chap summary::-webkit-details-marker { display: none; }
-@media (max-width: 1060px) { .nav-links, .nav > .wrap > .lang, .nav > .wrap > .go { display: none; } .menu { display: block; } .menu[open] { flex-basis: 100%; }
+@media (max-width: 1240px) { .nav-links, .nav > .wrap > .lang, .nav > .wrap > .go { display: none; } .menu { display: block; } .menu[open] { flex-basis: 100%; }
   .menu nav { display: flex; flex-direction: column; padding-top: .75rem; } .menu nav > a { display: flex; align-items: center; min-height: 48px; font-size: 1.2rem; font-weight: 600; } .menu nav > div { display: flex; flex-wrap: wrap; gap: 12px; padding-block: .75rem .25rem; } .menu nav > div > .go { min-height: 48px; } }
 /* menu and, on the start pages, the message bar stay at the top */
 .site-top { position: sticky; top: 0; z-index: 50; } .site-top:has(.menu[open]) { max-height: 100dvh; overflow-y: auto; }

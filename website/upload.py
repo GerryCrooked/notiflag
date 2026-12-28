@@ -3,7 +3,7 @@
 
 Credentials: WP_USER and WP_APP_PASSWORD (a WordPress application password), or a file named by
 WP_CRED with one line "user:application password".
-Usage: upload.py [out-dir] [--status draft|publish] [--dry-run] [--only docs|int] [--finish]
+Usage: upload.py [out-dir] [--status draft|publish] [--dry-run] [--only docs|int|alarm] [--finish]
 Idempotent: pages are found by slug+parent+language and updated instead of duplicated; a page whose
 content did not change is left alone. The German and English page with the same id are linked as
 translations in Polylang. A brief failure of WordPress is tried again. --finish purges the SiteGround
@@ -16,7 +16,8 @@ from concurrent.futures import ThreadPoolExecutor
 SITE = "https://notiflag.de"
 OG = {"de": f"{SITE}/wp-content/uploads/2026/11/og-de.png", "en": f"{SITE}/wp-content/uploads/2026/11/og-en.png"}
 PARENT = {("docs", "de"): ("doku", "ueberblick"), ("docs", "en"): ("docs", "overview"),
-          ("int", "de"): ("integrationen", "integrationen"), ("int", "en"): ("integrations", "integrations")}
+          ("int", "de"): ("integrationen", "integrationen"), ("int", "en"): ("integrations", "integrations"),
+          ("alarm", "de"): ("stiller-alarm", "stiller-alarm"), ("alarm", "en"): ("silent-alarm", "silent-alarm")}
 
 args = sys.argv[1:]
 out = args[0] if args and not args[0].startswith("--") else os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
@@ -89,9 +90,10 @@ def put_page(p, parent):
         res = api("POST", f"wp/v2/pages/{pid}" if pid else "wp/v2/pages", body, query={"lang": p["lang"]}, again=bool(pid))
         pid = res["id"]
         changed.append(SITE + p["url"])
+    og, og_id = p.get("og") or (OG[p["lang"]], {"de": 53, "en": 54}[p["lang"]])  # a page may bring its own share image
     api("POST", "rankmath/v1/updateMeta", {"objectType": "post", "objectID": pid, "meta": {
         "rank_math_title": p["seo_title"], "rank_math_description": p["description"],
-        "rank_math_facebook_image": OG[p["lang"]], "rank_math_facebook_image_id": {"de": 53, "en": 54}[p["lang"]], "rank_math_twitter_use_facebook": "on"}})
+        "rank_math_facebook_image": og, "rank_math_facebook_image_id": og_id, "rank_math_twitter_use_facebook": "on"}})
     print("unchanged" if same else ("updated" if existed else "created"), pid, res.get("link"), res.get("lang", "?"))
     return pid
 
@@ -102,7 +104,7 @@ for f in sorted(os.listdir(out)):
         manifest += json.load(open(os.path.join(out, f)))
 
 ids = {}
-for coll in ("docs", "int"):
+for coll in ("docs", "int", "alarm"):
     for lang in ("de", "en"):
         pages = sorted([p for p in manifest if p["coll"] == coll and p["lang"] == lang], key=lambda p: p["order"])
         if not pages: continue
