@@ -51,9 +51,11 @@
     <!-- Start the client again in every signed-in session, otherwise an update would leave all desktops
          without the bar (and without the silent-alarm hotkey) until the next sign-in. A one-off scheduled
          task for the group Users runs the program in each user's own session; the client allows one
-         instance per session. Skipped on removal and with NOSTART=1. Never fails the installation. -->
+         instance per session. Starting the task once reaches a single session only (seen on a terminal
+         server), so it is started per session: flag 4 is TASK_RUN_USE_SESSION_ID. Session 0 has no users,
+         and a session without a signed-in user only gives an error that is passed over. Skipped on removal and with NOSTART=1. Never fails the installation. -->
     <SetProperty Id="StartClients" Before="StartClients" Sequence="execute"
-                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;$n = '$(var.Name) start'; $a = New-ScheduledTaskAction -Execute '[INSTALLFOLDER]notiflag-client.exe'; $p = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited; $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Seconds 0); Register-ScheduledTask -TaskName $n -Action $a -Principal $p -Settings $s -Force | Out-Null; Start-ScheduledTask -TaskName $n; Start-Sleep -Seconds 5; Unregister-ScheduledTask -TaskName $n -Confirm:$false&quot;" />
+                 Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;$n = '$(var.Name) start'; $a = New-ScheduledTaskAction -Execute '[INSTALLFOLDER]notiflag-client.exe'; $p = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited; $s = New-ScheduledTaskSettingsSet -MultipleInstances Parallel -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Seconds 0); Register-ScheduledTask -TaskName $n -Action $a -Principal $p -Settings $s -Force | Out-Null; $c = New-Object -ComObject Schedule.Service; $c.Connect(); $t = $c.GetFolder('\').GetTask($n); foreach ($id in ((Get-Process).SessionId -ne 0 | Sort-Object -Unique)) { $t.RunEx($null, 4, $id, $null) | Out-Null }; Start-Sleep -Seconds 5; Unregister-ScheduledTask -TaskName $n -Confirm:$false&quot;" />
     <CustomAction Id="StartClients" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="StartClients" Before="InstallFinalize" Condition="NOT (REMOVE~=&quot;ALL&quot;) AND NOT NOSTART" />
