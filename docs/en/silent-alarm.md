@@ -177,7 +177,7 @@ used by another program, or the character is missing from the keyboard layout).
 - While an alarm from a session is open, pressing again there changes nothing.
 - The client ignores a second press within 10 seconds.
 - From the moment an alarm is raised, the server ignores further alarms from the same session for the configured
-  cooldown (default 5 minutes), even if the first one has ended.
+  cooldown (default 5 minutes), even if the first one has ended. From 0.14 on it does not apply to test alarms.
 - At most 5 alarms per 10 minutes per server; further ones are refused and logged.
 - If the server is unreachable, the client retries for about a minute.
 
