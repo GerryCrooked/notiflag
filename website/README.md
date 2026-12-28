@@ -2,8 +2,6 @@
 
 The docs (`docs/de`, `docs/en`) and the integration pages (`website/integrations/de`, `/en`) are published
 to notiflag.de as WordPress pages (`/doku/…`, `/en/docs/…`, `/integrationen/…`, `/en/integrations/…`).
-So is the landing page of the silent alarm (`alarm.mjs`: `/stiller-alarm/`, `/en/silent-alarm/`; the subdomains
-`stilleralarm.`, `stiller-alarm.`, `silentalarm.` and `silent-alarm.notiflag.de` redirect there, set up at the host).
 The workflow `.github/workflows/website.yml` does this on every push to `main` that touches them.
 
 - `theme.mjs` and `theme*.css` hold the look of the whole site: styles, signal flags, header, footer.
@@ -23,12 +21,12 @@ links the translations), `lang`.
 
 ```bash
 cd website && npm ci
-node build.mjs docs && node build.mjs int && node build.mjs alarm
+node build.mjs docs && node build.mjs int
 WP_USER=… WP_APP_PASSWORD=… python3 upload.py --status publish --finish
 python3 check-hreflang.py
 ```
 
-`--dry-run` shows what would be created or updated; `--only docs|int|alarm` limits it to one collection.
+`--dry-run` shows what would be created or updated; `--only docs|int` limits it to one collection.
 
 ## Secrets
 
@@ -62,6 +60,11 @@ through the REST API, so the workflow does not copy them: after a rebuild of the
 
 `node build.mjs site` writes what the workflow does not publish. It is pasted in WordPress by hand:
 
+- `alarm/<lang>/00.html` to `10.html`: the embed blocks of the silent alarm pages (`/stiller-alarm/`,
+  `/en/silent-alarm/`), texts in `alarm.mjs`. Both are Brizy pages like the start pages, one embed block per file,
+  in that order: styles and header, the sections, then data, script and footer. The subdomains `stilleralarm.`,
+  `stiller-alarm.`, `silentalarm.` and `silent-alarm.notiflag.de` redirect there, set up at the host.
+  `node build.mjs alarm` writes the same pages as whole files to `out/alarm/` for a local preview.
 - `home/<lang>/0.html` to `6.html`: the seven embed blocks of the Brizy start pages (`/`, `/en/`), texts in
   `home.mjs`. Block 0 keeps its two `application/ld+json` scripts at `<!--LD-->`. Block 6 is the footer, followed by
   the page script with the shop dialogs (only in Brizy) and `home/script.html`. That order matters.

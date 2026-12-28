@@ -3,7 +3,7 @@
 
 Credentials: WP_USER and WP_APP_PASSWORD (a WordPress application password), or a file named by
 WP_CRED with one line "user:application password".
-Usage: upload.py [out-dir] [--status draft|publish] [--dry-run] [--only docs|int|alarm] [--finish]
+Usage: upload.py [out-dir] [--status draft|publish] [--dry-run] [--only docs|int] [--finish]
 Idempotent: pages are found by slug+parent+language and updated instead of duplicated; a page whose
 content did not change is left alone. The German and English page with the same id are linked as
 translations in Polylang. A brief failure of WordPress is tried again. --finish purges the SiteGround
@@ -16,8 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 SITE = "https://notiflag.de"
 OG = {"de": f"{SITE}/wp-content/uploads/2026/11/og-de.png", "en": f"{SITE}/wp-content/uploads/2026/11/og-en.png"}
 PARENT = {("docs", "de"): ("doku", "ueberblick"), ("docs", "en"): ("docs", "overview"),
-          ("int", "de"): ("integrationen", "integrationen"), ("int", "en"): ("integrations", "integrations"),
-          ("alarm", "de"): ("stiller-alarm", "stiller-alarm"), ("alarm", "en"): ("silent-alarm", "silent-alarm")}
+          ("int", "de"): ("integrationen", "integrationen"), ("int", "en"): ("integrations", "integrations")}
 
 args = sys.argv[1:]
 out = args[0] if args and not args[0].startswith("--") else os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
@@ -104,7 +103,7 @@ for f in sorted(os.listdir(out)):
         manifest += json.load(open(os.path.join(out, f)))
 
 ids = {}
-for coll in ("docs", "int", "alarm"):
+for coll in ("docs", "int"):  # the silent alarm pages are Brizy pages, see README
     for lang in ("de", "en"):
         pages = sorted([p for p in manifest if p["coll"] == coll and p["lang"] == lang], key=lambda p: p["order"])
         if not pages: continue

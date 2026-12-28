@@ -1,6 +1,5 @@
 name: website
-# Publishes the docs (docs/), the integration pages (website/integrations/) and the landing page of the
-# silent alarm (website/alarm.mjs) to notiflag.de.
+# Publishes the docs (docs/) and the integration pages (website/integrations/) to notiflag.de.
 # Needs the repository secrets WP_USER and WP_APP_PASSWORD (a WordPress application password).
 on:
   push:
@@ -32,7 +31,6 @@ jobs:
           npm ci --no-audit --no-fund
           node build.mjs docs
           node build.mjs int
-          node build.mjs alarm
       - name: Publish to notiflag.de
         working-directory: website
         env:
