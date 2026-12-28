@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "Komputer jest widoczny w każdej grupie, do której należy.",
  "install_recent": "Ostatnio dodane",
  "install_recent_none": "Brak nowych komputerów w ciągu ostatnich 30 dni.",
- "pc_users": {"one": "{n} użytkownik", "few": "{n} użytkowników", "many": "{n} użytkowników", "other": "{n} użytkowników"}
+ "pc_users": {"one": "{n} użytkownik", "few": "{n} użytkowników", "many": "{n} użytkowników", "other": "{n} użytkowników"},
+ "message_what": "Co się dzieje?",
+ "stage_live": "Tak to teraz wygląda",
+ "stage_live_note": "Każdy komputer pokazuje tylko to, co jest dla niego przeznaczone.",
+ "stage_none": "Nic się nie dzieje, na żadnym komputerze nie widać paska.",
+ "stage_turn": "{n} z {total}",
+ "stage_pause": "Wstrzymaj",
+ "stage_resume": "Wznów"
 }

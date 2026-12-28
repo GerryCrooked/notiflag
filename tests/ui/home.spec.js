@@ -108,3 +108,69 @@ test('a new server leads through three steps until all are done', async ({ page,
   await expect(page.locator('#firstSteps')).toBeHidden({ timeout: 10_000 });
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
+
+// The line to write a message is always there, and the bar below it shows what the desks show.
+test('the form unfolds in place, and the messages take turns in one bar', async ({ page, api, playwright, request }) => {
+  await clear(api);
+  const client = await playwright.request.newContext({ baseURL: process.env.UI_TEST_BASE, extraHTTPHeaders: { Authorization: 'Bearer ' + process.env.UI_TEST_CLIENT } });
+  try {
+    await signIn(page);
+    await page.goto('/#incidents');
+    const bar = page.locator('#preview'), turn = page.locator('#stageTurn'), title = page.locator('#iTitle');
+    await expect(bar).toBeHidden();
+    await expect(page.locator('#stageNote')).toHaveText('Gerade läuft nichts, auf den PCs ist keine Leiste zu sehen.');
+    // A silent alarm stands in the list, not in the bar.
+    expect((await client.get('/api/client/state?user=klicktest&computer=PC-KLICKTEST-08&version=0.13.0')).ok()).toBeTruthy();
+    expect((await client.post('/api/client/alarm', { data: { user: 'klicktest', computer: 'PC-KLICKTEST-08' } })).ok()).toBeTruthy();
+    await expect(page.locator('#alarms .item')).toHaveCount(1, { timeout: 10_000 });
+    await expect(bar).toBeHidden();
+    await send(api, { title: 'Klicktest A', severity: 'error' });
+    await expect(bar).toHaveText('Störung: Klicktest A', { timeout: 10_000 });
+    await expect(turn).toBeHidden(); // nothing to take turns with
+    await send(api, { title: 'Klicktest B', severity: 'info' });
+    await expect(turn).toHaveText(/^[12] von 2$/, { timeout: 10_000 });
+    const first = await bar.textContent();
+    await expect(bar).not.toHaveText(first, { timeout: 10_000 });
+    await page.getByRole('button', { name: 'Anhalten' }).click();
+    const held = await bar.textContent();
+    await page.waitForTimeout(8000);
+    await expect(bar).toHaveText(held);
+    await page.getByRole('button', { name: 'Weiterlaufen lassen' }).click();
+    await expect(bar).not.toHaveText(held, { timeout: 10_000 });
+    await checkPage(page, request, 'messages taking turns');
+    // One below the other, both over the full width.
+    const running = await page.locator('#activeCard').boundingBox(), over = await page.locator('#history').boundingBox();
+    expect(over.y).toBeGreaterThan(running.y + running.height);
+    // Folded: only the title. Enter unfolds and sends nothing; what is running stays below.
+    await expect(page.locator('#iSend')).toBeHidden();
+    await title.focus();
+    await expect(page.locator('#iSend')).toBeHidden();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#iSend')).toBeVisible();
+    await expect(title).toBeFocused();
+    await expect(page.locator('#active .item')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(page.locator('#iSend')).toBeHidden();
+    // Typing unfolds as well and loses no letter; the bar now shows the draft and stays with it.
+    await title.focus();
+    await page.keyboard.type('Drucker');
+    await expect(title).toHaveValue('Drucker');
+    await expect(page.locator('#iSend')).toBeVisible();
+    await expect(bar).toHaveText('Störung: Drucker');
+    await expect(turn).toBeHidden();
+    await page.locator('#iTiles button').first().click();
+    await page.locator('#iSend').click();
+    await expect(page.locator('#homeMsg')).toHaveText('Gesendet.');
+    await expect(page.locator('#iSend')).toBeHidden();
+    await expect(title).toHaveValue('');
+    await expect(turn).toHaveText(/ von 3$/);
+    // A change takes the whole page.
+    await page.locator('#active .item', { hasText: 'Klicktest B' }).getByRole('button', { name: 'Ändern' }).click();
+    await expect(page.locator('#homeLists')).toBeHidden();
+    await expect(bar).toHaveText('Hinweis: Klicktest B');
+    await page.goBack();
+    await expect(page.locator('#homeLists')).toBeVisible();
+    await expect(title).toBeHidden(); // the change begun is not mistaken for a new message
+    await expect(turn).toHaveText(/ von 3$/);
+  } finally { await client.dispose(); await clear(api); }
+});

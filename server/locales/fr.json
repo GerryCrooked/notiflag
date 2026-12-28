@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "Un ordinateur figure sous chaque groupe dont il fait partie.",
  "install_recent": "Ajoutés en dernier",
  "install_recent_none": "Aucun nouvel ordinateur ces 30 derniers jours.",
- "pc_users": {"one": "{n} utilisateur", "other": "{n} utilisateurs"}
+ "pc_users": {"one": "{n} utilisateur", "other": "{n} utilisateurs"},
+ "message_what": "Que se passe-t-il ?",
+ "stage_live": "Voici l’affichage actuel",
+ "stage_live_note": "Chaque poste n’affiche que ce qui lui est destiné.",
+ "stage_none": "Rien en cours, aucun poste n’affiche de barre.",
+ "stage_turn": "{n} sur {total}",
+ "stage_pause": "Mettre en pause",
+ "stage_resume": "Reprendre"
 }

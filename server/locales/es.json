@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "Un equipo aparece en cada grupo al que pertenece.",
  "install_recent": "Añadidos últimamente",
  "install_recent_none": "Ningún equipo nuevo en los últimos 30 días.",
- "pc_users": {"one": "{n} usuario", "other": "{n} usuarios"}
+ "pc_users": {"one": "{n} usuario", "other": "{n} usuarios"},
+ "message_what": "¿Qué ocurre?",
+ "stage_live": "Así se ve ahora mismo",
+ "stage_live_note": "Cada equipo muestra solo lo que le corresponde.",
+ "stage_none": "No hay nada en curso, ningún equipo muestra una barra.",
+ "stage_turn": "{n} de {total}",
+ "stage_pause": "Pausar",
+ "stage_resume": "Continuar"
 }

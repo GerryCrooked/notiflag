@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "Bir bilgisayar, ait olduğu her grubun altında listelenir.",
  "install_recent": "Son eklenenler",
  "install_recent_none": "Son 30 günde yeni bilgisayar yok.",
- "pc_users": {"one": "{n} kullanıcı", "other": "{n} kullanıcı"}
+ "pc_users": {"one": "{n} kullanıcı", "other": "{n} kullanıcı"},
+ "message_what": "Ne oluyor?",
+ "stage_live": "Şu anda böyle görünüyor",
+ "stage_live_note": "Her bilgisayar yalnızca kendisine gönderileni gösterir.",
+ "stage_none": "Şu anda bir şey yok, hiçbir bilgisayarda çubuk görünmüyor.",
+ "stage_turn": "{n} / {total}",
+ "stage_pause": "Duraklat",
+ "stage_resume": "Devam et"
 }

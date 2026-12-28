@@ -21,6 +21,8 @@ of every source.
 | Section | Content |
 |---|---|
 | **Silent alarm** | Open [silent alarms](silent-alarm.md) are at the very top |
+| **What is going on?** | Send a message by hand: a click or the first letter unfolds the form |
+| **This is how it looks right now** | The bar as the desks show it. Several messages take turns, silent alarms only stand in the list. As soon as you write, it shows your message |
 | **On screen now** | What is shown right now, as it looks on the bar |
 | **Needs you** | Messages from monitoring or your service provider that wait for approval and that nobody sees yet |
 | **Planned** | What appears only at a later time |

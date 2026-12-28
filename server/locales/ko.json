@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "컴퓨터는 속한 모든 그룹에 표시됩니다.",
  "install_recent": "최근 추가됨",
  "install_recent_none": "지난 30일 동안 새 컴퓨터가 없습니다.",
- "pc_users": "사용자 {n}명"
+ "pc_users": "사용자 {n}명",
+ "message_what": "무슨 일이 있나요?",
+ "stage_live": "현재 표시되는 모습",
+ "stage_live_note": "각 컴퓨터에는 해당 컴퓨터에 보낸 메시지만 표시됩니다.",
+ "stage_none": "진행 중인 메시지가 없어 어떤 컴퓨터에도 막대가 표시되지 않습니다.",
+ "stage_turn": "{n} / {total}",
+ "stage_pause": "일시 정지",
+ "stage_resume": "계속"
 }

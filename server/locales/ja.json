@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "コンピューターは所属するすべてのグループに表示されます。",
  "install_recent": "最近追加",
  "install_recent_none": "過去 30 日間に新しいコンピューターはありません。",
- "pc_users": "{n} 人のユーザー"
+ "pc_users": "{n} 人のユーザー",
+ "message_what": "何が起きていますか？",
+ "stage_live": "現在の表示",
+ "stage_live_note": "各パソコンには、そのパソコン宛てのメッセージだけが表示されます。",
+ "stage_none": "現在メッセージはなく、どのパソコンにもバーは表示されていません。",
+ "stage_turn": "{n} / {total}",
+ "stage_pause": "一時停止",
+ "stage_resume": "再開"
 }

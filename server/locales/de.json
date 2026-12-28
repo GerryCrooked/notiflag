@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "Ein Computer steht unter jeder Gruppe, zu der er gehört.",
  "install_recent": "Zuletzt dazugekommen",
  "install_recent_none": "In den letzten 30 Tagen kam kein neuer Computer dazu.",
- "pc_users": {"one": "{n} Benutzer", "other": "{n} Benutzer"}
+ "pc_users": {"one": "{n} Benutzer", "other": "{n} Benutzer"},
+ "message_what": "Was ist los?",
+ "stage_live": "So sieht es gerade aus",
+ "stage_live_note": "Jeder PC zeigt nur, was für ihn bestimmt ist.",
+ "stage_none": "Gerade läuft nichts, auf den PCs ist keine Leiste zu sehen.",
+ "stage_turn": "{n} von {total}",
+ "stage_pause": "Anhalten",
+ "stage_resume": "Weiterlaufen lassen"
 }

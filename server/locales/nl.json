@@ -1060,5 +1060,12 @@
  "pc_grouped_hint": "Een computer staat onder elke groep waar hij bij hoort.",
  "install_recent": "Laatst toegevoegd",
  "install_recent_none": "Geen nieuwe computer in de afgelopen 30 dagen.",
- "pc_users": {"one": "{n} gebruiker", "other": "{n} gebruikers"}
+ "pc_users": {"one": "{n} gebruiker", "other": "{n} gebruikers"},
+ "message_what": "Wat is er aan de hand?",
+ "stage_live": "Zo ziet het er nu uit",
+ "stage_live_note": "Elke computer toont alleen wat ervoor bedoeld is.",
+ "stage_none": "Er loopt niets, op geen enkele computer staat een balk.",
+ "stage_turn": "{n} van {total}",
+ "stage_pause": "Pauzeren",
+ "stage_resume": "Doorgaan"
 }

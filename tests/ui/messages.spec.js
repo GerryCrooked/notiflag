@@ -53,7 +53,10 @@ test('after the all-clear: the word for the desktops, and nothing of it in the p
   await alarm.getByRole('button', { name: 'Entwarnen' }).click();
   await expect(page.locator('#history .item', { hasText: 'vorschau' })).toContainText('entwarnt');
   await page.locator('#messageNew').click();
-  await expect(page.locator('#preview')).toHaveText('Störung: Titel');
+  await expect(page.locator('#preview')).toBeHidden(); // nothing runs, nothing is written yet
+  await expect(page.locator('#stage')).toContainText('Gerade läuft nichts, auf den PCs ist keine Leiste zu sehen.');
+  await page.locator('#iTitle').fill('Klicktest Vorschau');
+  await expect(page.locator('#preview')).toHaveText('Störung: Klicktest Vorschau');
   await expect(page.locator('#stage')).toContainText('Niemand sieht es, bevor du sendest.');
   await checkPage(page, request, 'preview after the all-clear');
 });
