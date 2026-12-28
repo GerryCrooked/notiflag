@@ -53,6 +53,7 @@
  "alarm_test_raise": "触发测试警报",
  "alarm_test_raised": "已触发测试警报 – 请查看消息。",
  "alarm_title": "标题",
+ "alarm_device_via": "{device}（经由 {computer}）",
  "alarm_title_default": "来自 {computer} 上 {user} 的静默警报",
  "alarm_unseen": "在线的人都看不到这个警报！",
  "alarm_went_fallback": "没有接收者在线 – 已发送给备用接收者",

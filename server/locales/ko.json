@@ -53,6 +53,7 @@
  "alarm_test_raise": "테스트 경보 발생",
  "alarm_test_raised": "테스트 경보가 발생했습니다 – 메시지를 확인하세요.",
  "alarm_title": "제목",
+ "alarm_device_via": "{device}({computer} 경유)",
  "alarm_title_default": "{computer}의 {user}님이 보낸 무음 경보",
  "alarm_unseen": "온라인 상태인 사람 중 아무도 이 경보를 보지 못합니다!",
  "alarm_went_fallback": "온라인 상태인 수신자가 없었음 – 대체 수신자에게 보냄",

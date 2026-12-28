@@ -53,6 +53,7 @@
  "alarm_test_raise": "Raise test alarm",
  "alarm_test_raised": "Test alarm raised – see Messages.",
  "alarm_title": "Title",
+ "alarm_device_via": "{device} (via {computer})",
  "alarm_title_default": "Silent alarm from {user} at {computer}",
  "alarm_unseen": "Nobody online sees this alarm!",
  "alarm_went_fallback": "nobody among the recipients was online – sent to the fallback recipients",

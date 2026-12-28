@@ -216,6 +216,6 @@ Diese Aufrufe nutzt der Windows-Client; sie sind hier zur Vollständigkeit aufge
 | Aufruf | Wirkung |
 |---|---|
 | `GET /api/client/state?user=&computer=&version=&rev=&wait=&terminal=` | Was ein Arbeitsplatz zeigen soll; Long-Poll bis `wait` Sekunden (höchstens 55). `terminal` ab 0.14: `1` auf einem Terminalserver, sonst `0` |
-| `POST /api/client/alarm` `{"user","computer"}` | Stiller Alarm (nur wenn eingeschaltet) |
+| `POST /api/client/alarm` `{"user","computer","device"}` | Stiller Alarm (nur wenn eingeschaltet); `device` ab 0.14, optional: das Gerät vor einer Remotedesktop-Sitzung |
 | `POST /api/client/bye?user=&computer=&version=&reason=` | Die Sitzung endet bewusst (Abmelden, Herunterfahren, Ruhezustand); ab 0.13. Der Computer gilt als abgemeldet, sobald dort keine andere Sitzung mehr da ist. `reason` ab 0.14: `signout`, `shutdown` oder `sleep`; alles andere gilt als ohne Grund |
 | `GET /api/sounds/{art}` | Ein hochgeladener Ton |

@@ -53,6 +53,7 @@
  "alarm_test_raise": "Testalarm activeren",
  "alarm_test_raised": "Testalarm geactiveerd – zie Meldingen.",
  "alarm_title": "Titel",
+ "alarm_device_via": "{device} (via {computer})",
  "alarm_title_default": "Stil alarm van {user} op {computer}",
  "alarm_unseen": "Niemand online ziet dit alarm!",
  "alarm_went_fallback": "geen van de ontvangers was online – naar de reserve-ontvangers gestuurd",

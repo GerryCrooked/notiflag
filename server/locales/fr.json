@@ -53,6 +53,7 @@
  "alarm_test_raise": "Déclencher une alarme de test",
  "alarm_test_raised": "Alarme de test déclenchée – voir Messages.",
  "alarm_title": "Titre",
+ "alarm_device_via": "{device} (via {computer})",
  "alarm_title_default": "Alarme silencieuse déclenchée par {user} sur {computer}",
  "alarm_unseen": "Aucun destinataire en ligne : personne ne voit cette alarme !",
  "alarm_went_fallback": "aucun destinataire n’était en ligne – envoyée aux destinataires de secours",

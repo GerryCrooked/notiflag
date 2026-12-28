@@ -53,6 +53,7 @@
  "alarm_test_raise": "Attiva allarme di prova",
  "alarm_test_raised": "Allarme di prova attivato – vedi Messaggi.",
  "alarm_title": "Titolo",
+ "alarm_device_via": "{device} (tramite {computer})",
  "alarm_title_default": "Allarme silenzioso da {user} su {computer}",
  "alarm_unseen": "Nessuno online vede questo allarme!",
  "alarm_went_fallback": "nessun destinatario era online – inviato ai destinatari di riserva",

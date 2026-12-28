@@ -53,6 +53,7 @@
  "alarm_test_raise": "Disparar alarme de teste",
  "alarm_test_raised": "Alarme de teste disparado – veja Mensagens.",
  "alarm_title": "Título",
+ "alarm_device_via": "{device} (via {computer})",
  "alarm_title_default": "Alarme silencioso de {user} em {computer}",
  "alarm_unseen": "Ninguém online vê este alarme!",
  "alarm_went_fallback": "nenhum destinatário estava online – enviado aos destinatários de reserva",

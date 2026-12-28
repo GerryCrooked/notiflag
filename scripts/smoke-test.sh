@@ -263,6 +263,10 @@ id=$(printf '%s' "$list" | sed 's/},{/}\n{/g' | grep 'Smoke alarm from test at P
 admin -X POST "$BASE/api/admin/incidents/$id/resolve" >/dev/null
 expect "repeats within the cooldown are ignored" "$(alarm_result PC-TEST-01)" '"result":"cooldown"'
 admin -X DELETE "$BASE/api/admin/incidents/$id" >/dev/null
+curl -fsS -X POST -H "Authorization: Bearer $CLIENT_TOKEN" -H 'Content-Type: application/json' "$BASE/api/client/alarm" -d '{"user":"rdp","computer":"PC-TEST-01","device":"laptop-7"}' >/dev/null
+expect "from a remote session the computer in front is named" "$(as_user anna PC-HR-01)" "Smoke alarm from rdp at LAPTOP-7 ("
+id=$(admin "$BASE/api/admin/incidents" | sed 's/},{/}\n{/g' | grep 'Smoke alarm from rdp' | field id)
+admin -X DELETE "$BASE/api/admin/incidents/$id" >/dev/null
 admin -X DELETE "$BASE/api/admin/sounds/alarm" >/dev/null
 restore; rm -f "$wav"; trap - EXIT
 refuse "desktops drop the hotkey when the alarm is off again" "$(client)" '"alarm":{'
