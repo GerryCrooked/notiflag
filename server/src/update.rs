@@ -48,12 +48,14 @@ pub fn parse(v: &str) -> Option<[u64; 3]> {
     parts.next().is_none().then_some(out)
 }
 
-/// Whether `candidate` is a newer version than `current`. `current` may carry a suffix
-/// (`0.11.0-rc.1`, `-edge`, `-dev`): the final release of the same version is newer than it.
+/// Whether `candidate` is a newer version than `current`. `current` may carry a suffix: the final
+/// release follows its own candidates (`0.11.0-rc.1`), but not a build from the source after it
+/// (`-edge`, `-dev`), which carries the number of the last release and is that release or newer.
 pub fn newer(candidate: &str, current: &str) -> bool {
-    let (base, pre) = current.split_once('-').map_or((current, false), |(b, _)| (b, true));
+    let (base, suffix) = current.split_once('-').unwrap_or((current, ""));
+    let before = ["rc", "alpha", "beta"].iter().any(|p| suffix.starts_with(p));
     match (parse(candidate), parse(base)) {
-        (Some(a), Some(b)) => a > b || (a == b && pre),
+        (Some(a), Some(b)) => a > b || (a == b && before),
         _ => false,
     }
 }
@@ -151,7 +153,8 @@ mod tests {
         assert!(!newer("0.9.0.1", "0.8.0"));
         assert!(!newer("", "0.8.0"));
         assert!(newer("0.11.0", "0.11.0-rc.1"), "the release follows its candidate");
-        assert!(newer("0.11.0", "0.11.0-dev") && newer("0.11.0", "0.11.0-edge"));
+        assert!(!newer("0.11.0", "0.11.0-dev") && !newer("0.11.0", "0.11.0-edge"), "built after that release");
+        assert!(newer("0.11.1", "0.11.0-dev") && newer("0.12.0", "0.11.0-edge"));
         assert!(!newer("0.10.1", "0.11.0-rc.1") && !newer("0.11.0", "0.11.1-rc.1"));
     }
 
